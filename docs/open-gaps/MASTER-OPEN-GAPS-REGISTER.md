@@ -1371,3 +1371,12 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P221 | Runtime validation foundation | CI workflow and disposable DB test wiring delivered; execution pending | P222 — dependency lockfile, migrations, schema integrity and rollback execution |
+
+
+## P222 — Database Migration and Schema Validation (2026-11-28)
+- Added migration SHA-256 inventory, sequence/order and transaction-wrapper checks, rollback coverage report, disposable PostgreSQL apply/verify/idempotency workflow, and pnpm lockfile artifact generation/frozen-install workflow.
+- GitHub Actions runner allocation remains unavailable (runner_id=0); no migration, install or test execution is claimed.
+- Lockfile candidate is not approved or committed until generated and reviewed. Rollback coverage must be reviewed per migration; no automatic destructive rollback is attempted.
+- Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P222 | Database migration and dependency provenance | CI jobs and static inventory delivered; runtime/lockfile artifact blocked | P223 — backend/API runtime acceptance and failure-driven remediation |
