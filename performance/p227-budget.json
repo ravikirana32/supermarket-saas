@@ -1,0 +1,5 @@
+{
+ "version":1,"environment":"disposable-ci",
+ "healthEndpoint":{"p95MaxMs":500,"p99MaxMs":1000,"maxErrorRate":0.01,"minimumConcurrency":5,"maximumConcurrency":20},
+ "notes":["Initial CI budgets are guardrails, not production SLO commitments.","Capture hardware, database size, dataset shape and runtime versions with every baseline.","Business transaction load tests require seeded synthetic tenants and must not use production endpoints."]
+}

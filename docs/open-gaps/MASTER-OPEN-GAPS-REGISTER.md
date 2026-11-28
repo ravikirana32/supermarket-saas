@@ -1412,3 +1412,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P226 | Core business workflow acceptance | Source/tests/CI delivered; runtime E2E blocked | P227 — performance and capacity engineering |
+
+
+## P227 — Performance and Capacity Engineering (2026-11-28)
+- Added loopback-only bounded HTTP load harness, tests, CI liveness/readiness load runs and performance runbook.
+- CI execution remains blocked by runner allocation; no measured baseline or gap closure claimed.
+- Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P227 | Performance and capacity engineering | Source/tests/CI delivered; runtime metrics blocked | P228 — observability, backup/restore and disaster recovery |

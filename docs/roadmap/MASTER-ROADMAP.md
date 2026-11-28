@@ -926,3 +926,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Added eight workflow contracts across customer commerce, storefront, POS, inventory, procurement, replenishment, delivery and finance, including permissions, idempotency and API mount checks.
 - Runtime E2E remains blocked by GitHub runner allocation and requires a disposable tenant/payment sandbox. Gap baseline unchanged: 194 unique IDs / 163 outstanding.
 - Next: P227 — performance and capacity engineering.
+
+
+## P227 — Performance and Capacity Engineering
+- Added safe bounded loopback load harness, CI health endpoint budgets, p95/p99/error reporting and synthetic business-load guidance.
+- CI runner unavailable; no performance metrics or pass claimed. Gap baseline unchanged: 194 unique IDs / 163 outstanding.
+- Next: P228 — observability, backup/restore and disaster recovery.
