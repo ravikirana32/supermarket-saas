@@ -1055,3 +1055,15 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Status: Structural source delivery complete; runtime acceptance not executed; production release blocked.
 - Scope: Final structural release gate, consolidated acceptance matrix, gap register and launch runbook.
 - Next: Execute P208-P219 migrations, P213/P218 PostgreSQL suites, API builds, provider sandbox and security/compliance sign-off before a separate production launch phase.
+
+
+## P221 — Runtime Validation Foundation
+- Added GitHub Actions CI for backend, storefront, superadmin, POS and customer-mobile typecheck/build/test validation.
+- Added PostgreSQL 16 disposable databases and a non-superuser/non-BYPASSRLS role for P213/P218 provider RLS/concurrency tests.
+- P220 structural gate and P221 CI safety contracts are wired into CI. Workflow execution is pending the first merged run; no tests are claimed as executed here.
+- The pnpm lockfile is absent; P222 owns deterministic lockfile generation/provenance and frozen-install enforcement.
+- Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. Production remains blocked.
+
+| P221 | Runtime validation foundation and repeatable CI | Workflow and test environments delivered; actual Actions execution pending | P222 — deterministic dependency lock, migrations, schema integrity and rollback execution |
+
+**Latest phase:** P221. Next: P222 — execute database migration/rollback validation and close dependency provenance blockers.

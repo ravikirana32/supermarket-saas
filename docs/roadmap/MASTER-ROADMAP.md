@@ -885,3 +885,12 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Structural release gate and P208-P220 acceptance matrix delivered.
 - Runtime migrations, builds, PostgreSQL tests, authenticated API tests, provider sandbox and security/compliance acceptance remain pending.
 - Production enablement remains disabled; release decision not approved. Gap counts unchanged at 194 unique IDs / 163 outstanding.
+
+
+## P221 — Runtime Validation Foundation
+- Added GitHub Actions quality gates for backend typecheck/build/tests, storefront, superadmin, POS and customer mobile checks.
+- Added disposable PostgreSQL 16 databases and a dedicated non-superuser, non-BYPASSRLS role for P213/P218 integration suites.
+- P220 structural gate and P221 CI safety contracts are wired into CI. Execution awaits the first merged workflow run.
+- No gap promoted based on CI wiring alone. Baseline remains 194 unique IDs / 163 outstanding.
+- Known blocker: pnpm-lock.yaml is absent; P222 must establish deterministic dependency provenance and frozen install.
+- Next: P222 — database migration, schema integrity, rollback and dependency reproducibility validation.

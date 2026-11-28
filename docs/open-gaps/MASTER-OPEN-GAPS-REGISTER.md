@@ -1361,3 +1361,13 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 | P220 | GR-07 final provider governance acceptance and release gate | Structural source delivery complete; runtime acceptance not executed | Post-P220: execute runtime acceptance evidence before a separately approved production launch phase |
 
 **Latest phase:** P220. Structural delivery through P220 is complete; production release remains blocked pending runtime evidence.
+
+
+## P221 — Runtime Validation Foundation (2026-11-28)
+- Added CI workflow for backend/frontend/mobile builds and tests, P220 structural gate and P221 safety contracts.
+- Added isolated PostgreSQL 16 CI databases for P213/P218 using a dedicated non-superuser/non-BYPASSRLS role.
+- CI workflow and tests are authored; GitHub Actions execution is pending. No runtime result or gap resolution is claimed.
+- Confirmed missing pnpm-lock.yaml remains a dependency reproducibility blocker; assigned to P222.
+- Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P221 | Runtime validation foundation | CI workflow and disposable DB test wiring delivered; execution pending | P222 — dependency lockfile, migrations, schema integrity and rollback execution |

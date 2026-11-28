@@ -1,0 +1,99 @@
+name: Supermarket SaaS quality gates
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application-quality:
+    name: Typecheck, builds and application tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.0.0
+      - name: Install workspace dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Verify documentation contracts
+        run: pnpm docs:check
+      - name: Backend typecheck
+        run: pnpm api:typecheck
+      - name: Backend production build
+        run: pnpm --dir backend/api build
+      - name: Backend automated tests
+        run: pnpm --dir backend/api test
+      - name: Storefront production build
+        run: pnpm storefront:build
+      - name: Superadmin typecheck
+        run: pnpm --dir apps/superadmin typecheck
+      - name: Superadmin production build
+        run: pnpm --dir apps/superadmin build
+      - name: POS desktop production build
+        run: pnpm pos:build
+      - name: Customer mobile typecheck
+        run: pnpm mobile:typecheck
+      - name: Customer mobile tenant branding validation
+        run: pnpm mobile:brand:validate
+      - name: P220 provider governance structural gate
+        run: node --test scripts/p220-provider-governance-release-gate.test.mjs
+      - name: P221 CI safety contract
+        run: node --test scripts/p221-ci-contract.test.mjs
+
+  postgres-rls-integration:
+    name: Disposable PostgreSQL RLS and provider concurrency
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+        volumes:
+          - ${{ github.workspace }}/.github/ci/postgres-init.sql:/docker-entrypoint-initdb.d/20-supermarket-ci.sql
+    env:
+      P213_DATABASE_URL: postgres://app_ci:app_ci_local_only@127.0.0.1:5432/p213_ci
+      P218_DATABASE_URL: postgres://app_ci:app_ci_local_only@127.0.0.1:5432/p218_ci
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.0.0
+      - name: Install workspace dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Execute P213 PostgreSQL forced-RLS and concurrency suite
+        run: pnpm --dir backend/api exec node --test scripts/p213-provider-governance-postgres.test.mjs
+      - name: Execute P218 actual repository emergency-control race suite
+        run: pnpm --dir backend/api exec node --test scripts/p218-provider-emergency-concurrency.integration.test.mjs
