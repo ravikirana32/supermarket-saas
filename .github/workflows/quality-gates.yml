@@ -52,6 +52,25 @@ jobs:
         run: pnpm mobile:typecheck
       - name: Customer mobile tenant branding validation
         run: pnpm mobile:brand:validate
+      - name: Export customer mobile Android bundle
+        run: pnpm --dir apps/customer-mobile exec expo export --platform android --output-dir dist-android
+      - name: Verify all application build artifacts
+        run: node scripts/p224-frontend-artifact-smoke.mjs --strict
+      - name: Start storefront preview
+        run: pnpm --dir apps/storefront exec vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/p224-storefront.log 2>&1 &
+      - name: Start superadmin preview
+        run: pnpm --dir apps/superadmin exec vite preview --host 127.0.0.1 --port 4174 --strictPort > /tmp/p224-superadmin.log 2>&1 &
+      - name: Start POS renderer preview
+        run: pnpm --dir apps/pos-desktop exec vite preview --host 127.0.0.1 --port 4175 --strictPort > /tmp/p224-pos.log 2>&1 &
+      - name: Smoke test storefront, superadmin and POS HTTP delivery
+        run: |
+          for port in 4173 4174 4175; do
+            for attempt in $(seq 1 30); do
+              if curl --silent --fail http://127.0.0.1:$port/ >/dev/null; then break; fi
+              sleep 2
+            done
+            curl --fail --show-error http://127.0.0.1:$port/ | grep -qi '<html'
+          done
       - name: P220 provider governance structural gate
         run: node --test scripts/p220-provider-governance-release-gate.test.mjs
       - name: P221 CI safety contract

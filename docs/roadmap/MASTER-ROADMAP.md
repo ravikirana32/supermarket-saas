@@ -908,3 +908,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Added health endpoints, database-backed readiness, sanitized failure behavior, API route mount inventory and disposable PostgreSQL HTTP smoke workflow.
 - Runtime execution remains blocked by unavailable GitHub Actions runners. No gap promoted; 194 unique IDs / 163 outstanding.
 - Next: P224 — frontend/mobile build and runtime integration acceptance.
+
+
+## P224 — Frontend and Mobile Runtime Validation
+- Added Expo Android export, web/mobile artifact integrity checks and preview HTTP smoke tests for storefront, superadmin and POS renderer.
+- Runtime execution remains blocked by GitHub runner allocation. No gap promoted; 194 unique IDs / 163 outstanding.
+- Next: P225 — multi-tenant isolation, RBAC, authentication and security acceptance.
