@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "phase": "P208",
+  "baseline": "P207",
+  "readiness": "BLOCKED",
+  "provider": {
+    "clientDelivered": true,
+    "sandboxHarnessDelivered": true,
+    "localMockTestsExecuted": true,
+    "realSandboxRun": false,
+    "certificationRecordsObserved": 0,
+    "productionEnabled": false
+  },
+  "worker": {
+    "heartbeatSchemaDelivered": true,
+    "workerIntegrationDelivered": true,
+    "liveHeartbeatObserved": false,
+    "freshnessAcceptance": false
+  },
+  "database": {
+    "migrationApplied": false,
+    "rlsRuntimeTested": false,
+    "appendOnlyTriggersTested": false
+  },
+  "api": {
+    "routesDelivered": true,
+    "liveAuthPermissionTested": false
+  },
+  "blockers": [
+    "No real provider sandbox credentials or endpoint are configured",
+    "P208 migration is not applied to PostgreSQL",
+    "Tenant RLS and immutable certification triggers are source-reviewed only",
+    "No live P207 worker heartbeat or restart/multiworker evidence is observed",
+    "API authentication and persisted permission integration have not been run",
+    "Separate security approval is required before production enablement"
+  ]
+}

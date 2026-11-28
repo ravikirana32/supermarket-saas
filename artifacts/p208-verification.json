@@ -1,0 +1,55 @@
+{
+  "phase": "P208",
+  "checks": [
+    {
+      "name": "readiness remains blocked without actual sandbox evidence",
+      "status": "PASS"
+    },
+    {
+      "name": "provider certification and individual check tables exist",
+      "status": "PASS"
+    },
+    {
+      "name": "worker heartbeat table and worker upsert are wired",
+      "status": "PASS"
+    },
+    {
+      "name": "certification evidence tables force tenant RLS",
+      "status": "PASS"
+    },
+    {
+      "name": "certification history is append-only",
+      "status": "PASS"
+    },
+    {
+      "name": "production cannot be enabled by certification result",
+      "status": "PASS"
+    },
+    {
+      "name": "certification runner requires explicit sandbox opt-in",
+      "status": "PASS"
+    },
+    {
+      "name": "provider and worker health APIs use persisted permissions",
+      "status": "PASS"
+    },
+    {
+      "name": "P208 router is mounted in API server",
+      "status": "PASS"
+    },
+    {
+      "name": "provider contract suite passed",
+      "status": "PASS"
+    }
+  ],
+  "passed": 10,
+  "failed": 0,
+  "readiness": "BLOCKED",
+  "contractTests": {
+    "phase": "P208",
+    "command": "node --test scripts/p208-evidence-provider-conformance.test.mjs",
+    "tests": 11,
+    "passed": 11,
+    "failed": 0
+  }
+}

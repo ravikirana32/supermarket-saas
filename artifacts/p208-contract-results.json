@@ -1,0 +1,7 @@
+{
+  "phase": "P208",
+  "command": "node --test scripts/p208-evidence-provider-conformance.test.mjs",
+  "tests": 11,
+  "passed": 11,
+  "failed": 0
+}

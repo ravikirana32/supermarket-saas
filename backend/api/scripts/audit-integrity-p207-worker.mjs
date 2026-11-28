@@ -9,11 +9,14 @@ for (const envPath of [resolve(process.cwd(), ".env"), resolve(process.cwd(), ".
     const source = await readFile(envPath, "utf8");
     for (const line of source.split(/\r?\n/)) {
       const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
-      if (match && process.env[match[1]] === undefined) process.env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, "$2");
+      if (match && process.env[match[1]] === undefined) {
+        process.env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, "$2");
+      }
     }
     break;
   } catch {}
 }
+
 const { Pool } = pg;
 const databaseUrl = process.env.DATABASE_URL;
 const enabled = process.env.AUDIT_INTEGRITY_WORKER_ENABLED === "true";
@@ -24,20 +27,33 @@ const leaseSeconds = Math.max(120, Math.min(3600, Number(process.env.AUDIT_INTEG
 const verifierVersion = "p207.1";
 if (!databaseUrl) throw new Error("DATABASE_URL is required");
 if (!enabled) throw new Error("AUDIT_INTEGRITY_WORKER_ENABLED=true is required to start the P207 worker");
-const pool = new Pool({ connectionString: databaseUrl, max: 4, ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined });
+
+const pool = new Pool({
+  connectionString: databaseUrl,
+  max: 4,
+  ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined
+});
 const workerId = `p207-${randomUUID()}`;
 let stopping = false;
-let tenantCursor = null;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+let tenantCursor = null;
 async function listActiveTenants() {
   let rows = [];
-  if (tenantCursor) rows = (await pool.query(
-    `SELECT id FROM tenant.tenants WHERE status='active' AND id>$1 ORDER BY id LIMIT $2`, [tenantCursor, tenantBatch]
-  )).rows;
-  if (!rows.length) rows = (await pool.query(
-    `SELECT id FROM tenant.tenants WHERE status='active' ORDER BY id LIMIT $1`, [tenantBatch]
-  )).rows;
+  if (tenantCursor) {
+    const page = await pool.query(
+      `SELECT id FROM tenant.tenants WHERE status='active' AND id>$1 ORDER BY id LIMIT $2`,
+      [tenantCursor, tenantBatch]
+    );
+    rows = page.rows;
+  }
+  if (!rows.length) {
+    const page = await pool.query(
+      `SELECT id FROM tenant.tenants WHERE status='active' ORDER BY id LIMIT $1`,
+      [tenantBatch]
+    );
+    rows = page.rows;
+  }
   if (rows.length) tenantCursor = String(rows[rows.length - 1].id);
   return rows.map(row => String(row.id));
 }
@@ -48,22 +64,32 @@ async function claimTenant(tenantId) {
     await client.query("BEGIN");
     await client.query("SELECT set_config('app.tenant_id',$1,true)", [tenantId]);
     const { rows } = await client.query(
-      `SELECT tenant_id,interval_seconds FROM identity.evidence_audit_integrity_schedules
+      `SELECT tenant_id,interval_seconds
+         FROM identity.evidence_audit_integrity_schedules
         WHERE tenant_id=$1 AND enabled=true AND next_check_at<=now()
-          AND (lease_expires_at IS NULL OR lease_expires_at<=now()) FOR UPDATE SKIP LOCKED`,
+          AND (lease_expires_at IS NULL OR lease_expires_at<=now())
+        FOR UPDATE SKIP LOCKED`,
       [tenantId]
     );
-    if (!rows[0]) { await client.query("COMMIT"); return null; }
+    if (!rows[0]) {
+      await client.query("COMMIT");
+      return null;
+    }
     await client.query(
       `UPDATE identity.evidence_audit_integrity_schedules
-          SET lease_owner=$2,lease_expires_at=now()+make_interval(secs=>$3),last_started_at=now(),updated_at=now()
+          SET lease_owner=$2,lease_expires_at=now()+make_interval(secs=>$3),
+              last_started_at=now(),updated_at=now()
         WHERE tenant_id=$1`,
       [tenantId, workerId, leaseSeconds]
     );
     await client.query("COMMIT");
     return { tenantId, intervalSeconds: Number(rows[0].interval_seconds), startedAt: new Date() };
-  } catch (error) { await client.query("ROLLBACK"); throw error; }
-  finally { client.release(); }
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function renewLease(tenantId) {
@@ -79,8 +105,12 @@ async function renewLease(tenantId) {
     );
     await client.query("COMMIT");
     return rowCount === 1;
-  } catch (error) { await client.query("ROLLBACK"); throw error; }
-  finally { client.release(); }
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function verifyTenant(tenantId) {
@@ -89,7 +119,9 @@ async function verifyTenant(tenantId) {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     await client.query("SELECT set_config('app.tenant_id',$1,true)", [tenantId]);
     const headResult = await client.query(
-      `SELECT next_sequence,last_hash FROM identity.evidence_audit_heads WHERE tenant_id=$1`, [tenantId]
+      `SELECT next_sequence,last_hash
+         FROM identity.evidence_audit_heads WHERE tenant_id=$1`,
+      [tenantId]
     );
     const head = headResult.rows[0] ?? null;
     const verifier = createAuditChainVerifier({ tenantId, maxDiscrepancies: 100 });
@@ -100,18 +132,26 @@ async function verifyTenant(tenantId) {
         `SELECT event_id,tenant_id,sequence,previous_hash,event_hash,actor_id,action,
                 resource_type,resource_id,occurred_at,outcome,request_id,correlation_id,details
            FROM identity.evidence_audit_events
-          WHERE tenant_id=$1 AND sequence>$2 ORDER BY sequence ASC LIMIT $3`,
+          WHERE tenant_id=$1 AND sequence>$2
+          ORDER BY sequence ASC LIMIT $3`,
         [tenantId, afterSequence, pageSize]
       );
-      for (const row of rows) { verifier.accept(row); afterSequence = String(row.sequence); }
+      for (const row of rows) {
+        verifier.accept(row);
+        afterSequence = String(row.sequence);
+      }
       more = rows.length === pageSize;
       if (more && !(await renewLease(tenantId))) throw new Error("AUDIT_INTEGRITY_LEASE_LOST");
     }
     const result = verifier.finish(head);
     await client.query("COMMIT");
     return result;
-  } catch (error) { await client.query("ROLLBACK"); throw error; }
-  finally { client.release(); }
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function persistRun(tenantId, claim, result) {
@@ -123,7 +163,8 @@ async function persistRun(tenantId, claim, result) {
       `INSERT INTO identity.evidence_audit_integrity_runs
         (tenant_id,status,started_at,completed_at,checked_sequence,observed_event_count,
          expected_next_sequence,observed_head_hash,discrepancy_count,verifier_version)
-       VALUES($1,$2,$3,now(),$4,$5,$6,$7,$8,$9) RETURNING id`,
+       VALUES($1,$2,$3,now(),$4,$5,$6,$7,$8,$9)
+       RETURNING id`,
       [tenantId, result.status, claim.startedAt, result.checkedSequence, result.rowCount,
         result.expectedNextSequence, result.headHash, result.discrepancyCount, verifierVersion]
     );
@@ -138,26 +179,34 @@ async function persistRun(tenantId, claim, result) {
           item.observedValue === null ? null : JSON.stringify(item.observedValue)]
       );
     }
-    if (result.overflowDiscrepancies > 0) await client.query(
-      `INSERT INTO identity.evidence_audit_integrity_discrepancies
-        (tenant_id,run_id,reason_code,expected_value,observed_value)
-       VALUES($1,$2,'DISCREPANCY_SAMPLE_TRUNCATED',$3::jsonb,$4::jsonb)`,
-      [tenantId, runId, JSON.stringify({ sampled: result.discrepancies.length }), JSON.stringify({ omitted: result.overflowDiscrepancies })]
-    );
+    if (result.overflowDiscrepancies > 0) {
+      await client.query(
+        `INSERT INTO identity.evidence_audit_integrity_discrepancies
+          (tenant_id,run_id,reason_code,expected_value,observed_value)
+         VALUES($1,$2,'DISCREPANCY_SAMPLE_TRUNCATED',$3::jsonb,$4::jsonb)`,
+        [tenantId, runId, JSON.stringify({ sampled: result.discrepancies.length }),
+          JSON.stringify({ omitted: result.overflowDiscrepancies })]
+      );
+    }
     const updated = await client.query(
       `UPDATE identity.evidence_audit_integrity_schedules
           SET last_completed_at=now(),next_check_at=now()+make_interval(secs=>interval_seconds),
               lease_owner=NULL,lease_expires_at=NULL,
               consecutive_failures=CASE WHEN $3 IN ('HEALTHY','NOT_OBSERVED') THEN 0 ELSE consecutive_failures+1 END,
-              last_error_code=CASE WHEN $3='HEALTHY' THEN NULL ELSE $4 END,updated_at=now()
+              last_error_code=CASE WHEN $3='HEALTHY' THEN NULL ELSE $4 END,
+              updated_at=now()
         WHERE tenant_id=$1 AND lease_owner=$2`,
       [tenantId, workerId, result.status, result.firstDiscrepancy?.reasonCode ?? null]
     );
     if (updated.rowCount !== 1) throw new Error("AUDIT_INTEGRITY_LEASE_LOST_BEFORE_COMMIT");
     await client.query("COMMIT");
     return runId;
-  } catch (error) { await client.query("ROLLBACK"); throw error; }
-  finally { client.release(); }
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function releaseFailedTenant(tenantId, claim) {
@@ -181,22 +230,52 @@ async function releaseFailedTenant(tenantId, claim) {
     await client.query(
       `UPDATE identity.evidence_audit_integrity_schedules
           SET next_check_at=now()+make_interval(secs=>LEAST(interval_seconds,300)),
-              lease_owner=NULL,lease_expires_at=NULL,consecutive_failures=consecutive_failures+1,
-              last_error_code='WORKER_VERIFICATION_FAILED',last_completed_at=now(),updated_at=now()
+              lease_owner=NULL,lease_expires_at=NULL,
+              consecutive_failures=consecutive_failures+1,
+              last_error_code='WORKER_VERIFICATION_FAILED',
+              last_completed_at=now(),updated_at=now()
         WHERE tenant_id=$1 AND lease_owner=$2`,
       [tenantId, workerId]
     );
     await client.query("COMMIT");
-  } catch (error) { await client.query("ROLLBACK"); throw error; }
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function recordWorkerHeartbeat(tenantId, state, { lastRunId=null, errorCode=null }={}) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT set_config('app.tenant_id',$1,true)", [tenantId]);
+    await client.query(
+      `INSERT INTO identity.evidence_audit_worker_heartbeats
+        (tenant_id,worker_id,heartbeat_at,state,last_run_id,last_error_code,metadata)
+       VALUES($1,$2,now(),$3,$4,$5,$6::jsonb)
+       ON CONFLICT(tenant_id,worker_id) DO UPDATE SET heartbeat_at=now(),state=EXCLUDED.state,
+         last_run_id=COALESCE(EXCLUDED.last_run_id,identity.evidence_audit_worker_heartbeats.last_run_id),
+         last_error_code=EXCLUDED.last_error_code,metadata=EXCLUDED.metadata,updated_at=now()`,
+      [tenantId,workerId,state,lastRunId,errorCode,JSON.stringify({verifierVersion,pollMs,pageSize})]
+    );
+    await client.query("COMMIT");
+  } catch(error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
 }
 
 async function processTenant(tenantId) {
   const claim = await claimTenant(tenantId);
-  if (!claim) return false;
+  if (!claim) {
+    try { await recordWorkerHeartbeat(tenantId,"IDLE"); } catch {}
+    return false;
+  }
   try {
+    await recordWorkerHeartbeat(tenantId,"RUNNING");
     const result = await verifyTenant(tenantId);
     const runId = await persistRun(tenantId, claim, result);
+    await recordWorkerHeartbeat(tenantId,result.status === "HEALTHY" ? "IDLE" : "DEGRADED",{lastRunId:runId,errorCode:result.firstDiscrepancy?.reasonCode ?? null});
     console.info("audit_integrity_run_completed", {
       tenantId, runId, status: result.status, checkedSequence: result.checkedSequence,
       rowCount: result.rowCount, discrepancyCount: result.discrepancyCount
@@ -204,6 +283,7 @@ async function processTenant(tenantId) {
   } catch {
     try { await releaseFailedTenant(tenantId, claim); }
     catch { console.error("audit_integrity_worker_release_failed", { tenantId }); }
+    try { await recordWorkerHeartbeat(tenantId,"DEGRADED",{errorCode:"WORKER_VERIFICATION_FAILED"}); } catch {}
     console.error("audit_integrity_run_failed", { tenantId, code: "WORKER_VERIFICATION_FAILED" });
   }
   return true;
@@ -218,14 +298,17 @@ async function tick() {
   }
   return claimed;
 }
+
 async function shutdown(signal) {
   if (stopping) return;
   stopping = true;
   console.info("audit_integrity_worker_stopping", { signal });
   await pool.end();
 }
+
 process.once("SIGINT", () => void shutdown("SIGINT"));
 process.once("SIGTERM", () => void shutdown("SIGTERM"));
+
 console.info("audit_integrity_worker_started", { workerId, pollMs, tenantBatch, pageSize });
 while (!stopping) {
   const started = Date.now();

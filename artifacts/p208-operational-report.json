@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "phase": "P208",
+  "readiness": "BLOCKED",
+  "provider": {
+    "sandboxContract": "DELIVERED",
+    "realProvider": "NOT_TESTED",
+    "certification": "NOT_OBSERVED",
+    "productionEnabled": false
+  },
+  "worker": {
+    "heartbeat": "SOURCE_WIRED",
+    "liveObservation": "NOT_OBSERVED"
+  },
+  "database": {
+    "migration": "SOURCE_DELIVERED",
+    "applied": false
+  },
+  "runtimeAcceptanceStatus": "NOT_RUN"
+}

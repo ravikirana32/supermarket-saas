@@ -773,3 +773,17 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Product gaps unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P207 | GR-07 database-backed audit integrity worker and outbox operations API | Source/API/migration delivered; database/provider acceptance pending | P208 provider sandbox certification and worker/outbox runtime acceptance |
+
+## P208 — GR-07 Evidence Provider Sandbox Certification and Worker Health
+
+- Delivered an HTTPS-only evidence provider HTTP client with conditional PUT, idempotency, immutable version HEAD, SHA-256/content-length validation and version-specific deletion guards.
+- Added a local HTTP mock-provider conformance suite covering conditional write, exact metadata, immutable version conflicts, legal hold, retention and version-specific delete behavior.
+- Added a guarded sandbox runner that requires explicit opt-in, tenant/provider context and PostgreSQL persistence; generated certifications and individual checks are append-only and production_enabled=false.
+- Extended the P207 integrity worker with per-tenant RUNNING/IDLE/DEGRADED heartbeat upserts and added permission-protected provider-certification and worker-health APIs.
+- P208 contract tests: 11/11 PASS; P208 verifier: 10/10 PASS. P198-P208 cumulative contracts: 189/189 PASS; all 11 phase verifiers PASS. Six JavaScript syntax checks PASS.
+- No real provider credentials, sandbox certification, PostgreSQL migration apply/RLS runtime, worker restart/multi-worker or API permission integration was run. Production remains disabled and operational readiness remains BLOCKED.
+- Product gaps remain 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. No product gap ID status changed.
+
+| P208 | GR-07 evidence provider sandbox certification and worker health | Source/mock-provider/API/schema delivered; real provider/database acceptance pending | P209 provider approval/rotation/revocation controls, worker/outbox incident response and operational recovery evidence |
+
+**Latest phase:** P208. Next: P209 — provider approval/rotation/revocation controls, worker/outbox incident response and operational recovery evidence; production remains gated on provider sandbox and security approval.
