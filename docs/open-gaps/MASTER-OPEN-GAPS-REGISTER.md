@@ -1320,3 +1320,13 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 | P216 | GR-07 provider operation correlation and fault injection | Source/test contracts delivered; provider sandbox/runtime correlation pending | P217 — provider health/circuit-breaker controls and governed retry suppression |
 
 **Latest phase:** P216. Next: P217 — provider health/circuit-breaker controls and governed retry suppression.
+
+
+## P217 — GR-07 Provider Circuit Breaker and Retry Suppression
+- Added tenant/provider CLOSED/OPEN/HALF_OPEN circuit state, rolling failure threshold, cooldown and single-probe recovery. P214 executor suppresses provider I/O while open and records success/failure; unknown outcomes and HTTP 5xx count as transient failures; circuit denials flow into P215 DENIED evidence.
+- Six repository tests and nine structural assertions authored, not executed. Migration, PostgreSQL locking/multi-worker concurrency and provider sandbox fault injection remain pending.
+- No product gap promoted. Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. Readiness BLOCKED.
+
+| P217 | GR-07 provider circuit breaker and governed retry suppression | Source/schema/tests delivered; runtime acceptance pending | P218 — end-to-end emergency disable, re-enable and break-glass race acceptance |
+
+**Latest phase:** P217. Next: P218 — emergency control and break-glass end-to-end race acceptance.

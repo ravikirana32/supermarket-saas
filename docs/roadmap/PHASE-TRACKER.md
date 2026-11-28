@@ -1031,3 +1031,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Status: Source/test contracts delivered; runtime/provider log correlation pending.
 - Scope: Correlation UUID propagation to provider requests and fault-injection contracts.
 - Next: P217 — provider health/circuit-breaker controls and governed retry suppression.
+
+
+## P217 — GR-07 Provider Circuit Breaker and Retry Suppression
+- Status: Source/schema/tests delivered; migration and runtime acceptance pending.
+- Scope: Tenant/provider circuit state, half-open probe ownership, governed I/O suppression and immutable circuit events.
+- Next: P218 — end-to-end emergency control and break-glass race acceptance.
