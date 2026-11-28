@@ -861,3 +861,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Added provider operation UUID propagation from durable P212 evidence to outbound request headers, with fault-injection contracts for timeout, connection reset and ambiguous responses.
 - Provider sandbox log correlation and runtime validation remain pending; gap counts unchanged.
 - Next: P217 — provider health/circuit-breaker controls and governed retry suppression.
+
+
+## Gap remediation progress — P217 (2026-11-28)
+- Added tenant-scoped provider circuit breaker with single half-open probe and P214 executor integration; circuit suppressions are visible in P215 DENIED operation history.
+- PostgreSQL multi-worker concurrency and provider sandbox fault acceptance remain pending; gap counts unchanged.
+- Next: P218 — end-to-end emergency disable, re-enable and break-glass race acceptance.

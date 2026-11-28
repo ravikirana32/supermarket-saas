@@ -56,7 +56,17 @@ export function createAuditIntegrityP212Repository({ db, queryTypes = {} } = {})
     }
     let outcome = "SUCCEEDED", errorCode = null;
     try { value = await operation({ operationId, tenantId: context.tenantId, providerCode: context.providerCode, actorId: context.actorId, action: context.action }); }
-    catch (error) { outcome = "FAILED"; errorCode = cleanCode(error?.code ?? error?.message ?? "PROVIDER_OPERATION_FAILED"); failure = error; }
+    catch (error) {
+     const code = cleanCode(error?.code ?? error?.message ?? "PROVIDER_OPERATION_FAILED");
+     if (code.startsWith("PROVIDER_CIRCUIT_")) {
+      denial = error;
+      await query("INSERT INTO identity.evidence_audit_p215_provider_gate_denials(operation_id,tenant_id,provider_code,actor_id,action,endpoint_origin,denial_code,details) VALUES(:operationId,:tenantId,:providerCode,:actorId,:action,:endpointOrigin,:denialCode,CAST(:details AS jsonb))",
+       { operationId, tenantId: context.tenantId, providerCode: context.providerCode, actorId: context.actorId, action: context.action,
+        endpointOrigin: provider.endpointOrigin, denialCode: code, details: JSON.stringify({ providerRegistered: true, circuitSuppressed: true }) }, transaction, false);
+      return { denied: true, operationId };
+     }
+     outcome = "FAILED"; errorCode = code; failure = error;
+    }
     await query("INSERT INTO identity.evidence_audit_p212_provider_operation_events(operation_id,tenant_id,provider_id,provider_code,actor_id,action,endpoint_origin,outcome,started_at,completed_at,duration_ms,error_code) VALUES(:operationId,:tenantId,:providerId,:providerCode,:actorId,:action,:endpointOrigin,:outcome,to_timestamp(:startedAt/1000.0),now(),:durationMs,:errorCode)",
      { operationId, tenantId: context.tenantId, providerId: provider.id, providerCode: context.providerCode, actorId: context.actorId,
       action: context.action, endpointOrigin: provider.endpointOrigin, outcome, startedAt, durationMs: Math.max(0, Date.now() - startedAt), errorCode }, transaction, false);
