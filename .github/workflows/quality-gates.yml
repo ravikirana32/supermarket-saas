@@ -22,6 +22,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Diagnose runner capacity (non-secret)
+        run: node scripts/ci-runner-diagnostics.mjs
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -112,6 +114,7 @@ jobs:
           docker run --rm             -e STOREFRONT_HOST=shop.example.test -e ADMIN_HOST=admin.example.test -e API_HOST=api.example.test             -v "$PWD/infrastructure/nginx/production.conf.template:/etc/nginx/templates/default.conf.template:ro"             -v "$RUNNER_TEMP/p229-certs:/etc/nginx/certs:ro"             nginx:1.27-alpine sh -ec 'envsubst "\$STOREFRONT_HOST \$ADMIN_HOST \$API_HOST" < /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf && nginx -t'
 
   postgres-rls-integration:
+    needs: application-quality
     name: Disposable PostgreSQL RLS and provider concurrency
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -156,6 +159,7 @@ jobs:
 
 
   dependency-provenance:
+    needs: postgres-rls-integration
     name: Generate and verify workspace dependency lock
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -183,6 +187,7 @@ jobs:
           retention-days: 14
 
   database-migration-validation:
+    needs: dependency-provenance
     name: Full ordered migration and schema-ledger validation
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -254,6 +259,7 @@ jobs:
         run: pnpm db:verify
 
   backend-http-smoke:
+    needs: database-migration-validation
     name: Backend HTTP liveness and readiness smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -328,6 +334,7 @@ jobs:
           if [ -f /tmp/p223-api.log ]; then cat /tmp/p223-api.log; fi
 
   tenant-security-audit:
+    needs: backend-http-smoke
     name: Tenant RLS, RBAC and HTTP security acceptance
     runs-on: ubuntu-latest
     timeout-minutes: 30
