@@ -994,3 +994,16 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P211 | GR-07 provider gate enforcement, scheduled SLA/outbox delivery, expiry cleanup and break-glass consumer guard | Source/API/worker/schema delivered; runtime and consumer acceptance pending | P212 — adapter rollout coverage, runtime fault injection and operational acceptance |
 
 **Latest phase:** P211. Next: P212 — complete adapter-by-adapter gate wiring and prove behavior under PostgreSQL, webhook, retry, concurrency and break-glass fault scenarios.
+
+## P212 — GR-07 Provider Runtime Gate Integration
+
+- Integrated the P211 governance gate into the live refund-dispute evidence provider submission and status-reconciliation paths. Missing or denied gate callbacks stop before outbound fetch.
+- Added a transaction-held provider operation executor: provider registry, emergency-control rows (including pending requests) and selected break-glass grant remain share-locked through external I/O, preventing emergency approval/revocation races from bypassing the operation boundary.
+- Enforced registered endpoint-origin matching and persisted append-only provider operation outcome, duration and sanitized error evidence under forced tenant RLS.
+- Added a tenant-scoped, permission-protected operation-history API, migration/rollback, four repository tests, six provider-client tests, verifier and runbook.
+- Source tests/verifier are authored but not executed. PostgreSQL concurrency/RLS, TypeScript build and real provider sandbox acceptance remain pending; readiness BLOCKED.
+- Product gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. No GAP promoted to RESOLVED.
+
+| P212 | GR-07 provider runtime gate integration, transaction-held control locks and auditable provider outcomes | Source integration/schema/tests delivered; PostgreSQL/provider runtime acceptance pending | P213 — database-backed concurrency proof, provider adapter inventory completion and production-readiness evidence |
+
+**Latest phase:** P212. Next: P213 — execute and harden database-backed concurrency/RLS acceptance, complete adapter inventory and prove operational readiness without enabling production prematurely.

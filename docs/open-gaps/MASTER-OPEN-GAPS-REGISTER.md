@@ -1,3 +1,9 @@
+## P212 implementation update — GR-07 provider runtime gate integration (2026-11-28)
+- P212 wires fail-closed P211 governance into refund-dispute evidence provider submission and reconciliation. Gate callbacks are mandatory; denied/missing authorization prevents outbound fetch.
+- Provider, emergency-control (including pending approval) and break-glass grant rows remain share-locked for the duration of external provider I/O. Registered endpoint origin is checked and operation result/duration/sanitized error is stored in append-only, forced-RLS history.
+- Tests/verifier authored but not executed. PostgreSQL lock/RLS behavior, TypeScript build and real provider sandbox remain runtime acceptance gates. No GAP status promoted.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
 ## P211 implementation update — GR-07 provider gate enforcement and governance automation (2026-11-28)
 - P211 adds a fail-closed provider operation policy, tenant-scoped authorization API, exact break-glass override and append-only access evidence. A governed evidence-object wrapper authorizes PUT/HEAD/version-delete; production adapter wiring still requires explicit acceptance evidence.
 - A scheduled tenant worker evaluates SLA clocks, idempotently queues notices, expires emergency controls and break-glass grants with append-only events, and optionally delivers through HTTPS webhook with bounded retries, durable leases and receipts.
@@ -1259,3 +1265,16 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Product gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P210 | GR-07 provider emergency controls, incident SLA escalation and audited break-glass recovery | Source/API/schema and static contract evidence delivered; runtime/external acceptance pending | P211 provider-gate enforcement, scheduled SLA/outbox delivery, automatic expiry cleanup and break-glass consumer integration |
+
+## P212 — GR-07 Provider Runtime Gate Integration
+
+- Integrated the P211 governance gate into the live refund-dispute evidence provider submission and status-reconciliation paths. Missing or denied gate callbacks stop before outbound fetch.
+- Added a transaction-held provider operation executor: provider registry, emergency-control rows (including pending requests) and selected break-glass grant remain share-locked through external I/O, preventing emergency approval/revocation races from bypassing the operation boundary.
+- Enforced registered endpoint-origin matching and persisted append-only provider operation outcome, duration and sanitized error evidence under forced tenant RLS.
+- Added a tenant-scoped, permission-protected operation-history API, migration/rollback, four repository tests, six provider-client tests, verifier and runbook.
+- Source tests/verifier are authored but not executed. PostgreSQL concurrency/RLS, TypeScript build and real provider sandbox acceptance remain pending; readiness BLOCKED.
+- Product gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. No GAP promoted to RESOLVED.
+
+| P212 | GR-07 provider runtime gate integration, transaction-held control locks and auditable provider outcomes | Source integration/schema/tests delivered; PostgreSQL/provider runtime acceptance pending | P213 — database-backed concurrency proof, provider adapter inventory completion and production-readiness evidence |
+
+**Latest phase:** P212. Next: P213 — execute and harden database-backed concurrency/RLS acceptance, complete adapter inventory and prove operational readiness without enabling production prematurely.
