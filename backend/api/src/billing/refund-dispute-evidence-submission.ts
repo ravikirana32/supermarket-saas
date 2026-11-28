@@ -7,11 +7,19 @@ import { readBoundedStorageJsonObject } from "./refund-dispute-evidence-storage-
 import { parseEvidenceSubmissionAdapters, type EvidenceSubmissionAdapter } from "./refund-dispute-evidence-submission-contract.js";
 import { lookupEvidenceSubmissionAtProvider, submitEvidenceToProvider } from "./refund-dispute-evidence-provider-client.js";
 import { projectRefundDisputeEvidenceSubmissionEvent } from "./refund-dispute-evidence-history-contract.js";
+import { createAuditIntegrityP212Repository } from "../platform/audit-integrity-p212-repository.mjs";
 
 type ProviderAdapter = EvidenceSubmissionAdapter;
 type EvidenceRow = { id: string; object_key: string; file_name: string; content_type: string; size_bytes: number; sha256: string; note: string };
 function fail(code: string, statusCode = 409): never { throw Object.assign(new Error(code), { statusCode }); }
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const p212ProviderGovernance = createAuditIntegrityP212Repository({ db: sequelize as any, queryTypes: { SELECT: QueryTypes.SELECT } });
+function providerOperationExecutor(tenantId: string, providerCode: string, actorId: string, baseUrl: string) {
+  const endpointOrigin = new URL(baseUrl).origin;
+  return <T>(action: "provider.read" | "provider.write", operation: () => Promise<T>) =>
+    p212ProviderGovernance.executeProviderOperation({ tenantId, providerCode, actorId, action, endpointOrigin }, operation)
+      .then(result => result.value as T);
+}
 
 function loadAdapters(): Record<string, ProviderAdapter> {
   try { return parseEvidenceSubmissionAdapters(env.REFUND_DISPUTE_EVIDENCE_SUBMISSION_ADAPTERS_JSON, env.NODE_ENV === "development"); }
@@ -113,6 +121,7 @@ export async function submitRefundDisputeEvidence(tenantId: string, actorId: str
   });
   if (!submission.shouldSend) return submission;
 
+  const executeProviderOperation = providerOperationExecutor(tenantId, source.dispute.provider_code, actorId, adapter.baseUrl);
   let providerDispatchStarted = false;
   try {
     const providerEvidence = [];
@@ -126,7 +135,7 @@ export async function submitRefundDisputeEvidence(tenantId: string, actorId: str
       evidence: providerEvidence,
       note: note.trim(),
       idempotencyKey: `refund-dispute-evidence:${tenantId}:${disputeId}:${evidenceFingerprint}`
-    });
+    }, executeProviderOperation);
     const providerStatus = providerResult.outcome;
     const providerId = providerResult.providerSubmissionId;
     if (providerStatus === "unknown" || providerStatus === "not_found") {
@@ -305,7 +314,7 @@ export async function reconcileRefundDisputeEvidenceSubmission(
     providerResult = await lookupEvidenceSubmissionAtProvider(adapter, {
       providerDisputeId: record.provider_dispute_id,
       providerSubmissionId: record.provider_submission_id
-    });
+    }, providerOperationExecutor(tenantId, record.provider_code, actorId, adapter.baseUrl));
   } catch (error) {
     await withTenantTransaction(tenantId, async tx => {
       const stillReconcilable = await sequelize.query<any>(`SELECT id FROM billing.refund_dispute_evidence_submissions
