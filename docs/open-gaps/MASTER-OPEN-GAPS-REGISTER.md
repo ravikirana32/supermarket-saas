@@ -1420,3 +1420,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P227 | Performance and capacity engineering | Source/tests/CI delivered; runtime metrics blocked | P228 — observability, backup/restore and disaster recovery |
+
+
+## P228 — Observability, Backup and Disaster Recovery (2026-11-28)
+- Added protected low-cardinality metrics, AES-256-GCM database backup/restore utility, checksum verification, explicit approval gates and disposable PostgreSQL round-trip workflow.
+- Runtime metrics/backup/restore tests not executed because GitHub Actions cannot allocate a runner. No gap closure claimed.
+- Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P228 | Observability and disaster recovery | Source/tests/CI delivered; restore runtime blocked | P229 — deployment automation and environment promotion controls |

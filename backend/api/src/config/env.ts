@@ -18,6 +18,10 @@ const schema = z.object({
   REFUND_DISPUTE_EVIDENCE_STORAGE_TOKEN: z.string().min(24).optional(),
   REFUND_DISPUTE_POLLING_ADAPTERS_JSON: z.string().optional(),
   REFUND_DISPUTE_EVIDENCE_SUBMISSION_ADAPTERS_JSON: z.string().optional(),
-  MFA_ENCRYPTION_KEY: z.string().min(32).optional()
+  MFA_ENCRYPTION_KEY: z.string().min(32).optional(),
+  METRICS_ENABLED: z.enum(['true','false']).default('false'),
+  METRICS_BEARER_TOKEN: z.string().min(32).optional()
+}).superRefine((value,ctx)=>{
+  if(value.METRICS_ENABLED==='true'&&!value.METRICS_BEARER_TOKEN)ctx.addIssue({code:z.ZodIssueCode.custom,path:['METRICS_BEARER_TOKEN'],message:'METRICS_BEARER_TOKEN is required when metrics are enabled'});
 });
 export const env = schema.parse(process.env);

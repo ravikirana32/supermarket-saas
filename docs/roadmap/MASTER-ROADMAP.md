@@ -932,3 +932,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Added safe bounded loopback load harness, CI health endpoint budgets, p95/p99/error reporting and synthetic business-load guidance.
 - CI runner unavailable; no performance metrics or pass claimed. Gap baseline unchanged: 194 unique IDs / 163 outstanding.
 - Next: P228 — observability, backup/restore and disaster recovery.
+
+
+## P228 — Observability, Backup and Disaster Recovery
+- Added protected opt-in Prometheus metrics, encrypted PostgreSQL backup/restore with checksum and disposable-target guard, and CI round-trip restore validation.
+- CI execution and managed-service restore drill remain blocked by runner allocation. Gap baseline unchanged: 194 unique / 163 outstanding.
+- Next: P229 — deployment automation and environment promotion controls.

@@ -1132,3 +1132,14 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P227 | Performance and capacity engineering | Source/tests/CI delivered; measured baseline blocked | P228 — observability, backup/restore and disaster recovery |
 
 **Latest phase:** P227. Next: P228 — observability, backup/restore and disaster recovery.
+
+
+## P228 — Observability, Backup and Disaster Recovery
+- Added low-cardinality Prometheus request counters/latency histograms/process gauges, disabled by default and protected by bearer token.
+- Added AES-256-GCM PostgreSQL backup/restore utility, SHA-256 sidecar, explicit operator approval and restore-to-loopback-disposable-database guard.
+- Added metrics/backup tests and disposable PostgreSQL backup/restore + schema-ledger CI workflow.
+- CI runner remains unavailable; tests and restore drill are not executed. Gap counts unchanged: 194 unique / 163 outstanding.
+
+| P228 | Observability, backup/restore and disaster recovery | Source/tests/CI delivered; runtime restore drill blocked | P229 — deployment automation and environment promotion controls |
+
+**Latest phase:** P228. Next: P229 — deployment automation and environment promotion controls.

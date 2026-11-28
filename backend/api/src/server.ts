@@ -4,6 +4,7 @@ import { env } from "./config/env.js";
 import { sequelize } from "./db/index.js";
 import { createHealthRouter } from "./health/routes.js";
 import { securityHeaders } from "./security/security-headers.js";
+import { httpMetricsMiddleware, createMetricsRouter } from "./observability/metrics.js";
 import { authRouter } from "./auth/routes.js";
 import { mfaRouter } from "./auth/mfa-routes.js";
 import { customerRegistrationRouter } from "./auth/customer-routes.js";
@@ -62,6 +63,8 @@ const corsOptions:CorsOptions={
 };
 app.use(cors(corsOptions));
 app.use(requestContext);
+app.use(httpMetricsMiddleware);
+app.use("/internal/metrics",createMetricsRouter({enabled:env.METRICS_ENABLED==="true",bearerToken:env.METRICS_BEARER_TOKEN}));
 app.use(express.json({ limit: "1mb", verify:(req,_res,buf)=>{ (req as express.Request & {rawBody?:Buffer}).rawBody=Buffer.from(buf); } }));
 app.use("/api/auth", rateLimit({ windowMs: 60_000, max: 30, key: req => {
   const identity = typeof req.body?.identifier === "string" ? req.body.identifier.trim().toLowerCase()
