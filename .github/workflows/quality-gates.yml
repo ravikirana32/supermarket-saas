@@ -257,6 +257,16 @@ jobs:
           done
           curl --fail --show-error http://127.0.0.1:8080/health/live
           curl --fail --show-error http://127.0.0.1:8080/health/ready
+      - name: P227 bounded loopback load on API liveness
+        env:
+          P227_LOAD_APPROVED: "true"
+          P227_LOAD_TARGET: http://127.0.0.1:8080/health/live
+        run: node scripts/p227-http-load-harness.mjs --concurrency 5 --duration-ms 5000 --max-requests 1000 --strict
+      - name: P227 bounded loopback load on API readiness
+        env:
+          P227_LOAD_APPROVED: "true"
+          P227_LOAD_TARGET: http://127.0.0.1:8080/health/ready
+        run: node scripts/p227-http-load-harness.mjs --concurrency 5 --duration-ms 5000 --max-requests 1000 --strict
       - name: Stop API process
         if: always()
         run: |

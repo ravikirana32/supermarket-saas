@@ -1,0 +1,11 @@
+# P227 Implementation Checklist
+- [x] Loopback-only bounded HTTP load harness.
+- [x] Explicit opt-in, concurrency/duration/timeout/request caps.
+- [x] Throughput, status, error rate and p50/p95/p99 metrics.
+- [x] CI performance budgets and actual API health load checks.
+- [x] Unit/integration tests using local HTTP server.
+- [x] Synthetic data and production load safety guidance.
+- [ ] Execute P227 harness tests and CI load checks.
+- [ ] Capture measured baseline with environment metadata.
+- [ ] Execute seeded tenant transaction load and soak tests.
+- [ ] Define production SLOs from representative measurements.

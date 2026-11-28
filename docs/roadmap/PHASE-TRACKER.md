@@ -1122,3 +1122,13 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P226 | Core business workflow acceptance | Source/tests/CI delivered; runtime E2E blocked | P227 — performance and capacity engineering |
 
 **Latest phase:** P226. Next: P227 — performance, capacity and load-test engineering.
+
+
+## P227 — Performance and Capacity Engineering
+- Added bounded loopback-only HTTP load harness, explicit opt-in and strict caps; reports throughput, errors and p50/p95/p99.
+- Added CI health endpoint latency/error budgets and bounded load checks against actual API liveness/readiness, plus business-load/soak runbook.
+- Runtime execution and measured baseline blocked by runner allocation; gap counts unchanged at 194 unique / 163 outstanding.
+
+| P227 | Performance and capacity engineering | Source/tests/CI delivered; measured baseline blocked | P228 — observability, backup/restore and disaster recovery |
+
+**Latest phase:** P227. Next: P228 — observability, backup/restore and disaster recovery.
