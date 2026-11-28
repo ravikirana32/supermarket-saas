@@ -879,3 +879,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Added provider operational readiness API aggregating certification, circuit, worker health, incidents and recent operation outcomes. Production readiness remains hard-disabled by policy.
 - Runtime/API/DB/provider sandbox acceptance remains pending; gap counts unchanged.
 - Next: P220 — final provider governance acceptance and gap reconciliation.
+
+
+## P220 — Final provider governance acceptance (2026-11-28)
+- Structural release gate and P208-P220 acceptance matrix delivered.
+- Runtime migrations, builds, PostgreSQL tests, authenticated API tests, provider sandbox and security/compliance acceptance remain pending.
+- Production enablement remains disabled; release decision not approved. Gap counts unchanged at 194 unique IDs / 163 outstanding.

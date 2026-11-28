@@ -1,0 +1,3 @@
+import test from"node:test";import assert from"node:assert/strict";import{buildP220Report}from"./p220-provider-governance-release-gate.mjs";
+test("P220 structural gate reports all provider governance surfaces",()=>{const r=buildP220Report();assert.equal(r.phase,"P220");assert(r.checks.length>=10);assert.equal(r.failed,0,JSON.stringify(r.checks.filter(x=>x.status==="FAIL")));});
+test("P220 never declares production ready without runtime evidence",()=>{const r=buildP220Report();assert.equal(r.runtimeAcceptance,"NOT_EXECUTED");assert.equal(r.productionEnablement,"DISABLED");assert.equal(r.releaseDecision,"NOT_APPROVED");assert.equal(r.gapCounts.outstanding,163);});
