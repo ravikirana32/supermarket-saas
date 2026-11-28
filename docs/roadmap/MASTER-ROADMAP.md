@@ -836,3 +836,10 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 | P212 | GR-07 provider runtime gate integration, transaction-held control locks and auditable provider outcomes | Source integration/schema/tests delivered; PostgreSQL/provider runtime acceptance pending | P213 — database-backed concurrency proof, provider adapter inventory completion and production-readiness evidence |
 
 **Latest phase:** P212. Next: P213 — execute and harden database-backed concurrency/RLS acceptance, complete adapter inventory and prove operational readiness without enabling production prematurely.
+
+
+## Gap remediation progress — P213 (2026-11-28)
+- Added disposable PostgreSQL RLS/concurrency harness and outbound HTTP call-site inventory for GR-07 provider governance.
+- Five DB tests authored but not executed; full application-schema/API acceptance remains pending.
+- Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED). Runtime/provider sandbox acceptance remains a release gate.
+- Next: P214 — complete adapter call-site review and close reachable provider gate bypasses.
