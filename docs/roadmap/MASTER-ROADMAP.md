@@ -867,3 +867,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Added tenant-scoped provider circuit breaker with single half-open probe and P214 executor integration; circuit suppressions are visible in P215 DENIED operation history.
 - PostgreSQL multi-worker concurrency and provider sandbox fault acceptance remain pending; gap counts unchanged.
 - Next: P218 — end-to-end emergency disable, re-enable and break-glass race acceptance.
+
+
+## Gap remediation progress — P218 (2026-11-28)
+- Added disposable PostgreSQL integration coverage for actual P212 repository behavior under emergency disable, re-enable and break-glass revocation races.
+- Database execution and full P210 API/migration acceptance remain pending; gap counts unchanged.
+- Next: P219 — provider operational readiness, monitoring and incident evidence.

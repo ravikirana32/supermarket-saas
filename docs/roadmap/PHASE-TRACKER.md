@@ -1037,3 +1037,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Status: Source/schema/tests delivered; migration and runtime acceptance pending.
 - Scope: Tenant/provider circuit state, half-open probe ownership, governed I/O suppression and immutable circuit events.
 - Next: P218 — end-to-end emergency control and break-glass race acceptance.
+
+
+## P218 — GR-07 Emergency Control and Break-Glass Race Acceptance
+- Status: Integration harness delivered; PostgreSQL execution pending.
+- Scope: Actual P212 repository, forced-RLS fixture, emergency disable/re-enable and break-glass revocation races.
+- Next: P219 — provider operational readiness, monitoring and incident evidence.
