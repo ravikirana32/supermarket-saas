@@ -4,6 +4,7 @@ import { sequelize } from "../db/index.js";
 import { withTenantTransaction } from "../tenancy/context.js";
 import { createRefundIntent } from "./advanced-service.js";
 import { parseRefundProviderAdapterConfig, reconcileProviderRefund } from "./refund-provider-adapter.js";
+import { createProviderOperationExecutor } from "../platform/provider-operation-governance-p214.mjs";
 import { refundRetryDelayMinutes, MAX_REFUND_RETRY_ATTEMPTS, canTransitionRefundDispute, canRequeueRefundRetryJob, hasRefundProviderReferenceConflict, refundRetryStatusAfterProviderReconciliation, canApplyRefundRetryReconciliation, MAX_REFUND_PROVIDER_DISPATCH_ATTEMPTS, refundRetryOperatorRecoveryState, refundRetryDispatchEventView, type RefundDisputeStatus } from "./refund-recovery-contract.js";
 import { mapProviderDisputeStatus, type ProviderDisputeSnapshotStatus, isSameProviderDisputeEvent } from "./refund-dispute-sync-contract.js";
 
@@ -258,10 +259,11 @@ export async function reconcileRefundRetryJob(tenantId: string, actorId: string,
 
   let providerResult: Awaited<ReturnType<typeof reconcileProviderRefund>>;
   try {
+    const execute = createProviderOperationExecutor({ tenantId, providerCode: job.provider_code, actorId, endpoint: adapter.statusEndpoint! });
     providerResult = await reconcileProviderRefund(adapter, {
       refundIntentId: job.new_refund_intent_id,
       idempotencyKey: `${job.idempotency_key}:provider-dispatch`, providerCode: job.provider_code
-    });
+    }, execute);
   } catch (error) {
     const detail = (error instanceof Error ? error.message : "PROVIDER_STATUS_LOOKUP_FAILED").slice(0, 500);
     await withTenantTransaction(tenantId, async tx => {

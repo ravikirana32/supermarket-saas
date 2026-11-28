@@ -1,4 +1,5 @@
 import { QueryTypes } from "sequelize";
+import { createProviderOperationExecutor } from "../src/platform/provider-operation-governance-p214.mjs";
 import { sequelize } from "../src/db/index.js";
 import { withTenantTransaction } from "../src/tenancy/context.js";
 import { dispatchProviderRefund, parseRefundProviderAdapterConfig, summarizeRefundProviderAdapterConfig } from "../src/billing/refund-provider-adapter.js";
@@ -168,10 +169,11 @@ async function runOnce() {
           await finish(tenant.id, job, { status: "dispatch_failed", detail: "Retry refund intent is not pending" });
           continue;
         }
+        const execute = createProviderOperationExecutor({ tenantId, providerCode: job.provider_code, actorId: 'system:refund-retry-dispatch-worker', endpoint: adapter.endpoint! });
         const result = await dispatchProviderRefund(adapter, { refundIntentId: job.new_refund_intent_id,
           providerCode: job.provider_code, amountMinor: job.amount_minor, currencyCode: String(job.currency_code).trim(),
           originalProviderReference: job.original_provider_reference,
-          idempotencyKey: `${job.idempotency_key}:provider-dispatch` });
+          idempotencyKey: `${job.idempotency_key}:provider-dispatch` }, execute);
         await finish(tenant.id, job, result.outcome === "accepted"
           ? { status: "submitted", reference: result.providerReference, httpStatus: result.statusCode }
           : result.outcome === "unknown"

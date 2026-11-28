@@ -168,7 +168,7 @@ function validateDispatchRequest(request: RefundDispatchRequest): void {
 }
 
 /** Generic provider contract. A 2xx means accepted for processing, never financially confirmed. */
-export async function dispatchProviderRefund(config: RefundProviderAdapterConfig, request: RefundDispatchRequest): Promise<RefundDispatchResult> {
+async function dispatchProviderRefundUngated(config: RefundProviderAdapterConfig, request: RefundDispatchRequest): Promise<RefundDispatchResult> {
   validateDispatchRequest(request);
   const profile = config.capabilityProfile ?? GENERIC_REFUND_PROVIDER_PROFILE;
   if (!profile.supportsDispatch) throw new Error("REFUND_PROVIDER_DISPATCH_NOT_SUPPORTED");
@@ -201,6 +201,10 @@ export async function dispatchProviderRefund(config: RefundProviderAdapterConfig
   } finally { clearTimeout(timeout); }
 }
 
+export type ProviderOperationExecutor = <T>(action: 'provider.read' | 'provider.write', operation: () => Promise<T>) => Promise<T>;
+const requireProviderExecutor = (execute?: ProviderOperationExecutor) => { if (typeof execute !== 'function') throw new Error('P214_PROVIDER_OPERATION_GATE_REQUIRED'); return execute; };
+export function dispatchProviderRefund(config: RefundProviderAdapterConfig, request: RefundDispatchRequest, execute?: ProviderOperationExecutor): Promise<RefundDispatchResult> { return requireProviderExecutor(execute)('provider.write', () => dispatchProviderRefundUngated(config, request)); }
+
 export type RefundProviderStatus = "accepted" | "rejected" | "processing" | "not_found";
 export interface RefundProviderReconciliationResult {
   status: RefundProviderStatus;
@@ -211,7 +215,7 @@ export interface RefundProviderReconciliationResult {
  * Reads the provider's authoritative status for the original idempotency key.
  * It never sends or repeats a refund instruction.
  */
-export async function reconcileProviderRefund(
+async function reconcileProviderRefundUngated(
   config: RefundProviderAdapterConfig,
   input: { refundIntentId: string; idempotencyKey: string; providerCode?: string }
 ): Promise<RefundProviderReconciliationResult> {
@@ -254,3 +258,5 @@ export async function reconcileProviderRefund(
     return { status, providerReference };
   } finally { clearTimeout(timeout); }
 }
+
+export function reconcileProviderRefund(config: RefundProviderAdapterConfig, input: { refundIntentId: string; idempotencyKey: string; providerCode?: string }, execute?: ProviderOperationExecutor): Promise<RefundProviderReconciliationResult> { return requireProviderExecutor(execute)('provider.read', () => reconcileProviderRefundUngated(config, input)); }

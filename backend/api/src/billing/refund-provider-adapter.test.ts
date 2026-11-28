@@ -1,8 +1,12 @@
 import { createRefundProviderCapabilityProfile, normalizeRefundProviderStatus, validateRefundProviderIdempotencyIdentity } from "./refund-provider-conformance.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  dispatchProviderRefund, parseRefundProviderAdapterConfig, reconcileProviderRefund, summarizeRefundProviderAdapterConfig
+  dispatchProviderRefund as dispatchProviderRefundRaw, parseRefundProviderAdapterConfig, reconcileProviderRefund as reconcileProviderRefundRaw, summarizeRefundProviderAdapterConfig
 } from "./refund-provider-adapter.js";
+
+const testGate = async (_action: "provider.read" | "provider.write", operation: () => Promise<any>) => operation();
+const dispatchProviderRefund = (config: any, request: any) => dispatchProviderRefundRaw(config, request, testGate);
+const reconcileProviderRefund = (config: any, input: any) => reconcileProviderRefundRaw(config, input, testGate);
 
 describe("refund provider reconciliation contract", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -329,3 +333,6 @@ describe("refund provider HTTP outcome safety", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+
+describe("P214 provider operation gate",()=>{afterEach(()=>vi.unstubAllGlobals());it("requires gate before dispatch",async()=>{const f=vi.fn();vi.stubGlobal("fetch",f);await expect(dispatchProviderRefundRaw({endpoint:"https://provider.example/refunds",bearerToken:"1234567890123456"},{refundIntentId:"refund-uuid",providerCode:"acme",amountMinor:"100",currencyCode:"INR",idempotencyKey:"retry-key"})).rejects.toThrow("P214_PROVIDER_OPERATION_GATE_REQUIRED");expect(f).not.toHaveBeenCalled();});it("denies before provider fetch",async()=>{const f=vi.fn();vi.stubGlobal("fetch",f);await expect(dispatchProviderRefundRaw({endpoint:"https://provider.example/refunds",bearerToken:"1234567890123456"},{refundIntentId:"refund-uuid",providerCode:"acme",amountMinor:"100",currencyCode:"INR",idempotencyKey:"retry-key"},async()=>{throw Error("PROVIDER_EMERGENCY_DISABLED")})).rejects.toThrow("PROVIDER_EMERGENCY_DISABLED");expect(f).not.toHaveBeenCalled();});});

@@ -1,4 +1,5 @@
 import { QueryTypes } from "sequelize";
+import { createProviderOperationExecutor } from "../src/platform/provider-operation-governance-p214.mjs";
 import { sequelize } from "../src/db/index.js";
 import { withTenantTransaction } from "../src/tenancy/context.js";
 import { dispatchProviderRefund, parseRefundProviderAdapterConfig, summarizeRefundProviderAdapterConfig } from "../src/billing/refund-provider-adapter.js";
@@ -81,9 +82,10 @@ async function processTenant(tenantId:string) {
   const config=adapters[row.provider_code];
   if(!config || !(config.capabilityProfile?.supportsDispatch ?? true)) continue;
   try {
+   const execute=createProviderOperationExecutor({tenantId,providerCode:row.provider_code,actorId:'system:late-capture-refund-dispatch-worker',endpoint:config.endpoint!});
    const result=await dispatchProviderRefund(config,{refundIntentId:row.obligation_id,providerCode:row.provider_code,
     amountMinor:row.amount_minor,currencyCode:String(row.currency_code).trim().toUpperCase(),
-    originalProviderReference:row.provider_reference,idempotencyKey:row.idempotency_key});
+    originalProviderReference:row.provider_reference,idempotencyKey:row.idempotency_key},execute);
    await finish(tenantId,row,{outcome:result.outcome,reference:result.providerReference,httpStatus:result.statusCode});
   } catch(error) {
    await finish(tenantId,row,{outcome:'unknown',error:error instanceof Error?error.name:'PROVIDER_REQUEST_ERROR'});
