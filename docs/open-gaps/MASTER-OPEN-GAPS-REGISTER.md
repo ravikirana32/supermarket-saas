@@ -1310,3 +1310,13 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 | P215 | GR-07 provider denial evidence, operation-history completeness and worker gate contracts | Source/schema/tests delivered; runtime acceptance pending | P216 — provider worker sandbox fault injection, durable outcome reconciliation and operation-history correlation |
 
 **Latest phase:** P215. Next: P216 — provider worker sandbox fault injection and outcome reconciliation evidence.
+
+
+## P216 — GR-07 Provider Operation Correlation and Fault Injection
+- P212 operation UUID and tenant/provider/actor/action context are now passed into the provider callback and propagated as the x-provider-operation-id header across refund, payment, evidence and dispute-poll paths.
+- Added timeout, connection-reset and ambiguous-response fault contracts plus adapter/worker correlation checks. Eight tests authored, not executed.
+- Provider-side log retention, PostgreSQL runtime and worker builds remain unverified. No product gap promoted. Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P216 | GR-07 provider operation correlation and fault injection | Source/test contracts delivered; provider sandbox/runtime correlation pending | P217 — provider health/circuit-breaker controls and governed retry suppression |
+
+**Latest phase:** P216. Next: P217 — provider health/circuit-breaker controls and governed retry suppression.

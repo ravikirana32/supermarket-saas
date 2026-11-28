@@ -1025,3 +1025,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Status: Source/schema/tests delivered; PostgreSQL/runtime/provider acceptance pending.
 - Scope: Append-only denial events, DENIED history projection, worker gate contracts and full dispute-poll I/O gate.
 - Next: P216 — provider worker sandbox fault injection and outcome reconciliation evidence.
+
+
+## P216 — GR-07 Provider Operation Correlation and Fault Injection
+- Status: Source/test contracts delivered; runtime/provider log correlation pending.
+- Scope: Correlation UUID propagation to provider requests and fault-injection contracts.
+- Next: P217 — provider health/circuit-breaker controls and governed retry suppression.
