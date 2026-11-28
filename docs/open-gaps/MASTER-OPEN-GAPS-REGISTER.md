@@ -1,3 +1,9 @@
+## P211 implementation update — GR-07 provider gate enforcement and governance automation (2026-11-28)
+- P211 adds a fail-closed provider operation policy, tenant-scoped authorization API, exact break-glass override and append-only access evidence. A governed evidence-object wrapper authorizes PUT/HEAD/version-delete; production adapter wiring still requires explicit acceptance evidence.
+- A scheduled tenant worker evaluates SLA clocks, idempotently queues notices, expires emergency controls and break-glass grants with append-only events, and optionally delivers through HTTPS webhook with bounded retries, durable leases and receipts.
+- Tests and source verifier are authored but not executed. Migration/RLS, API build, adapter wiring, worker concurrency/restart, webhook delivery and break-glass consumer E2E remain runtime gates. No GAP status is promoted.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
 ## P143 implementation update — GR-07 cycle integrity monitoring and automated reconciliation operations (2026-11-26)
 - P143 registers the P142 cycle reconciler as a scheduled worker with PostgreSQL advisory locking, a database-time cadence guard, durable run/health history, stale-run recovery, and append-only operational/policy audit. Safe defaults are dry-run, apply disabled, 15-minute cadence and 60-minute stale threshold. Apply requires policy mode, policy approval and an explicit environment gate.
 - Superadmin exposes policy, recent runs, last successful run and an MFA/permission-protected manual dry-run queue. The web process does not execute the database worker; the scheduler consumes queued requests.

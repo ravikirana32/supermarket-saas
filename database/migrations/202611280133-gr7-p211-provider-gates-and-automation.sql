@@ -1,0 +1,10 @@
+BEGIN;
+ALTER TABLE identity.evidence_audit_p210_escalation_outbox ADD COLUMN IF NOT EXISTS next_attempt_at TIMESTAMPTZ;
+ALTER TABLE identity.evidence_audit_p210_escalation_outbox ADD COLUMN IF NOT EXISTS lease_owner VARCHAR(100);
+ALTER TABLE identity.evidence_audit_p210_escalation_outbox ADD COLUMN IF NOT EXISTS lease_expires_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS evidence_audit_p210_escalation_retry_idx ON identity.evidence_audit_p210_escalation_outbox(tenant_id,next_attempt_at,created_at) WHERE status IN ('PENDING','FAILED');
+INSERT INTO identity.permissions(code,description) VALUES('platform.evidence_audit.provider.operate','Authorize provider operations against registry, emergency-control and break-glass governance gates.') ON CONFLICT(code) DO NOTHING;
+COMMENT ON COLUMN identity.evidence_audit_p210_escalation_outbox.next_attempt_at IS 'P211 bounded retry schedule; null means immediately eligible.';
+COMMENT ON COLUMN identity.evidence_audit_p210_escalation_outbox.lease_owner IS 'P211 delivery worker lease owner for multi-worker claim safety.';
+COMMENT ON TABLE identity.evidence_audit_p210_escalation_outbox IS 'P210/P211 idempotent escalation outbox; P211 schedules SLA notices, expires governance grants and retries configured HTTPS webhook delivery with durable leases and receipts.';
+COMMIT;

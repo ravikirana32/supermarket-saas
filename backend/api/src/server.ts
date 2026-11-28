@@ -12,6 +12,7 @@ import { auditIntegrityP207Router } from "./platform/audit-integrity-p207-routes
 import { auditIntegrityP208Router } from "./platform/audit-integrity-p208-routes.js";
 import { auditIntegrityP209Router } from "./platform/audit-integrity-p209-routes.js";
 import { auditIntegrityP210Router } from "./platform/audit-integrity-p210-routes.js";
+import { auditIntegrityP211Router } from "./platform/audit-integrity-p211-routes.js";
 import { commercializationRouter, subscriptionWebhookRouter } from "./platform/commercialization-routes.js";
 import { catalogueRouter } from "./catalogue/routes.js";
 import { pricingRouter } from "./pricing/routes.js";
@@ -73,6 +74,7 @@ app.use("/api", auditIntegrityP207Router);
 app.use("/api", auditIntegrityP208Router);
 app.use("/api", auditIntegrityP209Router);
 app.use("/api", auditIntegrityP210Router);
+app.use("/api", auditIntegrityP211Router);
 app.use("/api", subscriptionWebhookRouter);
 app.use("/api", emailDeliveryWebhookRouter);
 app.use("/api", refundDisputeWebhookRouter);

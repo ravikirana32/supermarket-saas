@@ -810,3 +810,16 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Product gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P210 | GR-07 provider emergency controls, incident SLA escalation and audited break-glass recovery | Source/API/schema and static contract evidence delivered; runtime/external acceptance pending | P211 provider-gate enforcement, scheduled SLA/outbox delivery, automatic expiry cleanup and break-glass consumer integration |
+
+## P211 — GR-07 Provider Gate Enforcement and Governance Automation
+
+- Added fail-closed provider operation authorization for registry status and P210 emergency-disable state, with exact tenant/provider/action/expiry break-glass override and append-only access evidence.
+- Added a governed evidence-object client wrapper authorizing every PUT, HEAD and version-specific DELETE; complete production adapter coverage remains a runtime acceptance task.
+- Added scheduled tenant processing for incident SLA evaluation, idempotent escalation enqueue, emergency-control/grant expiry, and optional HTTPS webhook delivery with bounded retries, durable leases and receipts.
+- Added P211 migration, protected API, worker, six focused tests and source verifier. Tests/verifier are authored but not executed in this GitHub-only phase.
+- PostgreSQL/RLS, API build, provider consumer wiring, scheduler restart/overlap, webhook delivery and break-glass E2E remain pending; readiness BLOCKED.
+- Product gaps unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. No GAP promoted to RESOLVED.
+
+| P211 | GR-07 provider gate enforcement, scheduled SLA/outbox delivery, expiry cleanup and break-glass consumer guard | Source/API/worker/schema delivered; runtime and consumer acceptance pending | P212 — adapter rollout coverage, runtime fault injection and operational acceptance |
+
+**Latest phase:** P211. Next: P212 — complete adapter-by-adapter gate wiring and prove behavior under PostgreSQL, webhook, retry, concurrency and break-glass fault scenarios.
