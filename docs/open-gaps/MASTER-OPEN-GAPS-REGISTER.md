@@ -1436,3 +1436,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P229 | Deployment and promotion controls | Source/tests/CI delivered; remote promotion blocked | P230 — final release evidence and acceptance gate |
+
+
+## P230 — Final Release Evidence and Acceptance Gate (2026-11-28)
+- Added consolidated 13-check release gate, evidence reference validation, lockfile/image provenance/security approval requirements, unit tests and protected release workflow.
+- Current evidence is intentionally NOT_RUN for runtime checks; gate decision is RELEASE_BLOCKED. No runtime pass or production approval claimed.
+- Final gap baseline: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P230 | Final release evidence and acceptance | Gate implemented; release blocked by missing runtime and governance evidence | Remediate and rerun P221-P230 runtime acceptance before production |

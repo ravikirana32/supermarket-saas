@@ -20,3 +20,9 @@ Target after P30 and launch gates. Subscription billing, commissions, white-labe
 - Load and soak testing.
 - Monitoring and incident runbooks.
 - Privacy, GST, consumer and payment legal review.
+
+
+## P230 — Final release gate
+Production release is allowed only when the P230 evidence file proves all runtime checks PASS with immutable evidence references, critical/high open gaps are zero, all remaining gaps are reviewed, the dependency lockfile is approved and committed, application images have immutable SHA-256 provenance, staging and rollback drills pass, independent security review passes, and an approver other than the implementer approves production.
+
+Current state: RELEASE_BLOCKED. Source/CI delivery is not equivalent to runtime acceptance. Do not deploy production until the strict P230 release gate passes and the protected production environment approval is satisfied.

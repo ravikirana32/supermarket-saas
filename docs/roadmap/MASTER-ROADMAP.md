@@ -944,3 +944,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Added production Compose, TLS NGINX ingress, immutable image preflight, protected environment workflow and sanitized deployment manifest.
 - Actual deployment is blocked by missing approved dependency lockfile, registry images, infrastructure hosts/secrets and runner availability. No deployment is claimed. Gap baseline unchanged: 194 unique / 163 outstanding.
 - Next: P230 — final consolidated release evidence and acceptance gate.
+
+
+## P230 — Final Release Evidence and Acceptance Gate
+- Added a strict final gate requiring 13 runtime checks, immutable evidence references, zero critical/high gaps, reviewed remaining gaps, approved committed lockfile, immutable image digests and independent production approval.
+- Current machine-readable evidence reports NOT_RUN and the release gate correctly returns RELEASE_BLOCKED. No production deployment is performed.
+- P221-P230 source/CI phase work is complete. Runtime validation and gap remediation remain open; current gap baseline 194 unique / 163 outstanding.
