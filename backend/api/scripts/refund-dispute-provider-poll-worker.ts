@@ -1,4 +1,5 @@
 import { QueryTypes } from "sequelize";
+import { createProviderOperationExecutor } from "../src/platform/provider-operation-governance-p214.mjs";
 import { sequelize } from "../src/db/index.js";
 import { withTenantTransaction } from "../src/tenancy/context.js";
 import { syncRefundDisputeProviderSnapshot, type ProviderDisputeSnapshotStatus } from "../src/billing/refund-recovery-service.js";
@@ -41,7 +42,8 @@ async function runOnce() {
       checked++;
       try {
         const endpoint = new URL(`/disputes/${encodeURIComponent(dispute.provider_dispute_id)}`, adapter.baseUrl);
-        const response = await fetch(endpoint, { redirect: "error", headers: { authorization: `Bearer ${adapter.apiToken}`, accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+        const execute = createProviderOperationExecutor({ tenantId: tenant.id, providerCode: dispute.provider_code, actorId: dispute.created_by, endpoint: adapter.baseUrl });
+        const response = await execute('provider.read', () => fetch(endpoint, { redirect: "error", headers: { authorization: `Bearer ${adapter.apiToken}`, accept: "application/json" }, signal: AbortSignal.timeout(10000) }));
         if (!response.ok) throw new Error(`provider_http_${response.status}`);
         const contentLength = Number(response.headers.get("content-length") ?? 0);
         if (contentLength > 65536) throw new Error("provider_snapshot_too_large");

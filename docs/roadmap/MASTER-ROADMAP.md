@@ -843,3 +843,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Five DB tests authored but not executed; full application-schema/API acceptance remains pending.
 - Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED). Runtime/provider sandbox acceptance remains a release gate.
 - Next: P214 — complete adapter call-site review and close reachable provider gate bypasses.
+
+
+## Gap remediation progress — P214 (2026-11-28)
+- Integrated the P212-backed provider-operation gate into refund dispatch/reconciliation, payment status reconciliation and dispute polling. Adapter APIs fail closed without an executor.
+- Unit/build/database/provider sandbox validation remains pending; gap counts unchanged.
+- Next: P215 — worker-level gate acceptance, denied-attempt evidence and operation-history completeness.

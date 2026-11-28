@@ -1289,3 +1289,13 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 | P213 | GR-07 provider PostgreSQL concurrency/RLS proof and outbound-call inventory | Source/tests delivered; actual DB/application/provider acceptance pending | P214 — adapter call-site review and reachable gate-bypass closure |
 
 **Latest phase:** P213. Next: P214 — complete provider adapter call-site review and actual repository concurrency integration tests.
+
+
+## P214 — GR-07 Provider Adapter Gate Enforcement
+- Refund dispatch, refund status and payment status adapter exports now require the P212-backed executor; missing gates fail closed before network access.
+- Six discovered worker/service paths bind tenant/provider/actor/action/endpoint origin to transaction-held P212 governance. P212 evidence submission/lookup remains gated.
+- Unit tests, worker builds, PostgreSQL concurrency and provider sandbox acceptance were not executed. No product gap promoted. Counts remain 194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED (163 outstanding). Readiness BLOCKED.
+
+| P214 | GR-07 provider adapter gate enforcement across refund/payment/dispute workers | Source integration/tests delivered; runtime/provider acceptance pending | P215 — worker-level gate acceptance, denied-attempt evidence and operation-history completeness |
+
+**Latest phase:** P214. Next: P215 — worker-level gate acceptance, denied-attempt evidence and operation-history completeness.

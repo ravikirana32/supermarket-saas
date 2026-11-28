@@ -1013,3 +1013,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Status: Source/test harness delivered; PostgreSQL/application/provider acceptance pending.
 - Scope: Disposable PostgreSQL forced-RLS fixture, registry/control/grant race tests, outcome fixtures and outbound HTTP inventory.
 - Next: P214 — complete adapter call-site review and close reachable provider gate bypasses.
+
+
+## P214 — GR-07 Provider Adapter Gate Enforcement
+- Status: Source integration delivered; tests/build/database/provider acceptance pending.
+- Scope: Gate-required refund dispatch/reconciliation and payment-status adapters; six worker/service paths wired.
+- Next: P215 — worker-level gate acceptance, denied-attempt evidence and operation-history completeness.
