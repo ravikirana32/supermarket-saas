@@ -1380,3 +1380,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P222 | Database migration and dependency provenance | CI jobs and static inventory delivered; runtime/lockfile artifact blocked | P223 — backend/API runtime acceptance and failure-driven remediation |
+
+
+## P223 — Backend/API Runtime Acceptance (2026-11-28)
+- Added process liveness and PostgreSQL readiness endpoints, tests, route import/mount inventory and disposable PostgreSQL/API HTTP smoke workflow.
+- Runtime build/test/migration/API checks remain pending because GitHub Actions runner allocation is unavailable. No runtime success or gap closure claimed.
+- Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P223 | Backend/API runtime acceptance | Source and CI delivered; runtime execution blocked | P224 — frontend/mobile build and runtime integration acceptance |

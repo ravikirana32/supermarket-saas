@@ -1079,3 +1079,14 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P222 | Database migration, schema integrity, rollback inventory and dependency reproducibility | Source/CI delivered; runtime and lockfile review blocked | P223 — backend/API runtime acceptance and failure-driven remediation |
 
 **Latest phase:** P222. Next: P223 — backend/API runtime acceptance, lockfile review and remediation of actual failures.
+
+
+## P223 — Backend/API Runtime Acceptance
+- Added dependency-injected liveness/readiness endpoints and mounted them in the real API server. Liveness is independent of PostgreSQL; readiness checks PostgreSQL and sanitizes failure responses.
+- Added health endpoint tests and an API route import/mount inventory verifier.
+- Added disposable PostgreSQL migration + real API startup + HTTP liveness/readiness smoke workflow.
+- CI execution remains blocked by GitHub runner allocation; API build/tests/migrations/HTTP checks are not claimed as executed. Gap counts remain 194 unique / 163 outstanding.
+
+| P223 | Backend/API runtime acceptance and route completeness | Source/tests/CI delivered; runtime blocked | P224 — frontend/mobile build and runtime integration acceptance |
+
+**Latest phase:** P223. Next: P224 — frontend/mobile build and runtime integration acceptance.
