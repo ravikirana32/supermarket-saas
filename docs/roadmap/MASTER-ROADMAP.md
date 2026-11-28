@@ -920,3 +920,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Added HTTP security headers, HTTPS-only HSTS, auth/RBAC contracts and full tenant_id RLS inventory with forced-RLS cross-tenant probe.
 - PostgreSQL/API tests are wired but not executed because GitHub Actions allocates no runner. Independent security review remains pending. No gap promoted; 194 unique IDs / 163 outstanding.
 - Programme A source/CI delivery P221-P225 is complete. Runtime acceptance remains blocked and must be completed before production readiness.
+
+
+## P226 — Core Business Workflow Acceptance
+- Added eight workflow contracts across customer commerce, storefront, POS, inventory, procurement, replenishment, delivery and finance, including permissions, idempotency and API mount checks.
+- Runtime E2E remains blocked by GitHub runner allocation and requires a disposable tenant/payment sandbox. Gap baseline unchanged: 194 unique IDs / 163 outstanding.
+- Next: P227 — performance and capacity engineering.
