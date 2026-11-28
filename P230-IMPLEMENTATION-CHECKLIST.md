@@ -1,0 +1,17 @@
+# P230 Implementation Checklist
+- [x] Consolidate required runtime acceptance areas across P221-P229.
+- [x] Require evidence reference for every runtime PASS.
+- [x] Require zero critical/high open gaps and explicit review of all remaining gaps.
+- [x] Require approved committed pnpm lockfile.
+- [x] Require immutable API/storefront/superadmin image digests.
+- [x] Require independent production approver and timestamp.
+- [x] Add current machine-readable evidence baseline.
+- [x] Add unit tests for pending, complete, incomplete and non-independent approval cases.
+- [x] Add protected manual release acceptance workflow.
+- [x] Update master roadmap, phase tracker, release plan and gap register.
+- [ ] Execute all runtime checks and attach immutable evidence.
+- [ ] Resolve/review all critical and high gaps.
+- [ ] Approve and commit dependency lockfile.
+- [ ] Build, scan and publish immutable images.
+- [ ] Deploy and verify staging, execute rollback drill.
+- [ ] Obtain independent production approval.

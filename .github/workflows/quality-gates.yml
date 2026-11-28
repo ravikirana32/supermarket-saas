@@ -79,6 +79,10 @@ jobs:
         run: node --test scripts/p226-business-workflow-contract.test.mjs
       - name: P226 strict workflow contract inventory
         run: node scripts/p226-business-workflow-contract.mjs --strict
+      - name: P230 final release gate unit tests
+        run: node --test scripts/p230-final-release-gate.test.mjs
+      - name: P230 report current release decision (non-blocking)
+        run: node scripts/p230-final-release-gate.mjs
       - name: P229 deployment preflight contract tests
         run: node --test scripts/p229-deployment-preflight.test.mjs
       - name: P229 render production Compose configuration

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "programme": "Supermarket SaaS P221-P230",
+  "baselineCommit": "5f29efaa574ea260ded4fe6fbe4075cf77918a83",
+  "runtimeChecks": {
+    "databaseMigrationLedger": {"status": "NOT_RUN", "evidenceRef": null},
+    "backendBuild": {"status": "NOT_RUN", "evidenceRef": null},
+    "backendTests": {"status": "NOT_RUN", "evidenceRef": null},
+    "frontendBuilds": {"status": "NOT_RUN", "evidenceRef": null},
+    "mobileExport": {"status": "NOT_RUN", "evidenceRef": null},
+    "apiHttpSmoke": {"status": "NOT_RUN", "evidenceRef": null},
+    "tenantRlsIsolation": {"status": "NOT_RUN", "evidenceRef": null},
+    "businessWorkflowE2E": {"status": "NOT_RUN", "evidenceRef": null},
+    "performanceLoad": {"status": "NOT_RUN", "evidenceRef": null},
+    "backupRestore": {"status": "NOT_RUN", "evidenceRef": null},
+    "independentSecurityReview": {"status": "NOT_RUN", "evidenceRef": null},
+    "stagingDeployment": {"status": "NOT_RUN", "evidenceRef": null},
+    "productionRollbackDrill": {"status": "NOT_RUN", "evidenceRef": null}
+  },
+  "gapReview": {
+    "uniqueGapIds": 194,
+    "open": 79,
+    "partial": 82,
+    "resolved": 31,
+    "deferred": 2,
+    "criticalHighOpenGaps": null,
+    "allOpenPartialDeferredReviewed": false
+  },
+  "dependencyLockfile": {"status": "PENDING", "commit": null},
+  "imageProvenance": {"status": "PENDING", "images": {"api": null, "storefront": null, "superadmin": null}},
+  "productionApproval": {"status": "PENDING", "approver": null, "implementer": null, "approvedAt": null}
+}

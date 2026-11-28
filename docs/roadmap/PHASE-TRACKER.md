@@ -1154,3 +1154,14 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P229 | Deployment automation and environment promotion | Manifests/tests/CI delivered; infrastructure promotion blocked | P230 — final release evidence and acceptance gate |
 
 **Latest phase:** P229. Next: P230 — final consolidated release acceptance and evidence gate.
+
+
+## P230 — Final Release Evidence and Acceptance Gate
+- Added consolidated gate for 13 runtime acceptance areas, evidence references, critical/high gap clearance, reviewed remaining gaps, approved lockfile, immutable image provenance and independent production approval.
+- Added machine-readable evidence baseline (current statuses NOT_RUN), unit tests, non-blocking readiness report in quality CI and protected manual production release-acceptance workflow.
+- Current decision is RELEASE_BLOCKED; runner allocation, runtime evidence, lockfile approval, image provenance, security review, staging deployment and gap review remain outstanding.
+- Gap baseline unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P230 | Final release evidence and acceptance | Gate and evidence workflow delivered; release correctly blocked | Programme A P221-P230 source implementation complete; runtime remediation required before release |
+
+**Latest phase:** P230. Programme A phase implementation P221-P230 complete. Production release is NOT APPROVED.
