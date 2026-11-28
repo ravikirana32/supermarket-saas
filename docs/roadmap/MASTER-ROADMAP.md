@@ -873,3 +873,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Added disposable PostgreSQL integration coverage for actual P212 repository behavior under emergency disable, re-enable and break-glass revocation races.
 - Database execution and full P210 API/migration acceptance remain pending; gap counts unchanged.
 - Next: P219 — provider operational readiness, monitoring and incident evidence.
+
+
+## Gap remediation progress — P219 (2026-11-28)
+- Added provider operational readiness API aggregating certification, circuit, worker health, incidents and recent operation outcomes. Production readiness remains hard-disabled by policy.
+- Runtime/API/DB/provider sandbox acceptance remains pending; gap counts unchanged.
+- Next: P220 — final provider governance acceptance and gap reconciliation.
