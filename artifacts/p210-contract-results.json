@@ -1,0 +1,13 @@
+{
+  "phase": "P210",
+  "sourceContracts": 16,
+  "passed": 16,
+  "failed": 0,
+  "unitTests": {
+    "authored": 8,
+    "executed": 0,
+    "passed": 0,
+    "failed": 0
+  },
+  "execution": "SOURCE_CONTRACT_ONLY"
+}

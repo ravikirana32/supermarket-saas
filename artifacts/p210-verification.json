@@ -1,0 +1,13 @@
+{
+  "phase": "P210",
+  "checks": 16,
+  "passed": 16,
+  "failed": 0,
+  "execution": "SOURCE_CONTRACT_ONLY",
+  "unitTests": {
+    "authored": 8,
+    "executed": 0
+  },
+  "runtimeValidated": false,
+  "readiness": "BLOCKED"
+}

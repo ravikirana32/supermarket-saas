@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P210 Contract Results",
+  "type": "object",
+  "required": [
+    "phase",
+    "sourceContracts",
+    "passed",
+    "failed",
+    "unitTests",
+    "execution"
+  ],
+  "properties": {
+    "phase": {
+      "const": "P210"
+    },
+    "sourceContracts": {
+      "type": "integer"
+    },
+    "passed": {
+      "type": "integer"
+    },
+    "failed": {
+      "type": "integer"
+    },
+    "unitTests": {
+      "type": "object",
+      "required": [
+        "authored",
+        "executed",
+        "passed",
+        "failed"
+      ],
+      "properties": {
+        "authored": {
+          "type": "integer"
+        },
+        "executed": {
+          "type": "integer"
+        },
+        "passed": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        }
+      }
+    },
+    "execution": {
+      "const": "SOURCE_CONTRACT_ONLY"
+    }
+  }
+}

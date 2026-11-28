@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P210 Operational Readiness",
+  "type": "object",
+  "required": [
+    "phase",
+    "readiness",
+    "productionEnabled",
+    "acceptance"
+  ],
+  "properties": {
+    "phase": {
+      "const": "P210"
+    },
+    "readiness": {
+      "enum": [
+        "BLOCKED",
+        "READY"
+      ]
+    },
+    "productionEnabled": {
+      "type": "boolean"
+    },
+    "acceptance": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    }
+  }
+}

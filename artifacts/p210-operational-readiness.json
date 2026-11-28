@@ -1,0 +1,22 @@
+{
+  "phase": "P210",
+  "readiness": "BLOCKED",
+  "productionEnabled": false,
+  "acceptance": {
+    "migrationApplied": false,
+    "rlsRuntimeVerified": false,
+    "providerGateConsumersVerified": false,
+    "notificationDeliveryVerified": false,
+    "breakGlassConsumerIntegrationVerified": false,
+    "securityApproval": false
+  },
+  "productGaps": {
+    "unique": 194,
+    "open": 79,
+    "partial": 82,
+    "resolved": 31,
+    "deferred": 2,
+    "outstanding": 163,
+    "changed": 0
+  }
+}

@@ -187,3 +187,15 @@ Workspace install, dependency inventory reconciliation and artifact hash/path pr
 - Product gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P209 | GR-07 provider governance and operational incident response | Source/API/schema and contract evidence delivered; external acceptance pending | P210 provider emergency controls, incident SLA/escalation and audited break-glass recovery |
+
+## P210 — GR-07 Provider Emergency Controls, Incident SLA Escalation and Break-glass Recovery
+
+- Added tenant-scoped provider emergency disable/re-enable requests with bounded expiry, explicit provider/action scope, independent recent-MFA approval and append-only control events.
+- Added an effective-state view for provider adapters, with explicit documentation that every adapter must check the gate before provider I/O; emergency disable does not revoke the external secret.
+- Added per-tenant severity-based acknowledgement, mitigation and resolution SLA policies plus a deterministic evaluator and idempotent escalation notification outbox with delivery receipts.
+- Added one-hour maximum, two-independent-approver break-glass grants with tenant/provider/action assertions and append-only access evidence.
+- Added seven forced-RLS P210 tables, permission catalogue entries, authenticated routes and server mount. P210 source-contract checks: 16/16 PASS. Eight pure policy unit cases authored but not executed here.
+- PostgreSQL migration/RLS, provider adapter enforcement, notification delivery, API runtime and production security acceptance remain pending. Operational readiness remains BLOCKED.
+- Product gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P210 | GR-07 provider emergency controls, incident SLA escalation and audited break-glass recovery | Source/API/schema and static contract evidence delivered; runtime/external acceptance pending | P211 provider-gate enforcement, scheduled SLA/outbox delivery, automatic expiry cleanup and break-glass consumer integration |
