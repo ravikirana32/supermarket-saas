@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "phase": "P206",
+  "baseline": "P205",
+  "readiness": "BLOCKED",
+  "auditIntegrity": {"scheduleSchemaDelivered":true,"databaseConfigured":false,"schedulerConfigured":false,"integrityRunsObserved":0,"discrepanciesObserved":0,"latestRunStatus":"NOT_OBSERVED"},
+  "outboxOperations": {"dashboardModelDelivered":true,"databaseConfigured":false,"outboxRowsObserved":0,"deadLettersObserved":0,"operatorReplayConfigured":false},
+  "providerFailureHarness": {"deterministicSimulationDelivered":true,"timeoutBeforeWriteScenario":"SOURCE_SIMULATION_ONLY","timeoutAfterWriteScenario":"SOURCE_SIMULATION_ONLY","realProviderConfigured":false,"realProviderInjectionExecuted":false},
+  "cleanupGovernance": {"dualControlPolicyDelivered":true,"providerDeletionExecuted":false,"legalHoldAndRetentionRecheckedAtExecution":"CONTRACT_REQUIRED"},
+  "acceptance": {"migrationApplied":false,"postgresSchedulerTested":false,"outboxMultiWorkerTested":false,"providerFailureInjectionTested":false,"cleanupProviderExecutionTested":false},
+  "blockers": [
+    "P205 migration has not been applied; no PostgreSQL connection or migration evidence is available",
+    "No scheduled worker or database lease/advisory-lock execution evidence",
+    "No real audit-chain rows or head have been observed",
+    "No real outbox delivery target, worker or dead-letter queue has been configured",
+    "Provider fault injection is deterministic in-memory simulation only",
+    "No real object provider, credentials or provider metadata are configured",
+    "Cleanup permit does not perform deletion; live retention/legal-hold and object-version checks remain mandatory"
+  ]
+}

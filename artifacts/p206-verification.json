@@ -1,0 +1,20 @@
+{
+  "phase":"P206",
+  "checks":[
+    {"name":"readiness remains blocked without PostgreSQL/provider evidence","status":"PASS"},
+    {"name":"integrity schedule, run and discrepancy tables exist","status":"PASS"},
+    {"name":"cleanup approval and append-only event tables exist","status":"PASS"},
+    {"name":"all five new tenant tables force row-level security","status":"PASS"},
+    {"name":"integrity runs, discrepancies and cleanup events are immutable","status":"PASS"},
+    {"name":"outbox dead-letter fields and index are present","status":"PASS"},
+    {"name":"integrity evaluator keeps missing observation distinct from healthy","status":"PASS"},
+    {"name":"dead-letter requeue requires tenant, permission, MFA and step-up","status":"PASS"},
+    {"name":"provider harness covers before-write and after-write ambiguity","status":"PASS"},
+    {"name":"cleanup requires separate approver/executor and fresh rechecks","status":"PASS"},
+    {"name":"cleanup authorization does not perform deletion","status":"PASS"},
+    {"name":"P206 source contract test suite passed","status":"PASS"},
+    {"name":"report does not claim runtime or provider acceptance","status":"PASS"}
+  ],
+  "passed":13,"failed":0,"readiness":"BLOCKED",
+  "contractTests":{"phase":"P206","command":"node --test scripts/p206-contract.test.mjs","tests":29,"passed":29,"failed":0}
+}

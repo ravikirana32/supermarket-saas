@@ -1,0 +1,7 @@
+{
+  "phase": "P206",
+  "command": "node --test scripts/p206-contract.test.mjs",
+  "tests": 29,
+  "passed": 29,
+  "failed": 0
+}

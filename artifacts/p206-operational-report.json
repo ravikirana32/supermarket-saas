@@ -1,0 +1,10 @@
+{
+  "schemaVersion":1,
+  "phase":"P206",
+  "readiness":"BLOCKED",
+  "auditIntegrity":{"runCount":0,"statuses":{"HEALTHY":0,"DEGRADED":0,"FAILED":0,"NOT_OBSERVED":0},"latestRunAt":null,"observed":false},
+  "outbox":{"tenantScopeRequired":true,"observedRows":0,"dashboardModel":"DELIVERED","deadLetterSummaries":[]},
+  "cleanup":{"pending":0,"approved":0,"executed":0,"observed":false},
+  "runtimeAcceptanceStatus":"NOT_RUN",
+  "providerFailureHarness":{"scenarios":["timeout-before-write","timeout-after-write"],"executedAgainstRealProvider":false,"simulatedResults":"See contract test evidence; not provider acceptance"}
+}

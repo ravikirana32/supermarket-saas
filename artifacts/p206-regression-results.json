@@ -1,0 +1,16 @@
+{
+  "scope":"P198-P205 offline contract regression rerun during P206",
+  "phases":[
+    {"phase":"P198","tests":18,"passed":18,"failed":0,"reporting":"internal-contract-assertions"},
+    {"phase":"P199","tests":19,"passed":19,"failed":0,"reporting":"internal-contract-assertions"},
+    {"phase":"P200","tests":5,"passed":5,"failed":0,"reporting":"node-test"},
+    {"phase":"P201","tests":9,"passed":9,"failed":0,"reporting":"node-test"},
+    {"phase":"P202","tests":11,"passed":11,"failed":0,"reporting":"node-test"},
+    {"phase":"P203","tests":14,"passed":14,"failed":0,"reporting":"node-test"},
+    {"phase":"P204","tests":20,"passed":20,"failed":0,"reporting":"node-test"},
+    {"phase":"P205","tests":32,"passed":32,"failed":0,"reporting":"node-test"}
+  ],
+  "totalTests":128,"totalPassed":128,"totalFailed":0,
+  "verifiers":[{"phase":"P198","status":"PASS"},{"phase":"P199","status":"PASS"},{"phase":"P200","status":"PASS"},{"phase":"P201","status":"PASS"},{"phase":"P202","status":"PASS"},{"phase":"P203","status":"PASS"},{"phase":"P204","status":"PASS"},{"phase":"P205","status":"PASS"}],
+  "verifierPassed":8,"verifierFailed":0
+}
