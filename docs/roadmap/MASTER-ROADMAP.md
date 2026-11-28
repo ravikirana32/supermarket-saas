@@ -894,3 +894,11 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - No gap promoted based on CI wiring alone. Baseline remains 194 unique IDs / 163 outstanding.
 - Known blocker: pnpm-lock.yaml is absent; P222 must establish deterministic dependency provenance and frozen install.
 - Next: P222 — database migration, schema integrity, rollback and dependency reproducibility validation.
+
+
+## P222 — Database Migration and Schema Validation
+- Added migration inventory/checksum/order/transaction-wrapper checks and rollback coverage reporting.
+- Added isolated PostgreSQL migration apply, exact ledger verification and idempotent second-run CI checks.
+- Added lockfile candidate generation, frozen install and artifact handoff for review.
+- GitHub Actions runner allocation is currently unavailable; migration and dependency install jobs are wired but not executed. Gap counts remain unchanged at 194 unique IDs / 163 outstanding.
+- Next: P223 — backend/API runtime acceptance, lockfile review and failure-driven remediation.

@@ -1067,3 +1067,15 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P221 | Runtime validation foundation and repeatable CI | Workflow and test environments delivered; actual Actions execution pending | P222 — deterministic dependency lock, migrations, schema integrity and rollback execution |
 
 **Latest phase:** P221. Next: P222 — execute database migration/rollback validation and close dependency provenance blockers.
+
+
+## P222 — Database Migration and Schema Validation
+- Added SHA-256 migration inventory, sequence collision and transaction-boundary checks, plus rollback coverage reporting.
+- Added disposable PostgreSQL 16 CI execution for all ordered migrations, exact schema_migrations checksum verification and a second idempotent migration run.
+- Added CI lockfile candidate generation, frozen-install verification and artifact upload for review.
+- P222 tests and database job are wired but not executed because GitHub Actions allocates no runner (runner_id=0, zero steps). No migration runtime success is claimed.
+- Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P222 | Database migration, schema integrity, rollback inventory and dependency reproducibility | Source/CI delivered; runtime and lockfile review blocked | P223 — backend/API runtime acceptance and failure-driven remediation |
+
+**Latest phase:** P222. Next: P223 — backend/API runtime acceptance, lockfile review and remediation of actual failures.
