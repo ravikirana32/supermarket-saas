@@ -1,6 +1,8 @@
 import express from "express";
 import cors, { type CorsOptions } from "cors";
 import { env } from "./config/env.js";
+import { sequelize } from "./db/index.js";
+import { createHealthRouter } from "./health/routes.js";
 import { authRouter } from "./auth/routes.js";
 import { mfaRouter } from "./auth/mfa-routes.js";
 import { customerRegistrationRouter } from "./auth/customer-routes.js";
@@ -63,7 +65,7 @@ app.use("/api/auth", rateLimit({ windowMs: 60_000, max: 30, key: req => {
     : typeof req.body?.challengeToken === "string" ? req.body.challengeToken : req.path;
   return `${req.ip ?? "unknown"}:${identity}`;
 } }));
-app.get("/health/live", (_req, res) => res.json({ status: "ok" }));
+app.use(createHealthRouter({ checkDatabase: async () => { await sequelize.authenticate(); } }));
 app.use("/api", customerRegistrationRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/auth", mfaRouter);

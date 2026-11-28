@@ -902,3 +902,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Added lockfile candidate generation, frozen install and artifact handoff for review.
 - GitHub Actions runner allocation is currently unavailable; migration and dependency install jobs are wired but not executed. Gap counts remain unchanged at 194 unique IDs / 163 outstanding.
 - Next: P223 — backend/API runtime acceptance, lockfile review and failure-driven remediation.
+
+
+## P223 — Backend/API Runtime Acceptance
+- Added health endpoints, database-backed readiness, sanitized failure behavior, API route mount inventory and disposable PostgreSQL HTTP smoke workflow.
+- Runtime execution remains blocked by unavailable GitHub Actions runners. No gap promoted; 194 unique IDs / 163 outstanding.
+- Next: P224 — frontend/mobile build and runtime integration acceptance.
