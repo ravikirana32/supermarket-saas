@@ -1049,3 +1049,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Status: Source/API/tests delivered; migration and runtime acceptance pending.
 - Scope: Tenant-scoped readiness endpoint, certification/circuit/worker/incident/outcome aggregation and sandbox-only status.
 - Next: P220 — final provider governance acceptance and gap reconciliation.
+
+
+## P220 — GR-07 Final Provider Governance Acceptance
+- Status: Structural source delivery complete; runtime acceptance not executed; production release blocked.
+- Scope: Final structural release gate, consolidated acceptance matrix, gap register and launch runbook.
+- Next: Execute P208-P219 migrations, P213/P218 PostgreSQL suites, API builds, provider sandbox and security/compliance sign-off before a separate production launch phase.

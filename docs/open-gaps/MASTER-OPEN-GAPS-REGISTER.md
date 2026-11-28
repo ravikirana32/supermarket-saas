@@ -1350,3 +1350,14 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 | P219 | GR-07 provider operational readiness and monitoring API | Source/API/tests delivered; runtime acceptance pending | P220 — final provider governance acceptance, master gap reconciliation and release decision |
 
 **Latest phase:** P219. Next: P220 — final provider governance acceptance and gap reconciliation.
+
+
+## P220 — GR-07 Final Provider Governance Acceptance
+- Added a structural release gate and consolidated P208-P220 acceptance matrix. Structural checks are defined but not executed in this delivery.
+- Runtime acceptance remains NOT EXECUTED: migrations P208-P219, API tests/builds, P213/P218 PostgreSQL suites, P210 authenticated route validation, provider sandbox certification/correlation, worker heartbeat and incident checks, and independent security/compliance approval remain outstanding.
+- Production enablement remains DISABLED; release decision NOT APPROVED. No gap promoted in P213-P220 without executed runtime evidence.
+- Counts remain 194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED; 163 outstanding.
+
+| P220 | GR-07 final provider governance acceptance and release gate | Structural source delivery complete; runtime acceptance not executed | Post-P220: execute runtime acceptance evidence before a separately approved production launch phase |
+
+**Latest phase:** P220. Structural delivery through P220 is complete; production release remains blocked pending runtime evidence.
