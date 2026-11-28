@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {evaluateFinalRelease,REQUIRED_RUNTIME_CHECKS} from "./p230-final-release-gate.mjs";
-const pass=()=>({status:"PASS",evidenceRef:"ci://run/123/artifact/evidence"});
+import {mkdtemp,mkdir,writeFile,rm} from "node:fs/promises";
+import {join} from "node:path";
+import {evaluateFinalRelease,REQUIRED_RUNTIME_CHECKS,validateEvidenceReference} from "./p230-final-release-gate.mjs";
+const pass=()=>({status:"PASS",evidenceRef:"https://github.com/ravikirana32/supermarket-saas/actions/runs/123/artifacts/456"});
 function validEvidence(){return{
  schemaVersion:1,
  runtimeChecks:Object.fromEntries(REQUIRED_RUNTIME_CHECKS.map(k=>[k,pass()])),
@@ -24,4 +26,18 @@ test("P230 blocks missing evidence references and mutable images",()=>{
 test("P230 requires a distinct production approver",()=>{
  const e=validEvidence();e.productionApproval.approver=e.productionApproval.implementer;
  const r=evaluateFinalRelease(e);assert.ok(r.blockers.includes("PRODUCTION_APPROVAL_REQUIRES_INDEPENDENT_APPROVER"));
+});
+test("P234 rejects malformed, traversal and missing local evidence references",async()=>{
+ const root=await mkdtemp(join(process.cwd(),".p234-evidence-test-"));
+ try{
+  assert.equal(validateEvidenceReference("ci://run/1",root).valid,false);
+  assert.equal(validateEvidenceReference("release-evidence/../../package.json",root).reason,"EVIDENCE_PATH_TRAVERSAL");
+  assert.equal(validateEvidenceReference("release-evidence/missing.json",root).reason,"EVIDENCE_FILE_MISSING");
+  await mkdir(join(root,"release-evidence"));await writeFile(join(root,"release-evidence","run.json"),'{"ok":true}');
+  assert.equal(validateEvidenceReference("release-evidence/run.json",root).valid,true);
+ }finally{await rm(root,{recursive:true,force:true});}
+});
+test("P234 rejects malformed approval time and unverified lockfile commit",()=>{
+ const e=validEvidence();e.productionApproval.approvedAt="yesterday";e.dependencyLockfile.commit="main";
+ const r=evaluateFinalRelease(e);assert.ok(r.blockers.includes("PRODUCTION_APPROVAL_MISSING_OR_INVALID"));assert.ok(r.blockers.includes("DEPENDENCY_LOCKFILE_NOT_APPROVED_AND_COMMITTED"));
 });
