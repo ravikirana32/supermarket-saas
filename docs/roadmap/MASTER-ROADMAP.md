@@ -849,3 +849,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Integrated the P212-backed provider-operation gate into refund dispatch/reconciliation, payment status reconciliation and dispute polling. Adapter APIs fail closed without an executor.
 - Unit/build/database/provider sandbox validation remains pending; gap counts unchanged.
 - Next: P215 — worker-level gate acceptance, denied-attempt evidence and operation-history completeness.
+
+
+## Gap remediation progress — P215 (2026-11-28)
+- Added append-only forced-RLS evidence for provider preflight denials and exposed DENIED records in the provider operation-history API.
+- Added worker/service gate contracts and extended the dispute-poll gate through complete response parsing. Tests/migration/runtime acceptance remain pending.
+- Gap counts unchanged. Next: P216 — provider worker sandbox fault injection and outcome reconciliation evidence.

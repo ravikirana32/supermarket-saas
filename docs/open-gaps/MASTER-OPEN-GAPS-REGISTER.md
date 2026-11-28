@@ -1299,3 +1299,14 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 | P214 | GR-07 provider adapter gate enforcement across refund/payment/dispute workers | Source integration/tests delivered; runtime/provider acceptance pending | P215 — worker-level gate acceptance, denied-attempt evidence and operation-history completeness |
 
 **Latest phase:** P214. Next: P215 — worker-level gate acceptance, denied-attempt evidence and operation-history completeness.
+
+
+## P215 — GR-07 Provider Denial Evidence and Worker Acceptance
+- Provider preflight denials now persist in an append-only, forced-RLS P215 table before the error returns. Existing operation history unions SUCCEEDED/FAILED executed events with DENIED attempts.
+- Added repository coverage for emergency denial evidence, failed-operation persistence and history merging, plus six worker/service gate-wiring tests. Nine tests authored, not executed.
+- Dispute polling now holds the P212 gate through fetch, response consumption and JSON validation. Migration, PostgreSQL RLS/concurrency, builds and provider sandbox acceptance remain pending.
+- No product gap promoted. Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. Readiness BLOCKED.
+
+| P215 | GR-07 provider denial evidence, operation-history completeness and worker gate contracts | Source/schema/tests delivered; runtime acceptance pending | P216 — provider worker sandbox fault injection, durable outcome reconciliation and operation-history correlation |
+
+**Latest phase:** P215. Next: P216 — provider worker sandbox fault injection and outcome reconciliation evidence.

@@ -43,15 +43,18 @@ async function runOnce() {
       try {
         const endpoint = new URL(`/disputes/${encodeURIComponent(dispute.provider_dispute_id)}`, adapter.baseUrl);
         const execute = createProviderOperationExecutor({ tenantId: tenant.id, providerCode: dispute.provider_code, actorId: dispute.created_by, endpoint: adapter.baseUrl });
-        const response = await execute('provider.read', () => fetch(endpoint, { redirect: "error", headers: { authorization: `Bearer ${adapter.apiToken}`, accept: "application/json" }, signal: AbortSignal.timeout(10000) }));
-        if (!response.ok) throw new Error(`provider_http_${response.status}`);
-        const contentLength = Number(response.headers.get("content-length") ?? 0);
-        if (contentLength > 65536) throw new Error("provider_snapshot_too_large");
-        const responseText = await response.text();
-        if (responseText.length > 65536) throw new Error("provider_snapshot_too_large");
-        const body = JSON.parse(responseText) as Snapshot;
-        if (!body || typeof body.eventId !== "string" || !["needs_response","under_review","won","lost","closed"].includes(body.status) ||
-            typeof body.occurredAt !== "string" || Number.isNaN(Date.parse(body.occurredAt))) throw new Error("invalid_provider_snapshot");
+        const body = await execute('provider.read', async () => {
+          const response = await fetch(endpoint, { redirect: "error", headers: { authorization: `Bearer ${adapter.apiToken}`, accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+          if (!response.ok) throw new Error(`provider_http_${response.status}`);
+          const contentLength = Number(response.headers.get("content-length") ?? 0);
+          if (contentLength > 65536) throw new Error("provider_snapshot_too_large");
+          const responseText = await response.text();
+          if (responseText.length > 65536) throw new Error("provider_snapshot_too_large");
+          const parsed = JSON.parse(responseText) as Snapshot;
+          if (!parsed || typeof parsed.eventId !== "string" || !["needs_response","under_review","won","lost","closed"].includes(parsed.status) ||
+              typeof parsed.occurredAt !== "string" || Number.isNaN(Date.parse(parsed.occurredAt))) throw new Error("invalid_provider_snapshot");
+          return parsed;
+        });
         const result = await syncRefundDisputeProviderSnapshot(tenant.id, dispute.created_by, dispute.id, {
           providerEventId: body.eventId, providerStatus: body.status, occurredAt: body.occurredAt,
           providerReference: body.providerReference ?? dispute.provider_dispute_id,
