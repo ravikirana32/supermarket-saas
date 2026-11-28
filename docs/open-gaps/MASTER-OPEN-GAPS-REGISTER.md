@@ -1388,3 +1388,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P223 | Backend/API runtime acceptance | Source and CI delivered; runtime execution blocked | P224 — frontend/mobile build and runtime integration acceptance |
+
+
+## P224 — Frontend and Mobile Runtime Validation (2026-11-28)
+- Added mobile Android export, frontend artifact checks, web preview HTTP smoke tests and application artifact fixture tests.
+- GitHub Actions runner allocation remains unavailable; builds, exports and HTTP checks are not executed. No runtime success or gap closure claimed.
+- Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P224 | Frontend/mobile runtime validation | Source and CI delivered; runtime execution blocked | P225 — multi-tenant isolation, RBAC, authentication and security acceptance |

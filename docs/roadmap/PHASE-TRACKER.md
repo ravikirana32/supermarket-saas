@@ -1090,3 +1090,13 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P223 | Backend/API runtime acceptance and route completeness | Source/tests/CI delivered; runtime blocked | P224 — frontend/mobile build and runtime integration acceptance |
 
 **Latest phase:** P223. Next: P224 — frontend/mobile build and runtime integration acceptance.
+
+
+## P224 — Frontend and Mobile Runtime Validation
+- Added Expo Android export, web/mobile artifact integrity checks and HTTP preview smoke tests for storefront, superadmin and POS renderer.
+- CI runner allocation remains blocked; frontend/mobile builds, export and HTTP checks are wired but not executed. No app-store binary/signing is claimed.
+- Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P224 | Frontend/mobile build and runtime integration acceptance | Source/tests/CI delivered; runtime blocked | P225 — multi-tenant isolation, RBAC, authentication and security acceptance |
+
+**Latest phase:** P224. Next: P225 — execute tenant isolation, RBAC, authentication and security acceptance; close Programme A.
