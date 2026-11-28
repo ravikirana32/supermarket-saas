@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "phase": "P207",
+  "readiness": "BLOCKED",
+  "auditIntegrity": {
+    "workerSource": "DELIVERED",
+    "databaseConfigured": false,
+    "runsObserved": 0
+  },
+  "outbox": {
+    "apiSource": "DELIVERED",
+    "tenantScopeRequired": true,
+    "operationsObserved": 0,
+    "deadLettersObserved": 0
+  },
+  "providerHandoff": {
+    "capabilityEvaluator": "DELIVERED",
+    "providerConfigured": false,
+    "sandboxCertified": false,
+    "productionEnabled": false
+  },
+  "runtimeAcceptanceStatus": "NOT_RUN"
+}

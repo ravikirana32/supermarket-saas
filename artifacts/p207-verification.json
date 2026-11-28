@@ -1,0 +1,70 @@
+{
+  "phase": "P207",
+  "checks": [
+    {
+      "name": "readiness is blocked without database/provider observations",
+      "status": "PASS"
+    },
+    {
+      "name": "worker uses database-time tenant leases and SKIP LOCKED",
+      "status": "PASS"
+    },
+    {
+      "name": "worker reads a consistent audit snapshot",
+      "status": "PASS"
+    },
+    {
+      "name": "worker pages through the full chain and renews long-running leases",
+      "status": "PASS"
+    },
+    {
+      "name": "worker persists immutable run and discrepancy evidence",
+      "status": "PASS"
+    },
+    {
+      "name": "worker records verification failures without exposing exception details",
+      "status": "PASS"
+    },
+    {
+      "name": "outbox dashboard is tenant scoped and excludes event payloads",
+      "status": "PASS"
+    },
+    {
+      "name": "requeue is idempotent and persists audit event in the same transaction",
+      "status": "PASS"
+    },
+    {
+      "name": "API replay endpoint requires recent MFA and persisted permission",
+      "status": "PASS"
+    },
+    {
+      "name": "API router is mounted by the application",
+      "status": "PASS"
+    },
+    {
+      "name": "migration defines forced tenant RLS for all four operational tenant tables",
+      "status": "PASS"
+    },
+    {
+      "name": "migration protects append-only operational history",
+      "status": "PASS"
+    },
+    {
+      "name": "migration seeds future tenant schedules and platform permission codes",
+      "status": "PASS"
+    },
+    {
+      "name": "P207 offline contracts all passed",
+      "status": "PASS"
+    }
+  ],
+  "passed": 14,
+  "failed": 0,
+  "readiness": "BLOCKED",
+  "contractTests": {
+    "phase": "P207",
+    "tests": 21,
+    "passed": 21,
+    "failed": 0
+  }
+}

@@ -138,3 +138,27 @@ Workspace install, dependency inventory reconciliation and artifact hash/path pr
 - Added durable upload intent journal and append-only reconciliation decisions for ambiguous provider writes, orphaned objects, digest/size mismatch and retention/legal-hold-safe cleanup.
 - P205 contract 32/32 and verifier 8/8 PASS; P198–P204 regressions total 61/61 contract tests PASS with all phase verifiers PASS. P205 included, cumulative source tests total 93/93.
 - Migration is not applied; PostgreSQL/RLS/concurrency/crash injection, real provider and worker acceptance remain pending. No product gap status changed; totals remain 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+
+## P206 — GR-07 Audit Integrity Verification and Outbox Operations
+
+- Delivered tenant audit-integrity evaluation and scheduler/lease schema, immutable verification run/discrepancy history, and a tenant-scoped outbox operations model.
+- Added guarded dead-letter replay, deterministic timeout-before-write/after-write provider recovery simulation, and dual-control evidence cleanup authorization with execution-time retention/legal-hold checks.
+- P206 contract tests: 29/29 PASS; static verifier: 13/13 PASS. P198-P205 regression contracts: 128/128 PASS; all eight P198-P205 verifiers PASS.
+- Provider harness is memory-only simulation; no external provider, database migration, worker or cleanup acceptance is claimed.
+- PostgreSQL migration/rollback, schedule and multi-worker lease behavior, live provider fault injection, cleanup provider execution and production acceptance remain pending.
+- Product gaps remain 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. No product gap ID status changed.
+
+| P206 | GR-07 audit integrity verification, outbox operations and provider failure simulation | Source/schema/simulation delivered; live database/provider acceptance pending | P207 database-backed integrity worker, outbox operational API and provider acceptance handoff |
+
+## P207 — GR-07 Database-backed Audit Integrity Worker and Outbox Operations API
+
+- Delivered a PostgreSQL worker with per-tenant due-schedule claims, database-time leases, `FOR UPDATE SKIP LOCKED`, lease renewal, repeatable-read audit-chain scans and keyset pagination.
+- The worker verifies canonical event hashes, sequence continuity, previous-hash links and persisted head parity, then stores immutable run/discrepancy evidence. Missing heads are DEGRADED; verified hash/sequence mismatches are FAILED.
+- Added authenticated platform APIs for integrity history, aggregate outbox status and redacted dead-letter details. Manual requeue requires persisted platform permission, recent MFA, tenant scope, a UUID command ID and reason; requeue and audit append occur in one transaction.
+- Provider capability handoff remains source-only; no provider or sandbox certification is configured. Production remains disabled.
+- P207 contracts: 21/21 PASS; verifier: 14/14 PASS. P198-P206 regression contracts: 157/157 PASS; all nine P198-P206 verifiers PASS.
+- PostgreSQL migrations/RLS, multi-worker scheduling, live API authentication and provider acceptance remain pending. Operational readiness remains BLOCKED.
+- Product gaps unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P207 | GR-07 database-backed audit integrity worker and outbox operations API | Source/API/migration delivered; database/provider acceptance pending | P208 provider sandbox certification and worker/outbox runtime acceptance |

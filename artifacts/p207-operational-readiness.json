@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "phase": "P207",
+  "baseline": "P205",
+  "readiness": "BLOCKED",
+  "auditIntegrity": {
+    "databaseScheduleSchemaDelivered": true,
+    "workerSourceDelivered": true,
+    "workerEnabledByDefault": false,
+    "realRunsObserved": 0,
+    "latestRunStatus": "NOT_OBSERVED"
+  },
+  "outboxOperations": {
+    "authenticatedApiSourceDelivered": true,
+    "tenantScopedQueries": true,
+    "mfaProtectedRequeue": true,
+    "requeueOperationsObserved": 0
+  },
+  "providerHandoff": {
+    "requiredCapabilitiesDeclared": 10,
+    "providerConfigured": false,
+    "sandboxEvidenceObserved": false,
+    "productionEnabled": false
+  },
+  "acceptance": {
+    "migrationApplied": false,
+    "tenantRlsTested": false,
+    "multiWorkerLeaseTested": false,
+    "apiAuthPermissionMfaTested": false,
+    "realProviderTested": false
+  },
+  "blockers": [
+    "PostgreSQL migration has not been applied",
+    "No worker process or concurrent lease runtime evidence",
+    "No actual audit runs or outbox operations have been observed",
+    "API auth, persisted permission and MFA integration tests are pending",
+    "No real provider, sandbox evidence or security approval is configured"
+  ]
+}

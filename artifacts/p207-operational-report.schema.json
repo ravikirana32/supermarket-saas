@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P207 Operational Report",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "phase",
+    "readiness",
+    "auditIntegrity",
+    "outbox",
+    "providerHandoff",
+    "runtimeAcceptanceStatus"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "phase": {
+      "const": "P207"
+    },
+    "readiness": {
+      "enum": [
+        "BLOCKED",
+        "REVIEW_REQUIRED",
+        "READY"
+      ]
+    },
+    "runtimeAcceptanceStatus": {
+      "const": "NOT_RUN"
+    }
+  },
+  "additionalProperties": true
+}

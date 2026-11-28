@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P207 Contract Results",
+  "type": "object",
+  "required": [
+    "phase",
+    "command",
+    "tests",
+    "passed",
+    "failed"
+  ],
+  "properties": {
+    "phase": {
+      "const": "P207"
+    },
+    "tests": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "passed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "failed": {
+      "const": 0
+    }
+  },
+  "additionalProperties": true
+}

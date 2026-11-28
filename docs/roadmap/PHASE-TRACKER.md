@@ -918,3 +918,29 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P202 | GR-07 protected evidence store and approval authorization | Source delivered - provider/identity integration pending | Immutable evidence references, role controls, separation of duties and readiness dashboard |
 | P203 | GR-07 provider, identity and evidence lifecycle | Source delivered - external integration pending | Claim mapping, lifecycle state machine, provider conformance and operational acceptance |
 | P204 | GR-07 integration adapters, audit ledger and evidence workflow | Source delivered - external integration pending | Immutable storage boundary, identity authorization, hash-chained audit, idempotent lifecycle orchestration and reconciliation |\n| P205 | GR-07 durable audit persistence and evidence upload recovery | Source/schema delivered - PostgreSQL/provider acceptance pending | Per-tenant audit chain, transactional delivery outbox, upload intent journal, forced RLS and recovery workflows |\n
+
+
+## P206 — GR-07 Audit Integrity Verification and Outbox Operations
+
+- Delivered tenant audit-integrity evaluation and scheduler/lease schema, immutable verification run/discrepancy history, and a tenant-scoped outbox operations model.
+- Added guarded dead-letter replay, deterministic timeout-before-write/after-write provider recovery simulation, and dual-control evidence cleanup authorization with execution-time retention/legal-hold checks.
+- P206 contract tests: 29/29 PASS; static verifier: 13/13 PASS. P198-P205 regression contracts: 128/128 PASS; all eight P198-P205 verifiers PASS.
+- Provider harness is memory-only simulation; no external provider, database migration, worker or cleanup acceptance is claimed.
+- PostgreSQL migration/rollback, schedule and multi-worker lease behavior, live provider fault injection, cleanup provider execution and production acceptance remain pending.
+- Product gaps remain 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. No product gap ID status changed.
+
+| P206 | GR-07 audit integrity verification, outbox operations and provider failure simulation | Source/schema/simulation delivered; live database/provider acceptance pending | P207 database-backed integrity worker, outbox operational API and provider acceptance handoff |
+
+## P207 — GR-07 Database-backed Audit Integrity Worker and Outbox Operations API
+
+- Delivered a PostgreSQL worker with per-tenant due-schedule claims, database-time leases, `FOR UPDATE SKIP LOCKED`, lease renewal, repeatable-read audit-chain scans and keyset pagination.
+- The worker verifies canonical event hashes, sequence continuity, previous-hash links and persisted head parity, then stores immutable run/discrepancy evidence. Missing heads are DEGRADED; verified hash/sequence mismatches are FAILED.
+- Added authenticated platform APIs for integrity history, aggregate outbox status and redacted dead-letter details. Manual requeue requires persisted platform permission, recent MFA, tenant scope, a UUID command ID and reason; requeue and audit append occur in one transaction.
+- Provider capability handoff remains source-only; no provider or sandbox certification is configured. Production remains disabled.
+- P207 contracts: 21/21 PASS; verifier: 14/14 PASS. P198-P206 regression contracts: 157/157 PASS; all nine P198-P206 verifiers PASS.
+- PostgreSQL migrations/RLS, multi-worker scheduling, live API authentication and provider acceptance remain pending. Operational readiness remains BLOCKED.
+- Product gaps unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P207 | GR-07 database-backed audit integrity worker and outbox operations API | Source/API/migration delivered; database/provider acceptance pending | P208 provider sandbox certification and worker/outbox runtime acceptance |
+
+**Latest phase:** P207. Next: P208 — provider sandbox certification, database-backed worker runtime acceptance, API permission integration and outbox delivery/repair evidence; production remains gated on security approval.

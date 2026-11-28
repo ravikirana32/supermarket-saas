@@ -1,0 +1,7 @@
+{
+  "phase": "P207",
+  "command": "node --test scripts/p207-audit-integrity-contract.test.mjs",
+  "tests": 21,
+  "passed": 21,
+  "failed": 0
+}
