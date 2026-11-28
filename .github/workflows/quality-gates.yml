@@ -198,6 +198,29 @@ jobs:
         run: pnpm db:verify
       - name: Re-run migration command to prove idempotent no-op
         run: pnpm db:migrate
+      - name: Create disposable restore target database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE p228_restore_ci"
+      - name: Create encrypted PostgreSQL backup
+        env:
+          BACKUP_APPROVED: "true"
+          BACKUP_DIR: /tmp/p228-backups
+          BACKUP_NAME: p228-ci.smbak
+          BACKUP_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        run: node scripts/postgres-backup.mjs backup
+      - name: Restore encrypted backup into disposable target
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/p228_restore_ci
+          RESTORE_APPROVED: "true"
+          BACKUP_DIR: /tmp/p228-backups
+          BACKUP_FILE: /tmp/p228-backups/p228-ci.smbak
+          BACKUP_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        run: node scripts/postgres-backup.mjs restore
+      - name: Verify restored database migration ledger
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/p228_restore_ci
+        run: pnpm db:verify
 
   backend-http-smoke:
     name: Backend HTTP liveness and readiness smoke test

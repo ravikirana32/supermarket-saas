@@ -1,0 +1,12 @@
+# P228 Implementation Checklist
+- [x] Add low-cardinality HTTP counters, latency histograms and process gauges.
+- [x] Protect metrics endpoint with optional bearer token and default-off configuration.
+- [x] Add AES-256-GCM encrypted PostgreSQL backup and authenticated restore.
+- [x] Add SHA-256 sidecar, file permissions and explicit operation approvals.
+- [x] Refuse restore to production/non-loopback targets.
+- [x] Add metrics and backup utility tests.
+- [x] Add disposable CI backup/restore round-trip.
+- [x] Document Redis queue recovery, RPO/RTO and DR evidence.
+- [ ] Execute tests and backup/restore round-trip in CI.
+- [ ] Perform managed PostgreSQL PITR and tenant-level restore drill.
+- [ ] Approve RPO/RTO with business owners and provider capabilities.
