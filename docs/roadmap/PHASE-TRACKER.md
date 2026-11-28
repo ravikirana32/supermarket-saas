@@ -1019,3 +1019,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Status: Source integration delivered; tests/build/database/provider acceptance pending.
 - Scope: Gate-required refund dispatch/reconciliation and payment-status adapters; six worker/service paths wired.
 - Next: P215 — worker-level gate acceptance, denied-attempt evidence and operation-history completeness.
+
+
+## P215 — GR-07 Provider Denial Evidence and Worker Acceptance
+- Status: Source/schema/tests delivered; PostgreSQL/runtime/provider acceptance pending.
+- Scope: Append-only denial events, DENIED history projection, worker gate contracts and full dispute-poll I/O gate.
+- Next: P216 — provider worker sandbox fault injection and outcome reconciliation evidence.
