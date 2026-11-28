@@ -1100,3 +1100,15 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P224 | Frontend/mobile build and runtime integration acceptance | Source/tests/CI delivered; runtime blocked | P225 — multi-tenant isolation, RBAC, authentication and security acceptance |
 
 **Latest phase:** P224. Next: P225 — execute tenant isolation, RBAC, authentication and security acceptance; close Programme A.
+
+
+## P225 — Tenant Isolation, RBAC and Security Acceptance
+- Added API security headers, disabled X-Powered-By and production HTTPS-only HSTS with unit tests.
+- Added a tenant_id table inventory that requires RLS enabled, FORCE RLS and policy coverage, plus a non-superuser/non-BYPASSRLS forced-RLS cross-tenant read/write probe.
+- Added authentication, tenant permission, recent-MFA and platform permission contract tests and a disposable PostgreSQL security audit job.
+- GitHub Actions runner allocation remains blocked; all security runtime tests and the application-table RLS audit are wired but not executed. No gap is promoted without evidence.
+- Gap counts remain 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P225 | Tenant isolation, RBAC, authentication and security acceptance | Source/tests/CI delivered; runtime and independent review blocked | Programme A complete at source-delivery level; runtime acceptance and discovered remediation must continue before Programme B/production |
+
+**Latest phase:** P225. Programme A source/CI delivery complete; runtime certification remains BLOCKED by runner allocation and pending security review.

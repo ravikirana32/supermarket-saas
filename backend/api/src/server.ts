@@ -3,6 +3,7 @@ import cors, { type CorsOptions } from "cors";
 import { env } from "./config/env.js";
 import { sequelize } from "./db/index.js";
 import { createHealthRouter } from "./health/routes.js";
+import { securityHeaders } from "./security/security-headers.js";
 import { authRouter } from "./auth/routes.js";
 import { mfaRouter } from "./auth/mfa-routes.js";
 import { customerRegistrationRouter } from "./auth/customer-routes.js";
@@ -46,6 +47,8 @@ import { emailDeliveryWebhookRouter } from "./notifications/email-webhook.js";
 import { refundDisputeWebhookRouter } from "./billing/refund-dispute-webhook.js";
 
 const app = express();
+app.disable("x-powered-by");
+app.use(securityHeaders(env.NODE_ENV === "production"));
 app.set("trust proxy", env.TRUST_PROXY_HOPS);
 const allowedOrigins=new Set(env.CORS_ORIGIN.split(",").map(value=>value.trim()).filter(Boolean));
 const corsOptions:CorsOptions={
