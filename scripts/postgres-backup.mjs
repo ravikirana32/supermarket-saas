@@ -32,20 +32,37 @@ function runTool(command,args,env){
  });
 }
 async function checksum(file){const hash=createHash("sha256");for await(const chunk of createReadStream(file))hash.update(chunk);return hash.digest("hex");}
+function waitForChild(child,command,getStderr){
+ return new Promise((resolvePromise,reject)=>{
+  child.once("error",error=>reject(new Error(`P228_${command}_START_FAILED: ${error.message}`)));
+  child.once("close",code=>code===0?resolvePromise():reject(new Error(`P228_${command}_FAILED_EXIT_${code}: ${getStderr().slice(0,1000)}`)));
+ });
+}
 export async function createEncryptedBackup({databaseUrl=process.env.DATABASE_URL,backupDir=process.env.BACKUP_DIR??"./backups",backupName=process.env.BACKUP_NAME??`supermarket-${new Date().toISOString().replace(/[:.]/g,"-")}.smbak`,encryptionKey=process.env.BACKUP_ENCRYPTION_KEY,approved=process.env.BACKUP_APPROVED}={}){
  if(approved!=="true")throw new Error("P228_BACKUP_REQUIRES_BACKUP_APPROVED_TRUE");
  if(!/^[A-Za-z0-9._-]+\.smbak$/.test(backupName))throw new Error("P228_INVALID_BACKUP_NAME");
  const db=parseDatabaseUrl(databaseUrl),key=deriveBackupKey(encryptionKey),dir=resolve(backupDir);await mkdir(dir,{recursive:true,mode:0o700});
- const file=join(dir,backupName),iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",key,iv),child=spawn("pg_dump",["--format=custom","--no-owner","--no-acl","--host",db.host,"--port",db.port,"--username",db.user,"--dbname",db.database],{env:pgEnv(db),stdio:["ignore","pipe","pipe"]});
- let stderr="";child.stderr.on("data",c=>{if(stderr.length<4000)stderr+=c.toString();});
- const exit=new Promise((resolvePromise,reject)=>{child.once("error",reject);child.once("close",code=>code===0?resolvePromise():reject(new Error(`P228_PG_DUMP_FAILED_EXIT_${code}: ${stderr.slice(0,1000)}`)));});
+ const file=join(dir,backupName),sidecarFile=file+".sha256",iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",key,iv);
+ const child=spawn("pg_dump",["--format=custom","--no-owner","--no-acl","--host",db.host,"--port",db.port,"--username",db.user,"--dbname",db.database],{env:pgEnv(db),stdio:["ignore","pipe","pipe"]});
+ let stderr="",fileCreated=false,sidecarCreated=false;child.stderr.on("data",c=>{if(stderr.length<4000)stderr+=c.toString();});
+ const exit=waitForChild(child,"PG_DUMP",()=>stderr);
  const out=createWriteStream(file,{flags:"wx",mode:0o600});
  try{
-  out.write(Buffer.concat([Buffer.from("SMBK1"),iv]));
-  await pipeline(child.stdout,cipher,out);await exit;await appendFile(file,cipher.getAuthTag(),{mode:0o600});
-  const digest=await checksum(file);await writeFile(file+".sha256",`${digest}  ${basename(file)}\n`,{mode:0o600,flag:"wx"});
+  await new Promise((resolvePromise,reject)=>{out.once("open",resolvePromise);out.once("error",reject);});
+  fileCreated=true;
+  if(!out.write(Buffer.concat([Buffer.from("SMBK1"),iv])))await new Promise((resolvePromise,reject)=>{out.once("drain",resolvePromise);out.once("error",reject);});
+  await Promise.all([pipeline(child.stdout,cipher,out),exit]);
+  await appendFile(file,cipher.getAuthTag(),{mode:0o600});
+  const digest=await checksum(file);
+  await writeFile(sidecarFile,`${digest}  ${basename(file)}\n`,{mode:0o600,flag:"wx"});sidecarCreated=true;
   return {file,sha256:digest,encrypted:true,database:db.database};
- }catch(error){child.kill("SIGTERM");await rm(file,{force:true});throw error;}
+ }catch(error){
+  if(child.exitCode===null&&child.signalCode===null)child.kill("SIGTERM");
+  await Promise.allSettled([exit]);
+  if(fileCreated)await rm(file,{force:true});
+  if(sidecarCreated)await rm(sidecarFile,{force:true});
+  throw error;
+ }
 }
 export async function restoreEncryptedBackup({databaseUrl=process.env.DATABASE_URL,backupFile=process.env.BACKUP_FILE,backupDir=process.env.BACKUP_DIR??"./backups",encryptionKey=process.env.BACKUP_ENCRYPTION_KEY,approved=process.env.RESTORE_APPROVED}={}){
  if(approved!=="true")throw new Error("P228_RESTORE_REQUIRES_RESTORE_APPROVED_TRUE");
