@@ -55,7 +55,7 @@ export function createAuditIntegrityP212Repository({ db, queryTypes = {} } = {})
        details: JSON.stringify({ providerCode: context.providerCode, action: context.action, operationId, consumer: "P212_ATOMIC_PROVIDER_OPERATION" }) }, transaction, false);
     }
     let outcome = "SUCCEEDED", errorCode = null;
-    try { value = await operation(); }
+    try { value = await operation({ operationId, tenantId: context.tenantId, providerCode: context.providerCode, actorId: context.actorId, action: context.action }); }
     catch (error) { outcome = "FAILED"; errorCode = cleanCode(error?.code ?? error?.message ?? "PROVIDER_OPERATION_FAILED"); failure = error; }
     await query("INSERT INTO identity.evidence_audit_p212_provider_operation_events(operation_id,tenant_id,provider_id,provider_code,actor_id,action,endpoint_origin,outcome,started_at,completed_at,duration_ms,error_code) VALUES(:operationId,:tenantId,:providerId,:providerCode,:actorId,:action,:endpointOrigin,:outcome,to_timestamp(:startedAt/1000.0),now(),:durationMs,:errorCode)",
      { operationId, tenantId: context.tenantId, providerId: provider.id, providerCode: context.providerCode, actorId: context.actorId,

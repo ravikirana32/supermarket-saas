@@ -855,3 +855,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Added append-only forced-RLS evidence for provider preflight denials and exposed DENIED records in the provider operation-history API.
 - Added worker/service gate contracts and extended the dispute-poll gate through complete response parsing. Tests/migration/runtime acceptance remain pending.
 - Gap counts unchanged. Next: P216 — provider worker sandbox fault injection and outcome reconciliation evidence.
+
+
+## Gap remediation progress — P216 (2026-11-28)
+- Added provider operation UUID propagation from durable P212 evidence to outbound request headers, with fault-injection contracts for timeout, connection reset and ambiguous responses.
+- Provider sandbox log correlation and runtime validation remain pending; gap counts unchanged.
+- Next: P217 — provider health/circuit-breaker controls and governed retry suppression.

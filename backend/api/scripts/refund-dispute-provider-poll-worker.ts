@@ -43,8 +43,8 @@ async function runOnce() {
       try {
         const endpoint = new URL(`/disputes/${encodeURIComponent(dispute.provider_dispute_id)}`, adapter.baseUrl);
         const execute = createProviderOperationExecutor({ tenantId: tenant.id, providerCode: dispute.provider_code, actorId: dispute.created_by, endpoint: adapter.baseUrl });
-        const body = await execute('provider.read', async () => {
-          const response = await fetch(endpoint, { redirect: "error", headers: { authorization: `Bearer ${adapter.apiToken}`, accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+        const body = await execute('provider.read', async ({ operationId }) => {
+          const response = await fetch(endpoint, { redirect: "error", headers: { authorization: `Bearer ${adapter.apiToken}`, accept: "application/json", "x-provider-operation-id": operationId }, signal: AbortSignal.timeout(10000) });
           if (!response.ok) throw new Error(`provider_http_${response.status}`);
           const contentLength = Number(response.headers.get("content-length") ?? 0);
           if (contentLength > 65536) throw new Error("provider_snapshot_too_large");

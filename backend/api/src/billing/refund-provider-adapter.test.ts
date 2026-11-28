@@ -4,7 +4,7 @@ import {
   dispatchProviderRefund as dispatchProviderRefundRaw, parseRefundProviderAdapterConfig, reconcileProviderRefund as reconcileProviderRefundRaw, summarizeRefundProviderAdapterConfig
 } from "./refund-provider-adapter.js";
 
-const testGate = async (_action: "provider.read" | "provider.write", operation: () => Promise<any>) => operation();
+const testGate = async (_action: "provider.read" | "provider.write", operation: (context: any) => Promise<any>) => operation({operationId:"test-operation-uuid",tenantId:"tenant-1",providerCode:"acme",actorId:"test",action:_action});
 const dispatchProviderRefund = (config: any, request: any) => dispatchProviderRefundRaw(config, request, testGate);
 const reconcileProviderRefund = (config: any, input: any) => reconcileProviderRefundRaw(config, input, testGate);
 
@@ -336,3 +336,6 @@ describe("refund provider HTTP outcome safety", () => {
 
 
 describe("P214 provider operation gate",()=>{afterEach(()=>vi.unstubAllGlobals());it("requires gate before dispatch",async()=>{const f=vi.fn();vi.stubGlobal("fetch",f);await expect(dispatchProviderRefundRaw({endpoint:"https://provider.example/refunds",bearerToken:"1234567890123456"},{refundIntentId:"refund-uuid",providerCode:"acme",amountMinor:"100",currencyCode:"INR",idempotencyKey:"retry-key"})).rejects.toThrow("P214_PROVIDER_OPERATION_GATE_REQUIRED");expect(f).not.toHaveBeenCalled();});it("denies before provider fetch",async()=>{const f=vi.fn();vi.stubGlobal("fetch",f);await expect(dispatchProviderRefundRaw({endpoint:"https://provider.example/refunds",bearerToken:"1234567890123456"},{refundIntentId:"refund-uuid",providerCode:"acme",amountMinor:"100",currencyCode:"INR",idempotencyKey:"retry-key"},async()=>{throw Error("PROVIDER_EMERGENCY_DISABLED")})).rejects.toThrow("PROVIDER_EMERGENCY_DISABLED");expect(f).not.toHaveBeenCalled();});});
+
+
+describe("P216 provider operation correlation",()=>{afterEach(()=>vi.unstubAllGlobals());it("propagates governance operation ID to provider dispatch",async()=>{const f=vi.fn(async(_input:any,init?:RequestInit)=>{expect(new Headers(init?.headers).get("x-provider-operation-id")).toBe("test-operation-uuid");return new Response(JSON.stringify({providerReference:"provider-ref"}),{status:200,headers:{"content-type":"application/json"}})});vi.stubGlobal("fetch",f);await dispatchProviderRefundRaw({endpoint:"https://provider.example/refunds",bearerToken:"1234567890123456"},{refundIntentId:"refund-uuid",providerCode:"acme",amountMinor:"100",currencyCode:"INR",idempotencyKey:"retry-key"},testGate);expect(f).toHaveBeenCalledTimes(1);});});

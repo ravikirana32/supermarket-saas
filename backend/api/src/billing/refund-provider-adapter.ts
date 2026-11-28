@@ -2,7 +2,7 @@ import { createRefundProviderCapabilityProfile, GENERIC_REFUND_PROVIDER_PROFILE,
 export interface RefundProviderAdapterConfig { endpoint?: string; statusEndpoint?: string; bearerToken: string; timeoutMs?: number; providerCode?: string; capabilityProfile?: RefundProviderCapabilityProfile; }
 export interface RefundDispatchRequest {
   refundIntentId: string; providerCode: string; amountMinor: string; currencyCode: string;
-  originalProviderReference?: string | null; idempotencyKey: string;
+  originalProviderReference?: string | null; idempotencyKey: string; governanceOperationId?: string;
 }
 export type RefundDispatchOutcome = "accepted" | "rejected" | "unknown";
 export interface RefundDispatchResult {
@@ -201,9 +201,9 @@ async function dispatchProviderRefundUngated(config: RefundProviderAdapterConfig
   } finally { clearTimeout(timeout); }
 }
 
-export type ProviderOperationExecutor = <T>(action: 'provider.read' | 'provider.write', operation: () => Promise<T>) => Promise<T>;
+export type ProviderOperationExecutor = <T>(action: 'provider.read' | 'provider.write', operation: (context: { operationId: string }) => Promise<T>) => Promise<T>;
 const requireProviderExecutor = (execute?: ProviderOperationExecutor) => { if (typeof execute !== 'function') throw new Error('P214_PROVIDER_OPERATION_GATE_REQUIRED'); return execute; };
-export function dispatchProviderRefund(config: RefundProviderAdapterConfig, request: RefundDispatchRequest, execute?: ProviderOperationExecutor): Promise<RefundDispatchResult> { return requireProviderExecutor(execute)('provider.write', () => dispatchProviderRefundUngated(config, request)); }
+export function dispatchProviderRefund(config: RefundProviderAdapterConfig, request: RefundDispatchRequest, execute?: ProviderOperationExecutor): Promise<RefundDispatchResult> { return requireProviderExecutor(execute)('provider.write', context => dispatchProviderRefundUngated(config, { ...request, governanceOperationId: context.operationId })); }
 
 export type RefundProviderStatus = "accepted" | "rejected" | "processing" | "not_found";
 export interface RefundProviderReconciliationResult {
@@ -217,7 +217,7 @@ export interface RefundProviderReconciliationResult {
  */
 async function reconcileProviderRefundUngated(
   config: RefundProviderAdapterConfig,
-  input: { refundIntentId: string; idempotencyKey: string; providerCode?: string }
+  input: { refundIntentId: string; idempotencyKey: string; providerCode?: string; governanceOperationId?: string }
 ): Promise<RefundProviderReconciliationResult> {
   const profile = config.capabilityProfile ?? GENERIC_REFUND_PROVIDER_PROFILE;
   if (!profile.supportsStatusLookup) throw new Error("REFUND_PROVIDER_STATUS_LOOKUP_NOT_SUPPORTED");
@@ -259,4 +259,4 @@ async function reconcileProviderRefundUngated(
   } finally { clearTimeout(timeout); }
 }
 
-export function reconcileProviderRefund(config: RefundProviderAdapterConfig, input: { refundIntentId: string; idempotencyKey: string; providerCode?: string }, execute?: ProviderOperationExecutor): Promise<RefundProviderReconciliationResult> { return requireProviderExecutor(execute)('provider.read', () => reconcileProviderRefundUngated(config, input)); }
+export function reconcileProviderRefund(config: RefundProviderAdapterConfig, input: { refundIntentId: string; idempotencyKey: string; providerCode?: string }, execute?: ProviderOperationExecutor): Promise<RefundProviderReconciliationResult> { return requireProviderExecutor(execute)('provider.read', context => reconcileProviderRefundUngated(config, { ...input, governanceOperationId: context.operationId })); }
