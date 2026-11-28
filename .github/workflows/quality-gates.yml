@@ -79,6 +79,31 @@ jobs:
         run: node --test scripts/p226-business-workflow-contract.test.mjs
       - name: P226 strict workflow contract inventory
         run: node scripts/p226-business-workflow-contract.mjs --strict
+      - name: P229 deployment preflight contract tests
+        run: node --test scripts/p229-deployment-preflight.test.mjs
+      - name: P229 render production Compose configuration
+        env:
+          DEPLOYMENT_ENVIRONMENT: staging
+          API_IMAGE: ghcr.io/example/api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          STOREFRONT_IMAGE: ghcr.io/example/storefront@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+          SUPERADMIN_IMAGE: ghcr.io/example/admin@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+          DATABASE_URL: postgres://app:ci-only@db.example.test:5432/supermarket?sslmode=require
+          REDIS_URL: rediss://cache.example.test:6380
+          JWT_ACCESS_SECRET: ci-access-secret-not-for-production-0000000001
+          JWT_REFRESH_SECRET: ci-refresh-secret-not-for-production-0000000002
+          CORS_ORIGIN: https://shop.example.test,https://admin.example.test
+          PUBLIC_BASE_URL: https://shop.example.test
+          STOREFRONT_HOST: shop.example.test
+          ADMIN_HOST: admin.example.test
+          API_HOST: api.example.test
+          TLS_CERT_DIR: /tmp/p229-certs
+          AI_FEATURES_ENABLED: "false"
+        run: docker compose -f docker-compose.production.yml config --quiet
+      - name: P229 validate NGINX configuration
+        run: |
+          mkdir -p "$RUNNER_TEMP/p229-certs"
+          openssl req -x509 -nodes -days 1 -newkey rsa:2048 -keyout "$RUNNER_TEMP/p229-certs/privkey.pem" -out "$RUNNER_TEMP/p229-certs/fullchain.pem" -subj "/CN=localhost"
+          docker run --rm             -e STOREFRONT_HOST=shop.example.test -e ADMIN_HOST=admin.example.test -e API_HOST=api.example.test             -v "$PWD/infrastructure/nginx/production.conf.template:/etc/nginx/templates/default.conf.template:ro"             -v "$RUNNER_TEMP/p229-certs:/etc/nginx/certs:ro"             nginx:1.27-alpine sh -ec 'envsubst "\$STOREFRONT_HOST \$ADMIN_HOST \$API_HOST" < /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf && nginx -t'
 
   postgres-rls-integration:
     name: Disposable PostgreSQL RLS and provider concurrency

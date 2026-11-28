@@ -938,3 +938,9 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Added protected opt-in Prometheus metrics, encrypted PostgreSQL backup/restore with checksum and disposable-target guard, and CI round-trip restore validation.
 - CI execution and managed-service restore drill remain blocked by runner allocation. Gap baseline unchanged: 194 unique / 163 outstanding.
 - Next: P229 — deployment automation and environment promotion controls.
+
+
+## P229 — Deployment Automation and Environment Promotion
+- Added production Compose, TLS NGINX ingress, immutable image preflight, protected environment workflow and sanitized deployment manifest.
+- Actual deployment is blocked by missing approved dependency lockfile, registry images, infrastructure hosts/secrets and runner availability. No deployment is claimed. Gap baseline unchanged: 194 unique / 163 outstanding.
+- Next: P230 — final consolidated release evidence and acceptance gate.

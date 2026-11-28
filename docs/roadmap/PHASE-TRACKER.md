@@ -1143,3 +1143,14 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P228 | Observability, backup/restore and disaster recovery | Source/tests/CI delivered; runtime restore drill blocked | P229 — deployment automation and environment promotion controls |
 
 **Latest phase:** P228. Next: P229 — deployment automation and environment promotion controls.
+
+
+## P229 — Deployment Automation and Environment Promotion
+- Added production Compose topology with private API/storefront/admin services, NGINX TLS ingress, read-only filesystems and least-privilege container settings; PostgreSQL/Redis remain managed external dependencies.
+- Added immutable image digest, HTTPS, TLS database/cache, JWT separation, metrics token and AI-disabled deployment preflight.
+- Added NGINX/Compose validation CI and protected manual staging/production preflight workflow with sanitized immutable image manifest.
+- No registry images, deployment hosts, DNS, TLS secrets or approved lockfile configured; no remote deployment claimed. Runner allocation remains blocked. Gap counts unchanged: 194 unique / 163 outstanding.
+
+| P229 | Deployment automation and environment promotion | Manifests/tests/CI delivered; infrastructure promotion blocked | P230 — final release evidence and acceptance gate |
+
+**Latest phase:** P229. Next: P230 — final consolidated release acceptance and evidence gate.
