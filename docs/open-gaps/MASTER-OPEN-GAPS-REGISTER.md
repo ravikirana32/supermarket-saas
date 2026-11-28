@@ -1278,3 +1278,14 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 | P212 | GR-07 provider runtime gate integration, transaction-held control locks and auditable provider outcomes | Source integration/schema/tests delivered; PostgreSQL/provider runtime acceptance pending | P213 — database-backed concurrency proof, provider adapter inventory completion and production-readiness evidence |
 
 **Latest phase:** P212. Next: P213 — execute and harden database-backed concurrency/RLS acceptance, complete adapter inventory and prove operational readiness without enabling production prematurely.
+
+
+## P213 — GR-07 Provider PostgreSQL Concurrency and RLS Proof
+- Added disposable PostgreSQL tests for forced tenant RLS, provider registry share-lock serialization, emergency-control and break-glass races, and success/timeout/network/ambiguous outcomes.
+- Added Fetch/Axios/Node HTTPS call-site inventory; manual reachability and gate-coverage review remains mandatory.
+- Five DB tests and ten structural assertions are authored but not executed. Test requires isolated DB and non-superuser, non-BYPASSRLS role.
+- No gap promoted. Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. Production readiness BLOCKED.
+
+| P213 | GR-07 provider PostgreSQL concurrency/RLS proof and outbound-call inventory | Source/tests delivered; actual DB/application/provider acceptance pending | P214 — adapter call-site review and reachable gate-bypass closure |
+
+**Latest phase:** P213. Next: P214 — complete provider adapter call-site review and actual repository concurrency integration tests.

@@ -1007,3 +1007,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P212 | GR-07 provider runtime gate integration, transaction-held control locks and auditable provider outcomes | Source integration/schema/tests delivered; PostgreSQL/provider runtime acceptance pending | P213 — database-backed concurrency proof, provider adapter inventory completion and production-readiness evidence |
 
 **Latest phase:** P212. Next: P213 — execute and harden database-backed concurrency/RLS acceptance, complete adapter inventory and prove operational readiness without enabling production prematurely.
+
+
+## P213 — GR-07 Provider PostgreSQL Concurrency and RLS Proof
+- Status: Source/test harness delivered; PostgreSQL/application/provider acceptance pending.
+- Scope: Disposable PostgreSQL forced-RLS fixture, registry/control/grant race tests, outcome fixtures and outbound HTTP inventory.
+- Next: P214 — complete adapter call-site review and close reachable provider gate bypasses.
