@@ -258,3 +258,52 @@ jobs:
         run: |
           if [ -f /tmp/p223-api.pid ]; then kill "$(cat /tmp/p223-api.pid)" || true; fi
           if [ -f /tmp/p223-api.log ]; then cat /tmp/p223-api.log; fi
+
+  tenant-security-audit:
+    name: Tenant RLS, RBAC and HTTP security acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/p225_ci
+      P225_DATABASE_URL: postgres://app_ci:app_ci_local_only@127.0.0.1:5432/p225_ci
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.0.0
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Create isolated non-superuser tenant security database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f .github/ci/postgres-init.sql
+      - name: Install workspace dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Apply all migrations to disposable tenant security database
+        run: pnpm db:migrate
+      - name: Run tenant RLS policy evaluation unit tests
+        run: pnpm --dir backend/api exec node --test scripts/p225-tenant-security-audit.test.mjs
+      - name: Audit all tenant_id tables and execute forced-RLS isolation probe
+        run: pnpm --dir backend/api exec node scripts/p225-tenant-security-audit.mjs --strict
+      - name: Verify auth, tenant permission and security middleware contracts
+        run: node --test scripts/p225-security-contract.test.mjs

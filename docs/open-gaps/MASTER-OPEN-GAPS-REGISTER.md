@@ -1396,3 +1396,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P224 | Frontend/mobile runtime validation | Source and CI delivered; runtime execution blocked | P225 — multi-tenant isolation, RBAC, authentication and security acceptance |
+
+
+## P225 — Tenant Isolation, RBAC and Security Acceptance (2026-11-28)
+- Added HTTP security headers and HTTPS-only HSTS, auth/RBAC contract checks, tenant_id RLS/forced-RLS/policy inventory and disposable cross-tenant read/write isolation probe.
+- GitHub Actions runner allocation remains unavailable; PostgreSQL/API/security tests are not executed. Independent security review pending. No gap closure claimed.
+- Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P225 | Tenant isolation, RBAC and security acceptance | Source/tests/CI delivered; runtime/independent review blocked | Programme A runtime validation and security remediation remain required |
