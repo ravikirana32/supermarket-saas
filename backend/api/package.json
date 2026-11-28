@@ -209,7 +209,10 @@
     "test:p171-integrated-runtime": "node scripts/p171-integrated-runtime-acceptance.mjs",
     "test:p172-runtime-readiness": "node --test scripts/p172-readiness-contract.test.mjs",
     "verify:p172-runtime-readiness": "node scripts/verify-p172-runtime-readiness.mjs",
-    "audit:p172-runtime-readiness": "node scripts/p172-disposable-runtime-readiness.mjs"
+    "audit:p172-runtime-readiness": "node scripts/p172-disposable-runtime-readiness.mjs",
+    "governance:p211-worker": "node scripts/audit-provider-governance-p211-worker.mjs",
+    "verify:p211-provider-governance": "node scripts/verify-p211-provider-governance.mjs",
+    "test:p211-provider-operation-guard": "node --test ../../scripts/p211-provider-operation-guard.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
