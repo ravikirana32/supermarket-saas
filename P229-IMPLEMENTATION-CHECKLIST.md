@@ -1,0 +1,14 @@
+# P229 Implementation Checklist
+- [x] Add production Compose topology with managed PostgreSQL/Redis dependencies.
+- [x] Keep API and web services private behind NGINX ingress.
+- [x] Add TLS virtual hosts, HTTPS redirect and security headers.
+- [x] Add read-only containers, capability drop and no-new-privileges.
+- [x] Require immutable image digests.
+- [x] Add deployment environment/security preflight and negative tests.
+- [x] Add manual protected-environment promotion preflight workflow.
+- [x] Document secrets, migrations, rollback and infrastructure prerequisites.
+- [ ] Execute Compose render, NGINX syntax and preflight tests in CI.
+- [ ] Approve dependency lockfile and build/publish immutable images.
+- [ ] Configure staging/production hosts, DNS, TLS and GitHub Environment reviewers.
+- [ ] Execute staging deployment, smoke tests and rollback drill.
+- [ ] Obtain production deployment approval.

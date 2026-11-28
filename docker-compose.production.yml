@@ -1,0 +1,83 @@
+name: supermarket-saas-production
+services:
+  api:
+    image: ${API_IMAGE:?API_IMAGE must be an immutable registry digest}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      NODE_ENV: production
+      API_PORT: "8080"
+      TRUST_PROXY_HOPS: "1"
+      DATABASE_URL: ${DATABASE_URL:?Set managed PostgreSQL DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:?Set managed Redis REDIS_URL}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET}
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set HTTPS CORS_ORIGIN}
+      METRICS_ENABLED: ${METRICS_ENABLED:-false}
+      METRICS_BEARER_TOKEN: ${METRICS_BEARER_TOKEN:-}
+      PAYMENT_ADAPTER_SECRET: ${PAYMENT_ADAPTER_SECRET:-}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
+      AI_FEATURES_ENABLED: "false"
+    expose: ["8080"]
+    networks: [app]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+  storefront:
+    image: ${STOREFRONT_IMAGE:?STOREFRONT_IMAGE must be an immutable registry digest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=32m,noexec,nosuid"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    expose: ["80"]
+    networks: [app]
+  superadmin:
+    image: ${SUPERADMIN_IMAGE:?SUPERADMIN_IMAGE must be an immutable registry digest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=32m,noexec,nosuid"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    expose: ["80"]
+    networks: [app]
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:size=32m
+      - /var/run:size=8m
+      - /tmp:size=8m,noexec,nosuid
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api:
+        condition: service_healthy
+      storefront:
+        condition: service_started
+      superadmin:
+        condition: service_started
+    environment:
+      STOREFRONT_HOST: ${STOREFRONT_HOST:?Set storefront DNS hostname}
+      ADMIN_HOST: ${ADMIN_HOST:?Set admin DNS hostname}
+      API_HOST: ${API_HOST:?Set API DNS hostname}
+    ports:
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - ./infrastructure/nginx/production.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${TLS_CERT_DIR:?Set TLS_CERT_DIR}:/etc/nginx/certs:ro
+    networks: [app]
+networks:
+  app:
+    driver: bridge

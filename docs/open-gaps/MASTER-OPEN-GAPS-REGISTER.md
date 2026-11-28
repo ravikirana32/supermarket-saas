@@ -1428,3 +1428,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P228 | Observability and disaster recovery | Source/tests/CI delivered; restore runtime blocked | P229 — deployment automation and environment promotion controls |
+
+
+## P229 — Deployment Automation and Environment Promotion (2026-11-28)
+- Added production Compose topology, NGINX TLS template, deployment preflight/tests, protected manual promotion workflow and sanitized manifest generation.
+- No remote deployment performed. Immutable images, approved lockfile, target hosts, DNS, certificates and protected environment secrets are not configured. CI execution remains blocked.
+- Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P229 | Deployment and promotion controls | Source/tests/CI delivered; remote promotion blocked | P230 — final release evidence and acceptance gate |
