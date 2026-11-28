@@ -1,0 +1,214 @@
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { QueryTypes } from "sequelize";
+import { sequelize } from "../db/index.js";
+
+function fail(code:string,statusCode=409):never{throw Object.assign(new Error(code),{statusCode});}
+const safeCode=/^[a-z][a-z0-9_.-]{1,99}$/;
+export async function listPlans(){
+ return sequelize.query(`SELECT p.id,p.code,p.name,p.description,p.billing_interval,p.currency_code,p.price_minor::text,
+  p.is_active,COALESCE(jsonb_object_agg(e.feature_code,jsonb_build_object('enabled',e.enabled,'limit',e.limit_value))
+   FILTER(WHERE e.id IS NOT NULL),'{}'::jsonb) AS entitlements
+  FROM platform.subscription_plans p LEFT JOIN platform.plan_entitlements e ON e.plan_id=p.id
+  GROUP BY p.id ORDER BY p.price_minor`,{type:QueryTypes.SELECT});
+}
+export async function savePlan(input:{code:string;name:string;description?:string|null;interval:"monthly"|"yearly";currencyCode:string;priceMinor:string;active:boolean;entitlements:Record<string,{enabled:boolean;limit:number|null}>}){
+ if(!safeCode.test(input.code)||!/^[A-Z]{3}$/.test(input.currencyCode)||!/^\d{1,14}$/.test(input.priceMinor))fail("INVALID_PLAN",400);
+ return sequelize.transaction(async tx=>{
+  const rows=await sequelize.query<any>(`INSERT INTO platform.subscription_plans(code,name,description,billing_interval,currency_code,price_minor,is_active)
+   VALUES(:code,:name,:description,:interval,:currency,:price,:active)
+   ON CONFLICT(code) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,billing_interval=EXCLUDED.billing_interval,
+   currency_code=EXCLUDED.currency_code,price_minor=EXCLUDED.price_minor,is_active=EXCLUDED.is_active,updated_at=now()
+   RETURNING id,code,name`,{replacements:{...input,description:input.description??null,interval:input.interval,currency:input.currencyCode,price:input.priceMinor,active:input.active},type:QueryTypes.SELECT,transaction:tx});
+  for(const [feature,value] of Object.entries(input.entitlements)){
+   if(!safeCode.test(feature)||value.limit!==null&&(!Number.isSafeInteger(value.limit)||value.limit<0))fail("INVALID_ENTITLEMENT",400);
+   await sequelize.query(`INSERT INTO platform.plan_entitlements(plan_id,feature_code,enabled,limit_value)
+    VALUES(:id,:feature,:enabled,:limit) ON CONFLICT(plan_id,feature_code) DO UPDATE
+    SET enabled=EXCLUDED.enabled,limit_value=EXCLUDED.limit_value`,{replacements:{id:rows[0].id,feature,enabled:value.enabled,limit:value.limit},transaction:tx});
+  }
+  return rows[0];
+ });
+}
+export async function getSubscription(tenantId:string){
+ const rows=await sequelize.query<any>(`SELECT s.*,p.code plan_code,p.name plan_name,p.currency_code,p.price_minor::text
+ FROM platform.tenant_subscriptions s JOIN platform.subscription_plans p ON p.id=s.plan_id
+ WHERE s.tenant_id=:tenantId ORDER BY s.created_at DESC LIMIT 1`,{replacements:{tenantId},type:QueryTypes.SELECT});
+ if(!rows.length)fail("SUBSCRIPTION_NOT_FOUND",404);
+ const ent=await sequelize.query<any>(`SELECT feature_code,enabled,limit_value::text FROM platform.plan_entitlements WHERE plan_id=(SELECT plan_id FROM platform.tenant_subscriptions WHERE id=:id)`,
+ {replacements:{id:rows[0].id},type:QueryTypes.SELECT});
+ return {...rows[0],entitlements:ent};
+}
+export async function recordUsage(input:{tenantId:string;metric:string;quantity:number;idempotencyKey:string;metadata?:unknown}){
+ if(!safeCode.test(input.metric)||!Number.isSafeInteger(input.quantity)||input.quantity<=0||input.quantity>1000000000)fail("INVALID_USAGE_EVENT",400);
+ const entitlement=await sequelize.query<any>(`SELECT e.enabled,e.limit_value::text,
+   COALESCE((SELECT sum(u.quantity) FROM platform.tenant_usage_events u WHERE u.tenant_id=:tenantId
+    AND u.metric_code=:metric AND u.occurred_at>=date_trunc('month',now())),0)::text used
+   FROM platform.tenant_subscriptions s JOIN platform.plan_entitlements e ON e.plan_id=s.plan_id AND e.feature_code=:metric
+   WHERE s.tenant_id=:tenantId AND s.id=(SELECT id FROM platform.tenant_subscriptions WHERE tenant_id=:tenantId ORDER BY created_at DESC LIMIT 1)
+   AND s.status IN ('trialing','active')`,
+   {replacements:{tenantId:input.tenantId,metric:input.metric},type:QueryTypes.SELECT});
+ if(entitlement.length){
+  if(!entitlement[0].enabled)fail("FEATURE_NOT_ENTITLED",403);
+  if(entitlement[0].limit_value!==null&&BigInt(entitlement[0].used)+BigInt(input.quantity)>BigInt(entitlement[0].limit_value))fail("PLAN_USAGE_LIMIT_EXCEEDED",403);
+ }
+ const rows=await sequelize.query<any>(`INSERT INTO platform.tenant_usage_events(tenant_id,metric_code,quantity,idempotency_key,metadata)
+ VALUES(:tenantId,:metric,:quantity,:key,CAST(:metadata AS jsonb))
+ ON CONFLICT(tenant_id,metric_code,idempotency_key) DO NOTHING RETURNING id`,
+ {replacements:{tenantId:input.tenantId,metric:input.metric,quantity:input.quantity,key:input.idempotencyKey,metadata:JSON.stringify(input.metadata??{})},type:QueryTypes.SELECT});
+ return {recorded:rows.length===1,replayed:rows.length===0};
+}
+export async function usageSummary(tenantId:string,from:Date,to:Date){
+ if(!(from<to))fail("INVALID_USAGE_PERIOD",400);
+ return sequelize.query(`SELECT metric_code,sum(quantity)::text quantity FROM platform.tenant_usage_events
+ WHERE tenant_id=:tenantId AND occurred_at>=:from AND occurred_at<:to GROUP BY metric_code ORDER BY metric_code`,
+ {replacements:{tenantId,from,to},type:QueryTypes.SELECT});
+}
+export async function createSubscriptionInvoice(input:{tenantId:string;actorUserId:string;from:Date;to:Date;taxMinor:string;dueAt?:Date|null}){
+ return sequelize.transaction(async tx=>{
+  const sub=await sequelize.query<any>(`SELECT s.id,s.plan_id,s.current_period_start,s.current_period_end,p.name,p.price_minor::text,p.currency_code,p.billing_interval
+   FROM platform.tenant_subscriptions s JOIN platform.subscription_plans p ON p.id=s.plan_id
+   WHERE s.tenant_id=:tenantId AND s.status IN ('trialing','active','past_due') ORDER BY s.created_at DESC LIMIT 1 FOR UPDATE OF s`,
+   {replacements:{tenantId:input.tenantId},type:QueryTypes.SELECT,transaction:tx});
+  if(!sub.length)fail("BILLABLE_SUBSCRIPTION_NOT_FOUND",404);
+  const s=sub[0],periodStart=input.from,periodEnd=input.to;
+  if(!(periodStart<periodEnd)||!/^\d{1,14}$/.test(input.taxMinor))fail("INVALID_INVOICE_PERIOD",400);
+  const existing=await sequelize.query<any>(`SELECT id,invoice_number,status FROM platform.subscription_invoices
+   WHERE tenant_id=:tenantId AND subscription_id=:subscriptionId AND period_start=:from AND period_end=:to`,
+   {replacements:{tenantId:input.tenantId,subscriptionId:s.id,from:periodStart,to:periodEnd},type:QueryTypes.SELECT,transaction:tx});
+  if(existing.length)return {...existing[0],replayed:true};
+  const amount=BigInt(s.price_minor),tax=BigInt(input.taxMinor),total=amount+tax;
+  if(total>9223372036854775807n)fail("INVOICE_AMOUNT_OVERFLOW",400);
+  const seq=await sequelize.query<any>(`SELECT nextval('platform.subscription_invoice_number_seq')::text n`,{type:QueryTypes.SELECT,transaction:tx});
+  const number=`SaaS-${new Date().getUTCFullYear()}-${String(seq[0].n).padStart(8,"0")}`;
+  const inv=await sequelize.query<any>(`INSERT INTO platform.subscription_invoices(tenant_id,subscription_id,invoice_number,status,currency_code,subtotal_minor,tax_minor,total_minor,period_start,period_end,due_at)
+   VALUES(:tenantId,:subscriptionId,:number,'open',:currency,:subtotal,:tax,:total,:from,:to,:due) RETURNING id,invoice_number,status,total_minor::text`,
+   {replacements:{tenantId:input.tenantId,subscriptionId:s.id,number,currency:s.currency_code,subtotal:String(amount),tax:String(tax),total:String(total),from:periodStart,to:periodEnd,due:input.dueAt??null},type:QueryTypes.SELECT,transaction:tx});
+  await sequelize.query(`INSERT INTO platform.subscription_invoice_lines(invoice_id,description,quantity,unit_amount_minor,amount_minor)
+   VALUES(:id,:description,1,:amount,:amount)`,{replacements:{id:inv[0].id,description:`${s.name} subscription`,amount:String(amount)},transaction:tx});
+  if(tax>0n) await sequelize.query(`INSERT INTO platform.subscription_invoice_lines(invoice_id,description,quantity,unit_amount_minor,amount_minor)
+   VALUES(:id,'Tax (caller supplied)',1,:tax,:tax)`,{replacements:{id:inv[0].id,tax:String(tax)},transaction:tx});
+  await sequelize.query(`INSERT INTO platform.audit_events(actor_user_id,tenant_id,event_type,entity_type,entity_id,metadata)
+   VALUES(:actor,:tenantId,'subscription.invoice_created','subscription_invoice',:id,CAST(:meta AS jsonb))`,
+   {replacements:{actor:input.actorUserId,tenantId:input.tenantId,id:inv[0].id,meta:JSON.stringify({periodStart,periodEnd,totalMinor:String(total)})},transaction:tx});
+  return {...inv[0],replayed:false};
+ });
+}
+export async function createPaymentAttempt(input:{tenantId:string;invoiceId:string;providerCode:string;idempotencyKey:string}){
+ return sequelize.transaction(async tx=>{
+  const rows=await sequelize.query<any>(`SELECT id,tenant_id,total_minor::text,currency_code,status FROM platform.subscription_invoices WHERE id=:id AND tenant_id=:tenantId FOR UPDATE`,
+   {replacements:{id:input.invoiceId,tenantId:input.tenantId},type:QueryTypes.SELECT,transaction:tx});
+  const inv=rows[0];if(!inv)fail("INVOICE_NOT_FOUND",404);if(inv.status!=="open")fail("INVOICE_NOT_PAYABLE");
+  const prior=await sequelize.query<any>(`SELECT id,status FROM platform.subscription_payment_attempts WHERE idempotency_key=:key`,
+   {replacements:{key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length)return {...prior[0],replayed:true};
+  const attempt=await sequelize.query<any>(`INSERT INTO platform.subscription_payment_attempts(invoice_id,provider_code,status,amount_minor,currency_code,idempotency_key)
+   VALUES(:id,:provider,'pending',:amount,:currency,:key) RETURNING id,status,amount_minor::text,currency_code`,
+   {replacements:{id:inv.id,provider:input.providerCode,amount:inv.total_minor,currency:inv.currency_code,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  return {...attempt[0],replayed:false};
+ });
+}
+export async function confirmSubscriptionPayment(input:{providerCode:string;eventId:string;attemptId:string;providerReference:string;amountMinor:string;currencyCode:string;payloadHash:string}){
+ return sequelize.transaction(async tx=>{
+  const attempt=await sequelize.query<any>(`SELECT a.*,i.id invoice_id,i.tenant_id,i.status invoice_status FROM platform.subscription_payment_attempts a
+   JOIN platform.subscription_invoices i ON i.id=a.invoice_id WHERE a.id=:id FOR UPDATE OF a,i`,
+   {replacements:{id:input.attemptId},type:QueryTypes.SELECT,transaction:tx});
+  const a=attempt[0];if(!a||a.provider_code!==input.providerCode)fail("PAYMENT_ATTEMPT_NOT_FOUND",404);
+  if(a.status==="succeeded")return {status:"succeeded",replayed:true};
+  if(a.status!=="pending"||a.invoice_status!=="open")fail("PAYMENT_ATTEMPT_NOT_CONFIRMABLE");
+  if(String(a.amount_minor)!==input.amountMinor||String(a.currency_code)!==input.currencyCode)fail("PAYMENT_AMOUNT_OR_CURRENCY_MISMATCH",400);
+  const ev=await sequelize.query<any>(`INSERT INTO platform.provider_webhook_events(provider_code,provider_event_id,payload_hash)
+   VALUES(:provider,:event,:hash) ON CONFLICT(provider_code,provider_event_id) DO NOTHING RETURNING id`,
+   {replacements:{provider:input.providerCode,event:input.eventId,hash:input.payloadHash},type:QueryTypes.SELECT,transaction:tx});
+  if(!ev.length)fail("DUPLICATE_PROVIDER_EVENT");
+  await sequelize.query(`UPDATE platform.subscription_payment_attempts SET status='succeeded',provider_reference=:ref,confirmed_at=now() WHERE id=:id`,
+   {replacements:{ref:input.providerReference,id:a.id},transaction:tx});
+  await sequelize.query(`UPDATE platform.subscription_invoices SET status='paid',paid_at=now() WHERE id=:id`,
+   {replacements:{id:a.invoice_id},transaction:tx});
+  await sequelize.query(`UPDATE platform.tenant_subscriptions SET status='active',grace_ends_at=NULL,updated_at=now()
+   WHERE tenant_id=:tenantId AND status IN ('past_due','trialing','suspended')`,
+   {replacements:{tenantId:a.tenant_id},transaction:tx});
+  await sequelize.query(`UPDATE tenant.tenants SET status='active',updated_at=now() WHERE id=:tenantId AND status='suspended'`,
+   {replacements:{tenantId:a.tenant_id},transaction:tx});
+  return {status:"succeeded",replayed:false};
+ });
+}
+export async function verifyProviderSignature(raw:Buffer|undefined,signature:string,secret:string){
+ if(!raw||!/^[a-f0-9]{64}$/i.test(signature))return false;
+ const expected=createHmac("sha256",secret).update(raw).digest(),provided=Buffer.from(signature,"hex");
+ return provided.length===expected.length&&timingSafeEqual(provided,expected);
+}
+export async function addTenantDomain(tenantId:string,domain:string){
+ const normalized=domain.trim().toLowerCase();
+ if(normalized.length>253||!/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(normalized))fail("INVALID_DOMAIN",400);
+ const token=createHash("sha256").update(`${tenantId}:${normalized}:${Date.now()}`).digest("hex").slice(0,32);
+ const rows=await sequelize.query<any>(`INSERT INTO platform.tenant_domains(tenant_id,domain_name,status,verification_token)
+ VALUES(:tenantId,:domain,'pending',:token) RETURNING id,domain_name,status,verification_token`,
+ {replacements:{tenantId,domain:normalized,token},type:QueryTypes.SELECT});
+ return rows[0];
+}
+export async function verifyTenantDomain(tenantId:string,id:string,token:string){
+ const rows=await sequelize.query<any>(`UPDATE platform.tenant_domains SET status='verified',verified_at=now()
+ WHERE id=:id AND tenant_id=:tenantId AND verification_token=:token AND status='pending'
+ RETURNING id,domain_name,status,verified_at`,{replacements:{id,tenantId,token},type:QueryTypes.SELECT});
+ if(!rows.length)fail("DOMAIN_VERIFICATION_FAILED",400);return rows[0];
+}
+export async function setTenantFlag(tenantId:string,flagCode:string,enabled:boolean){
+ const known=await sequelize.query<any>(`SELECT flag_code FROM platform.feature_flags WHERE flag_code=:flag`,{replacements:{flag:flagCode},type:QueryTypes.SELECT});
+ if(!known.length)fail("FEATURE_FLAG_NOT_FOUND",404);
+ if(flagCode==="ai_features"&&enabled)fail("AI_FEATURES_DISABLED_BY_DEFAULT",403);
+ const rows=await sequelize.query<any>(`INSERT INTO platform.tenant_feature_flags(tenant_id,flag_code,enabled)
+ VALUES(:tenantId,:flag, :enabled) ON CONFLICT(tenant_id,flag_code) DO UPDATE SET enabled=EXCLUDED.enabled,updated_at=now()
+ RETURNING flag_code,enabled`,{replacements:{tenantId,flag:flagCode,enabled},type:QueryTypes.SELECT});
+ return rows[0];
+}
+export async function tenantUsageLimits(tenantId:string){
+ return sequelize.query(`SELECT e.feature_code,e.enabled,e.limit_value::text,
+ COALESCE((SELECT sum(u.quantity) FROM platform.tenant_usage_events u WHERE u.tenant_id=:tenantId AND u.metric_code=e.feature_code
+ AND u.occurred_at>=date_trunc('month',now())),0)::text used
+ FROM platform.tenant_subscriptions s JOIN platform.plan_entitlements e ON e.plan_id=s.plan_id
+ WHERE s.tenant_id=:tenantId AND s.status IN ('trialing','active','past_due')
+ AND s.id=(SELECT id FROM platform.tenant_subscriptions WHERE tenant_id=:tenantId ORDER BY created_at DESC LIMIT 1)`,
+ {replacements:{tenantId},type:QueryTypes.SELECT});
+}
+
+export async function platformCommercializationOverview(){
+ return sequelize.query(`SELECT
+ (SELECT count(*)::int FROM tenant.tenants) tenant_count,
+ (SELECT count(*)::int FROM tenant.tenants WHERE status='active') active_tenants,
+ (SELECT count(*)::int FROM platform.tenant_subscriptions WHERE status='trialing') trials,
+ (SELECT count(*)::int FROM platform.tenant_subscriptions WHERE status='past_due') past_due,
+ (SELECT count(*)::int FROM platform.subscription_invoices WHERE status='open') open_invoices,
+ (SELECT COALESCE(sum(total_minor),0)::text FROM platform.subscription_invoices WHERE status='paid' AND paid_at>=date_trunc('month',now())) paid_this_month_minor`,
+ {type:QueryTypes.SELECT});
+}
+export async function runSubscriptionLifecycle(actorUserId:string){
+ return sequelize.transaction(async tx=>{
+  const past=await sequelize.query<any>(`UPDATE platform.tenant_subscriptions s SET status='past_due',grace_ends_at=COALESCE(grace_ends_at,now()+interval '7 days'),updated_at=now(),updated_by=:actor
+   WHERE s.status='active' AND EXISTS(SELECT 1 FROM platform.subscription_invoices i WHERE i.subscription_id=s.id AND i.status='open' AND i.due_at<now())
+   RETURNING s.id,s.tenant_id`,{replacements:{actor:actorUserId},type:QueryTypes.SELECT,transaction:tx});
+  const suspended=await sequelize.query<any>(`UPDATE platform.tenant_subscriptions SET status='suspended',updated_at=now(),updated_by=:actor
+   WHERE status='past_due' AND grace_ends_at IS NOT NULL AND grace_ends_at<now() RETURNING id,tenant_id`,
+   {replacements:{actor:actorUserId},type:QueryTypes.SELECT,transaction:tx});
+  await sequelize.query(`UPDATE tenant.tenants t SET status='suspended',updated_at=now()
+   WHERE EXISTS(SELECT 1 FROM platform.tenant_subscriptions s WHERE s.tenant_id=t.id AND s.status='suspended')
+   AND t.status='active'`,{transaction:tx});
+  const expired=await sequelize.query<any>(`UPDATE platform.tenant_subscriptions SET status='expired',updated_at=now(),updated_by=:actor
+   WHERE status='trialing' AND trial_ends_at IS NOT NULL AND trial_ends_at<now() RETURNING id,tenant_id`,
+   {replacements:{actor:actorUserId},type:QueryTypes.SELECT,transaction:tx});
+  return {markedPastDue:past.length,suspended:suspended.length,expired:expired.length};
+ });
+}
+export async function createCreditNote(input:{invoiceId:string;amountMinor:string;reason:string;actorUserId:string}){
+ if(!/^\d{1,14}$/.test(input.amountMinor)||BigInt(input.amountMinor)<=0n||input.reason.trim().length<5)fail("INVALID_CREDIT_NOTE",400);
+ return sequelize.transaction(async tx=>{
+  const rows=await sequelize.query<any>(`SELECT id,total_minor::text,status FROM platform.subscription_invoices WHERE id=:id AND tenant_id=:tenantId FOR UPDATE`,
+   {replacements:{id:input.invoiceId,tenantId:input.tenantId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("INVOICE_NOT_FOUND",404);
+  const prior=await sequelize.query<any>(`SELECT COALESCE(sum(amount_minor),0)::text amount FROM platform.subscription_credit_notes WHERE invoice_id=:id`,
+   {replacements:{id:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
+  if(BigInt(prior[0].amount)+BigInt(input.amountMinor)>BigInt(rows[0].total_minor))fail("CREDIT_NOTE_EXCEEDS_INVOICE");
+  const note=await sequelize.query<any>(`INSERT INTO platform.subscription_credit_notes(invoice_id,amount_minor,reason,created_by)
+   VALUES(:id,:amount,:reason,:actor) RETURNING id,amount_minor::text`,
+   {replacements:{id:input.invoiceId,amount:input.amountMinor,reason:input.reason,actor:input.actorUserId},type:QueryTypes.SELECT,transaction:tx});
+  return note[0];
+ });
+}

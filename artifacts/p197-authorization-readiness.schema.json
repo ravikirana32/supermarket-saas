@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P197 Authorization Readiness Report",
+  "type": "object",
+  "required": [
+    "phase",
+    "status",
+    "evaluatedAt",
+    "bindings",
+    "checks",
+    "blockers",
+    "execution"
+  ],
+  "properties": {
+    "phase": {
+      "const": "P197"
+    },
+    "status": {
+      "enum": [
+        "BLOCKED",
+        "AUTHORIZATION_EVIDENCE_READY_FOR_FINAL_OWNER_REVIEW"
+      ]
+    },
+    "evaluatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "maxApprovalAgeDays": {
+      "type": "number",
+      "minimum": 1
+    },
+    "bindings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "checks": {
+      "type": "object"
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "execution": {
+      "type": "object",
+      "properties": {
+        "registryAccess": {
+          "const": false
+        },
+        "lockfileWrite": {
+          "const": false
+        },
+        "installation": {
+          "const": false
+        },
+        "build": {
+          "const": false
+        }
+      }
+    }
+  }
+}

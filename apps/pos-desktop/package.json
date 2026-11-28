@@ -1,0 +1,55 @@
+{
+  "name": "@supermarket/pos-desktop",
+  "version": "0.14.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.renderer.json && vite build && node scripts/copy-preload.mjs",
+    "electron:dev": "node scripts/copy-preload.mjs && concurrently -k \"vite --host 127.0.0.1\" \"tsc -p tsconfig.json --watch\" \"wait-on http://127.0.0.1:5173 && wait-on dist/main/main.js && electron .\"",
+    "package": "npm run build && electron-builder"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.1",
+    "wait-on": "^8.0.1",
+    "@types/node": "^22.10.2"
+  },
+  "build": {
+    "appId": "com.supermarket.pos",
+    "productName": "Supermarket POS",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    }
+  }
+}

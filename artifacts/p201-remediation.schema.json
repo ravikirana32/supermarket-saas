@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P201 Remediation Status",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "phase",
+    "baseline",
+    "decisionChecks",
+    "evidenceChecks",
+    "summary",
+    "blockers",
+    "auditChain"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "phase": {
+      "const": "P201"
+    },
+    "baseline": {
+      "const": "P200"
+    },
+    "decisionChecks": {
+      "type": "array",
+      "minItems": 5
+    },
+    "evidenceChecks": {
+      "type": "array",
+      "minItems": 7
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "readiness",
+        "blockerCount",
+        "inheritedP200Blockers"
+      ]
+    },
+    "blockers": {
+      "type": "array"
+    },
+    "auditChain": {
+      "type": "object",
+      "required": [
+        "valid",
+        "count"
+      ]
+    }
+  }
+}

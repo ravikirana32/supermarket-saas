@@ -1,0 +1,16 @@
+{
+  "id": "evidence-<unique-id>",
+  "evidenceId": "pnpm-lockfile",
+  "path": "<safe relative path inside release root>",
+  "sha256": "<64-character SHA-256>",
+  "bytes": 0,
+  "submittedAt": "<ISO-8601 timestamp>",
+  "expiresAt": null,
+  "status": "SUBMITTED",
+  "submittedBy": "<named submitter>",
+  "supersedes": null,
+  "revokedAt": null,
+  "revokedBy": null,
+  "revocationReason": null,
+  "notice": "Submission metadata only. The referenced file must exist and match its byte size and SHA-256."
+}

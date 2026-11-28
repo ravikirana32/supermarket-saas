@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { evaluatePaymentStatusEvidence } from '../src/billing/payment-status-convergence-contract.ts';
+const service=await readFile(new URL('../src/billing/service.ts',import.meta.url),'utf8');
+const contract=await readFile(new URL('../src/billing/payment-status-convergence-contract.ts',import.meta.url),'utf8');
+const pkg=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
+assert.match(service,/payment_provider_status_checks WHERE tenant_id=:tenantId AND tender_id=:tenderId FOR UPDATE/);
+assert.match(service,/PROVIDER_STATUS_CALLBACK_CONFLICT/);
+assert.match(service,/applyStockIssue\(tenantId,transaction/);
+assert.match(service,/UPDATE billing\.tenders SET status='confirmed'/);
+assert.match(contract,/signed callback remains the authority/);
+assert.equal(evaluatePaymentStatusEvidence({status:'failed',providerReference:null,providerEventId:null},{providerReference:'r',providerEventId:'e'}),'reconciliation_required');
+assert.ok(pkg.scripts['verify:p90-payment-status-convergence']);
+console.log('P90 payment convergence source contract: 7/7 PASS');

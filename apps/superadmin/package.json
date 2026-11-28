@@ -1,0 +1,25 @@
+{
+  "name": "@supermarket/superadmin",
+  "version": "0.30.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test:refund-dispute-ui-contract": "node --experimental-strip-types src/refund-dispute-ui-contract.test.mjs",
+    "test:evidence-provider-governance-ui": "node --experimental-strip-types src/evidence-provider-governance-ui-acceptance.test.mjs",
+    "verify:p170-evidence-provider-ui": "node scripts/verify-p170-evidence-provider-ui.mjs"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.5",
+    "typescript": "^5.7.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "reviewStatus": "pending",
+  "reviewedBy": "",
+  "reviewedAt": "",
+  "changeReference": "",
+  "packageManager": "pnpm@10.0.0",
+  "registryOrigin": "https://registry.npmjs.org/",
+  "lockfileSha256": "",
+  "reviewedDependencyDifferences": [
+    {
+      "package": "@types/react",
+      "decision": "Record selected resolution and compatibility rationale"
+    },
+    {
+      "package": "@types/react-dom",
+      "decision": "Record selected resolution and compatibility rationale"
+    },
+    {
+      "package": "react",
+      "decision": "Record selected resolution and compatibility rationale"
+    },
+    {
+      "package": "typescript",
+      "decision": "Record selected resolution and compatibility rationale"
+    },
+    {
+      "package": "vite",
+      "decision": "Record selected resolution and compatibility rationale"
+    }
+  ],
+  "securityReview": false,
+  "lifecycleScriptsReview": false,
+  "licenseReview": false,
+  "rollbackPlanConfirmed": false,
+  "notes": "Template only. Copy to p180-lockfile-approval-evidence.json, complete after reviewing the actual generated lockfile. Never place credentials or tokens in this file."
+}

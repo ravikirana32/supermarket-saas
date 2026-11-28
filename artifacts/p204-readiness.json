@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "phase": "P204",
+  "baseline": "P203",
+  "readiness": "BLOCKED",
+  "provider": {
+    "configured": false,
+    "missing": [
+      "available",
+      "encryptionAtRest",
+      "tlsInTransit",
+      "immutableVersioning",
+      "leastPrivilege",
+      "retentionPolicy",
+      "legalHold",
+      "privateAccess",
+      "auditedReadsWrites"
+    ]
+  },
+  "identity": {
+    "configured": false,
+    "missing": [
+      "signatureVerified",
+      "issuerConfigured",
+      "audienceConfigured",
+      "expiryValidation",
+      "serverSideAuthorization",
+      "tenantScope"
+    ]
+  },
+  "audit": {
+    "valid": true,
+    "count": 0,
+    "persistenceConfigured": false
+  },
+  "evidence": {
+    "count": 0,
+    "reconciliationHealthy": false
+  },
+  "limitations": [
+    "No real provider adapter or credentials supplied",
+    "JWT signature verification remains an upstream middleware responsibility",
+    "Audit ledger is an append-only in-memory reference contract, not durable/WORM storage",
+    "No real evidence lifecycle records or provider metadata are present"
+  ]
+}

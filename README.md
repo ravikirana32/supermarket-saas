@@ -1,0 +1,213 @@
+# Supermarket SaaS — Cumulative Development
+
+Current delivered cumulative source phase: **P125 — GR-07 On-call Worker Operational Observability**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments.
+
+See:
+- `P29-DELIVERY-REPORT.md`
+- `docs/phase-details/P29-INTEGRATED-FINANCE.md`
+- `docs/roadmap/MASTER-ROADMAP.md`
+- `docs/roadmap/PHASE-TRACKER.md`
+- `docs/open-gaps/MASTER-OPEN-GAPS-REGISTER.md`
+
+Cumulative archives preserve previous phases. Source delivery does not imply runtime or production verification; consult each phase report.
+
+Next activity: **GR-03 — Tax, pricing and promotions**. P01–P30 and GR-01/GR-02 source deliveries are preserved. Runtime, dependency installation, database execution and E2E remain separate validation gates.
+
+
+## P19 — Offline synchronization
+
+P19 adds terminal-bound sync transport, replay-aware event inbox, cursor/conflict schema, local Electron JSONL event journal and manual queue synchronization UI. Uploaded events remain `review_required`; offline sales settlement, store-edge inventory authority and catalogue/pricing/tax delta replication are not yet complete. See `P19-DELIVERY-REPORT.md` and `docs/phase-details/P19-OFFLINE-SYNCHRONIZATION.md`.
+
+
+## P20 — Store Ecommerce
+
+P20 adds a white-label store storefront foundation and independent React/Vite app under `apps/storefront`. Configure a store using the authenticated `PUT /api/stores/:storeId/storefront` API, publish it using the status API, and serve the frontend at `/{tenantSlug}/{storefrontSlug}/{storeCode}`. Public endpoints provide category/product discovery, indicative stock availability and server-derived ecommerce pricing. Cart and checkout remain P21 scope; see `P20-DELIVERY-REPORT.md`.
+
+
+## P21 — Commerce Engine
+
+P21 adds authenticated persistent customer carts, server-priced ecommerce checkout, tenant-scoped orders and stock reservations, signed payment callbacks, customer order history/cancellation and store fulfilment APIs. See `P21-DELIVERY-REPORT.md` and `docs/phase-details/P21-COMMERCE-ENGINE.md`. Provider SDK initiation, guest checkout, promotions, delivery fee/slot engine and storefront UI integration remain tracked gaps.
+
+## P22 — Customer Mobile App
+
+P22 adds a common React Native + Expo marketplace app under `apps/customer-mobile`. It supports tenant-member sign-in with secure token storage, published storefront selection, product/category search and product details, persistent carts, server-priced delivery COD checkout, and order history/detail timelines. Online payment is intentionally blocked until a real PSP session flow is implemented. Customer registration, global store discovery, address book and push notifications remain open; P23 adds tenant-branded native build configuration. See `P22-DELIVERY-REPORT.md` and `docs/phase-details/P22-CUSTOMER-MOBILE-APP.md`.
+
+Run from `apps/customer-mobile` with `npm install` then `npx expo start`. Configure the API base URL ending in `/api`; on a physical device use the host machine's LAN address. A valid tenant member login and published store slug/code are required.
+
+
+## P23 — Branded Tenant Mobile Apps
+
+P23 extends the shared Expo customer app into tenant-specific Android/iOS app builds without source forks. Configure brand identity, theme colours, app scheme, unique Android package and iOS bundle IDs in a tenant JSON profile. Use `node scripts/validate-brand-config.mjs branding/my-store.json` and `node scripts/build-tenant.mjs branding/my-store.json preview` from `apps/customer-mobile`. EAS CLI/project credentials and platform signing are required. Custom-scheme and HTTPS store deep links prefill tenant/store selection; verified links still require tenant-domain association files and device qualification. See `P23-DELIVERY-REPORT.md` and `docs/phase-details/P23-BRANDED-MOBILE.md`.
+
+
+## P24 — Customer Experience
+
+P24 adds invitation-based customer registration using one-time high-entropy invitation tokens, a least-privilege customer role, password-reset token issue/consume endpoints with session revocation, customer profile update, saved address CRUD, order-update/marketing preferences, versioned consent records, personal-data export and account-deletion request APIs. The customer Expo app exposes invitation acceptance, password recovery, profile/address management, preferences and privacy actions. A notification outbox is provided, but no worker or provider credentials are bundled; password reset email/SMS and push delivery are not operational until configured. Deletion is a review workflow and does not immediately erase transaction records. See `P24-DELIVERY-REPORT.md` and `docs/phase-details/P24-CUSTOMER-EXPERIENCE.md`.
+
+Apply migration `database/migrations/202611240020-customer-experience.sql` after P21 migration. Customer invitation creation requires an authenticated tenant user with `commerce.order.manage`; it returns the raw invitation token once. Customer registration requires the matching invited email or phone, a password of at least 10 characters, and explicit Terms/Privacy acceptance. Password-reset requests return a generic response; a notification worker/provider must deliver the reset token from the protected outbox before the customer can consume it.
+
+
+## P25 — Marketplace Store Discovery
+
+P25 adds a public cross-tenant marketplace store discovery API and mobile store selection. Search supports store/name/locality, city, state, postal code, store type, configured discovery category, delivery/pickup, featured status, open-now and optional coordinate/radius filters. Public results include published storefront details, store location, contact, operating-hour summaries, current-open calculation, fulfilment flags, minimum order, optional distance and delivery-serviceability hints. A tenant-scoped discovery profile API lets authorized store managers configure marketplace visibility, accepting-orders status, featured placement, categories, service cities/postal codes, approximate delivery radius and customer instructions. Only active stores with published storefronts and marketplace visibility are returned.
+
+New migration: `database/migrations/202611240021-store-discovery.sql`. Store managers with `storefront.discovery.manage` can manage `GET/PUT /api/stores/:storeId/discovery`. Public endpoints are `GET /api/public/marketplace/stores` and `GET /api/public/marketplace/stores/:tenantSlug/:storeSlug/:storeCode`. The common Expo app now searches by store/locality and city, filters delivery/pickup and lets the customer select a discovered store. The old direct tenant/store slug/code selection remains as a fallback.
+
+Delivery serviceability is informational only: configured city/postal/radius matches are hints and are not an authoritative delivery promise. Checkout still requires server-side address/serviceability validation, which is tracked for P25/P28. Search currently enumerates active tenants sequentially and is a foundation, not a high-scale federated search index. Store hours are read-only summaries; hours/holiday management remains open. See `P25-DELIVERY-REPORT.md` and `docs/phase-details/P25-STORE-DISCOVERY.md`.
+
+
+## P26 — Marketplace Ordering
+
+P26 adds authenticated existing-account invitation linking across tenants. A customer can join another participating store using an invitation that matches the email/phone on their signed-in global identity; the flow reuses the existing identity and password, grants only the customer role, records consent and rejects expired/replayed invitations. The common customer app exposes the linking flow and connects marketplace store discovery to the existing single-store catalogue, persistent cart, server-priced COD checkout and order tracking. Checkout idempotency keys remain stable across retries. Online PSP checkout remains disabled until a real provider session/redirect/return integration exists. P25 delivery-area hints are not treated as a delivery guarantee. See `P26-DELIVERY-REPORT.md`, `P26-IMPLEMENTATION-CHECKLIST.md` and `docs/phase-details/P26-MARKETPLACE-ORDERING.md`.
+
+
+## P27 — Multi-store Ordering
+
+P27 adds a cross-tenant marketplace parent order with one tenant-scoped child order per participating store. Customers can save separate store carts, then place one consolidated COD delivery order across 2–10 stores. Each child uses the existing P21 server-side price/tax quote, stock reservation and store fulfilment lifecycle; child orders are marked with the marketplace channel. Parent records are isolated by authenticated global user RLS. The orchestration uses a saga: child checkouts are committed per tenant and compensating cancellations are attempted if a later child fails; failed compensation is flagged for reconciliation. All stores must use the same currency. Online split payments, multi-store pickup, FX, authoritative delivery zones/fees/slots/capacity and automated saga recovery are not included. See `P27-DELIVERY-REPORT.md`, `P27-IMPLEMENTATION-CHECKLIST.md`, `P27-VERIFICATION-REPORT.md` and `docs/phase-details/P27-MULTI-STORE-ORDERING.md`.
+
+Apply migration `database/migrations/202611250022-marketplace-parent-orders.sql` after the P25 store discovery migration. The authenticated cross-tenant API is `POST /api/marketplace/orders`, `GET /api/marketplace/orders` and `GET /api/marketplace/orders/:parentOrderId`. Each cart tenant must already have an active customer membership. The mobile app exposes a saved multi-store basket and consolidated COD delivery checkout.
+
+
+## P28 — Delivery Platform
+
+P28 adds authoritative delivery serviceability and operations. Configure a store using `PUT /api/stores/:storeId/delivery/config`, create city/state/postal or GPS-radius service zones using `POST /api/stores/:storeId/delivery/zones`, and generate capacity-managed slots using `POST /api/stores/:storeId/delivery/slots/generate`. Delivery checkout now requires an enabled profile and matching active zone; the server calculates delivery fees and reserves optional/mandatory slots in the same transaction as order creation. Customer quote and slot APIs are `POST /api/commerce/delivery/quote` and `GET /api/commerce/delivery/slots`. Store delivery queue, driver assignment and status APIs are documented in `docs/phase-details/P28-DELIVERY-PLATFORM.md`.
+
+Each delivery order receives a tracking code and append-only event timeline. Drivers must be active store members and can update only assigned jobs. Customer order detail includes delivery tracking, including each child leg in marketplace parent orders. Mobile app supports optional GPS permission, slot selection and server-calculated fee preview. Install `expo-location` as part of the customer mobile dependency install before native builds.
+
+Migration: `database/migrations/202611250023-delivery-platform.sql` after P27. Delivery is blocked until the store configures an enabled profile and at least one service zone. Admin UI, dedicated driver app, route optimization, proof of delivery and carrier integrations remain open. Runtime PostgreSQL and device verification remain pending.
+
+
+## P29 — Integrated Finance
+
+P29 introduces a tenant functional currency, chart of accounts, fiscal periods, double-entry journals and linked reversal journals. Initialize once with `POST /api/finance/initialize` and a chosen functional currency. Create/post manual journals with `/api/finance/journals`; post POS bills or completed/paid commerce orders using `/api/finance/source-postings`. Finance journals are tenant-isolated and immutable after posting.
+
+Supplier invoices and partial/full payments are available through `/api/finance/supplier-invoices` and `/api/finance/supplier-invoices/:invoiceId/payments`. PSP settlement batches require exact allocations to confirmed non-cash tenders/order payments before reconciliation. Inventory valuation snapshots verify every supplied variant quantity against warehouse stock and post a warehouse-dimensioned GL adjustment. Marketplace commission policies, child-order accruals and payouts are supported.
+
+Reports: `/api/finance/reports/trial-balance`, `/api/finance/reports/financial-summary`, `/api/finance/reports/gst-summary`. Delivery profiles now accept `deliveryTaxCodeId`; non-zero delivery fees require an active service tax code with an effective destination-state tax rate. Checkout includes delivery GST and its CGST/SGST/IGST/cess split in the order total and finance journals.
+
+Migration: `database/migrations/202611250024-integrated-finance.sql` after P28. The tenant ledger is single-functional-currency until FX is implemented. Source posting is explicit/API initiated, not automatic. Inventory valuation is an import/snapshot, not FIFO cost layers or automatic COGS. Finance admin UI, statutory GST filing and runtime verification remain open.
+
+
+## P30 — SaaS Commercialization
+
+P30 adds normalized plan entitlements, idempotent tenant usage metering, subscription invoice and credit-note records, pending payment attempts and HMAC-verified provider payment confirmation. A protected lifecycle operation handles overdue subscriptions, a seven-day grace period, suspension and expired trials. Tenant domain verification and per-tenant feature flags are included; AI remains disabled by default. The initial superadmin overview app is under `apps/superadmin`.
+
+Migration: `database/migrations/202611250030-saas-commercialization.sql` after P29. Platform routes require persisted platform permissions; tenant routes require tenant permissions. Subscription invoices are not yet posted to a platform GL, and tax amounts are explicitly supplied rather than calculated. Automated renewals, proration, PSP initiation, dunning, DNS/TLS, accounting integration and runtime verification remain open. See `P30-DELIVERY-REPORT.md`, `P30-IMPLEMENTATION-CHECKLIST.md`, `P30-VERIFICATION-REPORT.md` and `docs/phase-details/P30-SAAS-COMMERCIALIZATION.md`.
+
+
+## Post-P30 runtime hardening
+
+RH-01 adds `scripts/release-preflight.mjs` (`pnpm release:preflight`), corrects P30 platform plan permission inheritance, repairs the payment adapter secret example, and aligns CI with pnpm 10. RH-02 adds `scripts/dependency-preflight.mjs`, requires frozen-lockfile CI installation, and expands checks across API, storefront, superadmin, POS and customer mobile packages. See `RUNTIME-HARDENING-PLAN.md`, `RH-01-VERIFICATION-REPORT.md`, `RH-02-HARDENING-PLAN.md` and `RH-02-VERIFICATION-REPORT.md`. Runtime checks remain blocked until a real pnpm lockfile and dependencies are available and PostgreSQL/Redis test services can run.
+
+
+## Database migrations and RH-03 verification
+
+Use a clean PostgreSQL database for the initial migration chain. Set `DATABASE_URL`, ensure `psql` is installed, then run `pnpm db:migrate` followed by `pnpm db:verify`. The migration runner records SHA-256 checksums in `public.schema_migrations` atomically with each migration and refuses modified historical files. It is not a baseline/import tool for databases previously migrated outside this runner. CI provisions PostgreSQL 16/PostGIS and Redis 7 and runs the migration chain plus an idempotent rerun. Structural checks do not replace tenant-isolation, trigger, rollback, concurrency, or API integration tests.
+
+
+## Gap remediation
+The P01-P30 source roadmap is retained. GR-01 through GR-12 track post-roadmap gap remediation. GR-01 source implementation is COMPLETE; runtime validation is deferred. See `GR-01-DELIVERY-REPORT.md`, `GR-01-IMPLEMENTATION-CHECKLIST.md` and `docs/open-gaps/MASTER-OPEN-GAPS-REGISTER.md`.
+
+
+## Gap remediation update — GR-01 final closeout
+
+GR-01 source implementation is COMPLETE. MFA login and step-up, tenant/platform/store RBAC, secure superadmin bootstrap, shared distributed rate limiting, append-only security events, refresh-token replay protection and tenant-scoped session revocation are implemented. Current register after GR-02 increment 3: 233 entries — 114 OPEN, 107 PARTIAL, 12 RESOLVED (221 outstanding). Runtime, database, semantic typecheck and E2E validation remain deferred.
+
+## GR-01 security administration
+
+- MFA-enabled users complete `POST /api/auth/mfa/verify-login` with the challenge token and TOTP/recovery code returned by password login.
+- Sensitive RBAC mutations require MFA verified within the preceding 10 minutes; trusted-device bypass is not provided.
+- Platform security event history is available through `GET /api/platform/security/events` to users with `platform.security.events.read`.
+- Bootstrap the first platform administrator only after creating the identity user: set `BOOTSTRAP_SUPERADMIN_USER_ID` and `DATABASE_URL`, then run `pnpm security:bootstrap-admin` once. For an existing tenant with no roles, set `BOOTSTRAP_TENANT_ID` and `BOOTSTRAP_TENANT_OWNER_USER_ID`, then run `pnpm security:bootstrap-tenant-owner` once. New tenants assign the supplied owner automatically. Both commands refuse unsafe repeat execution.
+- Authentication throttling keys by client IP and normalized login/challenge identity and uses the shared PostgreSQL `platform.api_rate_limit_buckets` table, so counters are shared across API instances.
+- `MFA_ENCRYPTION_KEY` must be set in the deployment secret manager; never commit the real value.
+- Tenant suspension blocks existing sessions only for that tenant; other tenant sessions remain active. A new login is required after reactivation.
+
+
+## GR-02 organization/store/catalogue lifecycle
+
+GR-02 is IN PROGRESS. Initial source increment delivers tenant-scoped organization lifecycle/member APIs, store profile/address/operating-hours APIs, product category/brand lifecycle APIs and product activation preconditions. See `GR-02-DELIVERY-REPORT.md`, `GR-02-IMPLEMENTATION-CHECKLIST.md`, `GR-02-VERIFICATION-REPORT.md` and `docs/phase-details/GR-02-ORGANIZATION-STORES-CATALOGUE.md`. Current master register: 233 unique entries — 114 OPEN, 107 PARTIAL and 12 RESOLVED (221 outstanding).
+
+
+### Gap remediation — GR-02 increment 2
+Organization invitation create/list/revoke/accept, tenant-safe membership provisioning, store lifecycle dependency guards, and product variant/multi-barcode lifecycle are implemented at source level. Outbound email, complete administration UI, bulk catalogue operations and tax/pricing activation integration remain tracked as GAP-234/GAP-235. Runtime and E2E checks remain deferred.
+
+
+### Gap remediation — GR-02 increment 3
+
+The administration workspace now supports organization, store, product, category and brand browsing/lifecycle actions. Product bulk JSON import (500 rows) and CSV export (10,000 rows) are available. See `GR-02-DELIVERY-REPORT.md`. GAP-235 is PARTIAL; invitation delivery, full onboarding UI, bulk category/variant workflows and tax/pricing eligibility remain.
+
+
+## GR-02 organization invitation delivery
+
+Invitation creation writes a one-time token payload to `identity.notification_outbox` in the same transaction as the invitation. Set `CUSTOMER_APP_URL`, `EMAIL_PROVIDER_URL`, `EMAIL_PROVIDER_API_KEY` and `EMAIL_WEBHOOK_SECRET` in the deployment environment. Optional SMS delivery uses `SMS_PROVIDER_URL` and `SMS_PROVIDER_API_KEY`. Start the worker with `pnpm notifications:worker` from the repository root. The worker claims only configured channels; each configured provider endpoint receives a JSON POST `{to, channel, template, data}` and an `idempotency-key` header. A successful HTTP response records provider acceptance, not final handset/inbox delivery. Provider delivery callbacks POST to `/api/notifications/email/status` with `eventId`, `outboxId`, `status` (`delivered`, `bounced`, or `complained`), Unix `timestamp`, optional `providerMessageId`, and `x-email-webhook-signature: sha256=<hex>`. The HMAC-SHA256 canonical input is `eventId.outboxId.status.timestamp`. Provider credentials and live callback validation are deployment responsibilities.
+
+## GR-02 catalogue import/export
+
+Product CSV import accepts up to 500 rows / 900 KB. Required headers are `name`, `baseUomId`, `productType`, and `variantsJson`; optional headers are `description`, `categoryId`, `brandId`, `taxCode`, and `isPerishable`. Call `/api/catalogue/products/import-csv` with `mode=preview` before `mode=commit`. Product/category/variant bulk JSON imports are also bounded to 500 rows and return per-row results. Product/category/variant CSV exports are bounded to 10,000 rows. Product activation requires an active tax code, at least one effective tax rate for today and active price-list coverage for every active variant.
+
+
+## Gap remediation — GR-03
+GR3-01 tax governance source implementation is delivered. See `GR3-01-DELIVERY-REPORT.md`, `GR3-01-IMPLEMENTATION-CHECKLIST.md`, and `GR3-01-VERIFICATION-REPORT.md`. Next is GR3-02 price-list lifecycle and precedence. Runtime/database/E2E validation remains deferred.
+
+
+## Gap remediation status
+
+- GR-01: COMPLETE (source implementation).
+- GR-02: COMPLETE (source implementation).
+- GR-03: COMPLETE (source implementation) — tax governance, server-derived place-of-supply, immutable document tax classification snapshots, price-list lifecycle/precedence, bulk price CSV/JSON operations, promotions/coupons and outward GST/HSN reporting.
+- GR-04: NEXT — inventory and warehouse operations.
+- Latest cumulative delivery: `supermarket-saas-P30-GR3-cumulative.zip`.
+- Runtime, PostgreSQL execution, semantic typecheck, E2E, statutory GST review and production gates remain deferred; see `GR-03-VERIFICATION-REPORT.md` and the master open-gaps register.
+
+
+## GR-05 batch, expiry, recall and valuation
+
+The cumulative baseline includes GR5-01: FEFO batch reservations and batch-specific picking, serial lifecycle/traceability, batch-aware POS and ecommerce stock issue, POS returns to originating batches, FIFO cost layers, finance valuation posting, batch recall notification queueing and scheduled expiry alerts. See `GR-05-DELIVERY-REPORT.md` and `docs/phase-details/GR-05-BATCH-RECALL-VALUATION.md`. Run the expiry alert worker with `pnpm inventory:batch-expiry-alert-worker`.
+
+## P119 — GR-07 concurrent on-call capacity assignment protection
+P119 serializes automatic shift handover and acknowledgement-timeout re-escalation capacity decisions with a shared tenant/team transaction-scoped PostgreSQL advisory lock. The lock is acquired before aggregate workload reads and candidate selection; existing row locks, `SKIP LOCKED`, manual-assignment protection and capacity rules remain intact. Run `npm --prefix backend/api run verify:p119-oncall-capacity-concurrency` for source integration checks. The live PostgreSQL lock probe is `npm --prefix backend/api run test:notification-oncall-capacity-lock-postgres` and requires `DATABASE_URL`, `P118_TEST_TENANT_ID` and `P118_TEST_TEAM_ROLE_ID`. Live DB/multi-worker/RLS/E2E acceptance remains outstanding; GAP-108 remains PARTIAL.
+
+
+## P120 — GR-07 worker recovery and operational resilience
+P120 adds a shared tenant transaction wrapper for the automatic on-call handover and acknowledgement-timeout re-escalation workers. Transient PostgreSQL serialization, deadlock, lock-timeout and connection failures receive bounded retries on fresh connections; failed attempts roll back, connection resources are released, and worker counters are restored before retry. Lock/statement/idle-transaction waits are bounded. Run `npm --prefix backend/api run test:notification-oncall-worker-retry` and `npm --prefix backend/api run verify:p120-oncall-worker-recovery`. Live PostgreSQL fault injection, multi-worker stress, forced-RLS and full E2E remain outstanding; GAP-108 remains PARTIAL.
+
+
+## Latest remediation checkpoint
+- Latest source-delivered cumulative phase: P121 (GR-07 PostgreSQL fault-injection and worker recovery acceptance harness).
+- Live PostgreSQL fault-injection is opt-in and remains pending until a dedicated disposable `P121_TEST_DATABASE_URL` is supplied.
+
+
+## Latest remediation checkpoint
+- Latest source-delivered cumulative phase: P122 (GR-07 PostgreSQL deadlock, serialization and connection-loss recovery harness).
+- Live P122 PostgreSQL scenarios are opt-in and remain pending until a dedicated disposable `P122_TEST_DATABASE_URL` is supplied.
+
+
+## P123 — GR-07 multi-worker and tenant-isolation acceptance harness
+P123 adds an opt-in PostgreSQL integration harness using only `P123_TEST_DATABASE_URL`. It requires a non-superuser role without `BYPASSRLS`, creates a uniquely named disposable schema with FORCE RLS, and checks tenant read/write isolation, shared tenant/team lock serialization, capacity-boundary behavior, independent tenant locks, rollback after interrupted work and manual assignment preservation. Run `npm --prefix backend/api run verify:p123-oncall-multiworker-rls` for source checks. Run `npm --prefix backend/api run test:notification-oncall-p123-multiworker-rls` only against a dedicated disposable database with `P123_ALLOW_DATABASE_TESTS=true`. Live database, supervisor restart and full operator/browser E2E acceptance remain outstanding; GAP-108 remains PARTIAL.
+
+## Latest remediation checkpoint
+- Latest source-delivered cumulative phase: P125 (GR-07 on-call worker operational observability).
+- P125 emits privacy-safe JSON run, tenant-batch, retry and retry-exhaustion telemetry for both on-call workers; run IDs correlate one-shot executions. The in-memory health projection is process-local only; durable run history, monitoring API/dashboard and deployed log/supervisor acceptance remain future work.
+- Live P123 PostgreSQL tests remain opt-in and require a dedicated disposable `P123_TEST_DATABASE_URL`; they are not claimed as executed.
+
+
+## P125 — GR-07 on-call worker operational observability
+P125 adds a shared process-local telemetry helper to the automatic handover and acknowledgement-timeout workers. It emits unique run IDs, batch lifecycle/duration events, bounded retry and exhaustion events, aggregate counters and an in-memory last-successful-run projection. Tenant IDs, operator IDs, SQL text and raw error messages are excluded. Run `pnpm verify:p125-oncall-worker-observability` for source integration checks. Persistent run history, Superadmin monitoring UI/API, deployed log collector and production alerting remain future work; no gap status is promoted. See `docs/runbooks/notification-oncall-worker-observability.md`.
+
+
+## P126 — GR-07 persistent on-call worker history
+P126 persists on-call worker run summaries, tenant-scoped batch outcomes and retry history; adds forced RLS for tenant history, a permission-protected monitoring API and Superadmin views. Apply migration `202611260098-gr07-notification-oncall-worker-history.sql` before expecting durable history. Run `pnpm test:notification-oncall-p126-persistence-contract` and `pnpm verify:p126-oncall-worker-history` for source checks. Live PostgreSQL/RLS/API, crash-restart and browser acceptance remain outstanding; GAP-108 remains PARTIAL. See `docs/runbooks/notification-oncall-worker-history.md`.
+
+### P127 — GR-07 on-call worker heartbeat and operational health
+- Migration 099 persists worker heartbeat and operational health findings; configure `ONCALL_WORKER_HEARTBEAT_SECONDS`, `ONCALL_WORKER_DELAYED_SECONDS`, `ONCALL_WORKER_STALE_SECONDS` and `ONCALL_WORKER_RUNNING_STALE_SECONDS`.
+- Schedule `pnpm --dir backend/api notifications:oncall-health-monitor` every minute after applying migrations. The monitor records stale/failed/unknown findings and resolves them after recovery.
+- Superadmin Notification Delivery Operations displays worker health/findings; acknowledgement requires recent MFA and `platform.notifications.delivery.manage`.
+- See `docs/runbooks/notification-oncall-worker-health.md`. Live PostgreSQL, scheduler, API authorization and browser E2E remain final validation.
+
+
+## P128 — GR-07 worker health escalation and incident management
+P128 turns persistent worker-health findings into auditable incidents with an acknowledgement SLA, active-user ownership, escalation and explicit resolution. Apply migration `202611260100-gr07-notification-oncall-health-incidents.sql` after migrations 098 and 099. Configure `ONCALL_HEALTH_ACK_SLA_MINUTES` (5–1440, default 15) and schedule `pnpm notifications:oncall-health-incident-escalation-worker` every minute. The escalation worker updates internal incident state only and does not send customer notifications. Acknowledgement, assignment and resolution require recent MFA and `platform.notifications.delivery.manage`. Run `pnpm verify:p128-oncall-health-incidents`. Live PostgreSQL, scheduler concurrency, API MFA/audit and browser E2E remain final acceptance tasks; GAP-108 remains PARTIAL. See `docs/runbooks/notification-oncall-health-incidents.md`.
+
+## P129 — GR-07 incident escalation policies and analytics
+P129 adds severity-specific worker-health incident policies, configurable acknowledgement SLA/escalation interval/maximum escalation count/cooldown, primary/backup/additional responders, auto-assignment, responder-ladder escalation, repeated-incident suppression, policy audit history, incident analytics and Superadmin policy configuration. Apply migration `202611260101-gr07-notification-oncall-escalation-policies.sql` after migration 100. Configure the policy through Notification Delivery Operations; policy writes require recent MFA and `platform.notifications.delivery.manage`. The escalation worker uses `FOR UPDATE SKIP LOCKED` and does not dispatch customer notifications. Run `pnpm test:notification-oncall-p129-escalation-policy-contract` and `pnpm verify:p129-oncall-escalation-policies`. Live PostgreSQL, scheduler concurrency, API authorization/audit, full builds and browser E2E remain final acceptance; GAP-108 remains PARTIAL. See `docs/runbooks/notification-oncall-health-escalation-policies.md`.

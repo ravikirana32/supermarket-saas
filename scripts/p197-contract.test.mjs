@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import {validateFreshness,validateRevocations,buildAuthorizationReadiness} from "./p197-authorization-readiness-lib.mjs";
+let n=0;const test=(name,fn)=>{fn();n++;console.log("PASS",name)};
+const base={status:"APPROVED",reviewedAt:"2026-11-01T00:00:00Z",reviewedBy:"owner",changeReference:"CHG-1",inventoryFileSha256:"a".repeat(64),expiresAt:"2026-12-01T00:00:00Z"};
+test("fresh correctly bound approval passes",()=>assert.equal(validateFreshness({evidence:base,expectedBindings:{inventoryFileSha256:"a".repeat(64)},now:"2026-11-27T00:00:00Z"}).status,"FRESH_APPROVAL_PASS"));
+test("stale inventory binding blocks",()=>assert.ok(validateFreshness({evidence:base,expectedBindings:{inventoryFileSha256:"b".repeat(64)}}).errors.includes("STALE_BINDING:inventoryFileSha256")));
+test("approval older than max age blocks",()=>assert.ok(validateFreshness({evidence:{...base,reviewedAt:"2026-01-01T00:00:00Z"},expectedBindings:{inventoryFileSha256:"a".repeat(64)}}).errors.includes("APPROVAL_STALE")));
+test("expired approval blocks",()=>assert.ok(validateFreshness({evidence:{...base,expiresAt:"2026-10-01T00:00:00Z"},expectedBindings:{inventoryFileSha256:"a".repeat(64)}}).errors.includes("APPROVAL_EXPIRED")));
+test("revoked approval blocks",()=>assert.ok(validateFreshness({evidence:{...base,status:"REVOKED"},expectedBindings:{inventoryFileSha256:"a".repeat(64)}}).errors.includes("APPROVAL_REVOKED")));
+test("future approval timestamp blocks",()=>assert.ok(validateFreshness({evidence:{...base,reviewedAt:"2027-01-01T00:00:00Z"},expectedBindings:{inventoryFileSha256:"a".repeat(64)}}).errors.includes("REVIEWED_AT_IN_FUTURE")));
+test("missing evidence blocks",()=>assert.equal(validateFreshness({evidence:null,expectedBindings:{}}).status,"BLOCKED"));
+test("valid empty revocation log passes",()=>assert.equal(validateRevocations({records:[]}).status,"REVOCATION_LOG_VALID"));
+test("revocation record requires known evidence id",()=>assert.ok(validateRevocations({records:[{revocationId:"R1",evidenceId:"UNKNOWN",reason:"x",revokedBy:"o",revokedAt:"2026-11-01T00:00:00Z",changeReference:"C"}],knownEvidenceIds:["P182"]}).errors.some(x=>x.startsWith("UNKNOWN_EVIDENCE_ID"))));
+test("revocation record detects duplicate IDs",()=>{const r={revocationId:"R",evidenceId:"P182",reason:"x",revokedBy:"o",revokedAt:"2026-11-01T00:00:00Z",changeReference:"C"};assert.ok(validateRevocations({records:[r,r],knownEvidenceIds:["P182"]}).errors.includes("REVOCATION_ID_MISSING_OR_DUPLICATE"))});
+test("revocation record detects future timestamp",()=>assert.ok(validateRevocations({records:[{revocationId:"R",evidenceId:"P182",reason:"x",revokedBy:"o",revokedAt:"2027-01-01T00:00:00Z",changeReference:"C"}],knownEvidenceIds:["P182"]}).errors.some(x=>x.startsWith("REVOCATION_TIMESTAMP_INVALID"))));
+test("authorization readiness reports current missing owner prerequisites",()=>{const r=buildAuthorizationReadiness({root:".",now:"2026-11-27T00:00:00Z"});assert.equal(r.status,"BLOCKED");assert.ok(r.blockers.includes("P182_OWNER_APPROVAL_MISSING"));assert.ok(r.blockers.includes("REAL_PNPM_LOCKFILE_MISSING"))});
+test("readiness never authorizes privileged execution",()=>{const r=buildAuthorizationReadiness({root:"."});assert.equal(r.execution.registryAccess,false);assert.equal(r.execution.lockfileWrite,false);assert.equal(r.execution.installation,false);assert.equal(r.execution.build,false)});
+test("approval age policy is configurable",()=>assert.equal(validateFreshness({evidence:{...base,reviewedAt:"2026-11-20T00:00:00Z"},expectedBindings:{inventoryFileSha256:"a".repeat(64)},now:"2026-11-27T00:00:00Z",maxAgeDays:10}).status,"FRESH_APPROVAL_PASS"));
+console.log(`P197 contract tests: ${n}/14 PASS`);

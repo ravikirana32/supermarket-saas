@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "source": "pnpm list --json --depth Infinity or approved package inventory capture",
+  "status": "PENDING_LOCAL_INSTALL",
+  "packages": [],
+  "instruction": "Populate from actual installed workspace state; do not infer installed packages."
+}

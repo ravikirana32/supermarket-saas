@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(fileURLToPath(new URL("../", import.meta.url)));
+const frozen = await readFile(resolve(root, "scripts/p176-frozen-install.mjs"), "utf8");
+const audit = await readFile(resolve(root, "scripts/p176-lockfile-audit.mjs"), "utf8");
+const pkg = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
+const checks = [];
+const check = (label, ok) => { assert.ok(ok, label); checks.push(label); console.log(`PASS ${label}`); };
+check("registry/network access requires explicit approval", frozen.includes('P176_REGISTRY_APPROVED === "1"'));
+check("approved registry must be credential-free HTTPS", frozen.includes("credential-free HTTPS registry origin"));
+check("pinned pnpm version is enforced", frozen.includes('pkg.packageManager !== "pnpm@10.0.0"') && frozen.includes('version.stdout.trim() !== "10.0.0"'));
+check("lockfile audit runs before install", frozen.indexOf("p176-lockfile-audit.mjs") < frozen.indexOf('"install"'));
+check("frozen lockfile prevents silent dependency drift", frozen.includes('"--frozen-lockfile"'));
+check("lifecycle scripts remain disabled", frozen.includes('"--ignore-scripts"'));
+check("approved registry is passed to resolver", frozen.includes('"--registry", registry'));
+check("lockfile audit checks v9 format and importers", audit.includes("UNEXPECTED_OR_MISSING_LOCKFILE_VERSION") && audit.includes("IMPORTERS_SECTION_MISSING"));
+check("lockfile audit rejects credentials", audit.includes("POSSIBLE_CREDENTIAL_IN_LOCKFILE"));
+check("lockfile audit rejects registry origin drift", audit.includes("REGISTRY_URLS_OUTSIDE_APPROVED_ORIGIN"));
+check("audit records lockfile SHA-256", audit.includes("lockfileSha256"));
+check("phase scripts registered", Boolean(pkg.scripts["p176:lockfile-audit"]) && Boolean(pkg.scripts["p176:frozen-install"]) && Boolean(pkg.scripts["verify:p176-lockfile"]));
+console.log(`P176 verifier: ${checks.length}/${checks.length} PASS`);

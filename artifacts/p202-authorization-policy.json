@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "roles": {
+    "evidence-contributor": [
+      "evidence.submit",
+      "evidence.read"
+    ],
+    "evidence-reviewer": [
+      "evidence.read",
+      "evidence.review",
+      "dashboard.read"
+    ],
+    "release-approver": [
+      "evidence.read",
+      "evidence.approve",
+      "decision.approve",
+      "release.signoff",
+      "dashboard.read"
+    ],
+    "release-auditor": [
+      "evidence.read",
+      "audit.read",
+      "dashboard.read"
+    ],
+    "release-admin": "explicit permission list in scripts/p202-protected-evidence-access-lib.mjs"
+  },
+  "mandatoryControls": {
+    "selfApproval": false,
+    "creatorApproval": false,
+    "tenantScope": "when tenant-scoped resource is used",
+    "mfa": [
+      "evidence.approve",
+      "decision.approve",
+      "release.signoff"
+    ],
+    "inactiveActorsDenied": true
+  },
+  "note": "Policy contract only; production identity provider and enforcement middleware integration remain pending."
+}

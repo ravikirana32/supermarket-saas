@@ -1,0 +1,17 @@
+# P174 Implementation Checklist
+- [x] Verify P173 archive and checksum sidecar.
+- [x] Add read-only environment doctor.
+- [x] Check Node/pnpm/Corepack/Docker Compose/psql.
+- [x] Check lockfile and dependency installation.
+- [x] Check exact migration count and GR-07 migration files.
+- [x] Check exact P173 disposable DB/API targets.
+- [x] Check all five P169 session variables without exposing values.
+- [x] Check loopback PostgreSQL/Redis/API ports and API liveness.
+- [x] Add sanitized owner-only evidence.
+- [x] Add source verifier, docs and runbook.
+- [x] Execute P174 source verifier (13/13), docs check and release preflight.
+- [x] Execute P173/P172/P171/P168/P169/P165/P170 regression source checks and contract tests.
+- [ ] Install reproducible dependencies after lockfile governance is resolved.
+- [ ] Start disposable services and apply migrations.
+- [ ] Execute live P168/P169 acceptance.
+- [ ] Reconcile gap register from actual runtime evidence.

@@ -1,0 +1,21 @@
+# P18 Implementation Checklist
+
+- [x] Secure hardware IPC methods exposed through preload
+- [x] Trusted sender validation for hardware and credential IPC
+- [x] OS USB/device discovery command per supported desktop platform
+- [x] Bounded discovery execution and output
+- [x] Local hardware device registry with type/connection metadata
+- [x] Device configuration validation and duplicate-ID rejection
+- [x] Keyboard-wedge barcode entry and authenticated catalogue lookup
+- [x] OS print-dialog receipt output with HTML escaping
+- [x] POS receipt print action
+- [x] Manual weighing-scale field and hardware registry entry
+- [x] Payment terminal metadata/configuration boundary
+- [x] Cash drawer metadata/configuration boundary
+- [ ] Direct serial/USB adapters and protocol support
+- [ ] ESC/POS thermal printing, cutter and printer health
+- [ ] Cash drawer kick pulse
+- [ ] Scale serial integration, calibration and weight-aware billing
+- [ ] Payment terminal provider SDK and pairing
+- [ ] Physical hardware validation on Windows/macOS/Linux
+- [x] Static TypeScript/TSX syntax scan and IPC boundary review\n- [ ] Full Electron build/package and end-to-end tests

@@ -1,0 +1,5 @@
+{
+  "status": "NOT_SUPPLIED",
+  "securityConclusion": "NOT_ASSESSED_BY_THIS_VALIDATOR",
+  "note": "No advisory database or SBOM supplied; no security findings are inferred."
+}

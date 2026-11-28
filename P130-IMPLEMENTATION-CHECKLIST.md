@@ -1,0 +1,23 @@
+# P130 Implementation Checklist — GR-07
+
+- [x] Preserve P129 cumulative baseline.
+- [x] Add durable responder progression columns and indexes.
+- [x] Add platform-wide responder schedules, overlap protection, and per-severity schedule enforcement toggle.
+- [x] Add schedule list/create/disable APIs and Superadmin schedule management.
+- [x] Extend incident event vocabulary without removing P129 event types.
+- [x] Add keyed event idempotency.
+- [x] Enforce active platform role and notification-management permission for configured responders.
+- [x] Enforce permission eligibility for initial primary auto-assignment and manual assignment.
+- [x] Skip previously attempted responders and duplicate configured IDs.
+- [x] Apply a per-responder acknowledgement deadline.
+- [x] Record uncovered incidents when the responder ladder is exhausted.
+- [x] Add current-owner-only rejection workflow with MFA, permission and audit.
+- [x] Recover uncovered incidents through manual assignment.
+- [x] Expose responder coverage and deadline fields in Superadmin.
+- [x] Add contract probe, source verifier and package commands.
+- [x] Update runbook and phase documentation.
+- [x] Run P114–P129 regression verifiers.
+- [ ] Apply and rollback migration 102 against PostgreSQL.
+- [ ] Execute live role/permission and current-owner endpoint tests.
+- [ ] Execute concurrent worker/idempotency tests against PostgreSQL.
+- [ ] Run full dependency-backed API/Superadmin builds and browser E2E.

@@ -1,0 +1,114 @@
+{
+  "phase": "P174",
+  "kind": "read-only-runtime-prerequisite-doctor",
+  "target": "disposable",
+  "checkedAt": "2026-11-27T11:04:18.322Z",
+  "checks": [
+    {
+      "name": "Node.js 22+",
+      "status": "PASS",
+      "major": 22
+    },
+    {
+      "name": "pnpm CLI",
+      "status": "BLOCKED",
+      "reason": "PNPM_NOT_INSTALLED"
+    },
+    {
+      "name": "Corepack availability",
+      "status": "PASS"
+    },
+    {
+      "name": "Docker CLI",
+      "status": "BLOCKED",
+      "reason": "DOCKER_NOT_INSTALLED"
+    },
+    {
+      "name": "Docker Compose v2",
+      "status": "BLOCKED",
+      "reason": "DOCKER_COMPOSE_V2_NOT_AVAILABLE"
+    },
+    {
+      "name": "PostgreSQL client",
+      "status": "BLOCKED",
+      "reason": "PSQL_NOT_INSTALLED"
+    },
+    {
+      "name": "Repository package manager declaration",
+      "status": "PASS",
+      "declared": "pnpm@10.0.0"
+    },
+    {
+      "name": "pnpm lockfile",
+      "status": "BLOCKED",
+      "reason": "PNPM_LOCKFILE_MISSING_REPRODUCIBILITY_RISK"
+    },
+    {
+      "name": "Ordered migration inventory",
+      "status": "PASS",
+      "migrationCount": 122
+    },
+    {
+      "name": "GR-07 governance migration files",
+      "status": "PASS",
+      "migrationFiles": [
+        "202611270124-gr7-evidence-provider-durable-governance.sql",
+        "202611270125-gr7-evidence-provider-governance-operations.sql"
+      ]
+    },
+    {
+      "name": "node_modules installed",
+      "status": "BLOCKED",
+      "reason": "DEPENDENCIES_NOT_INSTALLED"
+    },
+    {
+      "name": "backend/api/node_modules installed",
+      "status": "BLOCKED",
+      "reason": "DEPENDENCIES_NOT_INSTALLED"
+    },
+    {
+      "name": "apps/superadmin/node_modules installed",
+      "status": "BLOCKED",
+      "reason": "DEPENDENCIES_NOT_INSTALLED"
+    },
+    {
+      "name": "P173 disposable database target",
+      "status": "BLOCKED",
+      "reason": "DATABASE_URL_MISSING"
+    },
+    {
+      "name": "Local disposable API origin",
+      "status": "BLOCKED",
+      "reason": "API_ORIGIN_MISSING"
+    },
+    {
+      "name": "P169 authenticated test sessions",
+      "status": "BLOCKED",
+      "missingCount": 5
+    },
+    {
+      "name": "Disposable PostgreSQL port 55432",
+      "status": "BLOCKED",
+      "reason": "PORT_NOT_LISTENING"
+    },
+    {
+      "name": "Disposable Redis port 56379",
+      "status": "BLOCKED",
+      "reason": "PORT_NOT_LISTENING"
+    },
+    {
+      "name": "API port 8080",
+      "status": "PASS"
+    },
+    {
+      "name": "API /health/live",
+      "status": "BLOCKED",
+      "reason": "SAFE_LOCAL_API_ORIGIN_NOT_CONFIGURED"
+    }
+  ],
+  "result": "BLOCKED",
+  "secretsCaptured": false,
+  "databaseMutations": false,
+  "migrationsApplied": false,
+  "productionActivationEnabled": false
+}

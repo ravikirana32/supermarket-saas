@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "phase": "P205",
+  "baseline": "P204",
+  "readiness": "BLOCKED",
+  "durableAudit": {
+    "schemaDelivered": true,
+    "databaseConfigured": false,
+    "chainRowsObserved": 0,
+    "headRowsObserved": 0,
+    "transactionalOutboxConfigured": false
+  },
+  "uploadRecovery": {
+    "intentSchemaDelivered": true,
+    "realProviderConfigured": false,
+    "intentsObserved": 0,
+    "reconciliationRunsObserved": 0
+  },
+  "security": {
+    "tenantRlsDefined": true,
+    "appendOnlyTriggersDefined": true,
+    "retentionAndLegalHoldChecksDefinedInRecoveryPolicy": true
+  },
+  "acceptance": {
+    "migrationApplied": false,
+    "postgresConcurrencyTested": false,
+    "providerFailureInjectionTested": false,
+    "workerLeaseRecoveryTested": false
+  },
+  "blockers": [
+    "No PostgreSQL connection or migration execution evidence",
+    "No provider adapter/credentials or live object metadata",
+    "No production audit transaction adapter or external delivery target",
+    "No real upload intents or reconciliation runs"
+  ]
+}

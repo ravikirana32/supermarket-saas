@@ -1,0 +1,94 @@
+{
+  "phase": "P179",
+  "targetCount": 5,
+  "manifestAndScriptReadyCount": 5,
+  "blockedCount": 0,
+  "targets": [
+    {
+      "name": "@supermarket/api",
+      "path": "backend/api",
+      "requiredScripts": [
+        "build",
+        "typecheck"
+      ],
+      "availableScripts": [
+        "build",
+        "typecheck"
+      ],
+      "configFiles": [
+        "tsconfig.json"
+      ],
+      "status": "READY_FOR_DEPENDENCY_INSTALL",
+      "errors": []
+    },
+    {
+      "name": "@supermarket/superadmin",
+      "path": "apps/superadmin",
+      "requiredScripts": [
+        "build",
+        "typecheck"
+      ],
+      "availableScripts": [
+        "build",
+        "typecheck"
+      ],
+      "configFiles": [
+        "vite.config.ts"
+      ],
+      "status": "READY_FOR_DEPENDENCY_INSTALL",
+      "errors": []
+    },
+    {
+      "name": "@supermarket/storefront",
+      "path": "apps/storefront",
+      "requiredScripts": [
+        "build"
+      ],
+      "availableScripts": [
+        "build"
+      ],
+      "configFiles": [
+        "vite.config.ts",
+        "tsconfig.json"
+      ],
+      "status": "READY_FOR_DEPENDENCY_INSTALL",
+      "errors": []
+    },
+    {
+      "name": "@supermarket/pos-desktop",
+      "path": "apps/pos-desktop",
+      "requiredScripts": [
+        "build"
+      ],
+      "availableScripts": [
+        "build"
+      ],
+      "configFiles": [
+        "vite.config.ts",
+        "tsconfig.json",
+        "tsconfig.renderer.json"
+      ],
+      "status": "READY_FOR_DEPENDENCY_INSTALL",
+      "errors": []
+    },
+    {
+      "name": "@supermarket/customer-mobile",
+      "path": "apps/customer-mobile",
+      "requiredScripts": [
+        "typecheck",
+        "build:tenant"
+      ],
+      "availableScripts": [
+        "typecheck",
+        "build:tenant"
+      ],
+      "configFiles": [
+        "tsconfig.json",
+        "app.json"
+      ],
+      "status": "READY_FOR_DEPENDENCY_INSTALL",
+      "errors": []
+    }
+  ],
+  "note": "READY_FOR_DEPENDENCY_INSTALL means only that expected manifests/scripts/configs exist. It does not establish dependency installation or successful builds."
+}

@@ -1,0 +1,31 @@
+{
+  "phase": "P196",
+  "status": "BLOCKED",
+  "bindings": {
+    "inventoryFileSha256": "a75f64db4192dbd213ce742e96e41565c9a45273c33ad93265bccb13e285b65a",
+    "manifestDigest": "6ccbdf6ed23306d33e61e5cea83c9dd22f958155db6bef600bb37397a9c6d047",
+    "ledgerSha256": "c6a53f56dbe9f761963c950fe4c3fd6329e26b158413b8eece97c39df5bfcf02"
+  },
+  "decisionLedger": {
+    "status": "PENDING_OWNER_DECISIONS",
+    "errors": []
+  },
+  "exceptions": {
+    "status": "EXCEPTIONS_VALIDATION_PASS",
+    "errors": [],
+    "count": 0
+  },
+  "approvalChain": {
+    "status": "BLOCKED",
+    "errors": [
+      "APPROVAL_CHAIN_EMPTY"
+    ],
+    "verifiedEntries": 0
+  },
+  "execution": {
+    "registryAccess": false,
+    "lockfileWrite": false,
+    "installation": false,
+    "build": false
+  }
+}

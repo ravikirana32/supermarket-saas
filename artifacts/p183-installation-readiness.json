@@ -1,0 +1,83 @@
+{
+  "phase": "P183",
+  "generatedAt": "2026-11-27T12:03:08.497Z",
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "node": "22.16.0",
+    "cpus": 5
+  },
+  "lockfileSha256": null,
+  "status": "BLOCKED",
+  "readyCheckCount": 3,
+  "blockerCount": 8,
+  "checks": [
+    {
+      "id": "node-version",
+      "status": "READY",
+      "detail": "Node 22.16.0; expected Node 22 or newer",
+      "blocking": true
+    },
+    {
+      "id": "package-manager-pin",
+      "status": "READY",
+      "detail": "packageManager=pnpm@10.0.0",
+      "blocking": true
+    },
+    {
+      "id": "corepack",
+      "status": "READY",
+      "detail": "Corepack exit=0; version=0.32.0",
+      "blocking": true
+    },
+    {
+      "id": "lockfile",
+      "status": "BLOCKED",
+      "detail": "Actual pnpm-lock.yaml required",
+      "blocking": true
+    },
+    {
+      "id": "p180-lockfile-approval",
+      "status": "BLOCKED",
+      "detail": "Completed P180 owner approval evidence required",
+      "blocking": true
+    },
+    {
+      "id": "p182-dependency-approval",
+      "status": "BLOCKED",
+      "detail": "Completed P182 dependency decisions required",
+      "blocking": true
+    },
+    {
+      "id": "p181-install-evidence",
+      "status": "BLOCKED",
+      "detail": "Successful frozen-install evidence required before builds",
+      "blocking": true
+    },
+    {
+      "id": "workspace-dependencies",
+      "status": "BLOCKED",
+      "detail": "node_modules missing for: backend/api, apps/superadmin, apps/storefront, apps/pos-desktop, apps/customer-mobile",
+      "blocking": true
+    },
+    {
+      "id": "p180-approval-validation",
+      "status": "BLOCKED",
+      "detail": "P180 status: BLOCKED",
+      "blocking": true
+    },
+    {
+      "id": "p182-dependency-validation",
+      "status": "BLOCKED",
+      "detail": "P182 status: BLOCKED",
+      "blocking": true
+    },
+    {
+      "id": "frozen-install-result",
+      "status": "BLOCKED",
+      "detail": "Frozen install must pass and match the current lockfile",
+      "blocking": true
+    }
+  ],
+  "nextAction": "Resolve every blocking prerequisite; do not bypass gates."
+}

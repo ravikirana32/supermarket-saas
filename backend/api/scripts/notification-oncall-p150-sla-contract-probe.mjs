@@ -1,0 +1,14 @@
+import {isP150ManualRepairOverdue,manualRepairEscalationIdentity,computeManualRepairEvidenceSha256,validateManualRepairEvidenceStorageReceipt} from '../src/notifications/notification-oncall-p150-sla-contract.mjs';
+const checks=[];const check=(n,v)=>{checks.push(Boolean(v));console.log(`${v?'PASS':'FAIL'} ${n}`);if(!v)process.exitCode=1;};
+const now=new Date('2026-11-27T12:00:00Z');
+check('active task past due is overdue',isP150ManualRepairOverdue({status:'assigned',dueAt:'2026-11-27T11:59:00Z'},now));
+check('verified task is not overdue',!isP150ManualRepairOverdue({status:'verified',dueAt:'2026-11-27T11:00:00Z'},now));
+check('future task is not overdue',!isP150ManualRepairOverdue({status:'queued',dueAt:'2026-11-27T13:00:00Z'},now));
+check('escalation identity is deterministic',manualRepairEscalationIdentity({taskId:'t1',dueAt:'2026-11-27T11:00:00Z',priority:'critical'})==='t1:2026-11-27T11:00:00.000Z:critical_overdue');
+const bytes=Buffer.from('%PDF-1.7 test');
+const digest=computeManualRepairEvidenceSha256(bytes);
+check('evidence digest is server-computable SHA-256',digest==='eddc31937fbdaf708e866af0d20b9fb8c79dd001881c8a11e4c617f2882e779f');
+check('storage receipt must match digest and byte count',validateManualRepairEvidenceStorageReceipt({objectKey:'platform/manual-repairs/t1/file.pdf',expectedPrefix:'platform/manual-repairs/t1',sha256:digest,expectedSha256:digest,sizeBytes:bytes.length,expectedSizeBytes:bytes.length}));
+check('storage receipt rejects digest mismatch',!validateManualRepairEvidenceStorageReceipt({objectKey:'platform/manual-repairs/t1/file.pdf',expectedPrefix:'platform/manual-repairs/t1',sha256:'0'.repeat(64),expectedSha256:digest,sizeBytes:bytes.length,expectedSizeBytes:bytes.length}));
+console.log(`P150 contract probe: ${checks.filter(Boolean).length}/${checks.length} PASS`);
+if(process.exitCode)process.exit(process.exitCode);

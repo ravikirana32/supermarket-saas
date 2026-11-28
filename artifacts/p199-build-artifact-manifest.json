@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "phase": "P199",
+  "status": "PENDING_BUILD_CAPTURE",
+  "manifestId": null,
+  "workspace": null,
+  "createdBy": null,
+  "changeReference": null,
+  "createdAt": null,
+  "buildReceiptSha256": null,
+  "installReceiptSha256": null,
+  "packageManifestsSha256": null,
+  "environmentFingerprintSha256": null,
+  "artifacts": [],
+  "instruction": "Template only. Capture real output paths, sizes and SHA-256 values after an approved successful build."
+}

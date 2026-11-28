@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+import fs from "node:fs";import path from "node:path";import {fileURLToPath} from "node:url";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),".."),checks=[];
+const ok=(name,v)=>checks.push({name,status:v?"PASS":"FAIL"});
+const has=p=>fs.existsSync(path.join(root,p));
+ok("P192 provenance library exists",has("scripts/p192-lockfile-provenance-lib.mjs"));
+ok("P192 audit exists",has("scripts/p192-lockfile-provenance-audit.mjs"));
+ok("P192 contract tests exist",has("scripts/p192-contract.test.mjs"));
+ok("P192 phase detail exists",has("docs/phase-details/P192-GR7-LOCKFILE-PROVENANCE.md"));
+ok("P192 runbook exists",has("docs/runbooks/gr7-p192-lockfile-provenance.md"));
+ok("P192 delivery/checklist/verification reports exist",["P192-DELIVERY-REPORT.md","P192-IMPLEMENTATION-CHECKLIST.md","P192-VERIFICATION-REPORT.md"].every(has));
+const r=has("artifacts/p192-lockfile-provenance-audit.json")?JSON.parse(fs.readFileSync(path.join(root,"artifacts/p192-lockfile-provenance-audit.json"))):null;
+ok("P192 report exists",!!r);
+ok("Report identifies missing lockfile",r?.errors?.includes("REAL_LOCKFILE_MISSING"));
+ok("Execution actions remain disabled",r?.execution?.registryAccess===false&&r?.execution?.lockfileGeneration===false&&r?.execution?.installation===false&&r?.execution?.builds===false);
+ok("No fabricated owner sign-off",r?.ownerSignoff?.approvalPresent===false);
+ok("All six package manifests are bound",r?.provenance?.manifestDigest?.length===64);
+const failed=checks.filter(x=>x.status!=="PASS");
+console.log(JSON.stringify({phase:"P192",passed:checks.length-failed.length,total:checks.length,checks},null,2));
+if(failed.length)process.exit(1);

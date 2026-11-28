@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {customerSafeNotificationStatus,notificationLifecycleRoot,shouldReconcileUnknownOutcome} from '../src/notifications/notification-lifecycle-contract.ts';
+const now=Date.now();
+assert.equal(customerSafeNotificationStatus({providerStatus:'delivered',outboxStatus:'sent'}),'delivered');
+assert.equal(customerSafeNotificationStatus({providerStatus:'bounced',outboxStatus:'sent'}),'bounced');
+assert.equal(customerSafeNotificationStatus({providerStatus:'complained',outboxStatus:'sent'}),'complained');
+assert.equal(customerSafeNotificationStatus({providerStatus:null,outboxStatus:'cancelled'}),'cancelled');
+assert.equal(customerSafeNotificationStatus({providerStatus:null,outboxStatus:'dead_letter'}),'dead_letter');
+assert.equal(customerSafeNotificationStatus({providerStatus:null,outboxStatus:'processing'}),'processing');
+assert.equal(customerSafeNotificationStatus({providerStatus:null,outboxStatus:'sent'}),'sent');
+assert.equal(customerSafeNotificationStatus({providerStatus:null,outboxStatus:'sent',providerOutcomeUnknownAt:new Date().toISOString()}),'outcome_unknown');
+assert.equal(notificationLifecycleRoot({id:'child',idempotency_key:'notification-fallback:123e4567-e89b-12d3-a456-426614174000:sms'}),'123e4567-e89b-12d3-a456-426614174000');
+assert.equal(notificationLifecycleRoot({id:'parent'}),'parent');
+assert.equal(shouldReconcileUnknownOutcome({outboxStatus:'sent',providerStatus:null,sentAt:new Date(now-40*60000).toISOString(),updatedAt:new Date(now).toISOString(),olderThanMs:30*60000,now}),true);
+assert.equal(shouldReconcileUnknownOutcome({outboxStatus:'sent',providerStatus:'delivered',sentAt:new Date(now-40*60000).toISOString(),updatedAt:new Date(now).toISOString(),olderThanMs:30*60000,now}),false);
+assert.equal(shouldReconcileUnknownOutcome({outboxStatus:'failed',providerStatus:null,sentAt:null,updatedAt:new Date(now-40*60000).toISOString(),olderThanMs:30*60000,now}),false);
+assert.equal(shouldReconcileUnknownOutcome({outboxStatus:'sent',providerStatus:null,sentAt:new Date(now-2*60000).toISOString(),updatedAt:new Date(now).toISOString(),olderThanMs:30*60000,now}),false);
+console.log('P107 notification lifecycle contract: 13/13 PASS');

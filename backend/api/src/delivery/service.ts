@@ -1,0 +1,361 @@
+import {randomBytes} from "node:crypto";
+import {QueryTypes} from "sequelize";
+import {sequelize} from "../db/index.js";
+import {withTenantTransaction} from "../tenancy/context.js";
+import {calculateTaxMinor} from "../finance/calculations.js";
+
+const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
+export const calculateDistanceKm=(a:number,b:number,c:number,d:number)=>{
+ const rad=(v:number)=>v*Math.PI/180,lat1=rad(a),lat2=rad(c),dLat=rad(c-a),dLon=rad(d-b);
+ const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+ return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+};
+export function matchDeliveryZone(address:{city:string;postalCode:string;stateCode?:string;latitude?:number|null;longitude?:number|null},zone:any){
+ if(zone.state_code&&address.stateCode&&String(zone.state_code).toUpperCase()!==address.stateCode.toUpperCase())return {matches:false,distanceKm:null};
+ const cityMatch=(zone.city_names??[]).some((x:string)=>x.trim().toLocaleLowerCase()===address.city.trim().toLocaleLowerCase());
+ const postalMatch=(zone.postal_codes??[]).some((x:string)=>x.trim().toLocaleUpperCase()===address.postalCode.trim().toLocaleUpperCase());
+ let distanceKm:number|null=null;
+ if(zone.center_latitude!=null&&zone.center_longitude!=null&&address.latitude!=null&&address.longitude!=null)
+  distanceKm=calculateDistanceKm(Number(zone.center_latitude),Number(zone.center_longitude),address.latitude,address.longitude);
+ if(zone.radius_km!=null&&(distanceKm===null||distanceKm>Number(zone.radius_km)))return {matches:false,distanceKm};
+ return {matches:cityMatch||postalMatch||(distanceKm!==null&&zone.radius_km!=null),distanceKm};
+}
+export function calculateDeliveryFee(input:{baseFeeMinor:string|number;perKmFeeMinor:string|number;
+ freeThresholdMinor:string|number|null;itemsSubtotalMinor:string;distanceKm:number|null}){
+ const subtotal=BigInt(input.itemsSubtotalMinor);
+ if(input.freeThresholdMinor!==null&&subtotal>=BigInt(input.freeThresholdMinor))return "0";
+ if(BigInt(input.perKmFeeMinor)>0n&&input.distanceKm===null)throw fail("DELIVERY_DISTANCE_REQUIRED_FOR_FEE",422);
+ return (BigInt(input.baseFeeMinor)+BigInt(input.perKmFeeMinor)*BigInt(input.distanceKm===null?0:Math.ceil(input.distanceKm))).toString();
+}
+type Address={recipientName:string;phone:string;line1:string;line2?:string|null;locality?:string|null;city:string;district?:string|null;stateCode:string;postalCode:string;countryCode?:string;latitude?:number|null;longitude?:number|null};
+
+export async function getDeliveryConfiguration(tenantId:string,storeId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const profiles=await sequelize.query<any>(`SELECT enabled,"base_fee_minor" AS "baseFeeMinor",
+   per_km_fee_minor AS "perKmFeeMinor",free_delivery_threshold_minor AS "freeDeliveryThresholdMinor",
+   delivery_tax_code_id AS "deliveryTaxCodeId",max_delivery_distance_km AS "maxDeliveryDistanceKm",slot_booking_required AS "slotBookingRequired",
+   slot_duration_minutes AS "slotDurationMinutes",default_slot_capacity AS "defaultSlotCapacity",
+   preparation_minutes AS "preparationMinutes",cod_enabled AS "codEnabled"
+   FROM delivery.store_delivery_profiles WHERE tenant_id=:tenantId AND store_id=:storeId`,
+   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  const zones=await sequelize.query<any>(`SELECT id,name,state_code AS "stateCode",enabled,city_names AS "cityNames",postal_codes AS "postalCodes",
+   center_latitude AS "centerLatitude",center_longitude AS "centerLongitude",radius_km AS "radiusKm"
+   FROM delivery.service_zones WHERE tenant_id=:tenantId AND store_id=:storeId ORDER BY name`,
+   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  return {profile:profiles[0]??null,zones};
+ });
+}
+export async function saveDeliveryProfile(tenantId:string,storeId:string,input:{
+ enabled:boolean;baseFeeMinor:string;perKmFeeMinor:string;freeDeliveryThresholdMinor:string|null;
+ maxDeliveryDistanceKm:number|null;slotBookingRequired:boolean;slotDurationMinutes:number;
+ defaultSlotCapacity:number;preparationMinutes:number;codEnabled:boolean;deliveryTaxCodeId?:string|null;
+}){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`INSERT INTO delivery.store_delivery_profiles
+   (tenant_id,store_id,enabled,base_fee_minor,per_km_fee_minor,free_delivery_threshold_minor,max_delivery_distance_km,
+    slot_booking_required,slot_duration_minutes,default_slot_capacity,preparation_minutes,cod_enabled,delivery_tax_code_id)
+   VALUES(:tenantId,:storeId,:enabled,:baseFee,:perKm,:freeThreshold,:maxDistance,:slotRequired,:slotDuration,:capacity,:prep,:cod,:taxCode)
+   ON CONFLICT(tenant_id,store_id) DO UPDATE SET enabled=EXCLUDED.enabled,base_fee_minor=EXCLUDED.base_fee_minor,
+    per_km_fee_minor=EXCLUDED.per_km_fee_minor,free_delivery_threshold_minor=EXCLUDED.free_delivery_threshold_minor,
+    max_delivery_distance_km=EXCLUDED.max_delivery_distance_km,slot_booking_required=EXCLUDED.slot_booking_required,
+    slot_duration_minutes=EXCLUDED.slot_duration_minutes,default_slot_capacity=EXCLUDED.default_slot_capacity,
+    preparation_minutes=EXCLUDED.preparation_minutes,cod_enabled=EXCLUDED.cod_enabled,
+    delivery_tax_code_id=EXCLUDED.delivery_tax_code_id,updated_at=now()
+   RETURNING *`,{replacements:{tenantId,storeId,enabled:input.enabled,baseFee:input.baseFeeMinor,perKm:input.perKmFeeMinor,
+    freeThreshold:input.freeDeliveryThresholdMinor,maxDistance:input.maxDeliveryDistanceKm,slotRequired:input.slotBookingRequired,
+    slotDuration:input.slotDurationMinutes,capacity:input.defaultSlotCapacity,prep:input.preparationMinutes,cod:input.codEnabled,
+    taxCode:input.deliveryTaxCodeId??null},
+    type:QueryTypes.SELECT,transaction:tx});
+  return rows[0];
+ });
+}
+export async function createServiceZone(tenantId:string,storeId:string,input:{
+ name:string;stateCode:string|null;enabled:boolean;cityNames:string[];postalCodes:string[];centerLatitude:number|null;
+ centerLongitude:number|null;radiusKm:number|null;
+}){
+ if(!input.cityNames.length&&!input.postalCodes.length&&input.radiusKm===null)throw fail("DELIVERY_ZONE_REQUIRES_CITY_POSTAL_OR_RADIUS",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`INSERT INTO delivery.service_zones
+   (tenant_id,store_id,name,state_code,enabled,city_names,postal_codes,center_latitude,center_longitude,radius_km)
+   VALUES(:tenantId,:storeId,:name,:stateCode,:enabled,:cities,:postals,:lat,:lon,:radius) RETURNING *`,
+   {replacements:{tenantId,storeId,name:input.name,stateCode:input.stateCode,enabled:input.enabled,cities:input.cityNames,postals:input.postalCodes,
+    lat:input.centerLatitude,lon:input.centerLongitude,radius:input.radiusKm},type:QueryTypes.SELECT,transaction:tx});
+  return rows[0];
+ });
+}
+export async function updateServiceZone(tenantId:string,storeId:string,zoneId:string,input:{
+ name:string;stateCode:string|null;enabled:boolean;cityNames:string[];postalCodes:string[];
+ centerLatitude:number|null;centerLongitude:number|null;radiusKm:number|null;
+}){
+ if(!input.cityNames.length&&!input.postalCodes.length&&input.radiusKm===null)throw fail("DELIVERY_ZONE_REQUIRES_CITY_POSTAL_OR_RADIUS",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`UPDATE delivery.service_zones SET name=:name,state_code=:stateCode,
+   enabled=:enabled,city_names=:cities,postal_codes=:postals,center_latitude=:lat,center_longitude=:lon,
+   radius_km=:radius,updated_at=now() WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:zoneId RETURNING *`,
+   {replacements:{tenantId,storeId,zoneId,name:input.name,stateCode:input.stateCode,enabled:input.enabled,
+    cities:input.cityNames,postals:input.postalCodes,lat:input.centerLatitude,lon:input.centerLongitude,radius:input.radiusKm},
+    type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("DELIVERY_ZONE_NOT_FOUND",404);
+  return rows[0];
+ });
+}
+export async function setServiceZoneEnabled(tenantId:string,storeId:string,zoneId:string,enabled:boolean){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`UPDATE delivery.service_zones SET enabled=:enabled,updated_at=now()
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:zoneId RETURNING id,enabled`,
+   {replacements:{tenantId,storeId,zoneId,enabled},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("DELIVERY_ZONE_NOT_FOUND",404);
+  return rows[0];
+ });
+}
+
+export async function createDeliverySlots(tenantId:string,storeId:string,input:{
+ startsAt:string;count:number;capacity?:number;durationMinutes?:number;
+}){
+ const start=new Date(input.startsAt);
+ if(!Number.isFinite(start.getTime())||start.getTime()<=Date.now())throw fail("DELIVERY_SLOT_START_MUST_BE_FUTURE",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const profiles=await sequelize.query<any>(`SELECT slot_duration_minutes,default_slot_capacity
+   FROM delivery.store_delivery_profiles WHERE tenant_id=:tenantId AND store_id=:storeId AND enabled=true`,
+   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!profiles.length)throw fail("DELIVERY_PROFILE_NOT_ENABLED");
+  const duration=input.durationMinutes??profiles[0].slot_duration_minutes;
+  const capacity=input.capacity??profiles[0].default_slot_capacity;
+  const rows=[];
+  for(let i=0;i<input.count;i++){
+   const from=new Date(start.getTime()+i*duration*60000),to=new Date(from.getTime()+duration*60000);
+   const inserted=await sequelize.query<any>(`INSERT INTO delivery.delivery_slots(tenant_id,store_id,starts_at,ends_at,capacity)
+    VALUES(:tenantId,:storeId,:from,:to,:capacity)
+    ON CONFLICT(tenant_id,store_id,starts_at) DO NOTHING RETURNING id,starts_at AS "startsAt",ends_at AS "endsAt",capacity,reserved_count AS "reservedCount"`,
+    {replacements:{tenantId,storeId,from:from.toISOString(),to:to.toISOString(),capacity},type:QueryTypes.SELECT,transaction:tx});
+   if(inserted[0])rows.push(inserted[0]);
+  }
+  return rows;
+ });
+}
+export async function closeDeliverySlot(tenantId:string,storeId:string,slotId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`UPDATE delivery.delivery_slots SET status='closed',updated_at=now()
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:slotId
+   RETURNING id,status,reserved_count AS "reservedCount"`,
+   {replacements:{tenantId,storeId,slotId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("DELIVERY_SLOT_NOT_FOUND",404);
+  return rows[0];
+ });
+}
+export async function listStoreDrivers(tenantId:string,storeId:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT u.id AS "userId",u.display_name AS "displayName",u.email,u.phone
+  FROM store.store_memberships sm JOIN identity.users u ON u.id=sm.user_id
+  WHERE sm.tenant_id=:tenantId AND sm.store_id=:storeId AND sm.status='active'
+  ORDER BY u.display_name`,{replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx}));
+}
+
+export async function listAvailableDeliverySlots(tenantId:string,storeId:string,from:string,to:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,starts_at AS "startsAt",ends_at AS "endsAt",
+  capacity,reserved_count AS "reservedCount",capacity-reserved_count AS "remainingCapacity"
+  FROM delivery.delivery_slots WHERE tenant_id=:tenantId AND store_id=:storeId AND status='open'
+   AND starts_at>=:from AND starts_at<:to AND starts_at>now() AND reserved_count<capacity ORDER BY starts_at LIMIT 100`,
+  {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}));
+}
+export async function quoteDelivery(tenantId:string,storeId:string,address:Address,itemsSubtotalMinor:string,cod:boolean,slotId?:string|null){
+ return withTenantTransaction(tenantId,async tx=>{
+  const profiles=await sequelize.query<any>(`SELECT p.*,a.state_code AS store_state
+   FROM delivery.store_delivery_profiles p
+   LEFT JOIN LATERAL(SELECT state_code FROM store.store_addresses
+    WHERE tenant_id=p.tenant_id AND store_id=p.store_id AND address_type='registered' ORDER BY created_at LIMIT 1)a ON true
+   WHERE p.tenant_id=:tenantId AND p.store_id=:storeId FOR SHARE OF p`,
+   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!profiles.length||!profiles[0].enabled)throw fail("DELIVERY_SERVICE_NOT_CONFIGURED",409);
+  const p=profiles[0];
+  if(cod&&!p.cod_enabled)throw fail("DELIVERY_COD_NOT_AVAILABLE",409);
+  if(p.slot_booking_required&&!slotId)throw fail("DELIVERY_SLOT_REQUIRED",400);
+  if(slotId){
+   const slots=await sequelize.query<any>(`SELECT id,starts_at FROM delivery.delivery_slots WHERE tenant_id=:tenantId
+    AND store_id=:storeId AND id=:slotId AND status='open' AND starts_at>now() AND reserved_count<capacity`,
+    {replacements:{tenantId,storeId,slotId},type:QueryTypes.SELECT,transaction:tx});
+   if(!slots.length)throw fail("DELIVERY_SLOT_UNAVAILABLE",409);
+   const minTime=Date.now()+Number(p.preparation_minutes)*60000;
+   if(new Date(slots[0].starts_at).getTime()<minTime)throw fail("DELIVERY_SLOT_BEFORE_PREPARATION_TIME",409);
+  }
+  const zones=await sequelize.query<any>(`SELECT * FROM delivery.service_zones WHERE tenant_id=:tenantId
+   AND store_id=:storeId AND enabled=true`,
+   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!zones.length)throw fail("DELIVERY_SERVICE_ZONE_NOT_CONFIGURED",409);
+  let match:any=null,dist:number|null=null;
+  for(const z of zones){
+   const candidate=matchDeliveryZone(address,z);
+   if(candidate.matches){match=z;dist=candidate.distanceKm;break;}
+  }
+  if(!match)throw fail("DELIVERY_ADDRESS_OUTSIDE_SERVICE_AREA",422);
+  if(p.max_delivery_distance_km!==null&&dist===null)throw fail("DELIVERY_DISTANCE_REQUIRED_FOR_MAX_DISTANCE",422);
+  if(p.max_delivery_distance_km!==null&&dist!==null&&dist>Number(p.max_delivery_distance_km))
+   throw fail("DELIVERY_ADDRESS_OUTSIDE_MAX_DISTANCE",422);
+  const fee=calculateDeliveryFee({baseFeeMinor:p.base_fee_minor,perKmFeeMinor:p.per_km_fee_minor,
+   freeThresholdMinor:p.free_delivery_threshold_minor,itemsSubtotalMinor,distanceKm:dist});
+  let deliveryTaxMinor="0",deliveryTaxableMinor=fee;
+  let returnTax={deliveryCgstMinor:"0",deliverySgstMinor:"0",deliveryIgstMinor:"0",deliveryCessMinor:"0"};
+  if(BigInt(fee)>0n){
+   if(!p.delivery_tax_code_id)throw fail("DELIVERY_TAX_CODE_REQUIRED",409);
+   const taxRows=await sequelize.query<any>(`SELECT tc.supply_type,r.cgst_bps,r.sgst_bps,r.igst_bps,r.cess_bps
+    FROM pricing.tax_codes tc LEFT JOIN LATERAL(SELECT * FROM pricing.tax_rates
+     WHERE tenant_id=tc.tenant_id AND tax_code_id=tc.id AND state_code=:state
+      AND effective_from<=CURRENT_DATE AND (effective_to IS NULL OR effective_to>=CURRENT_DATE)
+     ORDER BY effective_from DESC LIMIT 1)r ON true
+    WHERE tc.tenant_id=:tenantId AND tc.id=:taxCode AND tc.is_active=true`,
+    {replacements:{tenantId,taxCode:p.delivery_tax_code_id,state:address.stateCode},type:QueryTypes.SELECT,transaction:tx});
+   if(!taxRows.length||taxRows[0].supply_type!=="services")throw fail("DELIVERY_TAX_CODE_MUST_BE_ACTIVE_SERVICE",409);
+   const tr=taxRows[0];
+   if(!p.store_state)throw fail("STORE_REGISTERED_STATE_REQUIRED_FOR_DELIVERY_TAX",409);
+   const interstate=String(p.store_state)!==String(address.stateCode);
+   const cgst=interstate?0:Number(tr.cgst_bps??0),sgst=interstate?0:Number(tr.sgst_bps??0);
+   const igst=interstate?Number(tr.igst_bps??0):0,cess=Number(tr.cess_bps??0);
+   const deliveryCgstMinor=calculateTaxMinor(fee,cgst),deliverySgstMinor=calculateTaxMinor(fee,sgst);
+   const deliveryIgstMinor=calculateTaxMinor(fee,igst),deliveryCessMinor=calculateTaxMinor(fee,cess);
+   deliveryTaxMinor=(BigInt(deliveryCgstMinor)+BigInt(deliverySgstMinor)+BigInt(deliveryIgstMinor)+BigInt(deliveryCessMinor)).toString();
+   if(BigInt(deliveryTaxMinor)<=0n)throw fail("DELIVERY_TAX_RATE_NOT_CONFIGURED_FOR_DESTINATION",409);
+   returnTax={deliveryCgstMinor,deliverySgstMinor,deliveryIgstMinor,deliveryCessMinor};
+  }
+  return {feeMinor:fee,deliveryTaxableMinor,deliveryTaxMinor,...returnTax,distanceKm:dist===null?null:Number(dist.toFixed(2)),zoneId:match.id,
+   slotId:slotId??null,slotBookingRequired:p.slot_booking_required===true,codEnabled:p.cod_enabled===true};
+ });
+}
+function eventType(status:string){return `delivery_${status}`;}
+export async function reserveDeliveryInTransaction(tx:any,tenantId:string,storeId:string,orderId:string,address:Address,
+ quote:{feeMinor:string;deliveryTaxableMinor?:string;deliveryTaxMinor?:string;deliveryCgstMinor?:string;deliverySgstMinor?:string;
+ deliveryIgstMinor?:string;deliveryCessMinor?:string;distanceKm:number|null;slotId:string|null},actorUserId:string){
+ let slot:any=null;
+ if(quote.slotId){
+  const slots=await sequelize.query<any>(`UPDATE delivery.delivery_slots SET reserved_count=reserved_count+1,updated_at=now()
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:slotId AND status='open' AND starts_at>now()
+    AND reserved_count<capacity RETURNING id`,
+   {replacements:{tenantId,storeId,slotId:quote.slotId},type:QueryTypes.SELECT,transaction:tx});
+  if(!slots.length)throw fail("DELIVERY_SLOT_CAPACITY_EXHAUSTED",409);
+  slot=slots[0].id;
+ }
+ const trackingCode=randomBytes(24).toString("base64url");
+ const rows=await sequelize.query<any>(`INSERT INTO delivery.deliveries
+  (tenant_id,store_id,order_id,slot_id,tracking_code,delivery_fee_minor,delivery_taxable_minor,delivery_tax_minor,
+   delivery_cgst_minor,delivery_sgst_minor,delivery_igst_minor,delivery_cess_minor,
+   distance_km,recipient_name,recipient_phone,address_snapshot)
+  VALUES(:tenantId,:storeId,:orderId,:slotId,:tracking,:fee,:taxable,:tax,:cgst,:sgst,:igst,:cess,
+   :distance,:name,:phone,CAST(:address AS jsonb))
+  RETURNING id,status,tracking_code AS "trackingCode",delivery_fee_minor AS "deliveryFeeMinor",distance_km AS "distanceKm"`,
+  {replacements:{tenantId,storeId,orderId,slotId:slot,tracking:trackingCode,fee:quote.feeMinor,
+   taxable:quote.deliveryTaxableMinor??quote.feeMinor,tax:quote.deliveryTaxMinor??"0",
+   cgst:quote.deliveryCgstMinor??"0",sgst:quote.deliverySgstMinor??"0",igst:quote.deliveryIgstMinor??"0",
+   cess:quote.deliveryCessMinor??"0",distance:quote.distanceKm,
+   name:address.recipientName,phone:address.phone,address:JSON.stringify(address)},type:QueryTypes.SELECT,transaction:tx});
+ await sequelize.query(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,to_status,actor_user_id,note)
+  VALUES(:tenantId,:id,'delivery_queued','queued',:actor,'Delivery created at checkout')`,
+  {replacements:{tenantId,id:rows[0].id,actor:actorUserId},transaction:tx});
+ return rows[0];
+}
+
+export async function cancelDeliveryInTransaction(tx:any,tenantId:string,orderId:string,actorUserId:string){
+ const rows=await sequelize.query<any>(`SELECT id,status,slot_id FROM delivery.deliveries
+  WHERE tenant_id=:tenantId AND order_id=:orderId FOR UPDATE`,
+  {replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
+ if(!rows.length)return;
+ const d=rows[0];
+ if(d.status==="cancelled")return;
+ if(!["queued","assigned","accepted"].includes(d.status))throw fail("DELIVERY_ALREADY_DISPATCHED_CANNOT_CANCEL",409);
+ if(d.slot_id){
+  await sequelize.query(`UPDATE delivery.delivery_slots SET reserved_count=GREATEST(0,reserved_count-1),updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:slotId`,
+   {replacements:{tenantId,slotId:d.slot_id},transaction:tx});
+ }
+ await sequelize.query(`UPDATE delivery.deliveries SET status='cancelled',updated_at=now()
+  WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,id:d.id},transaction:tx});
+ await sequelize.query(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,actor_user_id)
+  VALUES(:tenantId,:id,'delivery_cancelled',:from,'cancelled',:actor)`,
+  {replacements:{tenantId,id:d.id,from:d.status,actor:actorUserId},transaction:tx});
+}
+
+export async function listStoreDeliveries(tenantId:string,storeId:string,status?:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT d.id,d.order_id AS "orderId",o.order_number AS "orderNumber",
+  d.status,d.tracking_code AS "trackingCode",d.delivery_fee_minor AS "deliveryFeeMinor",d.recipient_name AS "recipientName",
+  d.recipient_phone AS "recipientPhone",d.assigned_driver_user_id AS "driverUserId",d.created_at AS "createdAt",
+  d.delivered_at AS "deliveredAt",d.slot_id AS "slotId"
+  FROM delivery.deliveries d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+  WHERE d.tenant_id=:tenantId AND d.store_id=:storeId AND (:status IS NULL OR d.status=:status)
+  ORDER BY d.created_at DESC LIMIT 200`,
+  {replacements:{tenantId,storeId,status:status??null},type:QueryTypes.SELECT,transaction:tx}));
+}
+export async function assignDeliveryDriver(tenantId:string,storeId:string,deliveryId:string,driverUserId:string,actorUserId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const member=await sequelize.query<any>(`SELECT 1 FROM store.store_memberships WHERE tenant_id=:tenantId
+   AND store_id=:storeId AND user_id=:driver AND status='active'`,
+   {replacements:{tenantId,storeId,driver:driverUserId},type:QueryTypes.SELECT,transaction:tx});
+  if(!member.length)throw fail("DELIVERY_DRIVER_NOT_ACTIVE_STORE_MEMBER",403);
+  const rows=await sequelize.query<any>(`SELECT id,status FROM delivery.deliveries WHERE tenant_id=:tenantId
+   AND store_id=:storeId AND id=:deliveryId FOR UPDATE`,
+   {replacements:{tenantId,storeId,deliveryId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("DELIVERY_NOT_FOUND",404);
+  if(!["queued","assigned","failed"].includes(rows[0].status))throw fail("DELIVERY_CANNOT_BE_REASSIGNED_IN_CURRENT_STATUS");
+  await sequelize.query(`UPDATE delivery.deliveries SET assigned_driver_user_id=:driver,assigned_at=now(),status='assigned',failure_reason=NULL,updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:deliveryId`,
+   {replacements:{tenantId,driver:driverUserId,deliveryId},transaction:tx});
+  await sequelize.query(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,actor_user_id)
+   VALUES(:tenantId,:deliveryId,'driver_assigned',:from,'assigned',:actor)`,
+   {replacements:{tenantId,deliveryId,from:rows[0].status,actor:actorUserId},transaction:tx});
+  return {id:deliveryId,status:"assigned",driverUserId};
+ });
+}
+const transitions:Record<string,string[]>={queued:["cancelled"],assigned:["accepted","cancelled"],accepted:["picked_up","cancelled"],
+ picked_up:["in_transit","failed","returned"],in_transit:["delivered","failed","returned"],failed:["assigned","returned"]};
+export async function transitionDelivery(tenantId:string,deliveryId:string,actorUserId:string,
+ status:"accepted"|"picked_up"|"in_transit"|"delivered"|"failed"|"returned"|"cancelled",note?:string|null,driverOnly=false,storeId?:string|null){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT * FROM delivery.deliveries WHERE tenant_id=:tenantId AND id=:deliveryId
+   AND (:storeId IS NULL OR store_id=:storeId) FOR UPDATE`,
+   {replacements:{tenantId,deliveryId,storeId:storeId??null},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("DELIVERY_NOT_FOUND",404);
+  const d=rows[0];
+  if(driverOnly&&d.assigned_driver_user_id!==actorUserId)throw fail("DELIVERY_NOT_ASSIGNED_TO_DRIVER",403);
+  if(!transitions[d.status]?.includes(status))throw fail("INVALID_DELIVERY_STATUS_TRANSITION");
+  if(["picked_up","in_transit","delivered"].includes(status)){
+   const orders=await sequelize.query<any>(`SELECT status FROM commerce.orders WHERE tenant_id=:tenantId AND id=:orderId`,
+    {replacements:{tenantId,orderId:d.order_id},type:QueryTypes.SELECT,transaction:tx});
+   if(!orders.length||orders[0].status!=="out_for_delivery")throw fail("STORE_MUST_MARK_ORDER_OUT_FOR_DELIVERY_FIRST",409);
+  }
+  if(status==="cancelled"&&d.slot_id){
+   await sequelize.query(`UPDATE delivery.delivery_slots SET reserved_count=GREATEST(0,reserved_count-1),updated_at=now()
+    WHERE tenant_id=:tenantId AND id=:slotId`,
+    {replacements:{tenantId,slotId:d.slot_id},transaction:tx});
+  }
+  await sequelize.query(`UPDATE delivery.deliveries SET status=:status,
+   delivered_at=CASE WHEN :status='delivered' THEN now() ELSE delivered_at END,
+   failure_reason=CASE WHEN :status='failed' THEN :note ELSE failure_reason END,updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:deliveryId`,
+   {replacements:{tenantId,deliveryId,status,note:note??null},transaction:tx});
+  await sequelize.query(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,note,actor_user_id)
+   VALUES(:tenantId,:deliveryId,:event,:from,:status,:note,:actor)`,
+   {replacements:{tenantId,deliveryId,event:eventType(status),from:d.status,status,note:note??null,actor:actorUserId},transaction:tx});
+  return {id:deliveryId,status};
+ });
+}
+export async function getCustomerDelivery(tenantId:string,userId:string,orderId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT d.id,d.status,d.tracking_code AS "trackingCode",d.delivery_fee_minor AS "deliveryFeeMinor",
+   d.distance_km AS "distanceKm",d.recipient_name AS "recipientName",d.created_at AS "createdAt",
+   d.delivered_at AS "deliveredAt",s.name AS "storeName",o.order_number AS "orderNumber"
+   FROM delivery.deliveries d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+   JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
+   JOIN store.stores s ON s.id=d.store_id AND s.tenant_id=d.tenant_id
+   WHERE d.tenant_id=:tenantId AND o.id=:orderId AND c.user_id=:userId`,
+   {replacements:{tenantId,orderId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("DELIVERY_NOT_FOUND",404);
+  const events=await sequelize.query<any>(`SELECT event_type,to_status,note,occurred_at AS "occurredAt"
+   FROM delivery.delivery_events WHERE tenant_id=:tenantId AND delivery_id=:id ORDER BY occurred_at`,
+   {replacements:{tenantId,id:rows[0].id},type:QueryTypes.SELECT,transaction:tx});
+  return {...rows[0],events};
+ });
+}
+export async function getDriverDeliveries(tenantId:string,userId:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT d.id,d.order_id AS "orderId",o.order_number AS "orderNumber",
+  d.status,d.tracking_code AS "trackingCode",d.recipient_name AS "recipientName",d.recipient_phone AS "recipientPhone",
+  d.address_snapshot AS address,d.created_at AS "createdAt"
+  FROM delivery.deliveries d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+  WHERE d.tenant_id=:tenantId AND d.assigned_driver_user_id=:userId AND d.status IN ('assigned','accepted','picked_up','in_transit')
+  ORDER BY d.created_at`,{replacements:{tenantId,userId},type:QueryTypes.SELECT,transaction:tx}));
+}

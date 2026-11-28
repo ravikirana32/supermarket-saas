@@ -1,0 +1,21 @@
+# P170 Implementation Checklist
+
+- [x] Inspect existing Superadmin Provider Governance panel and mount point.
+- [x] Add UI acceptance test for Provider Governance tab integration.
+- [x] Cover registry refresh and encoded audit-history requests.
+- [x] Cover complete provider dossier and opaque secret reference handling.
+- [x] Cover sandbox SHA-256 certificate input and checks flag.
+- [x] Cover dual-control approve/reject decision and notes.
+- [x] Cover explicit credential rotation and revocation confirmations.
+- [x] Cover audit, approval and rotation history rendering.
+- [x] Cover busy/error states and production-disabled messaging.
+- [x] Add P170 source verifier and root/Superadmin scripts.
+- [x] Add browser runbook and phase detail.
+- [x] P170 UI verifier: 15/15 PASS.
+- [x] P170 UI contract tests: 9/9 PASS.
+- [x] Existing refund-dispute UI regression: 4/4 PASS.
+- [x] Existing refund-retry UI regression: 8/8 PASS.
+- [x] Documentation check and release preflight: PASS.
+- [ ] Build Superadmin app with installed Vite/React dependencies.
+- [ ] Execute browser workflow against disposable API and PostgreSQL.
+- [ ] Complete P168 PostgreSQL and P169 authenticated HTTP runtime suites.

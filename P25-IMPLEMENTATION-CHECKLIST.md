@@ -1,0 +1,23 @@
+# P25 Implementation Checklist
+
+- [x] Add tenant-scoped store discovery profile migration and RLS
+- [x] Add discovery management permission and tenant/store-protected profile APIs
+- [x] Add public cross-tenant store listing API
+- [x] Add public store detail API
+- [x] Filter only active tenants, active stores and published storefronts
+- [x] Add search, city, state, postal, store type, category and fulfilment filters
+- [x] Add featured and open-now filters
+- [x] Add operating-hours summary and store-timezone open calculation
+- [x] Add optional Haversine distance and radius filtering
+- [x] Add service-area postal/city/radius hints without promising delivery
+- [x] Add mobile marketplace search, city and delivery/pickup filter
+- [x] Enforce discovery visibility and accepting-orders status in cart/checkout store resolution
+- [x] Add mobile store result selection and persistence
+- [x] Preserve manual store entry and deep links
+- [x] Update README, phase tracker, master gap register and P25 docs
+- [ ] Add discovery profile admin UI
+- [ ] Add store address geocoding and location permission
+- [ ] Add authoritative checkout serviceability integration
+- [ ] Add store operating hours/holiday management
+- [ ] Apply migration and run PostgreSQL RLS/query-plan tests
+- [ ] Run cross-tenant discovery API and mobile E2E tests

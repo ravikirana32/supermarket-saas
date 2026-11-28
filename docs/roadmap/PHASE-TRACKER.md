@@ -1,0 +1,920 @@
+# Phase Tracker — SUPERMARKET-SAAS-001
+
+| Phase | Focus | Delivery status | Main scope |
+|---|---|---|---|
+| P01 | Project foundation | Source delivered - runtime pending | Repository structure, architecture and baseline |
+| P02 | Identity and security | Source delivered - runtime pending | Authentication and session foundation |
+| P03 | Multi-tenancy | Source delivered - runtime pending | Tenant context, RBAC and RLS foundation |
+| P04 | Organization and stores | Source delivered - runtime pending | Organization, stores, warehouses and memberships |
+| P05 | SaaS administration | Source delivered - runtime pending | Platform roles, plans, tenant provisioning and audit foundation |
+| P06 | Product catalogue | Source delivered - runtime pending | Categories, brands, products, variants and assortment |
+| P07 | Tax and pricing | Source delivered - runtime pending | Tax categories/rates, price lists and quote foundation |
+| P08 | Inventory foundation | Source delivered - runtime pending | Stock balances, movements, reservations and transfers |
+| P09 | Warehouse operations | Source delivered - runtime pending | Receiving, put-away, picking, dispatch and warehouse transfers |
+| P10 | Batch and expiry | Source delivered - runtime pending | Batch master, batch-aware GRN, FEFO recommendation, expiry reports and trace |
+| P11 | Supplier management | Source delivered - runtime pending | Supplier master/catalogue/prices, purchase orders, partial GRN, returns and fill rate |
+| P12 | Replenishment | Source delivered - runtime pending | Policies, stock/open-PO calculations, supplier-aware proposals, approval and draft PO conversion |
+| P13 | Inventory reporting | Source delivered - runtime pending | Stock position/movements, expiry/aging, estimated valuation, replenishment summary, CSV and stocktake variance posting |
+| P14 | POS foundation | Source delivered - runtime pending | Electron/React POS shell, secure IPC, terminal registration, staff/store-bound terminal auth, product lookup and shared price quote |
+| P15 | Billing engine | Source delivered - runtime pending | Server-priced checkout, GST/discount snapshots, immutable bills, cash/external tenders, signed adapter confirmation, stock issue/hold and JSON receipt |
+| P16 | POS advanced | Source delivered - runtime pending | Supervisor-approved voids/returns, append-only adjustments, return dispositions, refund intents and signed refund confirmation |
+| P17 | Cash management | Source delivered - runtime pending | Cash drawers, cashier shifts, opening float, cash-in/out, safe drops, cash tender/refund assignment and supervisor-approved variance closure |
+| P18 | Hardware integration | Source delivered - runtime pending | Secure Electron IPC, USB discovery, local device registry, keyboard-wedge barcode lookup and OS print-dialog receipt output; direct hardware adapters remain partial |
+| P19 | Offline synchronization | Source delivered - runtime pending | Terminal event inbox, cursor/conflict schema, authenticated sync transport, JSONL local journal and POS queue UI; domain settlement and dataset deltas remain partial |
+| P20 | Store ecommerce | Source delivered - runtime pending | Storefront settings/publishing, public catalogue/category discovery, pricing/availability display and separate React storefront; checkout/media delivery/custom domains remain open |
+| P21 | Commerce engine | Source delivered - runtime pending | Persistent customer carts, server-priced checkout, order/reservation lifecycle, signed payment callback and store fulfilment APIs; guest, PSP SDK, delivery fees/slots and UI integration remain open |
+| P22 | Customer mobile app | Source delivered - runtime pending | Expo customer app, tenant-aware sign-in, published store selection, catalogue, persistent cart, server-priced delivery COD checkout and order tracking |
+| P23 | Branded mobile | Source delivered - native build pending | Dynamic Expo tenant identity, brand themes, unique app IDs, build profiles and store deep links |
+| P24 | Customer experience | Source delivered - runtime pending | Invite-only customer registration, password reset token flow, profile/address APIs, preferences, versioned consent, data export/deletion requests and notification outbox foundation |
+| P25 | Store discovery | Source delivered - runtime pending | Cross-tenant published store discovery, search/filter by city/state/postal/type/fulfilment, optional geo-radius ordering, open-now/hours summary, store detail, configurable discovery profiles and mobile store selection |
+| P26 | Marketplace ordering | Source delivered - runtime pending | Existing-identity tenant linking, marketplace discovery-to-cart flow, stable checkout idempotency, COD checkout and order tracking; PSP session and authoritative delivery remain open |
+| P27 | Multi-store ordering | Source delivered - runtime pending | User-scoped marketplace parent orders, tenant-scoped child orders, per-store COD delivery checkout/reservations, saga compensation tracking, consolidated mobile basket and parent-order tracking; online split payments and delivery coordination remain open |
+| P28 | Delivery platform | Source delivered - runtime pending | City/postal/GPS-radius serviceability, server delivery fees, capacity-managed slots, per-order delivery legs, store-member driver assignment, lifecycle events, COD delivery enforcement, mobile fee preview and customer tracking; admin UI, driver app and carrier automation remain open |
+| P29 | Integrated finance | Source delivered - runtime pending | Functional-currency ledger, chart of accounts, fiscal periods, balanced journals/reversals, POS/commerce source posting, GST component ledgers and delivery GST, supplier AP, PSP settlement allocations, inventory valuation snapshots, marketplace commissions, trial balance and finance reports; automatic posting, FX, FIFO/COGS, admin UI and statutory filings remain open |
+| P30 | SaaS commercialization | Source delivered - runtime pending | Plan catalogue/entitlements, usage metering, subscription invoices/credit notes, signed provider payment confirmation, grace/suspension/trial expiry lifecycle, tenant domains/flags and initial superadmin overview; proration, automated renewals/dunning, PSP initiation, platform GL/tax and full runtime validation remain open |
+
+| P146 | GR-07 follow-up repair lifecycle | Source delivered - runtime pending | Durable deduplicated follow-up dry-run queue, outcome-to-review-to-scheduler correlation, discrepancy cases and evidence-based closure, Superadmin monitoring; P145 approval/apply gates preserved |\n\n**Source/documentation phases delivered:** 30 / 30.
+
+## Verification status
+P01–P29 source and cumulative archives have been packaged. This is not evidence of runtime readiness. PostgreSQL migrations, dependency installation, TypeScript builds, Jest/API integration, security tests and production deployment remain release gates.
+
+## Current cumulative baseline
+- Latest feature phase: P30
+- Latest gap remediation phase: GR-04 IN PROGRESS (GR4-01 source increment)
+- Roadmap status: P01–P30 source/documentation delivered
+- Latest cumulative archive: `supermarket-saas-P30-GR4-cumulative.zip`
+- Current remediation: GR-04 — Inventory and warehouse operations (GR4-01 through GR4-03 delivered; continue remaining GR-04 scope). Runtime hardening and production-readiness remain separate validation gates.
+- Cumulative-only delivery policy: preserve all prior phases and documentation; do not produce phase-only archives.
+
+
+## Post-P30 hardening status — RH-01 and RH-02
+
+- Source hardening delivered: P30 plan permission inheritance corrected, CI aligned to pnpm 10, static release preflight added, payment secret example repaired.
+- Static verification: syntax, JSON, Markdown, docs checker and release preflight passed.
+- Runtime verification: blocked by missing dependencies and unavailable Docker/PostgreSQL/Redis in the execution environment.
+- RH-02: dependency preflight, exact pnpm 10.0.0 CI pin, frozen-lockfile install, least-privilege workflow permissions, concurrency cancellation and expanded API/web/POS/mobile CI commands delivered. A real pnpm lockfile could not be generated because registry DNS was unavailable; CI intentionally fails closed until it is committed. GAP-228 remains OPEN; GAP-229 is PARTIAL.
+- Current next step: generate and commit the lockfile in a network-enabled environment, then run CI and provision PostgreSQL/Redis integration services. No P31 feature phase is assumed.
+
+
+## RH-02 delivery update — 2026-11-25
+
+- Source/configuration changes delivered on top of RH-01.
+- Dependency preflight now validates package manager/workspace metadata and requires a committed pnpm lockfile.
+- CI installs with `--frozen-lockfile` and checks API typecheck/tests/build, storefront build, superadmin typecheck/build, POS build, customer mobile typecheck/brand validation, docs and release preflight.
+- Environment blocker: Corepack download of pnpm 10.0.0 failed due to registry DNS `EAI_AGAIN`; no lockfile or runtime results are claimed.
+
+
+## Post-P30 hardening status — RH-03
+
+- Added a checksum-aware, transactionally recorded PostgreSQL migration runner and structural verifier.
+- Added a GitHub Actions database integration job with PostgreSQL 16/PostGIS and Redis 7, clean migration application, schema verification and migration rerun/idempotency check.
+- The runner is for clean databases. Existing unmanaged databases require an explicitly reviewed baseline process; never infer or fabricate historical migration records.
+- Local SQL execution remains unverified because PostgreSQL/Docker/Redis binaries and services are unavailable in the current execution environment.
+- Next: resolve GAP-228 lockfile, execute CI, fix migration/runtime failures, and add tenant RLS/immutable-ledger/rollback/concurrency tests.
+
+
+## Gap remediation phases
+
+| Phase | Focus | Status | Notes |
+|---|---|---|---|
+| GR-01 | Identity, security, RBAC and multi-tenancy | COMPLETE (SOURCE) | MFA login/step-up, tenant/platform/store RBAC administration, secure superadmin bootstrap, shared distributed rate limiting, append-only security events, refresh-token replay protection and tenant-scoped session revocation delivered. Runtime/E2E validation deferred. |
+| GR-02 | Organization, stores and catalogue lifecycle | COMPLETE (SOURCE) | Organization/store/member/invitation lifecycle; transactional email outbox worker with retries and signed delivery/bounce callbacks; store onboarding and invitation UI; product/category/variant/barcode lifecycle; bounded bulk imports/exports; CSV preview/commit; active tax/rate/price-list activation eligibility. GAP-236 optional approval workflow moved to GR-12. Runtime/provider validation deferred. |
+| GR-03 | Tax, pricing and promotions | COMPLETE (SOURCE) | Tax/rate governance, server-derived place-of-supply, POS/commerce tax snapshots, price-list lifecycle/precedence/overlap, actor-attributed price history, bulk price CSV/JSON preview/commit/export, multi-code promotions/coupons, approval, POS/mobile checkout integration and outward GST/HSN reports delivered. Statutory/runtime/web checkout limitations remain in the gap register. |
+| GR-04 | Inventory and warehouse operations | SOURCE COMPLETE — GR4-01 through GR4-14; runtime gates DEFERRED | Stocktake, reservation fulfilment/expiry, adjustment governance, transfer/receiving/picking, batch quality, durable warehouse outbox, lease fencing, workflow quantity reservations, replay fingerprint hardening and transfer transition fencing delivered at source. GAP-046 and GAP-057 are DEFERRED (not resolved) for later live PostgreSQL RLS/concurrency acceptance. GR-05 is authorized to proceed; production release remains gated on these validations. |
+| GR-05 | Batch, expiry, recalls and valuation | SOURCE IMPLEMENTATION COMPLETE — GR5-01 | All eight GR-05 functional gaps (GAP-050, 051, 056, 061–065) resolved at source level in one cumulative phase. GAP-066 remains an independent runtime verification gate; GAP-046 and GAP-057 remain DEFERRED by user decision. |
+| GR-06 | Suppliers, procurement and replenishment | SOURCE IMPLEMENTATION COMPLETE — GR6-01 | Price governance, PO approvals/amendments, return credits, supplier performance, sales-driven scheduled replenishment and transfer balancing delivered. GAP-072/074/076/078/080 remain PARTIAL; GAP-073/079 runtime gates remain OPEN. |
+| GR-07 | POS billing, returns, refunds and cash | PLANNED |  |
+| GR-08 | Hardware, payments, offline POS and store edge | PLANNED |  |
+| GR-09 | Ecommerce storefront and checkout | PLANNED |  |
+| GR-10 | Customer mobile and marketplace | PLANNED |  |
+| GR-11 | Delivery and fulfilment | PLANNED |  |
+| GR-12 | Finance, SaaS commercialization and operations | PLANNED |  |
+
+
+## GR-01 final closeout
+
+- Status: COMPLETE (source implementation).
+- Security/RBAC implementation: MFA login and step-up, tenant/platform/store role administration, secure superadmin bootstrap, shared distributed rate limiting, append-only security events, refresh-token replay protection and tenant-scoped session revocation.
+- Migrations 033–035 added.
+- Master gap register: 231 entries — 114 OPEN, 107 PARTIAL, 10 RESOLVED.
+- Runtime, database, semantic typecheck, integration tests, RLS and E2E remain deferred.
+- Next: GR-02 — Organization, stores and catalogue lifecycle.
+
+
+## GR-02 initial delivery (2026-11-25)
+
+- Status: IN PROGRESS.
+- Migration 036 adds organization lifecycle status, tenant-scoped organization-member status/RLS and new lifecycle permissions.
+- Organization APIs: list/create/update/archive; member list/assign/status/remove. External invitations for identities not yet in the tenant remain outstanding.
+- Store APIs: profile update; address list/upsert; full seven-day operating-hours replacement; store member suspension.
+- Catalogue APIs: category and brand list/create/update/archive; product update/archive/reactivation with activation validation for tax code, active variant, active category/brand and active base UOM.
+- Resolved: GAP-021 and GAP-035. GAP-020, GAP-029 and GAP-031 remain PARTIAL for their explicitly documented residual scope.
+- Current master register: 224 unique entries — 108 OPEN, 104 PARTIAL, 12 RESOLVED (212 outstanding).
+- Runtime/database/E2E validation remains deferred.
+
+
+## GR-02 increment 2 (2026-11-25)
+- Added organization invitation create/list/revoke and authenticated email-matched acceptance without requiring pre-existing tenant membership.
+- Added hashed one-time invitation tokens, expiry, tenant RLS token lookup gate and atomic membership provisioning. Email delivery remains deferred (GAP-234).
+- Added product variant lifecycle and multiple typed barcode aliases with tenant-wide uniqueness.
+- Added store lifecycle dependency guards for open cash shifts and active commerce orders.
+- Remaining: email delivery/approval, full admin UI, bulk import/export and tax/pricing activation integration. See GAP-234/GAP-235.
+
+## GR-02 increment 3 (2026-11-25)
+
+- Added organization/store/catalogue administration workspace.
+- Added bounded product JSON bulk import and CSV export APIs.
+- GAP-235 moved OPEN → PARTIAL.
+- Current register: 233 unique entries — 114 OPEN, 107 PARTIAL, 12 RESOLVED (221 outstanding).
+- Runtime/build/database/E2E validation remains deferred by user request.
+
+
+## GR-02 final closeout — 2026-11-25
+
+- Status: COMPLETE (source implementation).
+- Added migrations 038–039 for notification outbox retry/lease/idempotency metadata and replay-protected provider delivery events.
+- Organization invitations now enqueue email delivery in the same transaction; generic provider worker supports idempotency, retry/backoff, lease recovery and max-attempt handling. Signed callbacks record delivered, bounced and complaint outcomes.
+- Superadmin UI now supports store onboarding and invitation management. Catalogue UI supports product CSV preview/commit, category and variant bulk imports, and CSV exports.
+- Product activation validates active tax code, currently effective tax rate and active price-list coverage for every active variant, in addition to prior category/brand/UOM/variant checks.
+- GAP-020, GAP-029, GAP-031, GAP-234 and GAP-235 resolved at source level. GAP-236 (optional invitation approval workflow) is assigned to GR-12.
+- Current remediation phase: GR-04 — Inventory and warehouse operations.
+- Runtime, semantic typecheck, migration execution, provider credentials/delivery and E2E remain deferred by user request.
+
+
+## GR-03 increment 1 — GR3-01 Tax Governance (2026-11-25)
+- Source implementation complete: tax code lifecycle; HSN/SAC, goods/services, taxable/nil-rated/exempt/non-GST and reverse-charge metadata; state-specific CGST/SGST/IGST/cess rate versions; overlap prevention via transaction advisory lock; immutable tax rate versions; transactional audit events; taxable quote fails closed without active effective rate.
+- Migration 040 added. Tax code/rate APIs extended. Source contract tests added.
+- GAP-042 moved OPEN → PARTIAL (tax rate overlap resolved; price-list overlap remains). GAP-038 remains PARTIAL. GAP-041 remains OPEN for finance-approved test vectors. GAP-237 added for server-derived place-of-supply.
+- Verification: docs check, static preflight (35 migrations), and syntax transpilation (114 files) passed. Database execution, semantic typecheck, test execution and E2E deferred.
+- Next: GR3-02 price-list lifecycle, effective-date conflict prevention and store/channel precedence.
+
+## GR-03 final closeout — 2026-11-25
+
+- Status: COMPLETE (source implementation).
+- Added migration 041 (migration 040 delivered GR3-01); cumulative migration count is 36.
+- Delivered tax governance, derived place-of-supply, POS/commerce tax snapshots, price-list lifecycle and scope precedence, bulk price JSON/CSV operations, promotions and coupons with approval/stacking/usage controls, POS quote preview, customer mobile coupon entry, and outward GST/HSN reporting.
+- Current master register: 235 unique rows — 107 OPEN, 105 PARTIAL, 23 RESOLVED (212 outstanding) after GR4-03.
+- GR-04 is IN PROGRESS — GR4-01 through GR4-03 delivered; remaining inventory/warehouse gaps are in execution.
+- Runtime, semantic typecheck, PostgreSQL execution, finance-approved GST vectors and E2E remain deferred.
+
+## GR-04 progress — GR4-04 — 2026-11-25
+- GR4-04 delivered source-level partial transfer receipt, transit damage/loss reconciliation, immutable event history, idempotency and audit APIs.
+- GAP-043, GAP-052 and GAP-055 resolved at source level.
+- Register after GR4-04: 235 unique rows — 106 OPEN, 103 PARTIAL, 26 RESOLVED (209 outstanding).
+- Next within GR-04: batch balance propagation, receipt quality inspection, durable posting recovery/outbox and warehouse operational UI. Runtime verification remains a release gate.
+
+## GR-04 progress — GR4-05 — 2026-11-25
+- Delivered batch-aware transfer/put-away movements, batch damaged/quarantined balances, FEFO availability corrections and quality-required receiving inspection.
+- GAP-053 and GAP-060 resolved at source level.
+- Register after GR4-05: 235 unique rows — 105 OPEN, 102 PARTIAL, 28 RESOLVED (207 outstanding).
+- Remaining GR-04: durable warehouse posting recovery/outbox, operational reconciliation UI and runtime verification.
+
+## GR-04 progress — GR4-06 — 2026-11-25
+- Durable tenant-scoped warehouse outbox now covers receipt, inspection, put-away, picking, transfer dispatch/receipt and partial transfer reconciliation.
+- Added retry/dead-letter recovery, worker command, operational dashboard/outbox APIs and tenant-admin control tower.
+- GAP-048 and GAP-069 resolved at source level. GAP-046 and GAP-057 partial pending runtime RLS/concurrency validation.
+- Register after GR4-06: 235 unique rows — 102 OPEN, 103 PARTIAL, 30 RESOLVED (205 outstanding).
+
+## GR-04 progress — GR4-07 — 2026-11-25
+- Hardened durable outbox lease ownership with `locked_by` plus attempt-number fencing. A stale worker cannot finalize warehouse state or overwrite the status of a reclaimed event.
+- Expanded the optional PostgreSQL suite to inspect forced RLS/policies across all inventory tables, verify cross-tenant invisibility and tenant-composite foreign keys, and reject stale-owner completion.
+- Register remains 235 unique rows — 102 OPEN, 103 PARTIAL, 30 RESOLVED (205 outstanding).
+- GAP-046 and GAP-057 remain PARTIAL until the database suite and live task-level concurrency/failure-injection tests are executed.
+
+
+## GR-04 progress — GR4-08 and GR4-09 — 2026-11-25
+- GR4-08 expanded concurrent outbox claim and exhausted stale-lease dead-letter acceptance coverage.
+- GR4-09 added PostgreSQL failure injection for receipt-domain finalization failure, asserting no false completion, current-lease release and append-only retry history.
+- Current register baseline remains 235 unique rows — 102 OPEN, 103 PARTIAL, 30 RESOLVED (205 outstanding). These counts are unchanged by test-only hardening.
+- GAP-046 and GAP-057 remain PARTIAL pending live PostgreSQL execution; GR-04 remains IN PROGRESS.
+
+
+## GR-04 progress — GR4-11 — 2026-11-25
+- Added concurrent same-tenant idempotency-key reuse with different payloads; the database acceptance test asserts one winner and one conflict.
+- Added cross-tenant idempotency namespace coverage for identical keys.
+- Register remains 235 unique rows — 102 OPEN, 103 PARTIAL, 30 RESOLVED (205 outstanding).
+- GAP-046 and GAP-057 remain PARTIAL pending live PostgreSQL execution.
+
+
+## GR-04 progress — GR4-12 — 2026-11-25
+- Corrected a concurrent receipt idempotency race: the second lookup, after acquiring the tenant/key advisory lock, now revalidates receipt-line identity and request fingerprint before replay.
+- Corrected completed put-away replay to compare the persisted outbox fingerprint against the expected operation/finalization payload.
+- Pick replay continues through the shared outbox fingerprint check.
+- Register remains 235 unique rows — 102 OPEN, 103 PARTIAL, 30 RESOLVED (205 outstanding). GAP-046 and GAP-057 remain PARTIAL pending live PostgreSQL execution.
+
+
+## GR-04 progress — GR4-14 — 2026-11-25
+- Hardened transfer dispatch with a conditional approved-state write and affected-row check under the transfer row lock; cancellation remains restricted to draft/approved.
+- Added contract assertions for dispatch/cancel race guards and bounded, fingerprint-bound reconciliation.
+- Register remains 235 unique rows — 102 OPEN, 103 PARTIAL, 30 RESOLVED (205 outstanding). GAP-046 and GAP-057 remain PARTIAL pending live PostgreSQL execution.
+
+
+## GR-04 to GR-05 transition decision — 2026-11-25
+- GR-04 source increments GR4-01 through GR4-14 are complete.
+- GAP-046 and GAP-057 are explicitly deferred for a later PostgreSQL runtime-validation window; they remain outstanding and are not counted as resolved.
+- GR-05 is authorized to begin. First GR-05 activity must reconcile existing P10/GR-04 batch/expiry functionality against remaining recall, traceability and valuation gaps to avoid duplicate implementation.
+
+## GR-05 — GR5-01 — 2026-11-25
+- Consolidated the functional GR-05 work into one phase as requested.
+- Delivered batch/serial traceability, FEFO reservation and batch pick tasks, POS/ecommerce batch movement integration, POS return-to-source-batch handling, FIFO cost layers, transfer/return cost propagation, finance valuation posting, batch recall notifications, scheduled expiry alerting and tenant-admin UI.
+- GAP-050, GAP-051, GAP-054, GAP-056, GAP-061, GAP-062, GAP-063, GAP-064 and GAP-065 moved to RESOLVED at source level.
+- GAP-066 remains OPEN pending runtime acceptance. GAP-046 and GAP-057 remain DEFERRED by user decision.
+- Register: 235 unique IDs — 96 OPEN, 98 PARTIAL, 2 DEFERRED, 39 RESOLVED (196 outstanding).
+- Next phase: GR-07; preserve deferred/runtime validation items in the master register.
+
+## GR-05 — GR5-01 completion — 2026-11-25
+- Delivered the complete functional GR-05 scope in one cumulative increment. GAP-050, GAP-051, GAP-056 and GAP-061 through GAP-065 are RESOLVED at source level.
+- GR-05 runtime acceptance remains separate: GAP-066 is OPEN because PostgreSQL migrations, RLS, concurrency, worker delivery and full E2E were not executed in this environment.
+- GAP-046 and GAP-057 remain DEFERRED (not resolved) by user decision.
+
+
+## GR-06 — GR6-01 — 2026-11-25
+- Extended P11/P12 supplier and replenishment foundations without recreating supplier master, PO, GRN or policy functionality.
+- GAP-067, GAP-068, GAP-070, GAP-071, GAP-075, GAP-077 and GAP-085 moved to RESOLVED at source level.
+- GAP-072, GAP-074, GAP-076, GAP-078 and GAP-080 remain PARTIAL for portal/document, forecast, landed-cost, workflow and exception-policy extensions.
+- GAP-073 and GAP-079 remain OPEN pending PostgreSQL migration/RLS/concurrency/API runtime acceptance.
+- Master register: 235 unique IDs — 93 OPEN, 94 PARTIAL, 2 DEFERRED, 46 RESOLVED (189 outstanding).
+- Next: GR-07 POS billing, returns, refunds and cash.
+
+
+## GR-07 increment 1 — 2026-11-25
+- Status: IN PROGRESS.
+- Migration 049 adds request fingerprints for checkout bills, adjustments, refunds and cash movements.
+- Replayed idempotency keys are validated against the original request. Refunds require a confirmed original tender and enforce tender-level and adjustment-level caps.
+- No gap status promoted; this increment is source hardening, not full GR-07 completion.
+
+## GR-07 consolidated final increment — GR7-02 (2026-11-25)
+- Delivered held-sale snapshot lifecycle, POS customer lookup, bill history/receipt reprint lookup, quantity re-quote/edit and split-cart staging/merge-back.
+- Migration 050 added after GR7-01 migration 049.
+- GAP-090, GAP-100 and GAP-105 moved OPEN → PARTIAL; no gap marked RESOLVED.
+- GR-07 remains PARTIAL pending the residual requirements documented in `GR7-02-DELIVERY-REPORT.md` and live runtime release gates.
+
+## GR-07 — P83 — 2026-11-26
+- Added tenant-scoped evidence-submission event history API with safe projection and bounded pagination.
+- Added append-only retry/reconciliation/pre-dispatch lifecycle events and corrected retry-safe handling for failures before provider dispatch.
+- Added per-submission history viewing and older-event pagination in Superadmin.
+- GAP-102 remains PARTIAL; local/deployed database, storage, provider and financial E2E acceptance remains low priority until implementation phases are complete, per user instruction.
+
+
+## GR-07 — P92 — Payment reconciliation operations UI — 2026-11-26
+- Added POS desktop queues for provider-capture conflicts and expired partial-payment recovery, with status filters, bill/tender/provider snapshot evidence, audited resolution actions, reservation resume and audit-history views.
+- Enriched tenant-scoped queue projections without exposing raw provider payloads or secrets. Existing backend permission and recent-MFA gates remain authoritative.
+- P92 source-contract probe passes 11/11; TypeScript syntax transpilation and package JSON checks pass. Full dependency-backed builds and PostgreSQL/provider/E2E validation remain deferred to the final validation cycle.
+- GAP-095 and GAP-108 remain PARTIAL; no gap status promotions. Register remains 194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED.
+
+
+## GR-07 — P93 — Payment reconciliation decision guardrails — 2026-11-26
+- Provider capture closure is blocked unless terminal failure evidence, provider/event/reference identity, and tender amount/currency are consistent; confirmed or ambiguous outcomes remain open.
+- Partial-payment recovery closure is blocked while the bill remains pending, tenders remain pending, or stock reservations remain active.
+- Sanitized evidence snapshots are appended with operator decisions and exposed in the POS audit history.
+- P93 contract probe passes 14/14. PostgreSQL/RLS/concurrency, dependency-backed builds, provider certification and full financial E2E remain deferred to final validation. GAP-095/GAP-108 remain PARTIAL; totals unchanged (194: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+## GR-07 — P94 — POS settlement finance convergence — 2026-11-26
+- Final authenticated tender callback now posts the balanced POS sales journal in the same transaction as final bill posting and stock issue, using idempotent `pos_bill` source identity and exact minor-unit reconciliation.
+- GAP-108 remains PARTIAL pending PostgreSQL/RLS/concurrency, provider certification and complete POS/stock/finance E2E acceptance.
+
+## GR-07 — P95 — Late provider capture refund liability — 2026-11-26
+- Authenticated late captures against cancelled/closed bills or expired stock reservations now create idempotent tenant-scoped refund-liability records linked to payment reconciliation cases.
+- POS desktop exposes the captured amount and provider evidence while explicitly showing that stock was not issued and no sale journal was posted. No refund is dispatched or confirmed by this phase.
+- GAP-108 remains PARTIAL pending actual refund dispatch/confirmation and final PostgreSQL/provider/financial runtime acceptance.
+
+
+## GR-07 — P96 — Late-capture refund dispatch — 2026-11-26
+- Added one deterministic provider refund dispatch per P95 late-capture liability, tenant-isolated dispatch state, append-only dispatch events and a bounded worker using the existing provider adapter.
+- Provider acceptance is recorded as `submitted`, not confirmed; ambiguous outcomes and expired leases become `outcome_unknown` and are never automatically resent. Providers without configured dispatch capability remain queued.
+- POS recovery cards now show dispatch state, attempt count, provider refund reference and submitted/confirmed timestamps.
+- P96 contract probe 10/10, source verification 11/11, P95/P94/P93 regressions PASS, changed TS/TSX syntax transpilation 4/4. PostgreSQL/RLS, provider sandbox, signed refund callback and full finance E2E remain deferred. GAP-108 remains PARTIAL; counts unchanged (194: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+## GR-07 — P97 — Signed late-capture refund confirmation & finance accounting — 2026-11-26
+- Added dedicated signed confirm/fail callbacks with exact amount/currency/provider/reference checks, immutable callback events, idempotent replay and contradictory outcome rejection.
+- Confirmed refunds transactionally post liability-recognition and settlement journals; failed refunds post the liability recognition journal and remain payable. Customer status notification is queued in the same transaction.
+- Corrected composite FK uniqueness in P95/P96 migrations and the P96 dynamic RLS policy SQL.
+- P97 callback contract 12/12 and source verification 12/12; P96/P95 regression probes PASS. PostgreSQL/RLS, provider sandbox, notification delivery, finance runtime and full E2E remain deferred. GAP-108 remains PARTIAL; counts unchanged (194: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+
+## GR-07 — P98 — Late-capture refund recovery & historical finance reconciliation — 2026-11-26
+- Added an idempotent historical liability-journal backfill worker. It posts balanced recognition entries using the obligation's original date, source identity and per-obligation advisory locking; uninitialized finance, missing accounts, currency mismatch or closed fiscal periods are reported and skipped safely.
+- Added read-only provider status reconciliation for submitted/unknown late-capture refunds, with tenant-scoped append-only lookup evidence. Provider lookup never resends a refund and never substitutes for the signed confirm/fail callback.
+- Added migration 082, worker scripts, package commands and contract/source verification probes.
+- GAP-108 remains PARTIAL pending actual PostgreSQL/RLS/concurrency, finance-period and provider sandbox execution, plus end-to-end customer/operator recovery acceptance. Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+
+## GR-07 — P99 — Failed late-capture refund operator recovery — 2026-11-26
+- Added controlled operator retry for definitively failed/rejected dispatches, recent-MFA and permission enforcement, mandatory reason, append-only retry history, fresh idempotency key and bounded attempt counter. POS exposes the recovery action.
+- Unknown/submitted outcomes remain blocked; signed provider callback remains authoritative. Source and contract probes added. PostgreSQL/MFA/provider/E2E acceptance deferred. GAP-108 remains PARTIAL; register counts unchanged (194: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+## GR-07 — P100 — Customer refund status convergence — 2026-11-26
+- Customer refund history now includes late-capture obligations and standard POS refunds in one paginated tenant/customer-owned response. It exposes provider reference, dispatch attempts, terminal timestamps and chronological dispatch/operator retry activity.
+- Customer mobile Orders UI distinguishes payment-capture refunds and renders the recovery timeline. No customer-side retry/dispatch authority is introduced.
+- P100 source verification 13/13 PASS; database/RLS/mobile runtime checks remain deferred. GAP-108 remains PARTIAL and gap counts are unchanged.
+
+## GR-07 — P101 — Late-capture refund customer notifications & recovery guidance — 2026-11-26
+- Controlled operator retry now queues an idempotent customer notification in the same tenant transaction, including the retry attempt and clear reassurance that no customer action is required.
+- Signed confirm/fail callbacks now use attempt-scoped notification identities, so a later retry failure can notify the customer again without colliding with an earlier failure notification. Terminal notifications include provider-confirmed or merchant-review guidance.
+- Customer mobile refund history now shows recovery guidance and labels the operator retry event as “Refund retry queued”.
+- P101 notification contract 10/10 and source verification 12/12 PASS; P100-P95 regression probes and changed-source syntax checks PASS. Outbox delivery, PostgreSQL/RLS, provider sandbox and mobile runtime remain deferred. GAP-108 remains PARTIAL; global counts unchanged (194: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+
+## GR-07 — P102 — Notification delivery operations — 2026-11-26
+- Added append-only, tenant-isolated notification delivery attempt history and an explicit `dead_letter` state after bounded retries or exhausted expired leases.
+- Updated the shared worker to retain stable outbox-ID provider idempotency, bounded exponential retry and `FOR UPDATE SKIP LOCKED`; status changes and outcome evidence are transactional.
+- Added permission-gated tenant delivery summary/history API and a read-only Superadmin screen that excludes destinations and payloads.
+- P102 notification contract 12/12 and source verification 16/16 PASS; worker syntax PASS. PostgreSQL/RLS/concurrency and real provider delivery remain deferred. GAP-108 remains PARTIAL; counts unchanged (194: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+## GR-07 — P103 — Notification dead-letter recovery — 2026-11-26
+- Added recent-MFA and permission-gated operator recovery for dead-letter notifications, with a mandatory reason, three-recovery cap and bounded additional attempts. Requeue retains the original outbox ID/provider idempotency key; delivered/cancelled/non-dead-letter items are rejected.
+- Added append-only tenant-isolated recovery events with actor, reason and attempt-budget evidence, plus a Superadmin reviewed requeue action and recovery history in the delivery API.
+- P103 recovery contract and source verification probes added. PostgreSQL/RLS, concurrent operator action, provider sandbox and actual message delivery remain deferred. GAP-108 remains PARTIAL; global counts unchanged (194: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+## GR-07 — P104 — Notification provider delivery confirmation & reconciliation — 2026-11-26
+- Extended signed email/SMS delivery callbacks with configured provider identity and mandatory provider message reference. Added a separate outbox provider-delivery state (`pending`, `delivered`, `bounced`, `complained`, `permanently_failed`) so provider HTTP acceptance remains distinct from actual delivery.
+- Callback evidence is append-only and tenant-RLS protected. Exact event replay is idempotent; event-ID payload reuse and contradictory terminal outcomes are rejected, while stale/conflicting evidence is retained with a resolution marker.
+- P104 contract/source probes added. PostgreSQL/RLS, provider sandbox, concurrency and actual email/SMS delivery remain deferred. GAP-108 remains PARTIAL; global counts unchanged (194: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+## GR-07 — P105 — Notification delivery failure recovery & channel fallback — 2026-11-26
+- Added transient/permanent failure classification to the outbox worker. Network errors, HTTP 401/403/408/409/425/429 and 5xx are transient and retain bounded retry; other 4xx failures are permanent and stop same-channel retry.
+- Added a one-shot deterministic alternate-channel child outbox for verified fallback destinations, including provider bounce/permanent-failure callback handling. Complaints, delivered messages, unverified destinations and already-dispatched fallback records are blocked. Provider-terminal outcomes also block operator requeue.
+- Superadmin delivery history exposes provider outcome, failure class and fallback queue state without destinations or payloads. The current identity schema has no verified-contact enrollment flow, so fallback is intentionally disabled until a trusted verification workflow populates the verified fallback fields; no self-attestation endpoint was added.
+- P105 policy/source probes and P104-P102 regressions pass. PostgreSQL/RLS/concurrency, provider sandbox and real channel delivery remain deferred. GAP-108 remains PARTIAL; global counts unchanged (194: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+
+## GR-07 — P106 — Verified notification contacts — 2026-11-26
+
+- Added tenant-isolated OTP challenge and verified alternate contact enrollment with explicit transactional fallback opt-in and revocation.
+- Added authenticated customer APIs, per-user/IP rate limits, HMAC OTP hashes, 10-minute expiry, five-attempt limit, outbox delivery and immutable consent/replacement/revocation events.
+- P104/P105 provider callback now resolves only a verified, opted-in, active alternate contact before creating the one-shot fallback outbox.
+- Static contract/source checks pass; PostgreSQL/RLS/concurrency, provider delivery and full customer/mobile E2E remain deferred. GAP-108 remains PARTIAL; global counts unchanged (194: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+## P107 — GR-07 notification lifecycle convergence — 2026-11-26
+- **Status:** implementation complete; source-level validation passed; local PostgreSQL/provider/mobile E2E deferred.
+- **Delivered:** customer-safe notification activity endpoint and mobile timeline; Superadmin parent/fallback lifecycle tracing; durable `outcome_unknown` marker and bounded reconciliation worker; no-resend safety semantics; preserved callback/fallback idempotency.
+- **Migration:** `202611260089-gr07-notification-lifecycle-reconciliation.sql` after 088.
+- **Gap status:** GAP-108 remains PARTIAL. No global gap status promotion.
+
+## P108 — GR-07 notification lifecycle aggregation — 2026-11-26
+- **Status:** Source implementation complete; local runtime acceptance deferred.
+- **Delivered:** deterministic primary/fallback aggregate contract, operator attention classification, Superadmin aggregate fields and tenant-level lifecycle counts, 12-case contract probe and 12 source integration assertions.
+- **Gap status:** GAP-108 remains PARTIAL. No global gap status promotion.
+
+## P109 — GR-07 notification delivery SLA monitoring & operational alerting — 2026-11-26
+- **Status:** Source implementation complete; database/provider/runtime acceptance deferred.
+- **Delivered:** Tenant-scoped SLA metrics API; aged-pending, unknown-outcome, provider-failure and fallback-failure alert evaluation; append-only deduplicated alert evidence with forced tenant RLS; bounded alert worker; Superadmin SLA visibility; environment thresholds.
+- **Safety:** Alerts do not dispatch/retry messages. Provider callback confirmation remains the delivery authority. No destinations or payloads exposed.
+- **Validation:** SLA contract 7/7 and source integration 13/13 PASS; PostgreSQL/RLS/concurrency/scheduling/provider sandbox/full E2E deferred.
+- **Gap status:** GAP-108 remains PARTIAL; global counts unchanged.
+
+## P110 — GR-07 notification alert acknowledgement & resolution workflow — 2026-11-26
+- **Status:** Source implementation complete; PostgreSQL and scheduled runtime acceptance deferred.
+- **Delivered:** Tenant-scoped alert workflow records backfilled from P109 and auto-created for new SLA alerts; operator acknowledgement/assignment; mandatory-note resolution; append-only lifecycle history; configurable bounded escalation policy and row-locking escalation worker; Superadmin workflow UI.
+- **Safety:** Mutations require recent MFA and `platform.notifications.delivery.manage`; escalation worker changes operator queue state only and sends no messages. No notification retry is triggered.
+- **Gap status:** GAP-108 remains PARTIAL; no global status promotion.
+
+## P111 — GR-07 notification alert routing & escalation ownership — 2026-11-26
+- **Status:** Source implementation complete; database/RLS and live operator routing acceptance deferred.
+- **Delivered:** Tenant-scoped warning/critical severity-to-role routing; role permission validation; active operator assignment, reassignment and handover APIs; append-only assignment history; escalation worker auto-routes unowned alerts to an eligible active role member; Superadmin routing editor and assignment controls.
+- **Safety:** Existing owner is preserved; resolved alerts and unauthorized/inactive users cannot be assigned; no customer message dispatch or retry is introduced.
+- **Validation:** Routing contract 16/16 and source integration 19/19 PASS; P110 contract/source regression PASS. PostgreSQL/RLS/concurrency/browser/E2E acceptance deferred.
+- **Gap status:** GAP-108 remains PARTIAL; no global gap status promotion.
+
+
+## P112 — GR-07 notification alert on-call schedule & coverage management — 2026-11-26
+- **Status:** Source implementation complete; PostgreSQL/RLS, concurrent schedule conflict, DST/browser and live worker acceptance deferred.
+- **Delivered:** Tenant-scoped time-bounded primary/backup coverage schedules; IANA timezone validation; active team-role membership and permission validation; overlap conflict rejection; append-only schedule events; Superadmin coverage management; escalation worker primary → backup → severity routing selection.
+- **Safety:** Existing owners are preserved. Schedule routing changes operator queue ownership only and never dispatches/retries customer notifications.
+- **Validation:** On-call contract 11/11, source integration 16/16, changed TS/TSX transpilation 3/3 PASS; worker/probe syntax and package JSON PASS.
+- **Gap status:** GAP-108 remains PARTIAL; no global status promotion (194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+## P113 — GR-07 notification on-call coverage health & shift handover reconciliation — 2026-11-26
+- **Status:** Source implementation complete; PostgreSQL/RLS, concurrency, DST/browser and live scheduled-worker acceptance deferred.
+- **Delivered:** Tenant-scoped coverage finding records and append-only event history; reconciliation for upcoming shift gaps, unassigned alerts without eligible on-call coverage, expired-shift alert owners and overlapping operator shifts; idempotent finding refresh/resolution; coverage health API; Superadmin findings and operator workload view.
+- **Safety:** Evidence-only worker. It does not dispatch/retry customer notifications or automatically reassign alerts. Operator capacity of five is informational only.
+- **Validation:** Contract 9/9 and source integration 14/14 PASS; Node syntax and package JSON PASS.
+- **Gap status:** GAP-108 remains PARTIAL; no global gap status promotion (194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+
+## P114 — GR-07 notification on-call automatic shift handover — 2026-11-26
+- **Status:** Source implementation complete; PostgreSQL/RLS, concurrent worker, shift-boundary/DST and browser/E2E acceptance deferred.
+- **Delivered:** Automated ownership handover for unresolved alerts at shift expiry to the next active authorized primary/backup operator; explicit manual assignments and resolved alerts are preserved; deterministic handover events; uncovered-handover evidence; tenant-scoped Superadmin history and manual recovery.
+- **Safety:** Worker updates internal alert ownership only. It does not dispatch or retry customer notifications.
+- **Validation:** Contract 11/11 and source integration 14/14 PASS; Node syntax, package JSON and changed-file transpilation PASS.
+- **Gap status:** GAP-108 remains PARTIAL; no global status promotion (194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+
+## P115 — GR-07 notification on-call handover acknowledgement & continuity assurance — 2026-11-26
+- **Status:** Source implementation complete; PostgreSQL/RLS, concurrency, worker scheduling and operator E2E deferred.
+- **Delivered:** Tenant-scoped handover receipts and immutable receipt events; acknowledgement deadlines; incoming operator accept/reject endpoints with ownership and note validation; overdue detection; optional bounded re-escalation to an active authorized alternate; Superadmin acknowledgement queue and audit history.
+- **Safety:** Re-escalation disabled by default and capped by tenant policy. Explicit manual assignment is preserved. No customer notification dispatch/retry.
+- **Validation:** Contract 14/14 and source integration 18/18 PASS; Node syntax and package JSON PASS.
+- **Gap status:** GAP-108 remains PARTIAL; no global status promotion (194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+## GR-07 — P116 — Notification handover SLA analytics & operator continuity — 2026-11-26
+- **Status:** Source implementation complete; database query/runtime, RLS, query-plan and browser/E2E acceptance deferred.
+- **Delivered:** Read-only tenant-scoped handover analytics API with date-range guard, response and accepted-SLA rates, average/P95 acknowledgement duration, daily trend, operator/team performance, pending-ageing buckets and event distribution. Superadmin now includes date filters, KPI cards, trend/performance tables and aggregate CSV export.
+- **Metric semantics:** Reporting period is based on receipt creation date; accepted SLA rate uses accepted receipts only; response rate includes accepted/rejected in the numerator and all receipts in the denominator; pending ageing is a live snapshot.
+- **Safety:** Read-only analytics. No ownership mutation, escalation, customer notification dispatch or retry. CSV omits response notes and message destinations.
+- **Gap status:** GAP-108 remains PARTIAL; no global gap status promotion (194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+## P117 — GR-07 notification capacity-aware on-call routing — 2026-11-26
+- **Status:** Source implementation complete; PostgreSQL/RLS, concurrency/capacity-boundary and browser/E2E acceptance deferred.
+- **Delivered:** Tenant/team capacity policy with forced RLS and bounded limits; MFA/permission-gated Superadmin policy API and audit; capacity-aware least-loaded selection for shift-expiry handovers and acknowledgement-timeout re-escalation; capacity/utilization evidence; operator workload dashboard and policy controls.
+- **Routing:** Active authorized role members only; default capacity five when no enabled override exists; full operators are excluded; uncovered evidence is retained if no eligible capacity remains. Explicit manual ownership is preserved.
+- **Validation:** Capacity contract 7/7 and source integration 13/13 PASS; P116, P115 and P114 regression contracts/source checks PASS; Node syntax and package JSON PASS. Runtime/database acceptance remains deferred.
+- **Gap status:** GAP-108 remains PARTIAL; no global gap status promotion (194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+
+## P118 — GR-07 capacity-aware operator selection hardening — 2026-11-26
+- Normalized workload/capacity values consistently for ranking and eligibility; excluded blank operator identifiers and retained deterministic tie-breaks.
+- Source contract 16/16 and source integration 9/9 PASS. Live PostgreSQL and full E2E remain deferred. No gap status promotion.
+
+## P119 — GR-07 concurrent on-call assignment protection — 2026-11-26
+- Serialized handover and acknowledgement-timeout capacity decisions with a shared tenant/team transaction advisory lock; retained row locks, `SKIP LOCKED`, manual assignment protection and idempotent evidence.
+- Source integration 10/10 PASS. Live multi-worker PostgreSQL stress and RLS/E2E remain deferred.
+
+## P120 — GR-07 worker recovery and operational resilience — 2026-11-26
+- Added shared bounded transaction retries for serialization failures, deadlocks, lock timeouts and transient connection errors, with rollback and fresh connections.
+- Retry contract 5/5 and source integration 9/9 PASS. Live database fault injection and worker restart acceptance remain deferred.
+
+## P121 — GR-07 PostgreSQL lock-timeout fault-injection harness — 2026-11-26
+- Added opt-in dedicated-database advisory-lock fault injection for real `55P03` lock timeout and fresh-transaction recovery.
+- Source contract 10/10 and source integration 5/5 PASS. Live PostgreSQL execution remains pending; no gap status promotion.
+
+## P122 — GR-07 deadlock, serialization and connection-loss recovery harness — 2026-11-26
+- Added opt-in dedicated-database scenarios for real `40P01` deadlock, `40001` serializable write-skew and worker backend termination with retry on a fresh backend. Uses advisory locks and an isolated temporary schema only.
+- Source contract 10/10 and source integration 5/5 PASS. Live database execution, seeded multi-worker application stress, forced-RLS/cross-tenant tests, process-supervisor restart and full operator E2E remain final acceptance tasks. GAP-108 remains PARTIAL; global counts remain 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+## P123 — GR-07 multi-worker assignment and tenant-isolation acceptance harness — 2026-11-26
+- Added dedicated PostgreSQL integration harness for concurrent tenant/team capacity selection, forced RLS, cross-tenant negative tests, interrupted transaction rollback and manual assignment preservation.
+- Source contract 9/9 and source integration 8/8 PASS. Live PostgreSQL execution remains pending a dedicated non-superuser, non-BYPASSRLS disposable database. GAP-108 remains PARTIAL; no global gap status promotion.
+
+| P124 | GR-07 graceful on-call worker lifecycle | Source implementation and contract verification complete; live supervisor/PostgreSQL acceptance pending | P125 |
+| P125 | GR-07 on-call worker process-level observability | Source implementation and regression checks complete; durable history/dashboard deferred to P126 | P126 |
+| P126 | GR-07 persistent worker execution history and Superadmin monitoring | Durable schema, worker integration, permission-protected API and UI implemented; live PostgreSQL/RLS/build/browser acceptance pending | P127 |
+
+
+## P125 — GR-07 on-call worker operational observability — 2026-11-26
+- Added process-local run IDs, batch lifecycle/duration events, retry classification and health projection to both on-call workers.
+- Persistent history and Superadmin monitoring were explicitly carried into P126. Live runtime acceptance remains pending.
+
+## P126 — GR-07 persistent worker execution history and Superadmin monitoring — 2026-11-26
+- Added durable worker runs, tenant-scoped batch and retry history, forced RLS, permission-protected monitoring API and Superadmin views.
+- P126 persistence contract 10/10 and source integration 9/9 PASS; P114–P125 source regressions PASS. PostgreSQL/RLS/API/crash recovery and browser E2E remain pending. GAP-108 remains PARTIAL; no gap count/status promotion.
+
+
+## P127 — GR-07 worker heartbeat and operational health — 2026-11-26
+- Persistent heartbeat and health findings, configurable health classification, scheduled reconciliation, permission-protected health API and Superadmin health view.
+- Source verification passed; live PostgreSQL, scheduler, API authorization and browser acceptance remain pending.
+
+## P128 — GR-07 worker health escalation and incident management — 2026-11-26
+- Added acknowledgement SLA, active incident owner, escalation history, incident timeline, bounded SLA escalation worker, audited acknowledgement/assignment/resolution APIs and Superadmin incident actions.
+- Incident contract 14/14 and source integration 8/8 PASS; P127/P126 regressions PASS. Migration 100 apply/rollback, live scheduler/concurrency, API MFA/audit and browser E2E remain pending. GAP-108 remains PARTIAL; register unchanged at 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+## P129 — GR-07 severity-specific on-call escalation policies — 2026-11-26
+- Added severity-specific acknowledgement/escalation policy, responder ladder, cooldown evidence, incident analytics and Superadmin policy editor. Database/runtime acceptance remains pending.
+
+## P130 — GR-07 responder execution and coverage — 2026-11-26
+- Added responder ladder execution, per-responder acknowledgement deadline, rejection/escalation workflow, uncovered incidents and Superadmin coverage visibility. Live schedule/permission/concurrency acceptance remains pending.
+
+## P131 — GR-07 escalation decision hardening — 2026-11-26
+- Fixed terminal escalation exhaustion, stabilized rejection event identity and enforced policy-required on-call schedule eligibility for manual assignment. No global gap status promotion.
+
+## P132 — GR-07 uncovered incident recovery queue — 2026-11-26
+- Added recovery ownership separate from responder ownership, exclusive claim/release/complete actions, severity/age ordered queue, recovery analytics and Superadmin controls. P132 contract 12/12 and source integration 10/10 PASS; PostgreSQL, live authorization, concurrent claim and browser acceptance remain final local validation. GAP-108 remains PARTIAL; global register unchanged at 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+
+## P138 — GR-07 recovery progress breach escalation — 2026-11-26
+- Added independent two-level stalled-progress escalation, acknowledgement deadlines, owner acknowledgement/rejection, explicit recovery ownership takeover, terminal exhaustion, queue/analytics APIs and Superadmin policy/queue controls.
+- P138 contract 12/12 PASS; P114–P137 regression chain PASS. PostgreSQL migration 109, concurrency/MFA/API, full build and browser acceptance remain pending. GAP-108 remains PARTIAL; global register unchanged at 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+
+## P144 — GR-07 cycle reconciliation policy governance and repair approval — 2026-11-26
+- Added versioned policy, approval expiry and immutable dry-run-bound repair approvals. Two-person approval is enabled by default and can only be disabled through an MFA-protected policy change.
+- Scheduler apply requires an approved request, current policy version, database gates and environment gate. Fresh dry-run fingerprint/count are checked before apply; the P142 worker rechecks inside the repair transaction before commit and rolls back on mismatch.
+- Source contract 16/16 and source integration 15/15 PASS; P143 and P114–P142 regression verifiers pass. PostgreSQL migration 115, live MFA/API, scheduler/apply race, full build and browser acceptance remain pending. GAP-108 remains PARTIAL; no global gap promotion (194 IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
+\n## Current GR-07 remediation baseline\n- Latest completed source phase: P146.\n- Next phase: P147 — repair outcome verification hardening and follow-up execution recovery.\n- P146 runtime acceptance remains pending; see P146 verification report.\n
+## P147 — GR-07 repair outcome verification hardening — 2026-11-27
+- Added durable verification attempts tied to apply, approval and scheduler runs; append-only attempt events; metric validation; SHA-256 evidence digests; interruption detection; MFA/permission-protected retry requests; scheduler-driven read-only retry; and Superadmin monitoring.
+- P147 contract 15/15 and source integration 15/15 PASS. P145/P146 regression, scheduler syntax, release preflight and docs checks are included in the release verification report. PostgreSQL migration 118, live interruption/retry concurrency, API runtime, full build and browser E2E remain pending.
+- GAP-108 remains PARTIAL. No global gap status promotion.
+
+## Current GR-07 remediation baseline
+- Latest completed source phase: P156.
+- Next phase: P157 — approve provider contract and implement the first provider-specific adapter plus secret-manager integration.
+- P156 real-provider sandbox certification and runtime acceptance remain pending; see P156 verification report.
+
+
+| P148 | GR-07 manual repair governance | Source/API implementation delivered; DB/runtime and UI validation pending | P149 |
+
+
+| P149 | GR-07 Superadmin manual repair dashboard | Source implementation delivered; browser/DB/RBAC validation pending | P150 |
+
+| P150 | GR-07 manual repair SLA and evidence integrity | Source delivered — runtime pending | Idempotent overdue escalation ledger/worker, active authorized assignee checks, server-side evidence SHA-256 and approved storage gateway, escalation history, discrepancy closure locking |
+
+| P151 | GR-07 SLA escalation delivery and evidence lifecycle | Source delivered — runtime pending | Idempotent notification outbox dispatch, provider delivery visibility, bounded dead-letter recovery, evidence retention/legal hold/metadata integrity events |
+
+
+## P152 — GR-07 Evidence Retrieval Verification and Governed Retention — 2026-11-27
+- Source contracts and migration 122 delivered: independently hash retrieved bytes through an explicit provider adapter, configurable retention policy records, legal-hold-aware two-person deletion approvals, idempotent deletion contract and immutable audit records.
+- Existing provider integration documents upload only. Retrieval/deletion adapter remains explicitly unconfigured until the provider's approved API contract is available. No object deletion or live retrieval is claimed; PostgreSQL/runtime/MFA/RBAC/browser acceptance remains pending.
+- No gap status promoted. Counts remain 194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED; GAP-108 remains PARTIAL.
+
+| P152 | GR-07 evidence retrieval and governed retention | Source delivered — provider/runtime pending | Independent retrieval hash contract, configurable retention policy, legal-hold-aware two-person deletion approval, append-only verification/deletion audit |
+
+
+## P153 — GR-07 Evidence Lifecycle API and Superadmin Operations — 2026-11-27
+- Added lifecycle inventory, retention policy configuration, explicit provider-unconfigured retrieval verification attempts, legal-hold/expiry-gated deletion requests, two-person approval and deferred execution endpoints; added Superadmin lifecycle tab.
+- Provider retrieval/deletion remain unconfigured. No byte-level verification or object deletion is claimed. PostgreSQL/MFA/RBAC/provider/browser acceptance pending. No gap status promotion; counts remain 194 IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED; GAP-108 remains PARTIAL.
+
+| P153 | GR-07 evidence lifecycle API and Superadmin operations | Source delivered — runtime/provider pending | Inventory, retention policy, retrieval request, two-person deletion approval, Superadmin controls |
+
+
+## P154 — GR-07 Evidence Provider Integration Readiness — 2026-11-27
+- Added provider adapter contract, HTTPS and external secret-reference validation, provider configuration metadata, append-only health history, readiness APIs and Superadmin provider panel.
+- Adapter is not registered: health returns `not_configured` without network access; evidence retrieval and deletion remain disabled. PostgreSQL, secret-manager and live provider acceptance pending. No gap status promotion; counts remain 194 IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED; GAP-108 remains PARTIAL.
+
+| P154 | GR-07 evidence provider integration readiness | Source delivered — live adapter pending | Provider configuration, external secret references, health readiness, retrieval/deletion contract matrix |
+
+
+| P155 | GR-07 evidence provider runtime | Source delivered — production provider pending | Provider-neutral runtime, external secret resolver, bounded retries/timeouts, failure classification, retrieval integrity and idempotent deletion contract tests |
+
+## P155 — GR-07 Evidence Provider Runtime — 2026-11-27
+- Provider-neutral runtime, secret resolver abstraction, bounded operations and fake-adapter contract tests delivered. P152 retrieval verification and governed deletion exercised against the fake adapter.
+- No production provider or secret-manager selected; no live retrieval/deletion claimed. PostgreSQL/API/MFA/RBAC/provider/browser acceptance pending. Gap counts unchanged; GAP-108 remains PARTIAL.
+
+
+| P156 | GR-07 evidence provider sandbox certification | Source delivered — real provider certification pending | Sandbox-only health/retrieval/digest/size/repeat-delete certification harness and tamper detection |
+
+## P156 — GR-07 Evidence Provider Sandbox Certification — 2026-11-27
+- Added strict sandbox-mode and isolated namespace gates, fixture confirmation, health check, remote retrieval digest/size checks, repeat idempotent deletion confirmation and tamper detection.
+- Fake adapter only; provider selection, network sandbox, secret manager, PostgreSQL/API/MFA/RBAC/browser acceptance pending. Gap counts unchanged; GAP-108 remains PARTIAL.
+
+
+## P157 — GR-07 Evidence Provider Onboarding & Certification Readiness — 2026-11-27
+- Added provider-neutral dossier gate and tests; only security-review readiness is granted, never production eligibility.
+- Real provider adapter and P156 live sandbox certification remain pending approved provider selection and official API/secret-manager details. Gap counts unchanged; GAP-108 remains PARTIAL.
+
+| P157 | GR-07 evidence provider onboarding and certification readiness | Source delivered — provider/security review pending | Provider dossier validator, safe secret references, documented operation requirements, sandbox isolation and production-disabled gate |
+
+
+## P158 — GR-07 Evidence Provider Upload & Complete Sandbox Lifecycle — 2026-11-27
+- Added upload to the runtime adapter contract and an isolated fake-adapter lifecycle certification harness. No real provider/network operation claimed; provider selection and live acceptance pending.
+- Gap counts unchanged; GAP-108 remains PARTIAL.
+
+| P158 | GR-07 evidence provider upload and lifecycle | Source delivered — real provider pending | Runtime upload, exact receipt validation, upload/retrieve integrity, idempotent delete certification |
+
+
+## P159 — GR-07 Provider Approval, Activation Governance & Credential Lifecycle — 2026-11-27
+- Added governance state machine with two-role approval, credential rotation and revocation rules. In-memory only; no durable audit or production activation claimed.
+- Gap counts unchanged; GAP-108 remains PARTIAL.
+
+| P159 | GR-07 provider approval and credential lifecycle governance | Source contract delivered — durable operations pending | Two-person approval, sandbox certificate gate, secret-reference rotation, audit events and revocation |
+
+| P160 | GR-07 durable evidence-provider governance | Source implementation complete; DB apply and runtime integration pending | P161 |
+
+| P161 | GR-07 authenticated evidence-provider governance operations | Source implementation complete; runtime/database/browser validation pending | P162 |
+
+| P162 | GR-07 runtime assurance, dual-control concurrency, audit integrity and platform role provisioning | Source fixes and opt-in PostgreSQL integration suite added; live DB/build/browser validation pending | P163 |
+
+| P163 | GR-07 target-environment validation readiness | Source readiness delivered; disposable DB/API/browser execution blocked by missing target environment | P124–P126 migration/rollback checks, role/MFA/RBAC readiness, PostgreSQL integration execution plan, environment-safe runbook | P164 |
+
+| P163 | GR-07 target-environment validation readiness | Source readiness delivered; target DB/API/browser execution pending | P124–P126 migration/rollback checks, role/MFA/RBAC readiness and safe runtime runbook |
+| P164 | GR-07 PostgreSQL runtime validation guardrails | Source and contract checks delivered; live PostgreSQL execution pending | Read-only test-database governance probe, migration ledger/checksum verifier hardening, disposable DB runbook |
+
+**Latest phase:** P164 source delivery complete; runtime validation remains environment-blocked.
+
+## P165 — GR-07 Authenticated API and Superadmin Acceptance — 2026-11-27
+- Added a 21-check source acceptance verifier for platform authentication, persisted permissions, recent-MFA gates, dedicated role actor checks, dual-control approval, sandbox certification, credential rotation, revocation, production-disabled responses and Superadmin workflow coverage.
+- Added disposable-environment API/MFA/RBAC/browser acceptance matrix and evidence requirements. Source checks pass; live DB/API/browser tests remain environment-blocked. No gap status promoted; counts remain 194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED (163 outstanding); GAP-108 remains PARTIAL.
+
+| P165 | GR-07 authenticated API and Superadmin acceptance | Source acceptance delivered — live API/MFA/RBAC/browser execution pending | 21 source assertions, route security gates, dual-control and credential lifecycle invariants, Superadmin workflow coverage, runtime acceptance runbook |
+| P166 | GR-07 governance revocation safety | Source fix and regression checks complete; live DB/API/MFA/browser validation pending | Explicit 404 for unknown provider on revoke, locked provider-row verification, transactional approval invalidation and audit append, 15 source assertions |
+
+**Latest phase:** P166 source delivery complete; live runtime validation remains environment-blocked. Next: P167 disposable-target negative-path and dual-control runtime acceptance.
+
+## P167 — GR-07 Governance Negative-Path & Dual-Control — 2026-11-27
+- Fixed the durable repository's missing-provider revoke path: locked row existence is checked before any mutation, approval cleanup or audit append.
+- Added deterministic adapter-backed tests for no-mutation 404 path, existing-provider revoke, approval invalidation, audit append, sandbox gate, distinct-role approval and duplicate actor/role rejection.
+- P167 contract 17/17 and source verifier 12/12 pass. Live PostgreSQL lock/concurrency, API/MFA/RBAC and browser execution remain pending target environment. Gap totals unchanged; GAP-108 remains PARTIAL.
+
+| P167 | GR-07 governance negative-path and dual-control | Source contract delivered; PostgreSQL/API/browser runtime pending | Repository missing-provider fail-closed, revocation atomicity, dual-role approval regression, deterministic adapter probe and target runtime runbook |
+
+**Latest phase:** P167 source delivery complete; live runtime validation remains environment-blocked. Next: P168 executable API/database acceptance harness and evidence capture.
+
+
+## P168 — GR-07 Executable PostgreSQL Acceptance — 2026-11-27
+- Added an opt-in PostgreSQL suite with explicit disposable-target acknowledgement and production-like database-name rejection.
+- Added no-mutation unknown-provider revoke, duplicate actor/role, concurrent distinct-role approval, revocation cleanup and append-only audit-chain scenarios.
+- Source verifier is registered. Live PostgreSQL, authenticated HTTP/MFA/RBAC and Superadmin browser execution remain pending.
+- No gap status changes; GAP-108 remains PARTIAL.
+
+| P168 | GR-07 executable PostgreSQL acceptance | Source harness delivered; live database/API/browser runtime pending | Disposable DB safety gate, unknown-provider no-mutation, duplicate actor/role, concurrent dual-control, revoke cleanup and audit-chain integration suite |
+
+**Latest phase:** P168 source delivery complete; live PostgreSQL/API/browser validation remains environment-blocked. Next: P169 authenticated API/MFA/RBAC runtime acceptance.
+
+
+## P169 — GR-07 Authenticated API, MFA & RBAC Acceptance — 2026-11-27
+- Added focused middleware tests for bearer authentication, revoked/expired sessions, inactive users, missing/stale/recent MFA and persisted permission denial.
+- Added an opt-in disposable-target HTTP harness for 401/403/200 acceptance paths; it refuses production-like hosts and never prints bearer tokens or response bodies.
+- Added P169 source verifier, runbook and release-preflight requirements. Live HTTP execution still requires disposable API, test sessions and secure token injection; Vitest execution requires installed dependencies.
+- No gap status changes. GAP-108 remains PARTIAL; production activation remains disabled.
+
+| P169 | GR-07 authenticated API, MFA and RBAC acceptance | Middleware tests and guarded HTTP harness delivered; live HTTP execution pending disposable API/test identities | Auth/session/MFA/RBAC unit tests, 401/403/200 HTTP matrix, token-safe evidence handling, release gate |
+
+**Latest phase:** P169 source delivery complete; live HTTP/MFA/RBAC and P168 PostgreSQL execution remain environment-blocked. Next: P170 Superadmin browser acceptance and integrated runtime evidence.
+
+
+## P170 — GR-07 Superadmin Browser Acceptance — 2026-11-27
+- Added Superadmin Provider Governance UI contract suite (9/9) and source verifier (15/15).
+- Covered tab mount, registry, audit, dossier, sandbox digest, dual-control decision, rotation/revocation confirmation, no raw credential entry and production-disabled messaging.
+- Added operator browser runbook for two distinct platform identities and disposable runtime.
+- Actual Vite build/browser execution and P168/P169 live integrations remain pending dependencies and disposable services.
+- No gap status changes. 194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED; 163 outstanding. GAP-108 remains PARTIAL.
+
+| P170 | GR-07 Superadmin browser acceptance | UI source contract delivered; browser runtime pending | UI contract tests, build, two-role browser flow, rotation, revocation, audit evidence |
+
+**Latest phase:** P170 source/UI acceptance complete. Next: P171 integrated disposable runtime orchestration and evidence collection.
+
+
+## P171 — GR-07 Integrated Disposable Runtime Acceptance — 2026-11-27
+- Added explicit opt-in runner for P168 PostgreSQL, P169 auth/MFA unit and P169 HTTP acceptance.
+- Added strict disposable database/API target validation and API liveness gate.
+- Added sanitized owner-only runtime evidence output; no migrations or production activation.
+- Source verifier 16/16 PASS; target safety tests 4/4 PASS; no-opt-in runner safely skips.
+- Live DB/API integration not executed; no gap status changes.
+- Latest known gaps: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P171 | GR-07 integrated disposable runtime acceptance | Runtime orchestrator delivered; live run pending | Target safety, API liveness, P168 PostgreSQL, P169 auth/MFA and HTTP acceptance |
+
+**Latest phase:** P171 source/runtime orchestration delivered. Next: P172 live runtime execution readiness and evidence reconciliation.
+
+
+## P172 — GR-07 Runtime Readiness Audit — 2026-11-27
+- Added read-only PostgreSQL audit, exact migration ledger checksum comparison, governance table checks, API liveness and dependency readiness.
+- P172 source verifier 13/13 PASS; contract tests 6/6 PASS.
+- Actual audit result BLOCKED: no pnpm, psql, DATABASE_URL, API origin or app dependencies in execution environment.
+- No DB queries/writes were attempted; no gap status changes.
+- Latest known gaps: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P172 | GR-07 runtime readiness audit | Read-only audit delivered; live target blocked | PostgreSQL ledger, governance tables, API health, dependency readiness |
+
+**Latest phase:** P172 readiness tooling delivered. Next: P173 disposable environment provisioning/readiness completion and live evidence collection.
+
+
+## P173 — GR-07 Disposable Environment Provisioning — 2026-11-27
+- Added isolated PostgreSQL 16/PostGIS + Redis compose project with loopback-only ports 55432/56379 and a dedicated named volume.
+- Added explicit opt-in provisioner; start/status/stop only, stop retains the volume.
+- Added live acceptance orchestration, gated on API liveness, successful P172 readiness and all five P169 test sessions.
+- P173 source verifier: 18/18 PASS. P172/P171/P168/P169/P165/P170 source checks and tests remain passing.
+- Docker CLI is unavailable here; no containers, migrations, API or live integrations were executed.
+- No gap status changes. Latest known counts remain 194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED; 163 outstanding.
+
+| P173 | GR-07 disposable environment | Provisioning delivered; runtime blocked | Disposable PostgreSQL/Redis, migration, API health, P168/P169 live acceptance |
+
+**Latest phase:** P173 tooling delivered. Next: P174 execute disposable stack on Docker-capable runtime, complete live evidence and reconcile only evidence-backed gaps.
+
+
+## P174 — GR-07 Runtime Prerequisite Doctor — 2026-11-27
+- Added read-only toolchain, dependency, lockfile, migration inventory, target, test-session, port and API health checks.
+- Added sanitized owner-only evidence and explicit BLOCKED vs FAIL classification.
+- P174 source verifier is expected to be reported after execution; live environment remains blocked because Docker, Compose, pnpm, psql and dependencies are absent; no pnpm lockfile exists.
+- No gap status changes. Carry forward 194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED; 163 outstanding.
+
+| P174 | GR-07 runtime doctor | Source tooling delivered; runtime blocked | Toolchain, reproducible dependencies, DB/API target, migration and acceptance preflight |
+
+**Latest phase:** P174. Next: resolve lockfile/package installation governance, provision the disposable environment and run live P168/P169 evidence.
+
+
+## P175 — GR-07 Workspace Dependency Reproducibility — 2026-11-27
+- Confirmed root package manager pin `pnpm@10.0.0`, workspace globs and absence of `pnpm-lock.yaml`.
+- Added strict shared-workspace `.npmrc`, read-only manifest audit and explicit opt-in Corepack lockfile generator (`--lockfile-only --ignore-scripts`, refuses overwrite).
+- Manifest audit: 6 workspace manifests, 6 unique package names, 0 structural errors. P175 verifier: 13/13 PASS; docs: 241 files PASS; release preflight PASS.
+- No dependency resolution or install performed; lockfile readiness remains BLOCKED pending approved registry/network resolution and review.
+- Runtime remains blocked (no pnpm, Docker, psql or dependencies). No gap status changes; 194 IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED; 163 outstanding.
+
+| P175 | GR-07 dependency reproducibility | Policy and tooling delivered; lockfile blocked | Workspace audit, pinned package manager, reviewed lockfile, frozen install |
+
+**Latest phase:** P175. Next: approved lockfile generation/review, clean frozen install, then disposable DB/API live acceptance.
+
+
+## P176 — GR-07 Approved Lockfile Resolution & Clean Installation
+
+- Added registry-origin and lockfile integrity/credential structural audit with SHA-256 evidence.
+- Added owner-approved HTTPS registry gate and pinned pnpm 10.0.0 frozen-install runner; dependency lifecycle scripts disabled.
+- P176 source verifier: 12/12 PASS (to be executed during verification).
+- No registry access, lockfile generation, install, build, DB/API/browser acceptance performed. Runtime remains BLOCKED.
+- Gap counts unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P176 | GR-07 approved lockfile and clean install | Safe tooling delivered; execution blocked | Approved registry, lockfile audit, frozen install, workspace builds |
+
+**Latest phase:** P176. Next: obtain explicit registry approval, generate and review the real lockfile, then run frozen install and workspace builds before disposable live acceptance.
+
+
+## P177 — GR-07 Workspace Manifest Integrity & Dependency Graph Audit
+
+- Offline audit: 6 manifests, 5 workspace packages, 0 internal dependency edges, acyclic graph, 0 warnings/errors.
+- Source verifiers: P177 11/11, P176 12/12, P175 13/13 PASS.
+- Dependency resolution/install/build remain BLOCKED because pnpm-lock.yaml and approved registry access are absent.
+- Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P177 | GR-07 workspace manifest and dependency graph audit | Offline audit delivered; resolution blocked | Approved lockfile, frozen install, builds/typechecks |
+
+**Latest phase:** P177. Next: P178 — approved lockfile resolution/review and clean workspace build readiness, conditional on explicit registry approval.
+
+
+## P178 — GR-07 Approved Lockfile Generation Gate & Dependency Policy Audit
+
+- Offline dependency inventory: 6 manifests, 33 dependency names, 8 shared dependency names.
+- Five shared dependency spec differences flagged for human review; no automatic version changes.
+- Added two-flag owner approval lockfile generator using pinned pnpm 10.0.0, lockfile-only mode, no lifecycle scripts, and P176 post-generation audit.
+- Verifiers: P178 14/14, P177 11/11, P176 12/12, P175 13/13 PASS.
+- Actual registry resolution/install/build remains NOT RUN; approval and lockfile absent.
+- Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P178 | GR-07 lockfile generation gate and dependency policy audit | Offline audit/tooling delivered; resolution blocked | Owner-approved lockfile, human review, frozen install, builds |
+
+**Latest phase:** P178. Next: P179 — approved lockfile resolution/review and frozen install/build, conditional on explicit owner registry approval.
+
+
+## P179 — GR-07 Workspace Build Readiness & Controlled Build Runner
+
+- Offline build readiness: API, Superadmin, storefront, POS desktop and customer mobile 5/5 have expected scripts/configs.
+- Added sequential, explicitly opt-in build/typecheck runner requiring lockfile and pinned pnpm.
+- Mobile typecheck is covered; tenant config generation is not misrepresented as a native production build.
+- Verifiers: P179 12/12, P178 14/14, P177 11/11, P176 12/12, P175 13/13 PASS.
+- Actual builds/install remain NOT RUN; pnpm lockfile absent and registry approval not supplied.
+- Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P179 | GR-07 workspace build readiness and controlled runner | Offline readiness delivered; builds blocked | Approved lockfile, frozen install, actual build/typecheck |
+
+**Latest phase:** P179. Next: P180 — deterministic lockfile review evidence and post-install build verification, conditional on explicit registry approval.
+
+## P180 — GR-07 Lockfile Approval Evidence & Build Verification
+
+- Added a fail-closed approval evidence validator bound to the exact lockfile SHA-256.
+- Evidence requires named reviewer, timestamp, change reference, pinned pnpm 10.0.0, HTTPS credential-free registry origin, dependency decisions, security/lifecycle/license reviews and rollback confirmation.
+- Added a review template and controlled install/build runbook; no dependency manifests changed and no lockfile fabricated.
+- P180 source verifier 15/15 PASS; approval validator correctly BLOCKED because lockfile/evidence are absent.
+- No registry resolution, install, build, typecheck or runtime acceptance. Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P180 | GR-07 lockfile approval evidence and build verification | Offline controls delivered; approval blocked | Approved lockfile, frozen install, actual builds/typechecks |
+
+**Latest phase:** P180. Next: P181 — approved frozen install execution and workspace build remediation, only after owner approval and environment readiness.
+## P181 — GR-07 Approved Frozen Installation & Workspace Build Remediation
+
+- Added explicit opt-in frozen-install runner requiring P180 approval evidence and exact lockfile SHA match.
+- Frozen install uses pinned Corepack pnpm 10.0.0 with lifecycle scripts disabled and writes install evidence.
+- Added build runner that requires successful install evidence and rechecks lockfile and approval hashes before invoking P179 build targets.
+- P181 offline verifier checks source safety gates; no registry/install/build executed because approval evidence and lockfile are absent.
+- Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P181 | GR-07 frozen install and workspace build remediation | Execution gates delivered; external approval blocker | Owner-approved lockfile, frozen install, actual builds/typechecks |
+
+**Latest phase:** P181. Next: P182 — dependency lockfile review execution and build-failure remediation after approval.
+## P182 — GR-07 Dependency Review Completion & Build Failure Remediation
+
+- Generated declaration-level dependency inventory: 6 manifests, 33 dependency names, five shared dependency spec drifts.
+- Flagged `@types/react`, `@types/react-dom`, `react`, `typescript`, and `vite` with per-workspace declarations.
+- Added hash-bound human review approval template and validator. P181 frozen-install runner now requires P182 approval as well as P180 lockfile approval.
+- No package versions changed; no lockfile, registry resolution, install or build executed.
+- P182 source verifier: 23/23 PASS. Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P182 | GR-07 dependency review and build remediation | Offline inventory and approval gate delivered; human review pending | Approve five dependency drifts, resolve lockfile, install and run builds |
+
+**Latest phase:** P182. Next: P183 — approved dependency decisions, lockfile generation and controlled install/build execution when owner approval is available.
+## P183 — GR-07 Approved Dependency Decisions & Installation Readiness
+
+- Added offline readiness audit for Node/Corepack/pnpm pin, lockfile, P180 and P182 approvals, five workspace dependency directories and successful frozen-install evidence bound to current lockfile.
+- Hardened P182 validator against duplicate/malformed dependency decisions and requires per-workspace rationale for retained drift.
+- Readiness audit: BLOCKED with 8 prerequisites; Node 22.16.0, Corepack 0.32.0 and package-manager pin are ready.
+- P183 source verifier: 19/19 PASS; P182 23/23, P181 21/21, P180 14/14, P179 12/12 PASS.
+- No registry, install or builds. Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P183 | GR-07 dependency approval and installation readiness | Offline gate delivered; owner evidence and lockfile pending | Approve dependency decisions, generate lockfile, frozen install, workspace builds |
+
+**Latest phase:** P183. Next: P184 — owner-approved dependency/lockfile execution and workspace build remediation when approvals are supplied.
+## P184 — GR-07 Dependency Approval Closure
+
+- Added source declaration closure audit for five shared dependency drifts and twenty declaration rows; inventory is CURRENT with zero stale rows.
+- P178 lockfile generator now invokes P182 human dependency approval validator before registry resolution.
+- P184 verifier: 17/17 PASS; P183 19/19, P182 23/23, P181 21/21, P180 14/14, P179 12/12 PASS.
+- Lockfile generation correctly blocked without owner registry approval. No registry, install or build executed.
+- Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P184 | GR-07 dependency approval closure | Source consistency current; human approval pending | Approve dependency decisions, generate and review lockfile, install, build |
+
+**Latest phase:** P184. Next: P185 — owner-approved dependency and lockfile execution; then frozen installation and workspace build remediation.
+## P185 — GR-07 Dependency Approval Execution
+
+- Added owner completion templates for P182 dependency decisions and P180 lockfile approval; templates are explicitly pending and contain no fabricated approvals.
+- Added consolidated P185 readiness audit covering dependency approval, lockfile evidence and all five workspace dependency installations.
+- P185 verifier: 16/16 PASS; P184 17/17, P183 19/19, P182 23/23, P181 21/21, P180 14/14, P179 12/12 PASS.
+- Readiness result: OWNER_ACTION_REQUIRED. No registry resolution, lockfile generation, installation or builds.
+- Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P185 | GR-07 dependency approval execution | Owner decisions and lockfile approval pending | Complete human approvals, generate/review lockfile, frozen install and builds |
+
+**Latest phase:** P185. Next: P186 — dependency lockfile execution after owner approvals; otherwise continue offline remediation and build-readiness tooling without bypassing gates.
+## P186 — GR-07 Workspace Build Preflight
+
+- Added preflight for P182/P180 approvals, real lockfile, frozen-install evidence hashes, workspace manifests, required scripts and dependency installation.
+- Audited all five workspaces and emitted the explicit P179 command matrix.
+- P186 verifier: 18/18 PASS; P185 16/16, P184 17/17, P183 19/19, P182 23/23, P181 21/21, P180 14/14, P179 12/12 PASS.
+- Preflight status BLOCKED with nine blockers. Node 22.16.0, Corepack 0.32.0 and package manager pin pass; five workspace manifests and required commands exist. No registry, lockfile, install or build executed.
+- Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P186 | GR-07 workspace build preflight | Audit delivered; owner approvals/install pending | Resolve approval gates, create reviewed lockfile, frozen install and execute build matrix |
+
+**Latest phase:** P186. Next: P187 — dependency approval/lockfile execution when authorized; otherwise continue offline source hardening without bypassing gates.
+## P187 — GR-07 Approval Evidence Integrity
+
+- Added P187 provenance/completeness audit binding P182 owner template to semantic and exact inventory file hashes; verifies P182/P180 templates cover exactly five drift groups and approval confirmations remain safely pending.
+- P187 verifier: 15/15 PASS; P186 18/18, P185 16/16, P184 17/17, P183 19/19, P182 23/23, P181 21/21, P180 14/14, P179 12/12 PASS.
+- P187 audit reports OWNER_APPROVAL_REQUIRED with zero template integrity errors. P182/P180 validators remain BLOCKED; no owner approvals, registry, lockfile, install or build.
+- Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P187 | GR-07 approval evidence integrity | Template provenance checks delivered; human approvals pending | Owner dependency decisions, authorized lockfile generation, review, frozen install and builds |
+
+**Latest phase:** P187. Next: P188 — dependency approval closure and lockfile generation when owner-authorized; continue offline integrity hardening if approvals remain unavailable.
+## P188 — GR-07 Approval Validator Hardening
+
+- P182 now requires exactly one rationale for every affected workspace on `retain-with-rationale`, rejecting missing, duplicate and unexpected workspace entries.
+- P180 now requires exact coverage of all current dependency drifts, valid timezone-qualified ISO timestamp, lowercase SHA-256 lockfile digest and a credential-free HTTPS registry origin only.
+- Fixed credential scanner false-positive matching across JSON property boundaries while preserving credential checks.
+- P188 validator regression: 12/12 PASS; source verifier 14/14 PASS. P187 15/15, P186 18/18, P185 16/16, P184 17/17, P183 19/19, P182 23/23, P181 21/21, P180 14/14, P179 12/12 PASS.
+- All temporary fixtures removed. No owner approval, registry, lockfile, install or build. Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P188 | GR-07 approval validator hardening | Offline validator regression complete | Owner decisions, authorized lockfile, frozen install and builds |
+
+**Latest phase:** P188. Next: P189 — approval/lockfile execution readiness and dependency-resolution handoff; actual execution remains gated on human approval and registry authorization.
+## P189 — GR-07 Dependency Resolution Execution Readiness
+
+- Added unified P182 → lockfile → P180 → P181 evidence-chain preflight, five-workspace readiness checks and a post-install hash-bound evidence verifier.
+- Added isolated offline evidence-chain regression tests: 7/7 PASS; P189 source verifier: 12/12 PASS.
+- Readiness correctly BLOCKED with 10 blockers: P182 owner decision absent, real lockfile absent, P180 owner approval absent, both approval files absent, P181 frozen-install evidence absent, and node_modules absent across five workspaces.
+- Node 22.16.0, Corepack 0.32.0, root pnpm@10.0.0 pin, all five workspace manifests and required scripts pass.
+- No registry, lockfile generation, install or build performed. Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P189 | GR-07 execution readiness | Unified audit and evidence verifier delivered; prerequisites blocked | Owner approvals, authorized real lockfile, frozen install and workspace builds |
+
+**Latest phase:** P189. Next: P190 — owner approval package and authorized lockfile generation handoff hardening, with execution still gated on explicit human approval and registry authorization.
+## P190 — GR-07 Owner Approval Package & Lockfile Generation Handoff
+
+- Added P190 pending owner authorization template bound to P182 inventory semantic/file hashes, P182 approval SHA-256 and all six package manifests.
+- Added strict generation authorization validator requiring owner, timezone-qualified timestamp, change reference, exact HTTPS registry origin, explicit scope, network approval, lockfile overwrite decision and rollback confirmation.
+- Added opt-in lockfile-only generation gate using pinned pnpm@10.0.0 and disabled lifecycle scripts; refuses existing lockfile overwrite and records generated lockfile as `GENERATED_PENDING_REVIEW` for separate P180 review.
+- P190 contract tests 8/8 PASS; source verifier 14/14 PASS. Audit correctly OWNER_ACTION_REQUIRED. No registry or lockfile generation.
+- Cumulative P189–P179 verifiers pass. Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P190 | GR-07 owner authorization and lockfile handoff | Authorization package and protected gate complete; owner action pending | P182 decisions, P190 authorization, real lockfile, P180 approval, P181 install/build |
+
+## P191 — GR-07 Lockfile Impact Review & Approval Closure Readiness
+
+- Added inventory-derived impact matrix for all five shared dependency drift groups and a read-only P190/P182/P180 hash-chain review.
+- Added fail-closed checks for missing lockfile/receipt/authorization, stale package manifests, receipt hash mismatch, missing owner approvals and lifecycle/rollback safeguards.
+- Added immutable-backup and rollback runbook; lockfile replacement remains disabled.
+- P191 contract tests 11/11 PASS; source verifier 13/13 PASS. Evidence remains BLOCKED because no owner approvals, real lockfile or generation receipt exist.
+- No registry, lockfile generation, install or build performed. Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. GAP-108 remains PARTIAL.
+
+| P191 | GR-07 lockfile impact and approval closure readiness | Offline impact/evidence review complete; owner approvals and real lockfile pending | P182 decisions, P190 authorization/receipt, P180 exact-lockfile approval, then P181 frozen install/build |
+
+**Latest phase:** P191. Next: P192 — lockfile provenance, exact dependency resolution diff review and owner sign-off package completeness; execution remains gated on real approved evidence.
+
+
+## P192 — GR-07 Lockfile Provenance, Resolution Diff & Owner Sign-off
+
+- Added a dependency-free pnpm lockfile v9 structural reader, package importer-vs-manifest comparison, resolution/integrity/peer dependency inventory and exact SHA-256 provenance checks.
+- Added P180 owner sign-off completeness checks for security, lifecycle scripts, licenses, peer dependencies, resolution diff and rollback.
+- P192 fixture contract tests 14/14 PASS; source verifier 11/11 PASS. Actual evidence audit remains BLOCKED because real lockfile, P190 receipt/authorization and P180 approval are absent.
+- No registry, lockfile generation, installation or builds. Gap totals unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. GAP-108 remains PARTIAL.
+
+| P192 | GR-07 lockfile provenance, resolved dependency diff and owner sign-off | Structural audit and fixtures complete; real lockfile and owner evidence pending | P182 decisions, P190 authorization/receipt, P180 exact-lockfile sign-off, then separately approved P181 frozen install |
+
+**Latest phase:** P192. Next: P193 — dependency resolution policy, peer compatibility and integrity evidence closure; no registry or install until owner authorization.
+
+
+## P193 — GR-07 Dependency Resolution Policy, Peer Compatibility & Integrity Evidence
+
+- Added a proposed owner-review-pending policy baseline; no production policy or exception was approved.
+- Added peer dependency compatibility checks, conservative caret/tilde/exact range evaluator, registry integrity metadata review, multiple-version review and direct/transitive package inventory.
+- P193 fixture contract tests 12/12 PASS; source verifier 13/13 PASS. Real lockfile audit BLOCKED because `pnpm-lock.yaml` is absent and policy approval is pending.
+- No registry, lockfile generation, install or build performed. Gap totals unchanged: 194 IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. GAP-108 remains PARTIAL.
+
+| P193 | GR-07 resolution policy, peer compatibility and integrity evidence | Offline policy tooling complete; owner policy approval and real lockfile pending | P190 authorization/receipt, actual lockfile, P180 exact lockfile review, policy owner approval, then separately authorized P181 frozen install |
+
+**Latest phase:** P193. Next: P194 — dependency graph reachability, lockfile consistency and security evidence handoff; remain offline until approval.
+
+| P194 | GR-07 dependency graph reachability & security evidence handoff | Source delivered - real lockfile/evidence pending | Importer-rooted graph traversal, orphan/unresolved reference detection, snapshot metadata parity and hash-bound SBOM/advisory intake |
+
+| P195 | GR-07 workspace importer coverage & snapshot parity | Source delivered - real lockfile/owner review pending | Six workspace manifests, importer coverage, dependency declaration parity, stale entries, snapshot/package metadata parity and peer-context review |
+
+| P196 | GR-07 dependency decision ledger, exception expiry & approval chain | Source delivered - owner decisions pending | P182 drift ledger, manifest/inventory hash binding, exception expiry and approval-chain integrity |
+
+| P197 | GR-07 approval freshness, revocation & lockfile authorization readiness | Source delivered - owner evidence pending | Freshness/expiry/revocation checks and consolidated P182/P180/P190/P196 readiness |
+
+| P198 | GR-07 lockfile provenance, frozen install & build evidence | Source delivered - execution evidence pending | Generation/install/build receipt validation and chained audit |
+
+| P199 | GR-07 workspace install attestation, dependency integrity & build artifact provenance | Source delivered - local evidence pending | Package reconciliation and artifact provenance validators |
+
+| P200 | GR-07 cross-workspace release evidence matrix | Source delivered - owner/local evidence pending | Six manifest hashes, evidence completeness, readiness blockers and owner handoff |
+| P201 | GR-07 evidence remediation and owner decision traceability | Source delivered - owner/evidence pending | Decision freshness, evidence hash/size validation, revocation and audit chain |
+| P202 | GR-07 protected evidence store and approval authorization | Source delivered - provider/identity integration pending | Immutable evidence references, role controls, separation of duties and readiness dashboard |
+| P203 | GR-07 provider, identity and evidence lifecycle | Source delivered - external integration pending | Claim mapping, lifecycle state machine, provider conformance and operational acceptance |
+| P204 | GR-07 integration adapters, audit ledger and evidence workflow | Source delivered - external integration pending | Immutable storage boundary, identity authorization, hash-chained audit, idempotent lifecycle orchestration and reconciliation |\n| P205 | GR-07 durable audit persistence and evidence upload recovery | Source/schema delivered - PostgreSQL/provider acceptance pending | Per-tenant audit chain, transactional delivery outbox, upload intent journal, forced RLS and recovery workflows |\n

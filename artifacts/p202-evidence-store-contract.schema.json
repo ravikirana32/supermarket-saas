@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P202 Evidence Store Contract",
+  "type": "object",
+  "required": [
+    "version",
+    "methods",
+    "requirements"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "methods": {
+      "type": "object",
+      "required": [
+        "put",
+        "getMetadata",
+        "openReadStream",
+        "deleteOrTombstone",
+        "health"
+      ]
+    },
+    "requirements": {
+      "type": "array",
+      "minItems": 8
+    }
+  }
+}

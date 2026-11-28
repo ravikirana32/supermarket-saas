@@ -1,0 +1,15 @@
+# P175 Implementation Checklist
+- [x] Verify P174 cumulative archive and sidecar.
+- [x] Inspect root/workspace package manifests and confirm pnpm@10.0.0.
+- [x] Add strict shared-lockfile `.npmrc` policy.
+- [x] Add read-only workspace manifest audit.
+- [x] Add explicit opt-in Corepack lockfile generator with `--ignore-scripts`.
+- [x] Refuse to overwrite an existing lockfile.
+- [x] Add P175 verifier, phase docs and runbook.
+- [x] Run P175 verifier (13/13) and manifest audit (6 packages, 0 errors; lockfile BLOCKED).
+- [x] Run docs check, release preflight and prior GR-07 regression verifiers/tests.
+- [ ] Obtain approval for registry/network dependency resolution.
+- [ ] Generate and review `pnpm-lock.yaml`.
+- [ ] Run frozen-lockfile installation in clean CI.
+- [ ] Provision disposable PostgreSQL/Redis and apply migrations.
+- [ ] Execute live P168/P169 acceptance and reconcile gaps.

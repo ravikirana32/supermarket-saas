@@ -1,0 +1,17 @@
+import { classifyCycleReconciliationRepairOutcome } from '../src/notifications/notification-oncall-cycle-reconciliation-operations-contract.mjs';
+const checks=[];const check=(name,fn)=>{try{if(!fn())throw new Error('assertion failed');checks.push({name,ok:true});console.log(`PASS ${name}`)}catch(error){checks.push({name,ok:false});console.error(`FAIL ${name}: ${error.message}`);process.exitCode=1;}};
+const base={approvedRepairCount:4,repairedCount:4,postVerificationSucceeded:true};
+check('exact repair count and zero residuals verifies',()=>classifyCycleReconciliationRepairOutcome(base).outcome==='verified');
+check('residual missing projections produce partial',()=>classifyCycleReconciliationRepairOutcome({...base,residualMissingCount:1}).outcome==='partial');
+check('residual drifted projections produce partial',()=>classifyCycleReconciliationRepairOutcome({...base,residualDriftedCount:1}).outcome==='partial');
+check('residual orphan projections require manual review',()=>classifyCycleReconciliationRepairOutcome({...base,residualOrphanCount:1}).reason==='manual_review_items_remain');
+check('identity collisions prevent verified outcome',()=>classifyCycleReconciliationRepairOutcome({...base,residualIdentityCollisionCount:1}).outcome==='partial');
+check('repaired count mismatch produces partial',()=>classifyCycleReconciliationRepairOutcome({...base,repairedCount:3}).reason==='repair_count_mismatch');
+check('post verification failure is terminal failed outcome',()=>classifyCycleReconciliationRepairOutcome({...base,postVerificationSucceeded:false}).outcome==='failed');
+check('verification failure takes precedence over residual counts',()=>classifyCycleReconciliationRepairOutcome({...base,postVerificationSucceeded:false,residualMissingCount:2}).reason==='post_verification_failed');
+check('negative repaired count is rejected',()=>{try{classifyCycleReconciliationRepairOutcome({...base,repairedCount:-1});return false}catch{return true}});
+check('fractional residual count is rejected',()=>{try{classifyCycleReconciliationRepairOutcome({...base,residualOrphanCount:0.5});return false}catch{return true}});
+check('zero approved repair count is rejected',()=>{try{classifyCycleReconciliationRepairOutcome({...base,approvedRepairCount:0});return false}catch{return true}});
+check('exact count with all residual classes clear is required',()=>classifyCycleReconciliationRepairOutcome({...base,residualMissingCount:0,residualDriftedCount:0,residualOrphanCount:0,residualIdentityCollisionCount:0}).reason==='all_repairs_verified');
+console.log(`P145 repair outcome contract: ${checks.filter(c=>c.ok).length}/${checks.length} PASS`);
+if(process.exitCode)process.exit(process.exitCode);

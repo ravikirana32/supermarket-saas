@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {evaluateNotificationSla,fallbackEffectiveness} from '../src/notifications/notification-sla-contract.ts';
+const thresholds={pendingAgeMinutes:30,unknownAgeMinutes:1,providerFailureCount:5,fallbackFailureCount:3};
+const none=evaluateNotificationSla({pendingOverAge:0,unknownOutcomes:0,providerFailures:4,fallbackFailures:2},thresholds);assert.equal(none.length,0);
+const alerts=evaluateNotificationSla({pendingOverAge:30,unknownOutcomes:1,providerFailures:10,fallbackFailures:3},thresholds);
+assert.deepEqual(alerts.map(x=>x.key),['pending_over_sla','unknown_outcome','provider_failure_spike','fallback_failure_spike']);
+assert.equal(alerts.find(x=>x.key==='unknown_outcome').severity,'critical');
+assert.equal(alerts.find(x=>x.key==='provider_failure_spike').severity,'critical');
+assert.equal(fallbackEffectiveness({attempted:4,delivered:3,failed:1}).deliveryRate,75);
+assert.equal(fallbackEffectiveness({attempted:0,delivered:0,failed:0}).deliveryRate,0);
+console.log('P109 notification SLA contract: 7/7 PASS');

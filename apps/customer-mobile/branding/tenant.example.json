@@ -1,0 +1,16 @@
+{
+  "tenantSlug": "demo-supermarket",
+  "brand": {
+    "name": "Demo Supermarket",
+    "slug": "demo-supermarket-app",
+    "scheme": "demosupermarket",
+    "androidPackage": "com.example.demosupermarket",
+    "iosBundleIdentifier": "com.example.demosupermarket",
+    "primaryColor": "#176B45",
+    "headerColor": "#142D24",
+    "accentColor": "#E8F2EB",
+    "supportUrl": "https://example.com/support",
+    "privacyUrl": "https://example.com/privacy",
+    "appLinkDomain": "shop.example.com"
+  }
+}

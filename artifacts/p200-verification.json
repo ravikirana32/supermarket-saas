@@ -1,0 +1,38 @@
+{
+  "phase": "P200",
+  "checks": [
+    {
+      "name": "six required workspaces represented",
+      "status": "PASS"
+    },
+    {
+      "name": "all manifest paths are relative and unique",
+      "status": "PASS"
+    },
+    {
+      "name": "missing evidence remains blocking",
+      "status": "PASS"
+    },
+    {
+      "name": "blocker count reconciles",
+      "status": "PASS"
+    },
+    {
+      "name": "matrix schema validation",
+      "status": "PASS"
+    },
+    {
+      "name": "handoff includes owner signoff",
+      "status": "PASS"
+    },
+    {
+      "name": "readiness score bounded",
+      "status": "PASS"
+    }
+  ],
+  "passed": 7,
+  "failed": 0,
+  "readiness": "BLOCKED",
+  "score": 30,
+  "blockerCount": 7
+}

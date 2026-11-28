@@ -1,0 +1,24 @@
+# P128 Implementation Checklist — GR-07 Health Incidents
+
+- [x] Add incident lifecycle migration 100.
+- [x] Persist acknowledgement SLA due time.
+- [x] Persist active platform-user incident ownership.
+- [x] Persist escalation count and last escalation time.
+- [x] Add append-only incident event timeline.
+- [x] Enforce one active incident per worker across open/acknowledged/escalated states.
+- [x] Reconcile health findings into SLA-bound incidents.
+- [x] Resolve active incidents after automatic worker-health recovery.
+- [x] Add bounded critical-incident escalation worker with `FOR UPDATE SKIP LOCKED`.
+- [x] Add MFA/permission-protected acknowledgement API.
+- [x] Add MFA/permission-protected assignment API for active platform users.
+- [x] Add MFA/permission-protected resolution API.
+- [x] Add audit events for acknowledgement, assignment and resolution.
+- [x] Add Superadmin incident SLA, owner, escalation and timeline views.
+- [x] Add operational runbook and phase documentation.
+- [x] Add contract and source integration verifiers.
+- [x] Preserve P114–P127 source regressions.
+- [ ] Apply/rollback migration 100 against PostgreSQL.
+- [ ] Execute live health monitor and SLA escalation scheduler.
+- [ ] Execute concurrent escalation and API authorization/audit tests.
+- [ ] Run full dependency-backed builds and browser E2E.
+- [ ] Complete production scheduler/process-supervisor acceptance.

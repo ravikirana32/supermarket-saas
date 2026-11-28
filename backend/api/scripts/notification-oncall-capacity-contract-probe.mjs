@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { operatorCapacity, selectCapacityAwareOperator } from '../src/notifications/notification-oncall-capacity-contract.ts';
+assert.deepEqual(operatorCapacity(3,5),{openAlerts:3,capacity:5,utilizationPercent:60,availableSlots:2,overloaded:false});
+assert.equal(operatorCapacity(7,5).overloaded,true);
+assert.equal(operatorCapacity(-2,0).capacity,1);
+assert.equal(selectCapacityAwareOperator([{userId:'p',source:'primary',openAlerts:4,capacity:5},{userId:'b',source:'backup',openAlerts:1,capacity:5}]).userId,'b');
+assert.equal(selectCapacityAwareOperator([{userId:'p',source:'primary',openAlerts:5,capacity:5},{userId:'b',source:'backup',openAlerts:5,capacity:5}]),null);
+assert.equal(selectCapacityAwareOperator([{userId:'p',source:'primary',openAlerts:1,capacity:5},{userId:'b',source:'backup',openAlerts:1,capacity:5}]).userId,'p');
+assert.equal(selectCapacityAwareOperator([{userId:'x',source:'primary',openAlerts:0,capacity:5,eligible:false}]),null);
+console.log('P117 capacity routing contract: 7/7 PASS');

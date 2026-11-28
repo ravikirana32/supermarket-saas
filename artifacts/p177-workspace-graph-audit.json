@@ -1,0 +1,62 @@
+{
+  "phase": "P177",
+  "generatedAt": "2026-11-27T11:14:54.627Z",
+  "packageCount": 6,
+  "workspacePackageCount": 5,
+  "uniquePackageNames": 6,
+  "workspaceDependencyEdges": 0,
+  "dependencyGraphAcyclic": true,
+  "packages": [
+    {
+      "path": "apps/customer-mobile/package.json",
+      "name": "@supermarket/customer-mobile",
+      "nodeEngine": null,
+      "packageManager": null,
+      "dependencyCount": 8
+    },
+    {
+      "path": "apps/pos-desktop/package.json",
+      "name": "@supermarket/pos-desktop",
+      "nodeEngine": null,
+      "packageManager": null,
+      "dependencyCount": 12
+    },
+    {
+      "path": "apps/storefront/package.json",
+      "name": "@supermarket/storefront",
+      "nodeEngine": null,
+      "packageManager": null,
+      "dependencyCount": 7
+    },
+    {
+      "path": "apps/superadmin/package.json",
+      "name": "@supermarket/superadmin",
+      "nodeEngine": null,
+      "packageManager": null,
+      "dependencyCount": 7
+    },
+    {
+      "path": "backend/api/package.json",
+      "name": "@supermarket/api",
+      "nodeEngine": null,
+      "packageManager": null,
+      "dependencyCount": 17
+    },
+    {
+      "path": "package.json",
+      "name": "supermarket-saas",
+      "nodeEngine": null,
+      "packageManager": "pnpm@10.0.0",
+      "dependencyCount": 2
+    }
+  ],
+  "graphNodes": [
+    "@supermarket/api",
+    "@supermarket/customer-mobile",
+    "@supermarket/pos-desktop",
+    "@supermarket/storefront",
+    "@supermarket/superadmin"
+  ],
+  "warnings": [],
+  "errors": []
+}

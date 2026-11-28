@@ -1,0 +1,15 @@
+# P194 Implementation Checklist
+- [x] Verify P193 archive and SHA-256 sidecar before extraction
+- [x] Add importer-rooted dependency graph traversal
+- [x] Detect orphan/unreachable snapshots
+- [x] Detect unresolved importer and transitive references
+- [x] Detect snapshot/package metadata mismatch
+- [x] Bind graph report to exact lockfile SHA-256
+- [x] Add security evidence schema and hash-bound intake validator
+- [x] Keep security conclusion explicitly unassessed
+- [x] Add contract tests, verifier, docs and runbook
+- [x] Preserve all P193 archive paths
+- [ ] Analyze actual six-workspace graph (blocked: real lockfile absent)
+- [ ] Validate supplied SBOM/advisory evidence (not supplied)
+- [ ] Owner approval and exception sign-off (pending)
+- [ ] Frozen install/build and runtime acceptance (deferred)

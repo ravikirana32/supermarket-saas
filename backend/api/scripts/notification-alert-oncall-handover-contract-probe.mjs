@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { mayAutoHandover, selectNextShiftTarget, automaticHandoverEventKey, uncoveredHandoverEventKey } from '../src/notifications/notification-alert-oncall-handover-contract.ts';
+const expired={scheduleId:'old',teamRoleId:'role-a',primaryUserId:'primary-old',backupUserId:'backup-old'};
+assert.equal(mayAutoHandover({userId:'primary-old',assignedByUserId:null,assignmentRoleId:'role-a'},expired),true);
+assert.equal(mayAutoHandover({userId:'backup-old',assignedByUserId:null,assignmentRoleId:'role-a'},expired),true);
+assert.equal(mayAutoHandover({userId:'manual-user',assignedByUserId:'operator-admin',assignmentRoleId:'role-a'},expired),false);
+assert.equal(mayAutoHandover({userId:null,assignedByUserId:null,assignmentRoleId:'role-a'},expired),true);
+assert.equal(mayAutoHandover({userId:null,assignedByUserId:null,assignmentRoleId:'other-role'},expired),false);
+assert.equal(mayAutoHandover({userId:'other-user',assignedByUserId:null,assignmentRoleId:'role-a'},expired),false);
+const targets=[{scheduleId:'next',teamRoleId:'role-a',userId:'backup',source:'backup',active:true,authorized:true},{scheduleId:'next',teamRoleId:'role-a',userId:'primary',source:'primary',active:true,authorized:true}];
+assert.equal(selectNextShiftTarget(targets).userId,'primary');
+assert.equal(selectNextShiftTarget([{...targets[1],active:false},targets[0]]).userId,'backup');
+assert.equal(selectNextShiftTarget([{...targets[1],authorized:false},{...targets[0],authorized:false}]),null);
+assert.equal(automaticHandoverEventKey('w','old','new'),'auto-oncall-handover:w:old:new');
+assert.equal(uncoveredHandoverEventKey('w','old'),'auto-oncall-uncovered:w:old');
+assert.ok(automaticHandoverEventKey('w','old','new').length<160);
+console.log('P114 on-call handover contract: 11/11 PASS');

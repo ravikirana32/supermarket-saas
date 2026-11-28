@@ -1,0 +1,40 @@
+import {Router} from "express";
+import {z} from "zod";
+import {requireAuth} from "../auth/middleware.js";
+import {createMarketplaceOrder,listMarketplaceOrders,getMarketplaceOrder} from "./service.js";
+
+export const marketplaceRouter=Router();
+const profile=z.object({displayName:z.string().trim().min(2).max(180),
+ email:z.string().email().nullable().optional(),phone:z.string().trim().min(7).max(32).nullable().optional()});
+const address=z.object({recipientName:z.string().trim().min(2).max(180),phone:z.string().trim().min(7).max(32),
+ line1:z.string().trim().min(3).max(180),line2:z.string().max(180).nullable().optional(),
+ locality:z.string().max(120).nullable().optional(),city:z.string().trim().min(2).max(100),
+ district:z.string().max(100).nullable().optional(),stateCode:z.string().length(2),
+ postalCode:z.string().trim().min(4).max(12),countryCode:z.string().length(2).default("IN"),
+ latitude:z.number().min(-90).max(90).nullable().optional(),longitude:z.number().min(-180).max(180).nullable().optional()
+}).refine(v=>(v.latitude==null)===(v.longitude==null),{message:"Latitude and longitude must be supplied together"});
+
+marketplaceRouter.use(requireAuth);
+marketplaceRouter.post("/marketplace/orders",async(req,res,next)=>{
+ try{
+  const p=z.object({idempotencyKey:z.string().min(12).max(120),
+   paymentMethod:z.literal("cash_on_delivery").default("cash_on_delivery"),
+   fulfilmentMethod:z.literal("delivery").default("delivery"),
+   carts:z.array(z.object({tenantSlug:z.string().trim().min(1).max(80),cartId:z.string().uuid(),
+    customerNote:z.string().max(500).nullable().optional(),deliverySlotId:z.string().uuid().nullable().optional()})).min(2).max(10),
+   address,profile}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const result=await createMarketplaceOrder(req.auth!.userId,p.data);
+  return res.status(result.replayed?200:201).json({data:result});
+ }catch(e){return next(e);}
+});
+marketplaceRouter.get("/marketplace/orders",async(req,res,next)=>{
+ try{return res.json({data:await listMarketplaceOrders(req.auth!.userId)});}catch(e){return next(e);}
+});
+marketplaceRouter.get("/marketplace/orders/:parentOrderId",async(req,res,next)=>{
+ try{
+  const p=z.string().uuid().safeParse(req.params.parentOrderId);
+  if(!p.success)return res.status(400).json({error:"INVALID_MARKETPLACE_ORDER_ID"});
+  return res.json({data:await getMarketplaceOrder(req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});

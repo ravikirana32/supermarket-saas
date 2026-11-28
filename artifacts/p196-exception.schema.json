@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P196 Dependency Exception",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "exceptionId",
+      "package",
+      "scope",
+      "justification",
+      "owner",
+      "changeReference",
+      "createdAt",
+      "expiresAt",
+      "status",
+      "decisionLedgerSha256"
+    ],
+    "properties": {
+      "exceptionId": {
+        "type": "string"
+      },
+      "package": {
+        "type": "string"
+      },
+      "scope": {
+        "type": "string"
+      },
+      "justification": {
+        "type": "string"
+      },
+      "owner": {
+        "type": "string"
+      },
+      "changeReference": {
+        "type": "string"
+      },
+      "createdAt": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "expiresAt": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "status": {
+        "enum": [
+          "PENDING",
+          "APPROVED",
+          "REVOKED"
+        ]
+      },
+      "decisionLedgerSha256": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "approvedBy": {
+        "type": "string"
+      },
+      "approvedAt": {
+        "type": "string",
+        "format": "date-time"
+      }
+    }
+  }
+}

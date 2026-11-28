@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "phase",
+    "baseline",
+    "readiness",
+    "durableAudit",
+    "uploadRecovery",
+    "security",
+    "acceptance",
+    "blockers"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "phase": {
+      "const": "P205"
+    },
+    "baseline": {
+      "const": "P204"
+    },
+    "readiness": {
+      "enum": [
+        "READY",
+        "BLOCKED"
+      ]
+    },
+    "durableAudit": {
+      "type": "object"
+    },
+    "uploadRecovery": {
+      "type": "object"
+    },
+    "security": {
+      "type": "object"
+    },
+    "acceptance": {
+      "type": "object"
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "phase": "P190",
+  "generatedAt": "2026-11-27T13:38:20.225Z",
+  "status": "OWNER_ACTION_REQUIRED",
+  "inventory": {
+    "semanticSha256": "e630dae4965a117f68a819bf74e3227715acf0599c564fdd456d30c17e931f25",
+    "fileSha256": "a75f64db4192dbd213ce742e96e41565c9a45273c33ad93265bccb13e285b65a",
+    "packageManifestsSha256": "9d2d4ef2c6e8c3fd48195bd2a0966adaa0e719aa96e918587734d4a1a7a32b69",
+    "driftGroups": 5
+  },
+  "approval": {
+    "p182Status": "BLOCKED",
+    "p180Status": "BLOCKED",
+    "generationAuthorizationStatus": "BLOCKED",
+    "templateStatus": "PENDING_OWNER_AUTHORIZATION"
+  },
+  "lockfile": {
+    "present": false,
+    "sha256": null
+  },
+  "checks": {
+    "templateIntegrity": true,
+    "registryResolutionPerformed": false,
+    "lockfileGenerationPerformed": false,
+    "installationPerformed": false,
+    "buildsPerformed": false
+  },
+  "errors": [],
+  "nextAction": "Owner must complete P182 decisions, explicitly authorize registry/lockfile generation and approve rollback scope.",
+  "safety": "Audit only; no registry, lockfile write, installation or build."
+}

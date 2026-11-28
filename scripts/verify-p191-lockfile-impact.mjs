@@ -1,0 +1,26 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import {fileURLToPath} from "node:url";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const checks=[];
+const ok=(name,condition)=>checks.push({name,status:condition?"PASS":"FAIL"});
+const exists=p=>fs.existsSync(path.join(root,p));
+const hash=p=>crypto.createHash("sha256").update(fs.readFileSync(path.join(root,p))).digest("hex");
+ok("P191 impact review script exists",exists("scripts/p191-lockfile-impact-review.mjs"));
+ok("P191 contract tests exist",exists("scripts/p191-contract.test.mjs"));
+ok("P191 runbook exists",exists("docs/runbooks/gr7-p191-lockfile-impact-review.md"));
+ok("P191 phase detail exists",exists("docs/phase-details/P191-GR7-LOCKFILE-IMPACT-REVIEW.md"));
+ok("P191 delivery report exists",exists("P191-DELIVERY-REPORT.md"));
+ok("P191 checklist exists",exists("P191-IMPLEMENTATION-CHECKLIST.md"));
+ok("P191 verification report exists",exists("P191-VERIFICATION-REPORT.md"));
+const report=exists("artifacts/p191-lockfile-impact-review.json")?JSON.parse(fs.readFileSync(path.join(root,"artifacts/p191-lockfile-impact-review.json"))):null;
+ok("Impact report is present",!!report);
+ok("Impact report covers five drift groups",report?.dependencyImpact?.sharedDriftGroupCount===5);
+ok("Impact report does not perform registry/install/build",report?.operations?.registryAccess===false&&report?.operations?.installation===false&&report?.operations?.builds===false);
+ok("Lockfile replacement remains disabled",report?.rollback?.overwriteAllowed===false);
+ok("No gap is promoted by this offline phase",fs.readFileSync(path.join(root,"docs/open-gaps/MASTER-OPEN-GAPS-REGISTER.md"),"utf8").includes("194 unique IDs"));
+const failed=checks.filter(x=>x.status!=="PASS");
+console.log(JSON.stringify({phase:"P191",passed:checks.length-failed.length,total:checks.length,checks},null,2));
+if(failed.length)process.exit(1);

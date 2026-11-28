@@ -1,0 +1,150 @@
+{
+  "phase": "P189",
+  "generatedAt": "2026-11-27T13:08:33.182Z",
+  "status": "BLOCKED",
+  "approvalChain": {
+    "p182Status": "BLOCKED",
+    "p182EvidenceSha256": null,
+    "p180Status": "BLOCKED",
+    "p180EvidenceSha256": null,
+    "lockfileSha256": null,
+    "installEvidencePresent": false,
+    "installEvidenceValid": false
+  },
+  "environment": {
+    "node": "22.16.0",
+    "platform": "linux",
+    "arch": "x64",
+    "corepack": "0.32.0"
+  },
+  "checks": [
+    {
+      "id": "node-runtime",
+      "status": "READY",
+      "detail": "Node 22.16.0; requires >=22"
+    },
+    {
+      "id": "package-manager-pin",
+      "status": "READY",
+      "detail": "packageManager=pnpm@10.0.0"
+    },
+    {
+      "id": "corepack",
+      "status": "READY",
+      "detail": "Corepack 0.32.0"
+    },
+    {
+      "id": "p182-owner-dependency-approval",
+      "status": "BLOCKED",
+      "detail": "P182 validator: BLOCKED; actual owner decision evidence required"
+    },
+    {
+      "id": "real-lockfile",
+      "status": "BLOCKED",
+      "detail": "A real pnpm-lock.yaml is required; P189 does not generate one"
+    },
+    {
+      "id": "p180-lockfile-owner-approval",
+      "status": "BLOCKED",
+      "detail": "P180 validator: BLOCKED; approval must bind exact lockfile SHA-256"
+    },
+    {
+      "id": "approval-files-present",
+      "status": "BLOCKED",
+      "detail": "Both actual approval records must exist"
+    },
+    {
+      "id": "frozen-install-evidence",
+      "status": "BLOCKED",
+      "detail": "For build readiness, P181 install evidence must pass and bind current lockfile and P180 approval hash"
+    },
+    {
+      "id": "workspace:@supermarket/api",
+      "status": "BLOCKED",
+      "detail": "manifest=true; missing commands=none; node_modules=false"
+    },
+    {
+      "id": "workspace:@supermarket/superadmin",
+      "status": "BLOCKED",
+      "detail": "manifest=true; missing commands=none; node_modules=false"
+    },
+    {
+      "id": "workspace:@supermarket/storefront",
+      "status": "BLOCKED",
+      "detail": "manifest=true; missing commands=none; node_modules=false"
+    },
+    {
+      "id": "workspace:@supermarket/pos-desktop",
+      "status": "BLOCKED",
+      "detail": "manifest=true; missing commands=none; node_modules=false"
+    },
+    {
+      "id": "workspace:@supermarket/customer-mobile",
+      "status": "BLOCKED",
+      "detail": "manifest=true; missing commands=none; node_modules=false"
+    }
+  ],
+  "workspaces": [
+    {
+      "package": "@supermarket/api",
+      "path": "backend/api",
+      "manifestValid": true,
+      "missingCommands": [],
+      "dependenciesInstalled": false,
+      "commands": [
+        "corepack pnpm@10.0.0 --filter @supermarket/api run typecheck",
+        "corepack pnpm@10.0.0 --filter @supermarket/api run build"
+      ]
+    },
+    {
+      "package": "@supermarket/superadmin",
+      "path": "apps/superadmin",
+      "manifestValid": true,
+      "missingCommands": [],
+      "dependenciesInstalled": false,
+      "commands": [
+        "corepack pnpm@10.0.0 --filter @supermarket/superadmin run typecheck",
+        "corepack pnpm@10.0.0 --filter @supermarket/superadmin run build"
+      ]
+    },
+    {
+      "package": "@supermarket/storefront",
+      "path": "apps/storefront",
+      "manifestValid": true,
+      "missingCommands": [],
+      "dependenciesInstalled": false,
+      "commands": [
+        "corepack pnpm@10.0.0 --filter @supermarket/storefront run build"
+      ]
+    },
+    {
+      "package": "@supermarket/pos-desktop",
+      "path": "apps/pos-desktop",
+      "manifestValid": true,
+      "missingCommands": [],
+      "dependenciesInstalled": false,
+      "commands": [
+        "corepack pnpm@10.0.0 --filter @supermarket/pos-desktop run build"
+      ]
+    },
+    {
+      "package": "@supermarket/customer-mobile",
+      "path": "apps/customer-mobile",
+      "manifestValid": true,
+      "missingCommands": [],
+      "dependenciesInstalled": false,
+      "commands": [
+        "corepack pnpm@10.0.0 --filter @supermarket/customer-mobile run typecheck"
+      ]
+    }
+  ],
+  "blockerCount": 10,
+  "execution": {
+    "registryResolution": false,
+    "lockfileGeneration": false,
+    "installation": false,
+    "builds": false
+  },
+  "nextAction": "Resolve all listed blockers through human approval and authorized execution; rerun P189.",
+  "safety": "Readiness audit only. Never sets approval, resolves dependencies, contacts a registry, generates a lockfile, installs packages or builds workspaces."
+}

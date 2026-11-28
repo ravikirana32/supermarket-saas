@@ -1,0 +1,12 @@
+# P197 Implementation Checklist
+- [x] Verify P196 SHA-256 sidecar and ZIP CRC before extraction
+- [x] Validate approval age and future timestamps
+- [x] Validate approval expiry, revoked status and exact evidence bindings
+- [x] Add revocation log schema and known-evidence checks
+- [x] Bind P196 ledger to current inventory and six package manifests
+- [x] Add consolidated P182/P180/P190/P196/lockfile readiness report
+- [x] Keep privileged execution flags false
+- [x] Add contract tests, verifier, audit command and runbook
+- [ ] Obtain real P182/P180/P196 owner evidence
+- [ ] Complete P190 authorization and generate reviewed lockfile through separately approved gate
+- [ ] Run P181 frozen install/build after approval

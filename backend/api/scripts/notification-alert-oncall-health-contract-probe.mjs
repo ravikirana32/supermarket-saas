@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { coverageFindingKey, shouldResolveFinding, operatorWorkload } from '../src/notifications/notification-alert-oncall-health-contract.ts';
+assert.equal(coverageFindingKey('upcoming_gap',' 123 / bad id '),'upcoming_gap:123badid');
+assert.equal(coverageFindingKey('owner_after_shift','workflow-1','shift-2'),'owner_after_shift:workflow-1:shift-2');
+assert.equal(coverageFindingKey('operator_overlap','a'.repeat(120),'b'.repeat(120)).length,220);
+assert.equal(shouldResolveFinding('stale',new Set()),true);
+assert.equal(shouldResolveFinding('active',new Set(['active'])),false);
+assert.deepEqual(operatorWorkload(7,5),{openAlerts:7,capacity:5,utilizationPercent:140,overloaded:true});
+assert.deepEqual(operatorWorkload(-3,0),{openAlerts:0,capacity:0,utilizationPercent:0,overloaded:false});
+assert.equal(operatorWorkload(2,0).utilizationPercent,100);
+assert.equal(operatorWorkload(3,4).overloaded,false);
+console.log('P113 on-call coverage health contract: 9/9 PASS');

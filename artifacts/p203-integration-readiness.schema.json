@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P203 Integration Readiness",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "provider",
+    "identity",
+    "auditEvents"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "provider": {
+      "type": "object",
+      "required": [
+        "configured",
+        "encryptionAtRest",
+        "tlsInTransit",
+        "immutableVersioning",
+        "leastPrivilege",
+        "retentionPolicy",
+        "legalHold",
+        "privateAccess",
+        "auditedReadsWrites"
+      ]
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "configured",
+        "issuerConfigured",
+        "audienceConfigured",
+        "signatureValidation",
+        "expiryValidation",
+        "roleMapping",
+        "serverSideAuthorization"
+      ]
+    },
+    "auditEvents": {
+      "type": "array"
+    }
+  }
+}

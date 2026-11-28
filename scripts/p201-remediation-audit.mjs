@@ -1,0 +1,12 @@
+import fs from "node:fs";import path from "node:path";
+import {buildRemediation,validateHashChain} from "./p201-remediation-ledger-lib.mjs";
+const root=process.argv[2]||process.cwd(), a=path.join(root,"artifacts");
+const decisions=JSON.parse(fs.readFileSync(path.join(a,"p201-owner-decisions.json"),"utf8"));
+const evidence=JSON.parse(fs.readFileSync(path.join(a,"p201-evidence-submissions.json"),"utf8"));
+const chain=JSON.parse(fs.readFileSync(path.join(a,"p201-audit-chain.json"),"utf8"));
+const report=buildRemediation(root,decisions.records,evidence.records);
+const chainCheck=validateHashChain(chain.records);
+const output={...report,auditChain:{...chainCheck,count:chain.records.length}};
+fs.writeFileSync(path.join(a,"p201-remediation-status.json"),JSON.stringify(output,null,2)+"\n");
+console.log(JSON.stringify({readiness:report.summary.readiness,blockers:report.summary.blockerCount,chainValid:chainCheck.valid,chainErrors:chainCheck.errors},null,2));
+process.exitCode=chainCheck.valid?0:2;

@@ -1,0 +1,23 @@
+# GR-03 Implementation Checklist
+
+- [x] Tax code lifecycle and GST treatment metadata
+- [x] State-specific effective-dated CGST/SGST/IGST/cess rates
+- [x] Tax-rate overlap prevention and immutable rate versions
+- [x] Server-derived supplier/destination state comparison
+- [x] POS and commerce tax classification/place-of-supply snapshots
+- [x] Price-list lifecycle and scheduled activation
+- [x] Store/channel precedence and price-list overlap prevention
+- [x] Price history actor attribution
+- [x] Bulk price JSON preview/commit and CSV preview/commit/export
+- [x] Promotion/coupon lifecycle, product/channel scope and approval
+- [x] Usage and per-customer limits
+- [x] Up to three stackable coupon codes in POS and single-store commerce checkout
+- [x] POS server quote before cash tender checkout
+- [x] Customer mobile coupon input
+- [x] Monthly outward GST/HSN summary and CSV export
+- [x] Superadmin pricing/tax/promotion/report screens
+- [x] Master gap register and remediation history updated
+- [ ] Local dependency installation and semantic TypeScript build (user-deferred)
+- [ ] PostgreSQL 16/PostGIS migration execution and RLS validation (user-deferred)
+- [ ] Finance-approved GST test vectors and statutory professional review (user-deferred)
+- [ ] POS/mobile/browser E2E and email/provider validation (user-deferred)

@@ -1,0 +1,30 @@
+# P28 Implementation Checklist
+
+- [x] Preserve P27 cumulative baseline
+- [x] Add delivery profile and per-store configuration schema
+- [x] Add city/postal/radius service zones with tenant/store foreign keys
+- [x] Add delivery slots and capacity counters
+- [x] Add delivery leg, tracking code and append-only event timeline
+- [x] Apply forced tenant RLS to delivery tables
+- [x] Add store profile, zone, slot generation/closure and operations APIs
+- [x] Add active store-member driver assignment and assigned-driver job APIs
+- [x] Add legal delivery status transitions and immutable timeline events
+- [x] Require store order `out_for_delivery` before driver pickup, transit or delivered events
+- [x] Add Haversine distance and server-side delivery fee calculation
+- [x] Enforce serviceability, max distance, COD policy and optional mandatory slot
+- [x] Reserve slot capacity atomically with order creation
+- [x] Integrate authoritative delivery fee into single-store checkout
+- [x] Integrate per-child delivery legs and optional store-specific slots into marketplace checkout
+- [x] Release slot capacity and cancel delivery on order cancellation
+- [x] Require delivered state before store marks a delivery order completed
+- [x] Add server-calculated customer delivery quote and slot discovery endpoints
+- [x] Add customer order delivery tracking and marketplace parent aggregate status
+- [x] Add mobile slot selection, fee preview, optional GPS and tracking timeline
+- [x] Add P28 serviceability/fee contract tests
+- [x] Update roadmap, phase tracker, README and master gaps
+- [ ] Apply migration and test PostgreSQL forced RLS/FKs
+- [ ] Run slot-capacity concurrency and checkout rollback tests
+- [ ] Run cross-tenant/store isolation and driver authorization integration tests
+- [ ] Build Expo app with expo-location and run Android/iOS device tests
+- [ ] Add admin delivery configuration UI and dedicated driver app
+- [ ] Add polygon zones, route optimization, proof of delivery and carrier integrations

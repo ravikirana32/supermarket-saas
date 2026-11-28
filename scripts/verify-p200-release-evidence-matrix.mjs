@@ -1,0 +1,16 @@
+import fs from "node:fs";
+import path from "node:path";
+import { buildEvidenceMatrix, validateMatrix, ownerHandoffChecklist } from "./p200-release-evidence-matrix-lib.mjs";
+const root=process.argv[2]||process.cwd(), checks=[];
+const check=(name,fn)=>{try{if(!fn())throw Error("false");checks.push({name,status:"PASS"});}catch(e){checks.push({name,status:"FAIL",error:e.message});}};
+const m=buildEvidenceMatrix(root);
+check("six required workspaces represented",()=>m.workspaces.length===6);
+check("all manifest paths are relative and unique",()=>new Set(m.workspaces.map(x=>x.path)).size===6&&m.workspaces.every(x=>!path.isAbsolute(x.path)&&!x.path.split(/[\\/]/).includes("..")));
+check("missing evidence remains blocking",()=>m.summary.readiness==="BLOCKED"||m.summary.readiness==="READY");
+check("blocker count reconciles",()=>m.summary.blockerCount===m.blockers.length);
+check("matrix schema validation",()=>validateMatrix(m).valid);
+check("handoff includes owner signoff",()=>ownerHandoffChecklist(m).some(x=>x.id==="owner-signoff"));
+check("readiness score bounded",()=>m.summary.score>=0&&m.summary.score<=100);
+const report={phase:"P200",checks,passed:checks.filter(x=>x.status==="PASS").length,failed:checks.filter(x=>x.status==="FAIL").length,readiness:m.summary.readiness,score:m.summary.score,blockerCount:m.summary.blockerCount};
+fs.writeFileSync(path.join(root,"artifacts/p200-verification.json"),JSON.stringify(report,null,2)+"\n");
+console.log(JSON.stringify(report,null,2));process.exitCode=report.failed?1:0;

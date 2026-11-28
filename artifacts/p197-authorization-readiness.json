@@ -1,0 +1,41 @@
+{
+  "phase": "P197",
+  "status": "BLOCKED",
+  "evaluatedAt": "2026-11-27T00:00:00.000Z",
+  "maxApprovalAgeDays": 90,
+  "bindings": {
+    "inventoryFileSha256": "a75f64db4192dbd213ce742e96e41565c9a45273c33ad93265bccb13e285b65a",
+    "packageManifestsSha256": "6ccbdf6ed23306d33e61e5cea83c9dd22f958155db6bef600bb37397a9c6d047",
+    "decisionLedgerSha256": "c6a53f56dbe9f761963c950fe4c3fd6329e26b158413b8eece97c39df5bfcf02"
+  },
+  "checks": {
+    "manifestFreshness": true,
+    "inventoryFreshness": true,
+    "dependencyDecisions": false,
+    "p182ApprovalPresent": false,
+    "approvalChainPresent": false,
+    "revocations": {
+      "status": "REVOCATION_LOG_VALID",
+      "errors": [],
+      "activeRevocations": 0,
+      "revokedEvidenceIds": []
+    },
+    "p190AuthorizationTemplatePending": true,
+    "p180ApprovalPresent": false,
+    "realLockfilePresent": false
+  },
+  "blockers": [
+    "DEPENDENCY_DECISIONS_NOT_APPROVED",
+    "P182_OWNER_APPROVAL_MISSING",
+    "P196_APPROVAL_CHAIN_EMPTY",
+    "P180_OWNER_LOCKFILE_APPROVAL_MISSING",
+    "REAL_PNPM_LOCKFILE_MISSING"
+  ],
+  "execution": {
+    "registryAccess": false,
+    "lockfileWrite": false,
+    "installation": false,
+    "build": false
+  },
+  "note": "Readiness is evidence validation only. It does not grant authority to access a registry, write a lockfile, install dependencies or build."
+}

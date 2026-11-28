@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "phase": "P203",
+  "baseline": "P202",
+  "operationalAcceptance": {
+    "adapter": {
+      "configured": false,
+      "missingCapabilities": [
+        "encryptionAtRest",
+        "tlsInTransit",
+        "immutableVersioning",
+        "leastPrivilege",
+        "retentionPolicy",
+        "legalHold",
+        "privateAccess",
+        "auditedReadsWrites"
+      ]
+    },
+    "identity": {
+      "configured": false,
+      "missingControls": [
+        "issuerConfigured",
+        "audienceConfigured",
+        "signatureValidation",
+        "expiryValidation",
+        "roleMapping",
+        "serverSideAuthorization"
+      ]
+    },
+    "lifecycle": {
+      "total": 0,
+      "counts": {},
+      "invalidRecords": 0
+    },
+    "audit": {
+      "eventCount": 0,
+      "valid": true
+    },
+    "readiness": "BLOCKED"
+  },
+  "lifecycle": {
+    "total": 0
+  },
+  "inheritedP201": {
+    "readiness": "BLOCKED",
+    "blockerCount": 19
+  },
+  "releaseReadiness": "BLOCKED"
+}

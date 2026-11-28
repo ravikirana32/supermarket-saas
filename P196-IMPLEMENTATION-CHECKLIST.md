@@ -1,0 +1,14 @@
+# P196 Implementation Checklist
+- [x] Verify P195 archive SHA-256 sidecar and ZIP CRC before extraction
+- [x] Build decision ledger from all five P182 drift groups
+- [x] Preserve observed specifiers without selecting approved versions
+- [x] Bind ledger to inventory semantic/file hashes and six manifest digest
+- [x] Add dependency exception schema and expiry validator
+- [x] Add approval-chain sequence, predecessor and evidence hash validation
+- [x] State hash chain is not digital identity/signature proof
+- [x] Add contract tests, verifier, audit script and runbook
+- [x] Keep registry/lockfile/install/build operations disabled
+- [ ] Obtain human decisions for five drift groups
+- [ ] Obtain approved exceptions if any (none currently recorded)
+- [ ] Obtain owner approval chain entries (none currently recorded)
+- [ ] Proceed to separately gated lockfile review only after prerequisites

@@ -1,0 +1,32 @@
+name: supermarket-p173-disposable
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: supermarket_p173_test
+      POSTGRES_USER: supermarket_p173
+      POSTGRES_PASSWORD: ${P173_POSTGRES_PASSWORD:?Set P173_POSTGRES_PASSWORD to a unique disposable password}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - p173_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supermarket_p173 -d supermarket_p173_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: "no"
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:56379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: "no"
+volumes:
+  p173_postgres_data:
+    name: supermarket_p173_disposable_postgres_data

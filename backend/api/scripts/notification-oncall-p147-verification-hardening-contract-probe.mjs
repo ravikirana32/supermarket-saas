@@ -1,0 +1,18 @@
+import { normalizeVerificationMetrics, stableVerificationEvidence, compareVerificationEvidence, canRequestVerificationRetry, nextVerificationAttemptNumber } from '../src/notifications/notification-oncall-p147-verification-hardening-contract.mjs';
+const checks=[];const check=(name,fn)=>{try{if(!fn())throw new Error('assertion failed');checks.push(name);console.log(`PASS ${name}`)}catch(error){console.error(`FAIL ${name}: ${error.message}`);process.exitCode=1;}};
+check('normalizes all verification discrepancy counters',()=>normalizeVerificationMetrics({missing:1,drifted:2,orphaned:3,identityCollisions:4,repaired:5}).missing===1);
+check('missing counters default to zero',()=>normalizeVerificationMetrics({}).identityCollisions===0);
+check('negative counter is rejected',()=>{try{normalizeVerificationMetrics({missing:-1});return false}catch{return true}});
+check('fractional counter is rejected',()=>{try{normalizeVerificationMetrics({drifted:1.5});return false}catch{return true}});
+check('unsafe integer counter is rejected',()=>{try{normalizeVerificationMetrics({orphaned:Number.MAX_SAFE_INTEGER+1});return false}catch{return true}});
+check('evidence digest is deterministic',()=>stableVerificationEvidence({runId:'abc',missing:1}).sha256===stableVerificationEvidence({runId:'abc',missing:1}).sha256);
+check('evidence comparison accepts matching metrics',()=>compareVerificationEvidence({storedMetrics:{runId:'x',missing:1},observedMetrics:{runId:'x',missing:1}}).consistent);
+check('evidence comparison detects metric drift',()=>!compareVerificationEvidence({storedMetrics:{runId:'x',missing:1},observedMetrics:{runId:'x',missing:2}}).consistent);
+check('evidence comparison rejects malformed counters',()=>!compareVerificationEvidence({storedMetrics:{missing:-1},observedMetrics:{}}).consistent);
+check('failed attempt can request retry',()=>canRequestVerificationRetry({status:'failed'}).allowed);
+check('interrupted attempt can request retry',()=>canRequestVerificationRetry({status:'interrupted'}).allowed);
+check('successful attempt cannot request retry',()=>!canRequestVerificationRetry({status:'succeeded'}).allowed);
+check('active attempt blocks retry',()=>canRequestVerificationRetry({status:'failed',activeAttempt:true}).reason==='verification_already_running');
+check('disabled scheduler blocks retry',()=>!canRequestVerificationRetry({status:'failed',schedulerEnabled:false}).allowed);
+check('attempt sequence increments monotonically',()=>nextVerificationAttemptNumber([{attemptNumber:1},{attemptNumber:3}])===4);
+console.log(`P147 verification hardening contract: ${checks.length}/15 PASS`);

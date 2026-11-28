@@ -1,0 +1,10 @@
+import fs from "node:fs";import path from "node:path";
+import {buildOperationalAcceptance} from "./p203-evidence-lifecycle-lib.mjs";
+const root=process.argv[2]||process.cwd(),a=path.join(root,"artifacts");
+const input=JSON.parse(fs.readFileSync(path.join(a,"p203-integration-readiness.json"),"utf8"));
+const lifecycle=JSON.parse(fs.readFileSync(path.join(a,"p203-evidence-lifecycle.json"),"utf8"));
+const operationalAcceptance=buildOperationalAcceptance({adapter:input.adapter,identity:input.identity,records:lifecycle.records,auditEvents:input.auditEvents||[]});
+const p201=JSON.parse(fs.readFileSync(path.join(a,"p201-remediation-status.json"),"utf8"));
+const out={schemaVersion:1,phase:"P203",baseline:"P202",operationalAcceptance,lifecycle:{total:lifecycle.records.length},inheritedP201:{readiness:p201.summary.readiness,blockerCount:p201.summary.blockerCount},releaseReadiness:operationalAcceptance.readiness==="READY"&&p201.summary.readiness==="READY"?"READY":"BLOCKED"};
+fs.writeFileSync(path.join(a,"p203-operational-acceptance.json"),JSON.stringify(out,null,2)+"\n");
+console.log(JSON.stringify({operationalReadiness:operationalAcceptance.readiness,releaseReadiness:out.releaseReadiness,adapter:operationalAcceptance.adapter,identity:operationalAcceptance.identity},null,2));

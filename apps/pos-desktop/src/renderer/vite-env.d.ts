@@ -1,0 +1,21 @@
+/// <reference types="vite/client" />
+type HardwareDevice={
+ id:string;type:"barcode_scanner"|"receipt_printer"|"cash_drawer"|"weighing_scale"|"payment_terminal";
+ name:string;connection:"usb"|"serial"|"network"|"keyboard_wedge"|"os_printer";enabled:boolean;provider?:string;config?:Record<string,string>;
+};
+interface Window {
+ posBridge:{
+  runtimeInfo:()=>Promise<{appVersion:string;platform:string;secureStorageAvailable:boolean;deviceFingerprint:string}>;
+  saveTerminalCredential:(credential:string)=>Promise<{saved:boolean}>;
+  readTerminalCredential:()=>Promise<string|null>;
+  clearTerminalCredential:()=>Promise<{cleared:boolean}>;
+  discoverHardware:()=>Promise<{platform:string;available:boolean;raw?:string;message?:string;devices?:unknown[]}>;
+  listHardware:()=>Promise<HardwareDevice[]>;
+  saveHardware:(devices:HardwareDevice[])=>Promise<{saved:boolean;count:number}>;
+  printReceipt:(receipt:{title:string;lines:Array<{name:string;quantity:string;amount:string}>;footer?:string})=>Promise<{printed:boolean}>;
+  enqueueSyncEvent:(event:{eventType:string;payload:Record<string,unknown>})=>Promise<{eventId:string;sequence:number;eventType:string;schemaVersion:number;occurredAt:string;payload:Record<string,unknown>}>;
+  listPendingSyncEvents:()=>Promise<Array<{eventId:string;sequence:number;eventType:string;schemaVersion:number;occurredAt:string;payload:Record<string,unknown>}>>;
+  acknowledgeSyncEvents:(ids:string[])=>Promise<{acknowledged:number}>;
+  syncSummary:()=>Promise<{pending:number;lastSequence:number}>;
+ };
+}

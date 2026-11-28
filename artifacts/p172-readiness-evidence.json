@@ -1,0 +1,90 @@
+{
+  "phase": "P172",
+  "kind": "non-mutating-disposable-runtime-readiness",
+  "startedAt": "2026-11-27T10:51:20.589Z",
+  "target": "disposable",
+  "checks": [
+    {
+      "name": "Node.js version",
+      "status": "PASS",
+      "major": 22
+    },
+    {
+      "name": "pnpm package manager",
+      "status": "BLOCKED"
+    },
+    {
+      "name": "PostgreSQL client",
+      "status": "BLOCKED"
+    },
+    {
+      "name": "Disposable PostgreSQL target",
+      "status": "BLOCKED",
+      "reason": "DATABASE_URL_MISSING"
+    },
+    {
+      "name": "Disposable API origin",
+      "status": "BLOCKED",
+      "reason": "API_ORIGIN_MISSING"
+    },
+    {
+      "name": "Repository migration source integrity",
+      "status": "PASS",
+      "migrationCount": 122
+    },
+    {
+      "name": "Root dependencies installed",
+      "status": "BLOCKED"
+    },
+    {
+      "name": "API dependencies installed",
+      "status": "BLOCKED"
+    },
+    {
+      "name": "Superadmin dependencies installed",
+      "status": "BLOCKED"
+    },
+    {
+      "name": "API liveness",
+      "status": "BLOCKED",
+      "reason": "API_ORIGIN_NOT_ACCEPTED"
+    },
+    {
+      "name": "PostgreSQL connectivity and ledger",
+      "status": "BLOCKED",
+      "reason": "DATABASE_URL_MISSING"
+    }
+  ],
+  "secretsCaptured": false,
+  "databaseMutations": false,
+  "migrationsApplied": false,
+  "productionActivationEnabled": false,
+  "prerequisites": [
+    {
+      "name": "Node.js 22+",
+      "status": "PASS"
+    },
+    {
+      "name": "pnpm package manager",
+      "status": "BLOCKED"
+    },
+    {
+      "name": "PostgreSQL psql client",
+      "status": "BLOCKED"
+    },
+    {
+      "name": "disposable DATABASE_URL",
+      "status": "BLOCKED"
+    },
+    {
+      "name": "disposable API origin",
+      "status": "BLOCKED"
+    },
+    {
+      "name": "API liveness",
+      "status": "BLOCKED"
+    }
+  ],
+  "finishedAt": "2026-11-27T10:51:20.618Z",
+  "result": "BLOCKED"
+}

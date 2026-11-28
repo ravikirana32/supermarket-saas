@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "provider": {
+    "configured": false,
+    "encryptionAtRest": false,
+    "tlsInTransit": false,
+    "immutableVersioning": false,
+    "leastPrivilege": false,
+    "retentionPolicy": false,
+    "legalHold": false,
+    "privateAccess": false,
+    "auditedReadsWrites": false
+  },
+  "identity": {
+    "configured": false,
+    "issuerConfigured": false,
+    "audienceConfigured": false,
+    "signatureValidation": false,
+    "expiryValidation": false,
+    "roleMapping": false,
+    "serverSideAuthorization": false
+  },
+  "auditEvents": [],
+  "note": "Pending integration template. No provider, identity configuration or credentials supplied."
+}

@@ -1,0 +1,59 @@
+{
+  "phase": "P192",
+  "generatedAt": "2026-11-27T13:30:27.174Z",
+  "status": "BLOCKED",
+  "provenance": {
+    "status": "BLOCKED",
+    "lockfileSha256": null,
+    "errors": [
+      "REAL_LOCKFILE_MISSING",
+      "GENERATION_RECEIPT_MISSING",
+      "GENERATION_AUTHORIZATION_MISSING",
+      "P180_APPROVAL_MISSING"
+    ],
+    "manifestDigest": "ad534a2bfefe7cfdbd87f4835d819b9dad33e7172f086e83f27a6d0f7ffe54ad",
+    "dependencyInventoryFileSha256": "a75f64db4192dbd213ce742e96e41565c9a45273c33ad93265bccb13e285b65a"
+  },
+  "importerComparison": {
+    "missingImporters": [],
+    "differences": []
+  },
+  "resolutionSummary": {
+    "packageCount": 0,
+    "missingIntegrityCount": 0,
+    "peerDependencyPackageCount": 0
+  },
+  "resolutionInventory": [],
+  "ownerSignoff": {
+    "required": [
+      "reviewer",
+      "reviewedAt",
+      "changeReference",
+      "lockfileSha256",
+      "authorizationSha256",
+      "dependencyInventorySha256",
+      "manifestDigest",
+      "securityReviewed",
+      "lifecycleScriptsReviewed",
+      "licensesReviewed",
+      "peerDependenciesReviewed",
+      "resolutionDiffReviewed",
+      "rollbackTested"
+    ],
+    "complete": false,
+    "approvalPresent": false
+  },
+  "execution": {
+    "registryAccess": false,
+    "lockfileGeneration": false,
+    "installation": false,
+    "builds": false
+  },
+  "errors": [
+    "REAL_LOCKFILE_MISSING",
+    "GENERATION_RECEIPT_MISSING",
+    "GENERATION_AUTHORIZATION_MISSING",
+    "P180_APPROVAL_MISSING"
+  ],
+  "nextAction": "Supply genuine lockfile and matching P190/P180 evidence, then rerun the audit."
+}

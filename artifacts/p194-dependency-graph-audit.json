@@ -1,0 +1,7 @@
+{
+  "status": "BLOCKED",
+  "blockers": [
+    "REAL_PNPM_LOCKFILE_MISSING"
+  ],
+  "note": "No lockfile was created or fetched. Supply the owner-approved real lockfile before graph analysis."
+}

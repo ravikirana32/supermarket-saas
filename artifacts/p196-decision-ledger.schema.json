@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P196 Dependency Decision Ledger",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "phase",
+    "status",
+    "inventorySemanticSha256",
+    "inventoryFileSha256",
+    "packageManifestsSha256",
+    "decisions"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "phase": {
+      "const": "P196"
+    },
+    "status": {
+      "enum": [
+        "PENDING_OWNER_DECISIONS",
+        "APPROVED"
+      ]
+    },
+    "inventorySemanticSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "inventoryFileSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "packageManifestsSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "decisionId",
+          "package",
+          "observedSpecs",
+          "decisionStatus"
+        ],
+        "properties": {
+          "decisionId": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "observedSpecs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "decisionStatus": {
+            "enum": [
+              "PENDING_OWNER_DECISION",
+              "APPROVED"
+            ]
+          },
+          "approvedSpecifier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approvedVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changeReference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

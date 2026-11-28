@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Supermarket Marketplace",
+    "slug": "supermarket-marketplace",
+    "version": "0.23.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "supermarket",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.supermarket.marketplace"
+    },
+    "android": {
+      "package": "com.supermarket.marketplace"
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
+  }
+}

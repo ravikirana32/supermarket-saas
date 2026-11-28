@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "phase": "P198",
+  "status": "PENDING_APPROVED_INSTALL",
+  "receiptId": null,
+  "executedBy": null,
+  "changeReference": null,
+  "startedAt": null,
+  "completedAt": null,
+  "packageManager": "pnpm@10.0.0",
+  "command": "pnpm install --frozen-lockfile --ignore-scripts",
+  "lockfileSha256": null,
+  "packageManifestsSha256": null,
+  "environmentFingerprintSha256": null,
+  "generationReceiptSha256": null,
+  "lifecycleScriptsEnabled": false,
+  "instruction": "Template only. Record only an actual frozen install executed after separate owner authorization."
+}

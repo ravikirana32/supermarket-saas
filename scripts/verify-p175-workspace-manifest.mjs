@@ -1,0 +1,25 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { inspectDatabaseTarget, inspectApiOrigin } from "../backend/api/scripts/p171-runtime-safety.mjs";
+
+const audit=await readFile(new URL("./p175-workspace-manifest-audit.mjs",import.meta.url),"utf8");
+const generator=await readFile(new URL("./p175-generate-lockfile.mjs",import.meta.url),"utf8");
+const npmrc=await readFile(new URL("../.npmrc",import.meta.url),"utf8");
+const pkg=JSON.parse(await readFile(new URL("../package.json",import.meta.url),"utf8"));
+const workspace=await readFile(new URL("../pnpm-workspace.yaml",import.meta.url),"utf8");
+const checks=[];
+const check=(name,ok)=>{assert.ok(ok,name);checks.push(name);console.log(`PASS ${name}`);};
+check("root pins pnpm 10.0.0",pkg.packageManager==="pnpm@10.0.0");
+check("workspace covers apps/backend/packages",["apps/*","backend/*","packages/*"].every(x=>workspace.includes(x)));
+check("single shared workspace lockfile enforced",npmrc.includes("shared-workspace-lockfile=true")&&npmrc.includes("lockfile=true"));
+check("strict package manager version enabled",npmrc.includes("package-manager-strict-version=true"));
+check("peer dependency ambiguity is not auto-silenced",npmrc.includes("strict-peer-dependencies=true")&&npmrc.includes("auto-install-peers=false"));
+check("audit inventories workspace package manifests",audit.includes("workspacePackageCount")&&audit.includes("DUPLICATE_PACKAGE_NAME"));
+check("audit checks root-only package manager declaration",audit.includes("PACKAGE_MANAGER_MUST_BE_ROOT_ONLY"));
+check("audit reports absent lockfile as blocked",audit.includes("lockfilePresent")&&audit.includes("process.exitCode=2"));
+check("lockfile generation requires explicit opt-in",generator.includes('P175_LOCKFILE_GENERATION!=="1"'));
+check("lockfile generation uses pinned Corepack pnpm and no lifecycle scripts",generator.includes('["pnpm@10.0.0","install","--lockfile-only","--ignore-scripts"]'));
+check("lockfile generator refuses to overwrite existing lockfile",generator.includes("refusing to overwrite"));
+check("no unsafe production DB/API target accepted",!inspectDatabaseTarget("postgres://u:p@prod.example/customer").ok&&!inspectApiOrigin("https://production.example.com").ok);
+check("package scripts registered",Boolean(pkg.scripts["p175:manifest-audit"])&&Boolean(pkg.scripts["p175:generate-lockfile"])&&Boolean(pkg.scripts["verify:p175-workspace"]));
+console.log(`P175 verifier: ${checks.length}/${checks.length} PASS`);

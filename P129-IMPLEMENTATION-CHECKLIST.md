@@ -1,0 +1,25 @@
+# P129 Implementation Checklist — GR-07 Incident Escalation Policies
+
+- [x] Add migration 101 with severity-specific warning/critical escalation policies.
+- [x] Add bounded acknowledgement SLA and escalation interval.
+- [x] Add maximum escalation count and post-resolution cooldown.
+- [x] Add primary, backup and up to five ordered additional responders.
+- [x] Validate configured responders as active platform users and reject duplicates.
+- [x] Persist append-only before/after policy history.
+- [x] Protect policy writes with recent MFA, platform permission and audit event.
+- [x] Auto-assign primary responder when a new incident opens.
+- [x] Transfer ownership through the configured escalation responder ladder.
+- [x] Suppress repeated incidents during cooldown with timeline evidence.
+- [x] Retain `FOR UPDATE SKIP LOCKED` escalation concurrency protection.
+- [x] Add incident ageing and acknowledgement/resolution analytics API.
+- [x] Add status/severity/worker filters and pagination.
+- [x] Add Superadmin policy editor, incident analytics and filters.
+- [x] Add P129 contract/source verifiers and root/API commands.
+- [x] Preserve P114–P128 regression verifiers.
+- [x] Update GR-07 delivery history, master register, roadmap, README and runbooks.
+- [ ] Apply/rollback migration 101 against PostgreSQL.
+- [ ] Execute live API MFA/permission/audit and active responder tests.
+- [ ] Execute live monitor auto-assignment and cooldown tests.
+- [ ] Execute concurrent escalation and responder-ladder tests.
+- [ ] Run full dependency-backed builds and browser E2E.
+- [ ] Complete production scheduler/process-supervisor acceptance.

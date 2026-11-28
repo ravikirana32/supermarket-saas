@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(fileURLToPath(new URL("../", import.meta.url)));
+const generator = await readFile(resolve(root, "scripts/p178-generate-approved-lockfile.mjs"), "utf8");
+const audit = await readFile(resolve(root, "scripts/p178-dependency-policy-audit.mjs"), "utf8");
+const pkg = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
+const checks = [];
+const check = (name, ok) => { assert.ok(ok, name); checks.push(name); console.log(`PASS ${name}`); };
+check("lockfile generation requires two explicit opt-in flags", generator.includes('P178_LOCKFILE_GENERATION === "1"') && generator.includes('P178_REGISTRY_APPROVED === "1"'));
+check("registry is credential-free HTTPS", generator.includes("credential-free HTTPS registry origin"));
+check("existing lockfile is never overwritten", generator.includes("refusing to overwrite"));
+check("root pnpm version is pinned", generator.includes("pnpm@10.0.0"));
+check("workspace graph audit runs before resolution", generator.includes("p177-workspace-graph-audit.mjs"));
+check("dependency policy audit runs before resolution", generator.includes("p178-dependency-policy-audit.mjs"));
+check("lockfile-only operation disables lifecycle scripts", generator.includes('"--lockfile-only"') && generator.includes('"--ignore-scripts"'));
+check("registry origin passed explicitly to resolver", generator.includes('"--registry", registry'));
+check("generated lockfile is checked by P176 audit", generator.includes("p176-lockfile-audit.mjs"));
+check("generation evidence records lockfile SHA-256", generator.includes("lockfileSha256"));
+check("dependency policy inventories shared version declarations", audit.includes("SHARED_DEPENDENCY_SPEC_DRIFT"));
+check("dependency policy flags floating and remote specs", audit.includes("FLOATING_OR_REMOTE_SPEC"));
+check("audit distinguishes exact from ranged declarations", audit.includes("exactDeclarationCount") && audit.includes("rangedOrNonExactDeclarationCount"));
+check("P178 package scripts are registered", Boolean(pkg.scripts["p178:dependency-policy-audit"]) && Boolean(pkg.scripts["p178:generate-lockfile"]) && Boolean(pkg.scripts["verify:p178-dependencies"]));
+console.log(`P178 verifier: ${checks.length}/${checks.length} PASS`);

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {filterManualRepairQueue,canCloseDiscrepancyWithManualRepair,summarizeManualRepairDashboard} from '../src/manual-repair-dashboard-contract.ts';
+const tasks=[{status:'queued',priority:'critical',overdue:true},{status:'pending_verification',priority:'high',assignedTo:'u1'},{status:'verified',priority:'normal'}];
+assert.equal(filterManualRepairQueue(tasks).length,3);
+assert.equal(filterManualRepairQueue(tasks,{status:'queued'}).length,1);
+assert.equal(filterManualRepairQueue(tasks,{priority:'high'}).length,1);
+assert.equal(filterManualRepairQueue(tasks,{overdueOnly:true}).length,1);
+assert.equal(filterManualRepairQueue(tasks,{status:'queued',priority:'critical'}).length,1);
+assert.equal(canCloseDiscrepancyWithManualRepair().allowed,true);
+assert.equal(canCloseDiscrepancyWithManualRepair({linkedTaskStatus:'verified'}).allowed,true);
+assert.equal(canCloseDiscrepancyWithManualRepair({linkedTaskStatus:'assigned'}).allowed,false);
+assert.equal(canCloseDiscrepancyWithManualRepair({linkedTaskStatus:'pending_verification'}).reason,'manual_repair_must_be_verified');
+assert.deepEqual(summarizeManualRepairDashboard(tasks),{total:3,overdue:1,critical:1,pendingVerification:1,unassigned:2});
+assert.equal(filterManualRepairQueue([],{}).length,0);
+assert.equal(filterManualRepairQueue(tasks,{status:'cancelled'}).length,0);
+console.log('P149 manual repair dashboard contract: 12/12 PASS');

@@ -1,0 +1,15 @@
+{
+  "id": "decision-<unique-id>",
+  "decisionId": "lockfile-generation",
+  "status": "APPROVED",
+  "actor": "<named-owner>",
+  "decisionAt": "<ISO-8601 timestamp>",
+  "scopeDigest": "<64-character SHA-256 of reviewed inputs>",
+  "rationale": "<reasoned decision>",
+  "expiresAt": "<ISO-8601 future timestamp>",
+  "evidenceRefs": [],
+  "revokedAt": null,
+  "revokedBy": null,
+  "revocationReason": null,
+  "notice": "Template only. Do not treat as approval until completed by the authorized owner and validated."
+}

@@ -1,0 +1,41 @@
+{
+  "phase": "P201",
+  "checks": [
+    {
+      "name": "five required decisions represented",
+      "status": "PASS"
+    },
+    {
+      "name": "seven evidence requirements represented",
+      "status": "PASS"
+    },
+    {
+      "name": "pending decisions never become approved",
+      "status": "PASS"
+    },
+    {
+      "name": "missing evidence remains blocked",
+      "status": "PASS"
+    },
+    {
+      "name": "P200 blockers are inherited",
+      "status": "PASS"
+    },
+    {
+      "name": "readiness remains blocked",
+      "status": "PASS"
+    },
+    {
+      "name": "audit chain verifies",
+      "status": "PASS"
+    },
+    {
+      "name": "blocker count reconciles",
+      "status": "PASS"
+    }
+  ],
+  "passed": 8,
+  "failed": 0,
+  "readiness": "BLOCKED",
+  "blockers": 19
+}

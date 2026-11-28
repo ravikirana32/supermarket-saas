@@ -1,0 +1,62 @@
+{
+  "phase": "P175",
+  "kind": "workspace-dependency-reproducibility-audit",
+  "checkedAt": "2026-11-27",
+  "packageManager": "pnpm@10.0.0",
+  "workspacePackageCount": 6,
+  "namedPackageCount": 6,
+  "manifestErrors": 0,
+  "manifestAuditStatus": "PASS",
+  "lockfilePresent": false,
+  "dependencyResolutionPerformed": false,
+  "packageInstallationPerformed": false,
+  "lifecycleScriptsExecuted": false,
+  "checks": [
+    {
+      "name": "workspace package manifest structure",
+      "status": "PASS",
+      "packageCount": 6
+    },
+    {
+      "name": "unique workspace package names",
+      "status": "PASS",
+      "packageCount": 6
+    },
+    {
+      "name": "root package manager pin",
+      "status": "PASS",
+      "value": "pnpm@10.0.0"
+    },
+    {
+      "name": "shared workspace lockfile policy",
+      "status": "PASS"
+    },
+    {
+      "name": "strict peer dependency policy",
+      "status": "PASS"
+    },
+    {
+      "name": "pnpm lockfile",
+      "status": "BLOCKED",
+      "reason": "PNPM_LOCKFILE_MISSING"
+    },
+    {
+      "name": "pnpm CLI",
+      "status": "BLOCKED",
+      "reason": "PNPM_NOT_INSTALLED"
+    },
+    {
+      "name": "dependency resolution",
+      "status": "NOT_RUN",
+      "reason": "EXPLICIT_APPROVAL_AND_NETWORK_ENVIRONMENT_REQUIRED"
+    },
+    {
+      "name": "package installation",
+      "status": "NOT_RUN",
+      "reason": "LOCKFILE_NOT_AVAILABLE"
+    }
+  ],
+  "result": "BLOCKED",
+  "secretsCaptured": false,
+  "productionActivationEnabled": false
+}

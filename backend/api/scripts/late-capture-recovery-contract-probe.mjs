@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { shouldCreateLateCaptureRecovery } from "../src/billing/late-capture-recovery-contract.ts";
+const base={authenticatedCallback:true,tenderStatus:"pending",billStatus:"pending_payment",providerStatusConflict:false,amountMinor:"2500",tenderAmountMinor:"2500",currencyCode:"INR",tenderCurrencyCode:"INR",reservationValidCount:0};
+let passed=0;const check=(name,actual,expected)=>{assert.equal(actual,expected,name);passed++;};
+check("signed late capture creates refund liability",shouldCreateLateCaptureRecovery(base),true);
+check("closed bill capture creates refund liability",shouldCreateLateCaptureRecovery({...base,billStatus:"cancelled"}),true);
+check("provider snapshot conflict is excluded",shouldCreateLateCaptureRecovery({...base,providerStatusConflict:true}),false);
+check("already confirmed tender is excluded",shouldCreateLateCaptureRecovery({...base,tenderStatus:"confirmed"}),false);
+check("previously failed tender can create late-capture liability",shouldCreateLateCaptureRecovery({...base,tenderStatus:"failed"}),true);
+check("valid reservation is excluded",shouldCreateLateCaptureRecovery({...base,reservationValidCount:1}),false);
+check("amount mismatch is excluded",shouldCreateLateCaptureRecovery({...base,amountMinor:"2501"}),false);
+check("currency mismatch is excluded",shouldCreateLateCaptureRecovery({...base,currencyCode:"USD"}),false);
+check("unsigned callback is excluded",shouldCreateLateCaptureRecovery({...base,authenticatedCallback:false}),false);
+console.log(`Late capture recovery contract: ${passed}/9 PASS`);

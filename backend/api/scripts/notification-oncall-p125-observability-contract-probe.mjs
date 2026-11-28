@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { createOnCallWorkerTelemetry } from './notification-oncall-worker-observability.mjs';
+import { withTenantWorkerTransaction, isRetryableOnCallWorkerError } from './notification-oncall-worker-retry.mjs';
+
+let clock = 1_800_000_000_000;
+const logs = [];
+const telemetry = createOnCallWorkerTelemetry({ workerName: 'p125-contract', now: () => clock, logger: { info: value => logs.push(JSON.parse(value)) } });
+await telemetry.start();
+await telemetry.batchStarted();
+clock += 25;
+await telemetry.batchCompleted(undefined,25);
+await telemetry.retry({ attempt: 1, maxAttempts: 3, error: Object.assign(new Error('secret SQL and tenant payload'), { code: '40P01' }) });
+await telemetry.retry({ attempt: 3, maxAttempts: 3, error: Object.assign(new Error('secret SQL and tenant payload'), { code: '40P01' }) });
+const health = telemetry.getHealth();
+assert.equal(health.status, 'running');
+assert.equal(health.metrics.tenantBatchesSucceeded, 1);
+assert.equal(health.metrics.retries, 1);
+assert.equal(health.metrics.retryExhaustions, 1);
+assert.equal(isRetryableOnCallWorkerError({ code: '40P01' }), true);
+assert.equal(isRetryableOnCallWorkerError({ code: '23505' }), false);
+const summary = await telemetry.finish({ outcome: 'succeeded', stats: { handedOver: 2 } });
+assert.equal(summary.outcome, 'succeeded');
+assert.ok(summary.metrics.lastSuccessfulRunAt);
+assert.equal(await telemetry.finish({ outcome: 'failed' }), null, 'finish is idempotent');
+const serialized = JSON.stringify(logs);
+assert.ok(!serialized.includes('secret SQL'));
+assert.ok(!serialized.includes('tenant payload'));
+assert.ok(logs.some(item => item.event === 'worker_run_started' && item.runId === telemetry.runId));
+assert.ok(logs.some(item => item.event === 'worker_tenant_batch_completed'));
+assert.ok(logs.some(item => item.event === 'worker_transaction_retry_exhausted'));
+
+let attempts = 0;
+const retryEvents = [];
+const pool = { async connect() { attempts++; return { async query(sql) { if (sql === 'BEGIN' && attempts === 1) throw Object.assign(new Error('deadlock'), { code: '40P01' }); return { rows: [] }; }, release() {} }; } };
+await withTenantWorkerTransaction(pool, 'tenant-test', async () => 'ok', { maxAttempts: 2, baseDelayMs: 0, telemetry: { retry: event => retryEvents.push(event) } });
+assert.equal(attempts, 2);
+assert.equal(retryEvents.length, 1);
+console.log('P125 observability contract: 16/16 PASS');

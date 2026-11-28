@@ -1,0 +1,27 @@
+# P27 Implementation Checklist
+
+- [x] Preserve P26 cumulative baseline
+- [x] Add user-owned marketplace parent order schema
+- [x] Add child-order link schema with tenant/order/store foreign keys
+- [x] Add append-only parent order events
+- [x] Enforce user ownership with forced RLS using `app.user_id`
+- [x] Add cross-tenant active membership verification for every cart
+- [x] Verify cart ownership, non-empty state, unique store and marketplace visibility
+- [x] Reject mixed currencies instead of applying an invented exchange rate
+- [x] Create one child order per store through P21 checkout and stock reservation
+- [x] Mark child orders with marketplace channel
+- [x] Add per-user parent idempotency lock
+- [x] Add best-effort child cancellation compensation and persisted compensation-required flag
+- [x] Add parent order list/detail and per-child live status hydration
+- [x] Add authenticated cross-tenant marketplace order APIs
+- [x] Add mobile saved multi-store carts and consolidated COD delivery checkout
+- [x] Add parent-order history and child-order detail in mobile app
+- [x] Add P27 request contract tests
+- [x] Update README, roadmap, phase tracker and master gap register
+- [ ] Apply migration and validate PostgreSQL RLS/FK/index behavior
+- [ ] Run cross-tenant API integration and concurrency/idempotency tests
+- [ ] Execute failure-injection and saga compensation/recovery tests
+- [ ] Run stock reservation race tests across multiple tenant databases
+- [ ] Build Expo app and run device E2E for saving carts, changing stores and parent checkout
+- [ ] Implement online split payment and payment/refund allocation
+- [ ] Implement delivery zones, fees, slots, capacity and dispatch (P28)

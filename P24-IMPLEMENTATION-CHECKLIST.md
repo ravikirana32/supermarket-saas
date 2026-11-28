@@ -1,0 +1,25 @@
+# P24 Implementation Checklist
+
+- [x] Add customer experience migration without recreating P21 address table
+- [x] Add least-privilege customer role and profile permission
+- [x] Add invite token table and authorized invitation issuance endpoint
+- [x] Add invitation acceptance with tenant membership and consent capture
+- [x] Add one-time password reset token issue/consume APIs
+- [x] Revoke all sessions after password reset
+- [x] Add notification outbox schema
+- [x] Add profile read/update APIs
+- [x] Add owner-scoped address CRUD APIs
+- [x] Add notification preferences APIs
+- [x] Add versioned consent history APIs
+- [x] Add personal-data export endpoint
+- [x] Add account deletion request endpoint
+- [x] Add mobile invitation/password reset screens
+- [x] Add mobile profile/address/preferences/privacy controls
+- [x] Update master gap register, tracker and README
+- [x] Add API contract tests
+- [ ] Apply migration to PostgreSQL and verify rollback strategy
+- [ ] Run API Vitest suite and TypeScript typecheck
+- [ ] Run tenant isolation, invite replay, password reset expiry/reuse tests
+- [ ] Run mobile Expo build and device end-to-end tests
+- [ ] Configure and test email/SMS/push delivery worker and providers
+- [ ] Complete privacy retention/deletion legal review

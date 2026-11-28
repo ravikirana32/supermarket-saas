@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "status": "AWAITING_SUBMISSIONS",
+  "records": [],
+  "requiredEvidence": [
+    "pnpm-lockfile",
+    "generation-receipt",
+    "frozen-install-receipt",
+    "workspace-build-receipts",
+    "package-inventory",
+    "artifact-manifest",
+    "security-review"
+  ]
+}

@@ -1,0 +1,23 @@
+# P14 Implementation Checklist
+
+- [x] Electron + React + Vite desktop shell
+- [x] Context isolation, sandbox, Node integration disabled and CSP
+- [x] Narrow preload IPC bridge
+- [x] Stable local device identity
+- [x] OS-backed encrypted terminal credential persistence
+- [x] Terminal registration schema and service
+- [x] Hashed one-time terminal secret
+- [x] Tenant/store-scoped terminal listing and revocation
+- [x] Terminal audit events
+- [x] Staff + terminal + store membership validation
+- [x] POS product search using tenant/store assortment
+- [x] Shared pricing quote integration with server-derived store state
+- [x] POS SQLite schema foundation
+- [x] Tenant RLS and permission codes
+- [x] Contract-level tests and documentation
+- [ ] PostgreSQL migration execution
+- [ ] API build/typecheck and test execution
+- [ ] Electron renderer/main/preload build
+- [ ] macOS/Windows/Linux launch and packaging
+- [ ] Device secret rotation, refresh UX and remote wipe hardening
+- [ ] End-to-end scanner, checkout, payment, receipt and offline flows (later phases)

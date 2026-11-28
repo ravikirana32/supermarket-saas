@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": null,
+  "baseline": "P199",
+  "workspaces": [
+    {
+      "id": "root",
+      "path": "package.json",
+      "label": "Root workspace",
+      "present": true,
+      "validJson": true,
+      "name": "supermarket-saas",
+      "version": "0.1.0",
+      "digest": "18a5ea39f00ffef8959553e1ff52adaee1686b5d3ad4675cb08185bca1af0c66",
+      "error": null
+    },
+    {
+      "id": "api",
+      "path": "backend/api/package.json",
+      "label": "Backend API",
+      "present": true,
+      "validJson": true,
+      "name": "@supermarket/api",
+      "version": "0.3.0",
+      "digest": "7568d20023a119a3e967ea50bd3c2e19fe2092df066c88848678300d376aa76c",
+      "error": null
+    },
+    {
+      "id": "superadmin",
+      "path": "apps/superadmin/package.json",
+      "label": "Superadmin",
+      "present": true,
+      "validJson": true,
+      "name": "@supermarket/superadmin",
+      "version": "0.30.0",
+      "digest": "bba85e6887e9b88efa2e03f297e1a43e0067976c6af3cad09af0c8a1b191e507",
+      "error": null
+    },
+    {
+      "id": "storefront",
+      "path": "apps/storefront/package.json",
+      "label": "Storefront",
+      "present": true,
+      "validJson": true,
+      "name": "@supermarket/storefront",
+      "version": "0.20.0",
+      "digest": "049540c9339da644435ec18fdae4d0b02c11ed82a369e3d8d55398276f0d48bd",
+      "error": null
+    },
+    {
+      "id": "pos-desktop",
+      "path": "apps/pos-desktop/package.json",
+      "label": "POS desktop",
+      "present": true,
+      "validJson": true,
+      "name": "@supermarket/pos-desktop",
+      "version": "0.14.0",
+      "digest": "9aec6d236426c41d85523e1cdf4b03fe5d34657362c64a87817f691934eb9915",
+      "error": null
+    },
+    {
+      "id": "customer-mobile",
+      "path": "apps/customer-mobile/package.json",
+      "label": "Customer mobile",
+      "present": true,
+      "validJson": true,
+      "name": "@supermarket/customer-mobile",
+      "version": "0.23.0",
+      "digest": "0c0981a6d6dcc6ccb3040cd99058718dca3e4f527f58757c79ca87423967df0c",
+      "error": null
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "lockfile",
+      "path": "pnpm-lock.yaml",
+      "present": false,
+      "status": "MISSING",
+      "digest": null,
+      "declaredStatus": null
+    },
+    {
+      "kind": "generation",
+      "path": "artifacts/p198-lockfile-generation-receipt.json",
+      "present": true,
+      "status": "PRESENT_UNVERIFIED",
+      "digest": "afd404fb08ffc40fb9cf17ed732c4adef6b23c0aa215f803d54d73fb507b67dc",
+      "declaredStatus": "PENDING_OWNER_AUTHORIZED_GENERATION"
+    },
+    {
+      "kind": "install",
+      "path": "artifacts/p198-frozen-install-receipt.json",
+      "present": true,
+      "status": "PRESENT_UNVERIFIED",
+      "digest": "1f9390400b0be2bba9501ee2b4c3065be0c4774f8ad85c9201e4dd5e03cefd02",
+      "declaredStatus": "PENDING_APPROVED_INSTALL"
+    },
+    {
+      "kind": "build",
+      "path": "artifacts/p198-build-evidence-receipt.json",
+      "present": true,
+      "status": "PRESENT_UNVERIFIED",
+      "digest": "f5b678bf5b051df74d46e921d51961058639e0e690914d51ed9c3e822fcc6c6e",
+      "declaredStatus": "PENDING_APPROVED_BUILD"
+    },
+    {
+      "kind": "attestation",
+      "path": "artifacts/p199-workspace-install-attestation.json",
+      "present": true,
+      "status": "PRESENT_UNVERIFIED",
+      "digest": "08f33b9d866a1dbf4570fd5037b0b6eedaa9666fea451dad4f1e62100f584dcd",
+      "declaredStatus": "PENDING_OWNER_EXECUTION"
+    },
+    {
+      "kind": "artifactManifest",
+      "path": "artifacts/p199-build-artifact-manifest.json",
+      "present": true,
+      "status": "PRESENT_UNVERIFIED",
+      "digest": "5864562613a2b9a09235c2bfc5d40fac1ff0f37b7ee2dc1e96980a3639d332af",
+      "declaredStatus": "PENDING_BUILD_CAPTURE"
+    },
+    {
+      "kind": "inventory",
+      "path": "artifacts/p199-observed-package-inventory.json",
+      "present": true,
+      "status": "PRESENT_UNVERIFIED",
+      "digest": "7f261cbb1cd5416862b69fbf5a24f6c4efc790f8e0c7517597918e05b3a864e5",
+      "declaredStatus": "PENDING_LOCAL_INSTALL"
+    }
+  ],
+  "summary": {
+    "workspaceCount": 6,
+    "validWorkspaceCount": 6,
+    "evidenceCount": 7,
+    "passedEvidenceCount": 0,
+    "blockerCount": 7,
+    "score": 30,
+    "readiness": "BLOCKED"
+  },
+  "blockers": [
+    {
+      "code": "LOCKFILE_MISSING",
+      "path": "pnpm-lock.yaml"
+    },
+    {
+      "code": "GENERATION_PRESENT_UNVERIFIED",
+      "path": "artifacts/p198-lockfile-generation-receipt.json"
+    },
+    {
+      "code": "INSTALL_PRESENT_UNVERIFIED",
+      "path": "artifacts/p198-frozen-install-receipt.json"
+    },
+    {
+      "code": "BUILD_PRESENT_UNVERIFIED",
+      "path": "artifacts/p198-build-evidence-receipt.json"
+    },
+    {
+      "code": "ATTESTATION_PRESENT_UNVERIFIED",
+      "path": "artifacts/p199-workspace-install-attestation.json"
+    },
+    {
+      "code": "ARTIFACTMANIFEST_PRESENT_UNVERIFIED",
+      "path": "artifacts/p199-build-artifact-manifest.json"
+    },
+    {
+      "code": "INVENTORY_PRESENT_UNVERIFIED",
+      "path": "artifacts/p199-observed-package-inventory.json"
+    }
+  ],
+  "validation": {
+    "valid": true,
+    "errors": []
+  },
+  "handoff": [
+    {
+      "id": "owner-lockfile-approval",
+      "label": "Owner approves the exact pnpm lockfile generation inputs",
+      "status": "PENDING"
+    },
+    {
+      "id": "lockfile-committed",
+      "label": "pnpm-lock.yaml is generated, reviewed and committed",
+      "status": "PENDING"
+    },
+    {
+      "id": "frozen-install",
+      "label": "Frozen install receipt is produced from the approved lockfile",
+      "status": "PENDING"
+    },
+    {
+      "id": "workspace-inventory",
+      "label": "Observed package inventory matches the expected inventory",
+      "status": "PENDING"
+    },
+    {
+      "id": "build-receipts",
+      "label": "All six workspace build receipts and artifact hashes are verified",
+      "status": "PENDING"
+    },
+    {
+      "id": "security-review",
+      "label": "Security and license review evidence is attached",
+      "status": "PENDING"
+    },
+    {
+      "id": "owner-signoff",
+      "label": "Named release owner records dated sign-off",
+      "status": "PENDING"
+    },
+    {
+      "id": "release-gate",
+      "label": "Release gate is READY with zero blockers",
+      "status": "BLOCKED"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(fileURLToPath(new URL("../", import.meta.url)));
+const audit = await readFile(resolve(root, "scripts/p177-workspace-graph-audit.mjs"), "utf8");
+const pkg = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
+const checks = [];
+const check = (name, ok) => { assert.ok(ok, name); checks.push(name); console.log(`PASS ${name}`); };
+check("workspace discovery covers declared app/backend/package roots", ['"apps"', '"backend"', '"packages"'].every(x => audit.includes(x)));
+check("manifest JSON parsing errors are surfaced", audit.includes("INVALID_PACKAGE_JSON"));
+check("duplicate package names are rejected", audit.includes("DUPLICATE_PACKAGE_NAME"));
+check("root package manager pin is enforced", audit.includes("pnpm@10.0.0"));
+check("workspace globs are checked", audit.includes("WORKSPACE_GLOB_MISSING"));
+check("internal workspace dependencies must resolve", audit.includes("UNRESOLVED_INTERNAL_WORKSPACE_DEPENDENCY"));
+check("internal dependencies require workspace protocol", audit.includes("INTERNAL_DEPENDENCY_NOT_WORKSPACE_PROTOCOL"));
+check("dependency cycles are detected", audit.includes("WORKSPACE_DEPENDENCY_CYCLE"));
+check("external git and URL dependencies are flagged for review", audit.includes("REMOTE_TARBALL_OR_GIT_DEPENDENCY_REQUIRES_REVIEW"));
+check("machine-readable report includes graph and warning evidence", audit.includes("workspaceDependencyEdges") && audit.includes("dependencyGraphAcyclic") && audit.includes("warnings"));
+check("P177 scripts are registered", Boolean(pkg.scripts["p177:workspace-graph-audit"]) && Boolean(pkg.scripts["verify:p177-workspace-graph"]));
+console.log(`P177 verifier: ${checks.length}/${checks.length} PASS`);

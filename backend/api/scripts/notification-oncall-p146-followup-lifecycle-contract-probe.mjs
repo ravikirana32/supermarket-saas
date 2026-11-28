@@ -1,0 +1,17 @@
+import { canQueueRepairOutcomeFollowup, transitionFollowupQueue, canCloseDiscrepancyCase, discrepancyCaseCounts } from '../src/notifications/notification-oncall-p146-followup-lifecycle-contract.mjs';
+const checks=[];const check=(name,fn)=>{try{if(!fn())throw new Error('assertion failed');checks.push(name);console.log(`PASS ${name}`)}catch(error){console.error(`FAIL ${name}: ${error.message}`);process.exitCode=1;}};
+check('partial outcome can queue follow-up',()=>canQueueRepairOutcomeFollowup({outcome:'partial'}).allowed);
+check('failed outcome can queue follow-up',()=>canQueueRepairOutcomeFollowup({outcome:'failed'}).allowed);
+check('verified outcome cannot queue follow-up',()=>!canQueueRepairOutcomeFollowup({outcome:'verified'}).allowed);
+check('disabled scheduler blocks follow-up',()=>canQueueRepairOutcomeFollowup({outcome:'partial',schedulerEnabled:false}).reason==='scheduler_disabled');
+check('duplicate active follow-up is rejected',()=>canQueueRepairOutcomeFollowup({outcome:'partial',existingActiveRequest:true}).reason==='followup_already_queued');
+check('queued item transitions to processing',()=>transitionFollowupQueue('queued','start')==='processing');
+check('processing item completes',()=>transitionFollowupQueue('processing','complete')==='completed');
+check('processing item can fail',()=>transitionFollowupQueue('processing','fail')==='failed');
+check('terminal queue state cannot restart',()=>{try{transitionFollowupQueue('completed','start');return false}catch{return true}});
+check('open discrepancy with evidence can close',()=>canCloseDiscrepancyCase({status:'open',note:'Verified against source evidence'}).allowed);
+check('closure without evidence is rejected',()=>!canCloseDiscrepancyCase({status:'open',note:'short'}).allowed);
+check('already closed discrepancy cannot close twice',()=>!canCloseDiscrepancyCase({status:'closed',note:'Verified closure evidence'}).allowed);
+check('positive discrepancy metrics create only present cases',()=>JSON.stringify(discrepancyCaseCounts({residualMissingCount:2,residualDriftedCount:0,residualOrphanCount:1,residualIdentityCollisionCount:0}))===JSON.stringify([{type:'missing',count:2},{type:'orphaned',count:1}]));
+check('negative discrepancy count is rejected',()=>{try{discrepancyCaseCounts({residualMissingCount:-1});return false}catch{return true}});
+console.log(`P146 follow-up lifecycle contract: ${checks.length}/14 PASS`);

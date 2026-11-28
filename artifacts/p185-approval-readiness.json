@@ -1,0 +1,50 @@
+{
+  "phase": "P185",
+  "generatedAt": "2026-11-27T12:31:45.845Z",
+  "status": "OWNER_ACTION_REQUIRED",
+  "dependencyReview": {
+    "status": "BLOCKED",
+    "drifts": 5,
+    "inventorySha256": "e630dae4965a117f68a819bf74e3227715acf0599c564fdd456d30c17e931f25",
+    "approvalTemplatePresent": true
+  },
+  "lockfileReview": {
+    "status": "BLOCKED",
+    "lockfilePresent": false,
+    "approvalTemplatePresent": true
+  },
+  "workspaces": [
+    {
+      "workspace": "backend/api",
+      "dependenciesInstalled": false
+    },
+    {
+      "workspace": "apps/superadmin",
+      "dependenciesInstalled": false
+    },
+    {
+      "workspace": "apps/storefront",
+      "dependenciesInstalled": false
+    },
+    {
+      "workspace": "apps/pos-desktop",
+      "dependenciesInstalled": false
+    },
+    {
+      "workspace": "apps/customer-mobile",
+      "dependenciesInstalled": false
+    }
+  ],
+  "gates": {
+    "dependencyApproval": false,
+    "lockfileAndOwnerApproval": false,
+    "frozenInstallEvidence": false,
+    "registryResolutionPerformed": false,
+    "buildExecutionPerformed": false
+  },
+  "safety": "This tool never approves decisions, accesses a registry, generates a lockfile, installs dependencies or runs builds.",
+  "nextAction": "Owner completes P182 approval template and validates it.",
+  "evidence": {
+    "inventoryFileSha256": "a75f64db4192dbd213ce742e96e41565c9a45273c33ad93265bccb13e285b65a"
+  }
+}

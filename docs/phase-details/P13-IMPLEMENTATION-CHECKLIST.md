@@ -1,0 +1,21 @@
+# P13 Implementation Checklist
+
+- [x] Stock position report with available quantity formula
+- [x] Filterable stock movement ledger report
+- [x] Batch expiry exposure report
+- [x] Stock movement age report with explicit non-sales semantics
+- [x] Estimated supplier-price valuation report
+- [x] Replenishment run summary
+- [x] Stocktake header and count-line schema with tenant RLS
+- [x] Stocktake create, count, submit and post endpoints
+- [x] Variance posting through immutable inventory adjustment service
+- [x] Deterministic per-line idempotency key
+- [x] CSV response mode for reports
+- [x] Reporting and stocktake permission codes
+- [x] Contract-level unit tests
+- [x] P13 documentation and next-phase handoff
+- [ ] PostgreSQL migration execution
+- [ ] TypeScript compile and lint
+- [ ] Database/API integration tests
+- [ ] Tenant RLS and role matrix runtime tests
+- [ ] Failure-injection and concurrent stocktake posting tests

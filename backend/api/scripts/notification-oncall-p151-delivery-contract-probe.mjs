@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {classifyManualRepairSlaNotification,canRecoverManualRepairSlaNotification,manualRepairSlaNotificationIdempotencyKey,validateManualRepairEvidenceMetadata,canSetEvidenceRetention,currentEvidenceLegalHold,canAcknowledgeManualRepairSlaEscalation} from '../src/notifications/notification-oncall-p151-delivery-contract.mjs';
+const checks=[];const ok=(name,value)=>{assert.equal(Boolean(value),true,name);checks.push(name);};
+ok('outbox pending is queued, not delivered',classifyManualRepairSlaNotification({dispatchStatus:'queued',outboxStatus:'pending'})==='queued');
+ok('provider accepted is distinct from final delivery',classifyManualRepairSlaNotification({dispatchStatus:'queued',outboxStatus:'sent',providerDeliveryStatus:'pending'})==='accepted_by_provider');
+ok('provider delivered is final delivered state',classifyManualRepairSlaNotification({dispatchStatus:'queued',outboxStatus:'sent',providerDeliveryStatus:'delivered'})==='delivered');
+ok('no-recipient is visible distinctly',classifyManualRepairSlaNotification({dispatchStatus:'no_recipient'})==='no_recipient');
+ok('terminal task alert is suppressed',classifyManualRepairSlaNotification({dispatchStatus:'suppressed'})==='suppressed');
+ok('dead-letter retry requires transient pending provider outcome and remaining budget',canRecoverManualRepairSlaNotification({dispatchStatus:'queued',outboxStatus:'dead_letter',providerDeliveryStatus:'pending',deliveryFailureClass:'transient',operatorRequeueCount:1,attempts:8}));
+ok('permanent failure cannot be recovered',!canRecoverManualRepairSlaNotification({dispatchStatus:'queued',outboxStatus:'dead_letter',providerDeliveryStatus:'pending',deliveryFailureClass:'permanent',operatorRequeueCount:1,attempts:8}));
+ok('dispatch idempotency key is stable',manualRepairSlaNotificationIdempotencyKey(12,'email')==='manual-repair-sla:12:email');
+ok('stored evidence metadata must be scoped and complete',validateManualRepairEvidenceMetadata({taskId:'t1',objectKey:'platform/manual-repairs/t1/a.pdf',contentType:'application/pdf',sizeBytes:42,sha256:'a'.repeat(64),storageVerifiedAt:'2026-11-27T00:00:00Z'}));
+ok('retention must not predate evidence creation',canSetEvidenceRetention('2026-01-01T00:00:00Z','2027-01-01T00:00:00Z'));
+ok('latest legal hold event controls current hold',currentEvidenceLegalHold([{eventType:'legal_hold_applied',createdAt:'2026-01-01T00:00:00Z'},{eventType:'legal_hold_released',createdAt:'2026-02-01T00:00:00Z'}])===false);
+ok('only current active assignee can acknowledge an active escalation',canAcknowledgeManualRepairSlaEscalation({activeUser:true,taskStatus:'assigned',currentAssignee:'u1',alreadyAcknowledged:false},'u1'));
+ok('a different operator cannot acknowledge ownership',!canAcknowledgeManualRepairSlaEscalation({activeUser:true,taskStatus:'assigned',currentAssignee:'u1',alreadyAcknowledged:false},'u2'));
+console.log(`P151 contract probe: ${checks.length}/${checks.length} PASS`);

@@ -1,0 +1,11 @@
+import fs from "node:fs";
+import path from "node:path";
+import { buildEvidenceMatrix, validateMatrix, ownerHandoffChecklist } from "./p200-release-evidence-matrix-lib.mjs";
+const root=process.argv[2]||process.cwd();
+const matrix=buildEvidenceMatrix(root);
+const validation=validateMatrix(matrix);
+const result={...matrix,validation,handoff:ownerHandoffChecklist(matrix)};
+const out=path.join(root,"artifacts/p200-release-evidence-matrix.json");
+fs.writeFileSync(out,JSON.stringify(result,null,2)+"\n");
+console.log(JSON.stringify({readiness:matrix.summary.readiness,score:matrix.summary.score,blockers:matrix.summary.blockerCount,validation},null,2));
+process.exitCode=validation.valid?0:2;

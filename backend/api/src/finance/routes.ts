@@ -1,0 +1,204 @@
+import {Router} from "express";
+import {z} from "zod";
+import {requireAuth} from "../auth/middleware.js";
+import {resolveTenantContext} from "../tenancy/context.js";
+import {requireTenantPermission} from "../tenancy/authorization.js";
+import {
+ initializeFinance,getFinanceSettings,listAccounts,createAccount,createFiscalPeriod,listFiscalPeriods,closeFiscalPeriod,
+ createManualJournal,updateDraftJournal,postJournal,postSalesSource,trialBalance,financialStatement,reverseJournal,payMarketplaceCommission,
+ createSupplierInvoice,paySupplierInvoice,listSupplierInvoices,createSettlement,listSettlements,reconcileSettlement,
+ postInventoryValuation,postInventoryValuationFromBatchCosts,getFinanceJournal,listJournalEntries,createCommissionPolicy,accrueMarketplaceCommission,getGstSummary,listMarketplaceCommissions
+} from "./service.js";
+
+export const financeRouter=Router();
+financeRouter.use(requireAuth,resolveTenantContext);
+const line=z.object({accountCode:z.string().trim().min(1).max(24),storeId:z.string().uuid().nullable().optional(),
+ warehouseId:z.string().uuid().nullable().optional(),description:z.string().max(300).nullable().optional(),debitMinor:z.string().regex(/^\d{1,14}$/),
+ creditMinor:z.string().regex(/^\d{1,14}$/)}).strict().superRefine((v,ctx)=>{
+ if(v.warehouseId&&!v.storeId)ctx.addIssue({code:z.ZodIssueCode.custom,path:["storeId"],message:"Store is required when warehouse is supplied"});
+});
+financeRouter.post("/finance/initialize",requireTenantPermission("finance.account.manage"),async(req,res,next)=>{
+ try{const p=z.object({currencyCode:z.string().regex(/^[A-Z]{3}$/).default("INR")}).strict().safeParse(req.body??{});
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await initializeFinance(req.tenant!.tenantId,p.data.currencyCode.toUpperCase())});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/settings",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await getFinanceSettings(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+financeRouter.get("/finance/accounts",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await listAccounts(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/accounts",requireTenantPermission("finance.account.manage"),async(req,res,next)=>{
+ try{const p=z.object({code:z.string().trim().min(2).max(24).regex(/^[0-9A-Za-z._-]+$/),
+  name:z.string().trim().min(2).max(120),accountType:z.enum(["asset","liability","equity","revenue","expense"]),
+  normalBalance:z.enum(["debit","credit"]),parentAccountId:z.string().uuid().nullable().optional()}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createAccount(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/fiscal-periods",requireTenantPermission("finance.period.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listFiscalPeriods(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/fiscal-periods",requireTenantPermission("finance.period.manage"),async(req,res,next)=>{
+ try{const p=z.object({name:z.string().trim().min(3).max(80),startsOn:z.string().date(),endsOn:z.string().date()}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  if(p.data.endsOn<p.data.startsOn)return res.status(400).json({error:"INVALID_FISCAL_PERIOD_RANGE"});
+  return res.status(201).json({data:await createFiscalPeriod(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/fiscal-periods/:periodId/close",requireTenantPermission("finance.period.manage"),async(req,res,next)=>{
+ try{return res.json({data:await closeFiscalPeriod(req.tenant!.tenantId,req.auth!.userId,req.params.periodId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/journals",requireTenantPermission("finance.journal.manage"),async(req,res,next)=>{
+ try{const p=z.object({entryDate:z.string().date(),description:z.string().trim().min(3).max(500),
+  reference:z.string().max(160).nullable().optional(),currencyCode:z.string().regex(/^[A-Z]{3}$/).default("INR"),
+  lines:z.array(line).min(2).max(100)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createManualJournal(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.patch("/finance/journals/:journalId",requireTenantPermission("finance.journal.manage"),async(req,res,next)=>{
+ try{const p=z.object({entryDate:z.string().date(),description:z.string().trim().min(3).max(500),
+  reference:z.string().max(160).nullable().optional(),currencyCode:z.string().regex(/^[A-Z]{3}$/),
+  lines:z.array(line).min(2).max(100)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await updateDraftJournal(req.tenant!.tenantId,req.auth!.userId,req.params.journalId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/journals/:journalId/post",requireTenantPermission("finance.journal.manage"),async(req,res,next)=>{
+ try{return res.json({data:await postJournal(req.tenant!.tenantId,req.auth!.userId,req.params.journalId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/journals/:journalId/reverse",requireTenantPermission("finance.journal.manage"),async(req,res,next)=>{
+ try{const p=z.object({entryDate:z.string().date(),reason:z.string().trim().min(5).max(300)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await reverseJournal(req.tenant!.tenantId,req.auth!.userId,req.params.journalId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/journals",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date().optional(),to:z.string().date().optional(),
+  status:z.enum(["draft","posted","reversed"]).optional(),limit:z.coerce.number().int().min(1).max(500).default(100)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listJournalEntries(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/journals/:journalId",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await getFinanceJournal(req.tenant!.tenantId,req.params.journalId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/source-postings",requireTenantPermission("finance.journal.manage"),async(req,res,next)=>{
+ try{const p=z.object({sourceType:z.enum(["pos_bill","commerce_order"]),sourceId:z.string().uuid()}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await postSalesSource(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/reports/trial-balance",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date(),storeId:z.string().uuid().optional()}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  if(p.data.to<p.data.from)return res.status(400).json({error:"INVALID_DATE_RANGE"});
+  return res.json({data:await trialBalance(req.tenant!.tenantId,{...p.data,storeId:p.data.storeId??null})});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/reports/gst-summary",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date(),storeId:z.string().uuid().optional()}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  if(p.data.to<p.data.from)return res.status(400).json({error:"INVALID_DATE_RANGE"});
+  return res.json({data:await getGstSummary(req.tenant!.tenantId,{...p.data,storeId:p.data.storeId??null})});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/reports/financial-summary",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date(),storeId:z.string().uuid().optional()}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  if(p.data.to<p.data.from)return res.status(400).json({error:"INVALID_DATE_RANGE"});
+  return res.json({data:await financialStatement(req.tenant!.tenantId,{...p.data,storeId:p.data.storeId??null})});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/supplier-invoices",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
+ try{const p=z.object({status:z.enum(["draft","posted","partially_paid","paid","void"]).optional(),
+  limit:z.coerce.number().int().min(1).max(500).default(100)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listSupplierInvoices(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-invoices",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
+ try{const p=z.object({supplierId:z.string().uuid(),warehouseId:z.string().uuid().nullable().optional(),invoiceNumber:z.string().trim().min(1).max(100),
+  invoiceDate:z.string().date(),dueDate:z.string().date().nullable().optional(),currencyCode:z.string().regex(/^[A-Z]{3}$/),
+  notes:z.string().max(500).nullable().optional(),
+  lines:z.array(z.object({description:z.string().trim().min(2).max(300),accountCode:z.string().min(1).max(24),
+   taxableMinor:z.string().regex(/^\d{1,14}$/),taxMinor:z.string().regex(/^\d{1,14}$/),
+   cgstMinor:z.string().regex(/^\d{1,14}$/).optional(),sgstMinor:z.string().regex(/^\d{1,14}$/).optional(),
+   igstMinor:z.string().regex(/^\d{1,14}$/).optional(),cessMinor:z.string().regex(/^\d{1,14}$/).optional()}).strict()).min(1).max(100)
+ }).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createSupplierInvoice(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-invoices/:invoiceId/payments",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
+ try{const p=z.object({paymentDate:z.string().date(),amountMinor:z.string().regex(/^\d{1,14}$/),
+  paymentAccountCode:z.string().min(2).max(24),reference:z.string().max(160).nullable().optional(),
+  idempotencyKey:z.string().min(12).max(120)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await paySupplierInvoice(req.tenant!.tenantId,req.auth!.userId,{...p.data,invoiceId:req.params.invoiceId})});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/settlements",requireTenantPermission("finance.settlement.manage"),async(req,res,next)=>{
+ try{const p=z.object({status:z.enum(["draft","reconciled"]).optional(),
+  limit:z.coerce.number().int().min(1).max(500).default(100)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listSettlements(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/settlements",requireTenantPermission("finance.settlement.manage"),async(req,res,next)=>{
+ try{const p=z.object({providerCode:z.string().trim().min(2).max(60),settlementReference:z.string().trim().min(2).max(160),
+  settlementDate:z.string().date(),currencyCode:z.string().regex(/^[A-Z]{3}$/),grossMinor:z.string().regex(/^\d{1,14}$/),refundMinor:z.string().regex(/^\d{1,14}$/).default("0"),
+  feeMinor:z.string().regex(/^\d{1,14}$/),feeTaxMinor:z.string().regex(/^\d{1,14}$/),
+  bankAccountCode:z.string().min(2).max(24),
+  items:z.array(z.object({sourceType:z.enum(["pos_tender","commerce_payment","pos_refund"]),sourceId:z.string().uuid()}).strict()).min(1).max(500)
+ }).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createSettlement(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/settlements/:batchId/reconcile",requireTenantPermission("finance.settlement.manage"),async(req,res,next)=>{
+ try{return res.json({data:await reconcileSettlement(req.tenant!.tenantId,req.auth!.userId,req.params.batchId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/inventory-valuations",requireTenantPermission("finance.valuation.manage"),async(req,res,next)=>{
+ try{const p=z.object({warehouseId:z.string().uuid(),valuationDate:z.string().date(),
+  method:z.enum(["weighted_average","fifo_import","manual"]),currencyCode:z.string().regex(/^[A-Z]{3}$/),
+  lines:z.array(z.object({variantId:z.string().uuid(),quantity:z.string().regex(/^\d{1,15}(\.\d{1,3})?$/),
+   unitCostMinor:z.string().regex(/^\d{1,14}$/)}).strict()).min(1).max(10000)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await postInventoryValuation(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/inventory-valuations/from-batch-cost-layers",requireTenantPermission("finance.valuation.manage"),async(req,res,next)=>{
+ try{const p=z.object({warehouseId:z.string().uuid(),valuationDate:z.string().date()}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await postInventoryValuationFromBatchCosts(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/marketplace-commissions",requireTenantPermission("finance.commission.manage"),async(req,res,next)=>{
+ try{const p=z.object({limit:z.coerce.number().int().min(1).max(500).default(100)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listMarketplaceCommissions(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/marketplace-commission-policies",requireTenantPermission("finance.commission.manage"),async(req,res,next)=>{
+ try{const p=z.object({storeId:z.string().uuid(),basisPoints:z.number().int().min(0).max(5000),
+  effectiveFrom:z.string().date(),effectiveTo:z.string().date().nullable().optional()}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  if(p.data.effectiveTo&&p.data.effectiveTo<p.data.effectiveFrom)return res.status(400).json({error:"INVALID_EFFECTIVE_RANGE"});
+  return res.status(201).json({data:await createCommissionPolicy(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/marketplace-commissions/:commissionId/payments",requireTenantPermission("finance.commission.manage"),async(req,res,next)=>{
+ try{const p=z.object({paymentDate:z.string().date(),amountMinor:z.string().regex(/^\\d{1,14}$/),
+  paymentAccountCode:z.string().min(2).max(24),idempotencyKey:z.string().min(12).max(120)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await payMarketplaceCommission(req.tenant!.tenantId,req.auth!.userId,
+   {...p.data,commissionId:req.params.commissionId})});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/marketplace-commissions/:orderId/accrue",requireTenantPermission("finance.commission.manage"),async(req,res,next)=>{
+ try{return res.status(201).json({data:await accrueMarketplaceCommission(req.tenant!.tenantId,req.auth!.userId,req.params.orderId)});}
+ catch(e){return next(e);}
+});

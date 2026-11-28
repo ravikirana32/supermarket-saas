@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "phase": "P199",
+  "status": "PENDING_OWNER_EXECUTION",
+  "attestationId": null,
+  "workspace": null,
+  "executedBy": null,
+  "changeReference": null,
+  "startedAt": null,
+  "completedAt": null,
+  "packageManager": "pnpm@10.0.0",
+  "command": "pnpm install --frozen-lockfile --ignore-scripts",
+  "lockfileSha256": null,
+  "packageManifestsSha256": null,
+  "generationReceiptSha256": null,
+  "installReceiptSha256": null,
+  "environmentFingerprintSha256": null,
+  "lifecycleScriptsEnabled": false,
+  "instruction": "Template only. Populate from actual authorized install and package inventory capture."
+}

@@ -1,0 +1,40 @@
+{
+  "phase": "P173",
+  "kind": "disposable-live-acceptance",
+  "target": "disposable",
+  "checks": [
+    {
+      "name": "P173 source verifier",
+      "status": "PASS",
+      "assertions": 18
+    },
+    {
+      "name": "Docker CLI availability",
+      "status": "BLOCKED",
+      "reason": "DOCKER_NOT_INSTALLED"
+    },
+    {
+      "name": "Disposable containers",
+      "status": "NOT_RUN",
+      "reason": "NO_DOCKER_RUNTIME"
+    },
+    {
+      "name": "Database migrations",
+      "status": "NOT_RUN",
+      "reason": "NO_DISPOSABLE_DATABASE"
+    },
+    {
+      "name": "API liveness",
+      "status": "NOT_RUN",
+      "reason": "NO_DISPOSABLE_API"
+    },
+    {
+      "name": "P168/P169 live integration",
+      "status": "NOT_RUN",
+      "reason": "NO_DISPOSABLE_RUNTIME"
+    }
+  ],
+  "result": "BLOCKED",
+  "secretsCaptured": false,
+  "productionActivationEnabled": false
+}

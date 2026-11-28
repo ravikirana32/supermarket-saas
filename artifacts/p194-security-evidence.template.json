@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0",
+  "lockfileSha256": "REPLACE_WITH_REAL_LOCKFILE_SHA256",
+  "sbomFormat": "SPDX_OR_CYCLONEDX",
+  "generatedAt": "REPLACE_WITH_ISO8601",
+  "generatedBy": "REVIEWER_OR_TOOL",
+  "evidenceFiles": [
+    {
+      "path": "artifacts/sbom.json",
+      "sha256": "REPLACE_WITH_EXACT_SHA256"
+    }
+  ],
+  "advisoryFindings": []
+}

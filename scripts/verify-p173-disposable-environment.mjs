@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { inspectApiOrigin, inspectDatabaseTarget } from "../backend/api/scripts/p171-runtime-safety.mjs";
+
+const compose=await readFile(new URL("../docker-compose.p173.yml",import.meta.url),"utf8");
+const provision=await readFile(new URL("./p173-disposable-environment.mjs",import.meta.url),"utf8");
+const live=await readFile(new URL("./p173-live-acceptance.mjs",import.meta.url),"utf8");
+const rootPkg=JSON.parse(await readFile(new URL("../package.json",import.meta.url),"utf8"));
+const checks=[];
+const check=(name,condition)=>{assert.ok(condition,name);checks.push(name);console.log(`PASS ${name}`);};
+
+check("dedicated P173 compose project name",compose.includes("supermarket-p173-disposable"));
+check("isolated PostgreSQL database and user",compose.includes("supermarket_p173_test")&&compose.includes("supermarket_p173"));
+check("dedicated loopback-only PostgreSQL port",compose.includes('127.0.0.1:55432:5432'));
+check("dedicated loopback-only Redis port",compose.includes('127.0.0.1:56379:6379'));
+check("dedicated named volume does not reuse default DB volume",compose.includes("supermarket_p173_disposable_postgres_data"));
+check("PostgreSQL and Redis healthchecks exist",compose.includes("pg_isready")&&compose.includes("redis-cli"));
+check("database password is required, not hardcoded",compose.includes("P173_POSTGRES_PASSWORD:?"));
+check("provisioner requires explicit opt-in",provision.includes('P173_DISPOSABLE_ENV === "1"'));
+check("provisioner only exposes start/status/stop",provision.includes('["start", "status", "stop"]'));
+check("stop preserves disposable volume",provision.includes('"stop"')&&provision.includes("volume retained"));
+check("live runner requires explicit disposable opt-in",live.includes('P173_LIVE_ACCEPTANCE === "1"')&&live.includes('P173_RUNTIME_TARGET === "disposable"'));
+check("live runner restricts dedicated P173 DB host and port",live.includes('dbUrl.port !== "55432"')&&live.includes('db.database.includes("p173")'));
+check("live runner checks API liveness before integrated tests",live.indexOf('API liveness')<live.indexOf('P171 integrated P168/P169 acceptance'));
+check("live runner gates P168/P169 on successful P172 readiness",live.includes("if (!readinessPassed)")&&live.includes("P172_READINESS_NOT_PASS"));
+check("live runner requires five authenticated P169 test sessions",["P169_TOKEN_NO_PLATFORM_PERMISSION","P169_TOKEN_PLATFORM_READ","P169_TOKEN_NO_MFA","P169_TOKEN_EXPIRED_MFA","P169_TOKEN_RECENT_MFA_NO_PERMISSION"].every(name=>live.includes(name)));
+check("live evidence excludes secrets and keeps production disabled",live.includes("secretsCaptured:false")&&live.includes("productionActivationEnabled:false"));
+check("safety helper rejects unsafe database/API targets",inspectDatabaseTarget("postgres://x:y@remote.example/customer").ok===false&&inspectApiOrigin("https://production.example.com").ok===false);
+check("root scripts registered",Boolean(rootPkg.scripts["p173:environment"])&&Boolean(rootPkg.scripts["verify:p173-environment"])&&Boolean(rootPkg.scripts["p173:live-acceptance"]));
+console.log(`P173 verifier: ${checks.length}/${checks.length} PASS`);

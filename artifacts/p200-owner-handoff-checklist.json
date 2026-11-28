@@ -1,0 +1,47 @@
+{
+  "phase": "P200",
+  "status": "PENDING_OWNER_ACTION",
+  "items": [
+    {
+      "id": "owner-lockfile-approval",
+      "label": "Owner approves the exact pnpm lockfile generation inputs",
+      "status": "PENDING"
+    },
+    {
+      "id": "lockfile-committed",
+      "label": "pnpm-lock.yaml is generated, reviewed and committed",
+      "status": "PENDING"
+    },
+    {
+      "id": "frozen-install",
+      "label": "Frozen install receipt is produced from the approved lockfile",
+      "status": "PENDING"
+    },
+    {
+      "id": "workspace-inventory",
+      "label": "Observed package inventory matches the expected inventory",
+      "status": "PENDING"
+    },
+    {
+      "id": "build-receipts",
+      "label": "All six workspace build receipts and artifact hashes are verified",
+      "status": "PENDING"
+    },
+    {
+      "id": "security-review",
+      "label": "Security and license review evidence is attached",
+      "status": "PENDING"
+    },
+    {
+      "id": "owner-signoff",
+      "label": "Named release owner records dated sign-off",
+      "status": "PENDING"
+    },
+    {
+      "id": "release-gate",
+      "label": "Release gate is READY with zero blockers",
+      "status": "BLOCKED"
+    }
+  ],
+  "note": "No owner identity, approval, lockfile, install/build execution or sign-off is inferred."
+}

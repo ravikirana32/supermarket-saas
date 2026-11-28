@@ -1,0 +1,14 @@
+# P199 Implementation Checklist
+- [x] Verify P198 sidecar and ZIP CRC before extraction
+- [x] Workspace install attestation validator
+- [x] Expected-vs-observed package reconciliation
+- [x] Missing/unexpected/duplicate package detection
+- [x] Version, peer-context, integrity and resolution checks
+- [x] Build artifact manifest validator
+- [x] Path traversal, symlink, duplicate, size and SHA-256 checks
+- [x] P182/P196/P198 evidence binding audit
+- [x] Contract tests 19/19 and verifier 8/8
+- [ ] Obtain actual owner approvals and lockfile
+- [ ] Capture genuine expected and observed package inventories
+- [ ] Run approved frozen install and build
+- [ ] Capture real per-workspace build artifacts and attestations

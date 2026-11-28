@@ -1,0 +1,13 @@
+# P195 Implementation Checklist
+- [x] Verify P194 archive SHA-256 sidecar and ZIP CRC before extraction
+- [x] Inventory six declared workspace package manifests
+- [x] Check expected and unexpected lockfile importers
+- [x] Compare manifest dependency declarations to importer specifiers/resolutions
+- [x] Detect stale lock importer entries
+- [x] Compare pnpm snapshots with package metadata
+- [x] Preserve peer-context variants and report them for review
+- [x] Add contract tests, verifier, audit command and runbook
+- [x] Update cumulative roadmap, tracker, gap register and manifests
+- [ ] Run against real approved pnpm lockfile (absent)
+- [ ] Owner review and approval closure (pending)
+- [ ] Frozen install/build acceptance (gated)

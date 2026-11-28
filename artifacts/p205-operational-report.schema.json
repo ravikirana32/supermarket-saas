@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "phase",
+    "audit",
+    "outbox",
+    "uploads",
+    "readiness",
+    "sourceContractStatus",
+    "runtimeAcceptanceStatus"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "phase": {
+      "const": "P205"
+    },
+    "audit": {
+      "type": "object"
+    },
+    "outbox": {
+      "type": "object"
+    },
+    "uploads": {
+      "type": "object"
+    },
+    "readiness": {
+      "enum": [
+        "READY",
+        "BLOCKED"
+      ]
+    },
+    "sourceContractStatus": {
+      "type": "string"
+    },
+    "runtimeAcceptanceStatus": {
+      "type": "string"
+    }
+  }
+}

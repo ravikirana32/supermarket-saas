@@ -1,0 +1,28 @@
+# P15 Implementation Checklist
+
+- [x] Billing tables, sequences, RLS and composite tenant FKs
+- [x] Immutable posted bill and bill-line snapshots
+- [x] Append-only payment event ledger
+- [x] Tender state transition guard
+- [x] Shared price and tax quote integration
+- [x] Fixed/percentage promotions, caps, minimums, product eligibility and usage limits
+- [x] BigInt minor-unit discount/tax recalculation
+- [x] Idempotent checkout commit
+- [x] Cash tender confirmation
+- [x] External tender pending state
+- [x] HMAC-signed payment adapter callback with amount/currency checks
+- [x] Atomic cash bill + stock issue
+- [x] Pending-payment stock reservation
+- [x] Payment confirmation consumes stock reservation and posts bill
+- [x] Pending bill cancellation and reservation release
+- [x] JSON receipt snapshot API
+- [x] POS cart and cash checkout UI
+- [x] Calculation contract tests
+- [x] P16 handoff and gap register update
+- [ ] PostgreSQL migration execution
+- [ ] API typecheck/build and Vitest execution
+- [ ] PostgreSQL concurrency/RLS/integration tests
+- [ ] Provider-specific live payment integration
+- [ ] Thermal receipt/PDF/e-invoice output
+- [ ] Cash drawer/shift reconciliation (P17)
+- [ ] Hardware and offline checkout (P18/P19)

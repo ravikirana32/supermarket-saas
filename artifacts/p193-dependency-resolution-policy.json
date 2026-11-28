@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "phase": "P193",
+  "status": "POLICY_BASELINE_PENDING_OWNER_REVIEW",
+  "packageManager": "pnpm@10.0.0",
+  "lockfileVersion": "9.0",
+  "integrityPolicy": {
+    "registryPackagesRequireIntegrity": true,
+    "exemptProtocols": [
+      "workspace:",
+      "link:",
+      "file:",
+      "git+",
+      "https:"
+    ]
+  },
+  "resolutionPolicy": {
+    "duplicateMajorVersions": "REVIEW",
+    "duplicateVersionsWithinWorkspace": "REVIEW",
+    "unresolvedDirectDependencies": "BLOCK"
+  },
+  "peerPolicy": {
+    "missingPeer": "BLOCK",
+    "incompatiblePeer": "BLOCK",
+    "unsupportedRange": "REVIEW",
+    "optionalPeerMayBeAbsent": true
+  },
+  "transitivePolicy": {
+    "unreferencedLockfilePackage": "REVIEW",
+    "transitiveOnlyPackage": "INVENTORY_ONLY",
+    "unexpectedDirectDependency": "BLOCK"
+  },
+  "approvedExceptions": [],
+  "instruction": "Policy is a proposed fail-closed baseline. Owner must review and approve before using it as production policy. No package versions or exceptions are approved by this artifact."
+}

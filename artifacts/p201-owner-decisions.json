@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "status": "PENDING_OWNER_INPUT",
+  "records": [],
+  "requiredDecisions": [
+    {
+      "decisionId": "dependency-drift",
+      "status": "PENDING"
+    },
+    {
+      "decisionId": "lockfile-generation",
+      "status": "PENDING"
+    },
+    {
+      "decisionId": "frozen-install",
+      "status": "PENDING"
+    },
+    {
+      "decisionId": "workspace-build",
+      "status": "PENDING"
+    },
+    {
+      "decisionId": "release-signoff",
+      "status": "PENDING"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+import { describe, it, expect } from "vitest";
+import { assertExchangeCreditLinkage, deriveExchangeSettlementStatus } from "./exchange-settlement-contract.js";
+
+describe("GR-07 exchange settlement recovery contracts", () => {
+  it("distinguishes fully settled, pending and ambiguous customer-due exchanges", () => {
+    const base = { settlementType: "customer_due" as const, tenderStatuses: ["confirmed"], openPaymentReconciliationCount: 0 };
+    expect(deriveExchangeSettlementStatus({ ...base, replacementBillStatus: "posted", refundStatuses: [] })).toBe("settled");
+    expect(deriveExchangeSettlementStatus({ ...base, replacementBillStatus: "pending_payment", refundStatuses: [] })).toBe("pending_payment");
+    expect(deriveExchangeSettlementStatus({ ...base, replacementBillStatus: "pending_payment", openPaymentReconciliationCount: 1, refundStatuses: [] })).toBe("reconciliation_required");
+  });
+
+  it("tracks customer-refund pending, confirmed, failed and ambiguous outcomes", () => {
+    const base = { settlementType: "customer_refund" as const, replacementBillStatus: "posted", tenderStatuses: [], openPaymentReconciliationCount: 0 };
+    expect(deriveExchangeSettlementStatus({ ...base, refundStatuses: ["pending"] })).toBe("refund_pending");
+    expect(deriveExchangeSettlementStatus({ ...base, refundStatuses: ["confirmed"] })).toBe("settled");
+    expect(deriveExchangeSettlementStatus({ ...base, refundStatuses: ["dispatch_failed"] })).toBe("failed");
+    expect(deriveExchangeSettlementStatus({ ...base, refundStatuses: ["outcome_unknown"] })).toBe("reconciliation_required");
+  });
+
+  it("does not treat an even exchange as requiring an external settlement", () => {
+    expect(deriveExchangeSettlementStatus({ settlementType: "even", replacementBillStatus: "posted",
+      tenderStatuses: [], openPaymentReconciliationCount: 0, refundStatuses: [] })).toBe("settled");
+  });
+
+  it("requires exactly one correctly linked exchange credit row", () => {
+    const expected = { amountMinor: "900", currencyCode: "INR", exchangeId: "exchange-1" };
+    expect(() => assertExchangeCreditLinkage([{ amount_minor: "900", currency_code: "INR", exchange_id: "exchange-1" }], expected)).not.toThrow();
+    expect(() => assertExchangeCreditLinkage([], expected)).toThrow("EXCHANGE_CREDIT_LINKAGE_MISSING");
+    expect(() => assertExchangeCreditLinkage([{ amount_minor: "899", currency_code: "INR", exchange_id: "exchange-1" }], expected)).toThrow("EXCHANGE_CREDIT_LINKAGE_MISMATCH");
+  });
+});

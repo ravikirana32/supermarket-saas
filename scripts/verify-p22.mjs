@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const root=path.resolve(import.meta.dirname,'..');
+const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const app=read('apps/customer-mobile/App.tsx');
+const storefront=read('backend/api/src/storefront/service.ts');
+const commerce=read('backend/api/src/commerce/routes.ts');
+for(const token of ['expo-secure-store','x-tenant-slug','/public/storefront/','/commerce/carts','/commerce/checkout','/commerce/orders','cash_on_delivery','Online provider session integration is not available yet']) assert.ok(app.includes(token),`mobile source missing ${token}`);
+assert.ok(storefront.includes('storeId:store.store_id'),'public storefront response must expose storeId for cart creation');
+for(const route of ['/commerce/carts','/commerce/checkout','/commerce/orders']) assert.ok(commerce.includes(route),`P21 commerce route missing ${route}`);
+assert.ok(!app.match(/console\.(log|debug)\([^)]*(token|password|refresh)/i),'no token/password logging');
+console.log('P22 static contract assertions: 13/13 passed');

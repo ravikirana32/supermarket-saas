@@ -1,0 +1,32 @@
+# P29 Implementation Checklist
+
+- [x] Preserve P28 cumulative baseline
+- [x] Add tenant functional currency and finance initialization
+- [x] Add default and custom chart of accounts
+- [x] Add fiscal periods and close-period API with draft-journal close guard
+- [x] Add balanced double-entry journal drafts, editing and posting
+- [x] Enforce open fiscal period, active tenant accounts and functional currency
+- [x] Make posted journal headers and lines immutable
+- [x] Add linked reversal journal creation
+- [x] Add idempotent POS bill source posting with tender verification
+- [x] Add completed/paid ecommerce and marketplace child order source posting
+- [x] Split merchandise revenue, delivery revenue and output GST component ledgers
+- [x] Add supplier invoices with expense/inventory lines and input GST
+- [x] Add partial/full supplier invoice payment posting
+- [x] Add PSP settlement batches with exact confirmed-payment allocations
+- [x] Add fee, fee GST, bank net and PSP clearing reconciliation journal
+- [x] Add warehouse stock-quantity-verified inventory valuation snapshots
+- [x] Add inventory valuation adjustment journals with warehouse dimensions
+- [x] Add effective-dated store marketplace commission policies
+- [x] Add completed/paid marketplace child order commission accrual and payout
+- [x] Add trial balance, P&L/balance sheet summary and GST summary APIs
+- [x] Add delivery service tax code, destination-state GST calculation and checkout integration
+- [x] Add finance arithmetic contract tests
+- [x] Update README, roadmap, phase tracker and master gap register
+- [ ] Apply P29 migration and test PostgreSQL constraints, RLS and trigger behavior
+- [ ] Run backend semantic typecheck and Vitest/API integration suites
+- [ ] Verify source journal idempotency, fiscal close races and reversal behavior
+- [ ] Test supplier invoice/payment, PSP allocations and settlement concurrency
+- [ ] Validate inventory valuation against real GRN/stock-cost scenarios and GL reconciliation
+- [ ] Build finance admin UI, automated posting outbox and accounting exports
+- [ ] Implement FIFO cost layers, automatic COGS, refunds/credit notes and statutory GST filing

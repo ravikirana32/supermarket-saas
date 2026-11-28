@@ -1,0 +1,12 @@
+BEGIN;
+ALTER TABLE billing.bills ADD COLUMN request_fingerprint CHAR(64);
+ALTER TABLE billing.bill_adjustments ADD COLUMN request_fingerprint CHAR(64);
+ALTER TABLE billing.refund_intents ADD COLUMN request_fingerprint CHAR(64);
+ALTER TABLE cash.movements ADD COLUMN request_fingerprint CHAR(64);
+CREATE INDEX billing_refund_tender_status_idx ON billing.refund_intents(tenant_id,tender_id,status) WHERE tender_id IS NOT NULL;
+CREATE INDEX billing_adjustment_original_status_idx ON billing.bill_adjustments(tenant_id,original_bill_id,status);
+COMMENT ON COLUMN billing.bills.request_fingerprint IS 'SHA-256 fingerprint of normalized POS checkout request; legacy rows remain NULL and cannot be safely replay-validated.';
+COMMENT ON COLUMN billing.bill_adjustments.request_fingerprint IS 'SHA-256 fingerprint of normalized return/void/exchange request; legacy rows remain NULL and fail closed on idempotent replay.';
+COMMENT ON COLUMN billing.refund_intents.request_fingerprint IS 'SHA-256 fingerprint of refund amount, original tender allocation and method; legacy rows remain NULL and fail closed on replay.';
+COMMENT ON COLUMN cash.movements.request_fingerprint IS 'SHA-256 fingerprint of cash movement command; legacy rows remain NULL and fail closed on replay.';
+COMMIT;

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "reviewedBy": "",
+  "reviewedAt": "",
+  "changeReference": "",
+  "packageManager": "pnpm@10.0.0",
+  "registryOrigin": "",
+  "lockfileSha256": "",
+  "reviewStatus": "PENDING_OWNER_REVIEW",
+  "reviewedDependencyDifferences": [
+    {
+      "package": "@types/react",
+      "decision": ""
+    },
+    {
+      "package": "@types/react-dom",
+      "decision": ""
+    },
+    {
+      "package": "react",
+      "decision": ""
+    },
+    {
+      "package": "typescript",
+      "decision": ""
+    },
+    {
+      "package": "vite",
+      "decision": ""
+    }
+  ],
+  "securityReview": false,
+  "lifecycleScriptsReview": false,
+  "licenseReview": false,
+  "rollbackPlanConfirmed": false,
+  "instruction": "Complete only after a real lockfile exists and human review is complete. Bind exact lockfile SHA-256. Do not set approval booleans without completing the corresponding review."
+}

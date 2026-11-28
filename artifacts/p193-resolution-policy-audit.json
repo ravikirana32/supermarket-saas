@@ -1,0 +1,26 @@
+{
+  "phase": "P193",
+  "generatedAt": "2026-11-27T13:38:01.175Z",
+  "policySha256": "43174f0848b56b1096d14fc20becf86f160ce64d918cdb6e35eba0bbbbed788c",
+  "policyStatus": "POLICY_BASELINE_PENDING_OWNER_REVIEW",
+  "lockfilePresent": false,
+  "lockfileSha256": null,
+  "status": "BLOCKED",
+  "findings": [
+    {
+      "severity": "BLOCK",
+      "code": "REAL_LOCKFILE_MISSING"
+    },
+    {
+      "severity": "REVIEW",
+      "code": "POLICY_OWNER_APPROVAL_PENDING"
+    }
+  ],
+  "inventory": null,
+  "execution": {
+    "registryAccess": false,
+    "lockfileGeneration": false,
+    "installation": false,
+    "builds": false
+  }
+}

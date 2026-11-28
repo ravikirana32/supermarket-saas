@@ -1,0 +1,25 @@
+{
+  "phase": "P199",
+  "status": "BLOCKED",
+  "checks": {
+    "inventoryPresent": true,
+    "ledgerPresent": true,
+    "generationPresent": true,
+    "installPresent": true,
+    "buildPresent": true,
+    "lockPresent": false,
+    "installAttestationPresent": true,
+    "expectedPresent": true,
+    "observedPresent": true,
+    "artifactManifestPresent": true
+  },
+  "blockers": [
+    "LOCK_MISSING"
+  ],
+  "execution": {
+    "registryAccess": false,
+    "lockfileWrite": false,
+    "installation": false,
+    "build": false
+  }
+}

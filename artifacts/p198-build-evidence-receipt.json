@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "phase": "P198",
+  "status": "PENDING_APPROVED_BUILD",
+  "receiptId": null,
+  "executedBy": null,
+  "changeReference": null,
+  "startedAt": null,
+  "completedAt": null,
+  "workspace": null,
+  "command": "pnpm -r build",
+  "environmentFingerprintSha256": null,
+  "installReceiptSha256": null,
+  "packageManifestsSha256": null,
+  "instruction": "Template only. Record only an actual successful build after validated frozen-install evidence."
+}

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "phase",
+    "persistenceMode",
+    "identitySignatureVerification",
+    "workflow",
+    "reconciliation",
+    "audit"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "phase": {
+      "const": "P204"
+    },
+    "persistenceMode": {
+      "type": "string"
+    },
+    "identitySignatureVerification": {
+      "type": "string"
+    },
+    "workflow": {
+      "type": "object"
+    },
+    "reconciliation": {
+      "type": "object"
+    },
+    "audit": {
+      "type": "object"
+    }
+  }
+}

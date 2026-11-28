@@ -1,0 +1,8 @@
+{
+  "phase": "P195",
+  "status": "BLOCKED",
+  "blockers": [
+    "REAL_PNPM_LOCKFILE_MISSING"
+  ],
+  "note": "Workspace coverage and snapshot parity require the exact owner-approved pnpm lockfile; no lockfile was generated or fetched."
+}

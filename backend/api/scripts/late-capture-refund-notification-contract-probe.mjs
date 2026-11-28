@@ -1,0 +1,14 @@
+import { lateCaptureRefundNotificationKey, lateCaptureRefundCustomerGuidance } from '../src/billing/late-capture-refund-notification-contract.ts';
+import assert from 'node:assert/strict';
+const id='123e4567-e89b-42d3-a456-426614174000';
+assert.equal(lateCaptureRefundNotificationKey(id,'retry_queued',2),`late-capture-refund-status:${id}:retry_queued:2`);
+assert.equal(lateCaptureRefundNotificationKey(id,'failed',1),`late-capture-refund-status:${id}:failed:1`);
+assert.notEqual(lateCaptureRefundNotificationKey(id,'failed',1),lateCaptureRefundNotificationKey(id,'failed',2));
+assert.notEqual(lateCaptureRefundNotificationKey(id,'retry_queued',2),lateCaptureRefundNotificationKey(id,'confirmed',2));
+assert.match(lateCaptureRefundCustomerGuidance('retry_queued'),/processed again/);
+assert.match(lateCaptureRefundCustomerGuidance('confirmed'),/confirmed by the payment provider/);
+assert.match(lateCaptureRefundCustomerGuidance('failed'),/merchant is reviewing/);
+assert.throws(()=>lateCaptureRefundNotificationKey('bad','failed',1),/INVALID_LATE_CAPTURE_REFUND_OBLIGATION_ID/);
+assert.throws(()=>lateCaptureRefundNotificationKey(id,'failed',0),/INVALID_LATE_CAPTURE_REFUND_ATTEMPT/);
+assert.throws(()=>lateCaptureRefundNotificationKey(id,'failed',11),/INVALID_LATE_CAPTURE_REFUND_ATTEMPT/);
+console.log('P101 notification contract: 10/10 PASS');

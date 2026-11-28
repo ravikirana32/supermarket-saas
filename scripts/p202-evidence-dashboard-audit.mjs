@@ -1,0 +1,10 @@
+import fs from "node:fs";import path from "node:path";
+import {authorize,validateEvidenceReference,evidenceStoreContract,validateEvidenceStoreAdapter,buildDashboard,validateDashboard} from "./p202-protected-evidence-access-lib.mjs";
+const root=process.argv[2]||process.cwd(),a=path.join(root,"artifacts");
+const remediation=JSON.parse(fs.readFileSync(path.join(a,"p201-remediation-status.json"),"utf8"));
+const dashboard=buildDashboard(remediation);
+const checks=validateDashboard(dashboard);
+const report={schemaVersion:1,phase:"P202",evidenceStoreContract:evidenceStoreContract(),adapterReadiness:validateEvidenceStoreAdapter(null),dashboard,validation:checks,authorizationPolicy:{rolePermissions:"scripts/p202-protected-evidence-access-lib.mjs",tenantScopeRequired:true,approvalRequiresIndependentActor:true,mfaActions:["evidence.approve","decision.approve","release.signoff"]},sampleAuthorization:authorize({actor:{id:"",role:""},action:"release.signoff",resource:{}}),referenceTemplateValidation:validateEvidenceReference({})};
+fs.writeFileSync(path.join(a,"p202-protected-evidence-dashboard.json"),JSON.stringify(report,null,2)+"\n");
+console.log(JSON.stringify({readiness:dashboard.readiness,blockers:dashboard.blockerCount,items:dashboard.items.length,nextActions:dashboard.nextActions.length,dashboardValid:checks.valid,adapterReady:report.adapterReadiness.valid},null,2));
+process.exitCode=checks.valid?0:2;

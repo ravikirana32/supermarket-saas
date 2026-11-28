@@ -1,0 +1,40 @@
+{
+  "phase": "P203",
+  "checks": [
+    {
+      "name": "provider explicitly unconfigured",
+      "status": "PASS"
+    },
+    {
+      "name": "identity integration explicitly unconfigured",
+      "status": "PASS"
+    },
+    {
+      "name": "no fabricated lifecycle records",
+      "status": "PASS"
+    },
+    {
+      "name": "P201 blockers inherited",
+      "status": "PASS"
+    },
+    {
+      "name": "operational acceptance blocked",
+      "status": "PASS"
+    },
+    {
+      "name": "release readiness blocked",
+      "status": "PASS"
+    },
+    {
+      "name": "audit validity reported",
+      "status": "PASS"
+    },
+    {
+      "name": "no credentials included",
+      "status": "PASS"
+    }
+  ],
+  "passed": 8,
+  "failed": 0,
+  "releaseReadiness": "BLOCKED"
+}

@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "source": "P198 lockfile importer/snapshot resolution export",
+  "status": "PENDING_REAL_LOCKFILE",
+  "packages": [],
+  "instruction": "Populate from actual approved lockfile and workspace resolution evidence; empty list is not an assertion that no dependencies exist."
+}

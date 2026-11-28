@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "phase": "P198",
+  "status": "PENDING_OWNER_AUTHORIZED_GENERATION",
+  "receiptId": null,
+  "generatedBy": null,
+  "changeReference": null,
+  "packageManager": "pnpm@10.0.0",
+  "registryOrigin": null,
+  "generatedAt": null,
+  "dependencyInventorySha256": null,
+  "dependencyInventoryFileSha256": null,
+  "packageManifestsSha256": null,
+  "dependencyDecisionLedgerSha256": null,
+  "lockfileSha256": null,
+  "lockfilePath": "pnpm-lock.yaml",
+  "authorizationSha256": null,
+  "instruction": "Template only. Populate only from a real, separately owner-authorized generation run; do not claim generation from this placeholder."
+}

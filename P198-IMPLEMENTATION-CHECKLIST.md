@@ -1,0 +1,12 @@
+# P198 Implementation Checklist
+- [x] Verify P197 SHA-256 sidecar and ZIP CRC before extraction
+- [x] Generation receipt schema and lockfile hash/provenance validator
+- [x] Frozen-install receipt validator with immutable lockfile/manifest bindings
+- [x] Enforce frozen command and disabled lifecycle scripts
+- [x] Build evidence receipt validator and chain binding
+- [x] Consolidated P182/P180/P190/P196/P197 evidence audit
+- [x] Pending receipt templates; no fabricated success records
+- [x] Contract tests 18/18 and verifier 13/13
+- [ ] Obtain owner approvals and generate actual lockfile under P190 authorization
+- [ ] Run approved frozen install and preserve evidence
+- [ ] Run approved workspace build and preserve evidence

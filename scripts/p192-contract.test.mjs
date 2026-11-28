@@ -1,0 +1,21 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import {parsePnpmLock,compareImporterDeclarations,auditProvenance,buildResolutionInventory,sha256} from "./p192-lockfile-provenance-lib.mjs";
+let n=0;const test=(name,fn)=>{fn();n++;console.log("PASS",name)};
+const fixture=`lockfileVersion: '9.0'\nsettings:\n  autoInstallPeers: true\nimporters:\n  .:\n    devDependencies:\n      vite:\n        specifier: ^6.0.1\n        version: 6.0.5\n  apps/storefront:\n    dependencies:\n      react:\n        specifier: ^18.3.1\n        version: 18.3.1\npackages:\n  vite@6.0.5:\n    resolution:\n      integrity: sha512-abc\n  react@18.3.1:\n    resolution:\n      integrity: sha512-def\n    peerDependencies:\n      react-dom: ^18.3.1\nsnapshots:\n  vite@6.0.5: {}\n`;
+const parsed=parsePnpmLock(fixture);
+test("parses lockfile version",()=>assert.equal(parsed.lockfileVersion,"9.0"));
+test("parses importer dependency specifier and resolution",()=>assert.deepEqual(parsed.importers["."]?.devDependencies?.vite,{specifier:"^6.0.1",version:"6.0.5"}));
+test("parses workspace importer",()=>assert.equal(parsed.importers["apps/storefront"].dependencies.react.version,"18.3.1"));
+test("captures package integrity",()=>assert.equal(parsed.packages["vite@6.0.5"].resolution.integrity,"sha512-abc"));
+test("captures peer dependencies",()=>assert.equal(parsed.packages["react@18.3.1"].peerDependencies["react-dom"],"^18.3.1"));
+test("builds deterministic resolution inventory",()=>assert.equal(buildResolutionInventory(parsed).length,2));
+test("detects importer spec mismatch",()=>assert.equal(compareImporterDeclarations([{path:"package.json",data:{devDependencies:{vite:"^6.0.0"}}}],parsed).differences[0].type,"SPECIFIER_MISMATCH"));
+test("detects missing importer dependency",()=>assert.equal(compareImporterDeclarations([{path:"package.json",data:{dependencies:{axios:"^1"}}}],parsed).differences[0].type,"MISSING_LOCK_IMPORTER_DEPENDENCY"));
+test("detects absent importer",()=>assert.deepEqual(compareImporterDeclarations([{path:"apps/missing/package.json",data:{}}],parsed).missingImporters,["apps/missing"]));
+test("rejects missing lockfile provenance",()=>assert.ok(auditProvenance({lockfileText:null}).errors.includes("REAL_LOCKFILE_MISSING")));
+test("rejects mismatched lockfile hash",()=>assert.ok(auditProvenance({lockfileText:fixture,receipt:{lockfileSha256:"wrong"}}).errors.includes("RECEIPT_LOCKFILE_HASH_MISMATCH")));
+test("rejects non-approved P180 record",()=>assert.ok(auditProvenance({lockfileText:fixture,approval:{status:"PENDING"}}).errors.includes("P180_APPROVAL_NOT_APPROVED")));
+test("rejects incomplete sign-off fields",()=>assert.ok(auditProvenance({lockfileText:fixture,authorization:{fileSha256:"x"},approval:{status:"APPROVED",lockfileSha256:sha256(fixture),authorizationSha256:"x"}}).errors.includes("P180_SIGNOFF_FIELDS_INCOMPLETE")));
+test("hashes lockfile bytes",()=>assert.equal(sha256("abc"),"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+console.log(`P192 contract tests: ${n}/14 PASS`);

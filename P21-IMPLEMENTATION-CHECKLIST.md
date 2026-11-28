@@ -1,0 +1,28 @@
+# P21 Implementation Checklist
+
+- [x] Customer profile schema and authenticated profile lookup
+- [x] Persistent customer/store cart and cart line APIs
+- [x] Cart ownership, tenant and expiry checks
+- [x] Product/variant and store assortment validation
+- [x] Server-side ecommerce price/tax recalculation
+- [x] Delivery/pickup mode and address snapshot validation
+- [x] Atomic order creation and stock reservation
+- [x] Checkout idempotency and replay serialization
+- [x] Online payment attempt and signed callback contract
+- [x] Payment failure reservation release
+- [x] Cash-on-delivery order path
+- [x] Customer order history/detail/timeline/cancel APIs
+- [x] Store order queue and fulfilment transitions
+- [x] Stock issue posting on order completion
+- [x] Tenant RLS and append-only order/payment events
+- [x] Contract tests and phase documentation
+- [ ] Guest checkout and cart merge
+- [ ] Provider SDK/payment session/redirect integration
+- [ ] Promotions/coupons and delivery fee engine
+- [ ] Delivery zones, serviceability and slot capacity
+- [ ] Split-location stock allocation and partial fulfilment
+- [ ] Reservation expiry worker and retry/reconciliation
+- [ ] Customer address book and notifications
+- [ ] Order return/refund and POS/accounting integration
+- [ ] Storefront UI login/cart/checkout/order-history integration
+- [ ] PostgreSQL/API/concurrency/payment/RLS runtime tests

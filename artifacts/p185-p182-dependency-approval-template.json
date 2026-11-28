@@ -1,0 +1,47 @@
+{
+  "phase": "P182",
+  "reviewStatus": "PENDING_OWNER_REVIEW",
+  "reviewedBy": "",
+  "reviewedAt": "",
+  "changeReference": "",
+  "inventorySha256": "e630dae4965a117f68a819bf74e3227715acf0599c564fdd456d30c17e931f25",
+  "inventoryFileSha256": "a75f64db4192dbd213ce742e96e41565c9a45273c33ad93265bccb13e285b65a",
+  "decisions": [
+    {
+      "package": "@types/react",
+      "action": "",
+      "decision": "",
+      "selectedSpec": "",
+      "workspaceRationale": []
+    },
+    {
+      "package": "@types/react-dom",
+      "action": "",
+      "decision": "",
+      "selectedSpec": "",
+      "workspaceRationale": []
+    },
+    {
+      "package": "react",
+      "action": "",
+      "decision": "",
+      "selectedSpec": "",
+      "workspaceRationale": []
+    },
+    {
+      "package": "typescript",
+      "action": "",
+      "decision": "",
+      "selectedSpec": "",
+      "workspaceRationale": []
+    },
+    {
+      "package": "vite",
+      "action": "",
+      "decision": "",
+      "selectedSpec": "",
+      "workspaceRationale": []
+    }
+  ],
+  "instruction": "Owner must choose align or retain-with-rationale for every drift, supply evidence-based rationale, then set reviewStatus=approved. Do not approve automatically."
+}

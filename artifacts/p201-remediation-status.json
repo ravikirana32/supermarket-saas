@@ -1,0 +1,285 @@
+{
+  "schemaVersion": 1,
+  "phase": "P201",
+  "baseline": "P200",
+  "generatedAt": "2026-11-28T01:25:15.712Z",
+  "decisionChecks": [
+    {
+      "id": "dependency-drift",
+      "label": "Approve or reject shared dependency version drift",
+      "status": "PENDING",
+      "latestDecision": null,
+      "valid": false,
+      "errors": [
+        "DECISION_NOT_RECORDED"
+      ]
+    },
+    {
+      "id": "lockfile-generation",
+      "label": "Authorize lockfile-only generation using pinned pnpm",
+      "status": "PENDING",
+      "latestDecision": null,
+      "valid": false,
+      "errors": [
+        "DECISION_NOT_RECORDED"
+      ]
+    },
+    {
+      "id": "frozen-install",
+      "label": "Authorize frozen installation with lifecycle scripts disabled",
+      "status": "PENDING",
+      "latestDecision": null,
+      "valid": false,
+      "errors": [
+        "DECISION_NOT_RECORDED"
+      ]
+    },
+    {
+      "id": "workspace-build",
+      "label": "Authorize workspace build and artifact capture",
+      "status": "PENDING",
+      "latestDecision": null,
+      "valid": false,
+      "errors": [
+        "DECISION_NOT_RECORDED"
+      ]
+    },
+    {
+      "id": "release-signoff",
+      "label": "Approve final release handoff",
+      "status": "PENDING",
+      "latestDecision": null,
+      "valid": false,
+      "errors": [
+        "DECISION_NOT_RECORDED"
+      ]
+    }
+  ],
+  "evidenceChecks": [
+    {
+      "id": "pnpm-lockfile",
+      "label": "Committed pnpm lockfile",
+      "kind": "lockfile",
+      "status": "MISSING",
+      "latestEvidence": null,
+      "valid": false,
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    },
+    {
+      "id": "generation-receipt",
+      "label": "Lockfile generation receipt",
+      "kind": "generation",
+      "status": "MISSING",
+      "latestEvidence": null,
+      "valid": false,
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    },
+    {
+      "id": "frozen-install-receipt",
+      "label": "Frozen install receipt",
+      "kind": "install",
+      "status": "MISSING",
+      "latestEvidence": null,
+      "valid": false,
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    },
+    {
+      "id": "workspace-build-receipts",
+      "label": "Workspace build receipts",
+      "kind": "build",
+      "status": "MISSING",
+      "latestEvidence": null,
+      "valid": false,
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    },
+    {
+      "id": "package-inventory",
+      "label": "Observed package inventory",
+      "kind": "inventory",
+      "status": "MISSING",
+      "latestEvidence": null,
+      "valid": false,
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    },
+    {
+      "id": "artifact-manifest",
+      "label": "Build artifact manifest and hashes",
+      "kind": "artifact",
+      "status": "MISSING",
+      "latestEvidence": null,
+      "valid": false,
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    },
+    {
+      "id": "security-review",
+      "label": "Security and license review",
+      "kind": "security",
+      "status": "MISSING",
+      "latestEvidence": null,
+      "valid": false,
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    }
+  ],
+  "summary": {
+    "decisionCount": 5,
+    "approvedDecisionCount": 0,
+    "evidenceCount": 7,
+    "verifiedEvidenceCount": 0,
+    "inheritedP200Blockers": 7,
+    "blockerCount": 19,
+    "readiness": "BLOCKED"
+  },
+  "blockers": [
+    {
+      "type": "DECISION",
+      "id": "dependency-drift",
+      "status": "PENDING",
+      "errors": [
+        "DECISION_NOT_RECORDED"
+      ]
+    },
+    {
+      "type": "DECISION",
+      "id": "lockfile-generation",
+      "status": "PENDING",
+      "errors": [
+        "DECISION_NOT_RECORDED"
+      ]
+    },
+    {
+      "type": "DECISION",
+      "id": "frozen-install",
+      "status": "PENDING",
+      "errors": [
+        "DECISION_NOT_RECORDED"
+      ]
+    },
+    {
+      "type": "DECISION",
+      "id": "workspace-build",
+      "status": "PENDING",
+      "errors": [
+        "DECISION_NOT_RECORDED"
+      ]
+    },
+    {
+      "type": "DECISION",
+      "id": "release-signoff",
+      "status": "PENDING",
+      "errors": [
+        "DECISION_NOT_RECORDED"
+      ]
+    },
+    {
+      "type": "EVIDENCE",
+      "id": "pnpm-lockfile",
+      "status": "MISSING",
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    },
+    {
+      "type": "EVIDENCE",
+      "id": "generation-receipt",
+      "status": "MISSING",
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    },
+    {
+      "type": "EVIDENCE",
+      "id": "frozen-install-receipt",
+      "status": "MISSING",
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    },
+    {
+      "type": "EVIDENCE",
+      "id": "workspace-build-receipts",
+      "status": "MISSING",
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    },
+    {
+      "type": "EVIDENCE",
+      "id": "package-inventory",
+      "status": "MISSING",
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    },
+    {
+      "type": "EVIDENCE",
+      "id": "artifact-manifest",
+      "status": "MISSING",
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    },
+    {
+      "type": "EVIDENCE",
+      "id": "security-review",
+      "status": "MISSING",
+      "errors": [
+        "EVIDENCE_NOT_SUBMITTED"
+      ]
+    },
+    {
+      "type": "P200_MATRIX",
+      "code": "LOCKFILE_MISSING",
+      "path": "pnpm-lock.yaml"
+    },
+    {
+      "type": "P200_MATRIX",
+      "code": "GENERATION_PRESENT_UNVERIFIED",
+      "path": "artifacts/p198-lockfile-generation-receipt.json"
+    },
+    {
+      "type": "P200_MATRIX",
+      "code": "INSTALL_PRESENT_UNVERIFIED",
+      "path": "artifacts/p198-frozen-install-receipt.json"
+    },
+    {
+      "type": "P200_MATRIX",
+      "code": "BUILD_PRESENT_UNVERIFIED",
+      "path": "artifacts/p198-build-evidence-receipt.json"
+    },
+    {
+      "type": "P200_MATRIX",
+      "code": "ATTESTATION_PRESENT_UNVERIFIED",
+      "path": "artifacts/p199-workspace-install-attestation.json"
+    },
+    {
+      "type": "P200_MATRIX",
+      "code": "ARTIFACTMANIFEST_PRESENT_UNVERIFIED",
+      "path": "artifacts/p199-build-artifact-manifest.json"
+    },
+    {
+      "type": "P200_MATRIX",
+      "code": "INVENTORY_PRESENT_UNVERIFIED",
+      "path": "artifacts/p199-observed-package-inventory.json"
+    }
+  ],
+  "auditChain": {
+    "valid": true,
+    "errors": [],
+    "head": "GENESIS",
+    "count": 0
+  }
+}

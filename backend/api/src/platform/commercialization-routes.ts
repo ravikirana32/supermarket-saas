@@ -1,0 +1,112 @@
+import { Router } from "express";
+import { z } from "zod";
+import { requireAuth } from "../auth/middleware.js";
+declare global { namespace Express { interface Request { rawBody?: Buffer; } } }
+import { requirePlatformPermission } from "./authorization.js";
+import { resolveTenantContext } from "../tenancy/context.js";
+import { requireTenantPermission } from "../tenancy/authorization.js";
+import { env } from "../config/env.js";
+import {
+ listPlans,savePlan,getSubscription,recordUsage,usageSummary,createSubscriptionInvoice,platformCommercializationOverview,runSubscriptionLifecycle,createCreditNote,
+ createPaymentAttempt,confirmSubscriptionPayment,verifyProviderSignature,addTenantDomain,
+ verifyTenantDomain,setTenantFlag,tenantUsageLimits
+} from "./commercialization-service.js";
+
+export const subscriptionWebhookRouter=Router();
+export const commercializationRouter=Router();
+commercializationRouter.use(requireAuth);
+commercializationRouter.get("/platform/plans",requirePlatformPermission("platform.plans.read"),async(_req,res,next)=>{
+ try{return res.json({data:await listPlans()});}catch(e){return next(e);}
+});
+commercializationRouter.put("/platform/plans/:code",requirePlatformPermission("platform.plans.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({name:z.string().min(2).max(120),description:z.string().max(2000).nullable().optional(),
+   interval:z.enum(["monthly","yearly"]),currencyCode:z.string().regex(/^[A-Z]{3}$/),priceMinor:z.string().regex(/^\d{1,14}$/),
+   active:z.boolean(),entitlements:z.record(z.object({enabled:z.boolean(),limit:z.number().int().nonnegative().nullable()}))}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await savePlan({code:req.params.code,...p.data})});
+ }catch(e){return next(e);}
+});
+commercializationRouter.post("/platform/tenants/:tenantId/invoices",requirePlatformPermission("platform.subscriptions.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({from:z.string().datetime(),to:z.string().datetime(),taxMinor:z.string().regex(/^\d{1,14}$/),dueAt:z.string().datetime().nullable().optional()}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createSubscriptionInvoice({tenantId:req.params.tenantId,actorUserId:req.auth!.userId,from:new Date(p.data.from),to:new Date(p.data.to),taxMinor:p.data.taxMinor,dueAt:p.data.dueAt?new Date(p.data.dueAt):null})});
+ }catch(e){return next(e);}
+});
+
+subscriptionWebhookRouter.post("/platform/subscription-payments/confirm",async(req,res,next)=>{
+ try{
+  if(!env.PAYMENT_ADAPTER_SECRET)return res.status(503).json({error:"PAYMENT_ADAPTER_NOT_CONFIGURED"});
+  const valid=await verifyProviderSignature(req.rawBody,String(req.header("x-payment-signature")??""),env.PAYMENT_ADAPTER_SECRET);
+  if(!valid)return res.status(401).json({error:"PAYMENT_SIGNATURE_INVALID"});
+  const p=z.object({providerCode:z.string().min(2).max(60),eventId:z.string().min(4).max(180),attemptId:z.string().uuid(),providerReference:z.string().min(3).max(180),amountMinor:z.string().regex(/^\d{1,14}$/),currencyCode:z.string().regex(/^[A-Z]{3}$/)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const {createHash}=await import("node:crypto");
+  return res.json({data:await confirmSubscriptionPayment({...p.data,payloadHash:createHash("sha256").update(req.rawBody!).digest("hex")})});
+ }catch(e){return next(e);}
+});
+
+commercializationRouter.get("/platform/commercialization/overview",requirePlatformPermission("platform.tenants.read"),async(_req,res,next)=>{
+ try{return res.json({data:(await platformCommercializationOverview())[0]});}catch(e){return next(e);}
+});
+commercializationRouter.post("/platform/commercialization/run-lifecycle",requirePlatformPermission("platform.subscriptions.manage"),async(req,res,next)=>{
+ try{return res.json({data:await runSubscriptionLifecycle(req.auth!.userId)});}catch(e){return next(e);}
+});
+commercializationRouter.post("/platform/invoices/:invoiceId/credit-notes",requirePlatformPermission("platform.subscriptions.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({amountMinor:z.string().regex(/^\d{1,14}$/),reason:z.string().min(5).max(500)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.status(201).json({data:await createCreditNote({invoiceId:req.params.invoiceId,...p.data,actorUserId:req.auth!.userId})});
+ }catch(e){return next(e);}
+});
+
+const tenantRouter=Router({mergeParams:true});
+tenantRouter.use(requireAuth,resolveTenantContext);
+tenantRouter.get("/subscription",requireTenantPermission("subscription.read"),async(req,res,next)=>{
+ try{return res.json({data:await getSubscription(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+tenantRouter.get("/subscription/usage",requireTenantPermission("subscription.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({from:z.string().datetime(),to:z.string().datetime()}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:{usage:await usageSummary(req.tenant!.tenantId,new Date(p.data.from),new Date(p.data.to)),limits:await tenantUsageLimits(req.tenant!.tenantId)}});
+ }catch(e){return next(e);}
+});
+tenantRouter.post("/subscription/usage-events",requireTenantPermission("subscription.usage.write"),async(req,res,next)=>{
+ try{
+  const p=z.object({metric:z.string().min(2).max(100),quantity:z.number().int().positive(),idempotencyKey:z.string().min(8).max(160),metadata:z.record(z.unknown()).optional()}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(202).json({data:await recordUsage({tenantId:req.tenant!.tenantId,...p.data})});
+ }catch(e){return next(e);}
+});
+tenantRouter.post("/subscription/payment-attempts",requireTenantPermission("subscription.payment.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({invoiceId:z.string().uuid(),providerCode:z.string().min(2).max(60),idempotencyKey:z.string().min(8).max(160)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.status(201).json({data:await createPaymentAttempt({tenantId:req.tenant!.tenantId,...p.data})});
+ }catch(e){return next(e);}
+});
+tenantRouter.post("/domains",requireTenantPermission("storefront.settings.update"),async(req,res,next)=>{
+ try{
+  const p=z.object({domain:z.string().min(4).max(253)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.status(201).json({data:await addTenantDomain(req.tenant!.tenantId,p.data.domain)});
+ }catch(e){return next(e);}
+});
+tenantRouter.post("/domains/:domainId/verify",requireTenantPermission("storefront.settings.update"),async(req,res,next)=>{
+ try{
+  const p=z.object({verificationToken:z.string().length(32)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await verifyTenantDomain(req.tenant!.tenantId,req.params.domainId,p.data.verificationToken)});
+ }catch(e){return next(e);}
+});
+tenantRouter.put("/feature-flags/:flagCode",requireTenantPermission("subscription.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({enabled:z.boolean()}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  if(req.params.flagCode==="ai_features"&&p.data.enabled)return res.status(403).json({error:"AI_FEATURES_DISABLED_BY_DEFAULT"});
+  return res.json({data:await setTenantFlag(req.tenant!.tenantId,req.params.flagCode,p.data.enabled)});
+ }catch(e){return next(e);}
+});
+commercializationRouter.use("/tenant/:tenantSlug",tenantRouter);

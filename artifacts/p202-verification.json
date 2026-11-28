@@ -1,0 +1,41 @@
+{
+  "phase": "P202",
+  "checks": [
+    {
+      "name": "dashboard schema validation",
+      "status": "PASS"
+    },
+    {
+      "name": "dashboard validation report valid",
+      "status": "PASS"
+    },
+    {
+      "name": "P201 blockers inherited",
+      "status": "PASS"
+    },
+    {
+      "name": "release gate blocked",
+      "status": "PASS"
+    },
+    {
+      "name": "pending work has next actions",
+      "status": "PASS"
+    },
+    {
+      "name": "store adapter is not falsely declared ready",
+      "status": "PASS"
+    },
+    {
+      "name": "reference template fails closed",
+      "status": "PASS"
+    },
+    {
+      "name": "adapter contract lists all methods",
+      "status": "PASS"
+    }
+  ],
+  "passed": 8,
+  "failed": 0,
+  "readiness": "BLOCKED",
+  "blockers": 19
+}

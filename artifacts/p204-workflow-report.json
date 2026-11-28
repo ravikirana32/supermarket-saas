@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "phase": "P204",
+  "persistenceMode": "REFERENCE_IN_MEMORY_CONTRACT_ONLY",
+  "identitySignatureVerification": "UPSTREAM_REQUIRED",
+  "workflow": {
+    "upload": "implemented adapter boundary",
+    "transitions": [
+      "SUBMITTED",
+      "IN_REVIEW",
+      "APPROVED",
+      "REJECTED",
+      "REVOKED",
+      "SUPERSEDED"
+    ],
+    "idempotency": "tenant plus request id",
+    "concurrency": "optimistic record version"
+  },
+  "reconciliation": {
+    "checked": 0,
+    "findings": [
+      {
+        "code": "PROVIDER_NOT_CONFIGURED"
+      },
+      {
+        "code": "IDENTITY_NOT_CONFIGURED"
+      },
+      {
+        "code": "DURABLE_AUDIT_STORE_NOT_CONFIGURED"
+      },
+      {
+        "code": "NO_EVIDENCE_RECORDS"
+      }
+    ],
+    "healthy": false
+  },
+  "audit": {
+    "model": "append-only canonical SHA-256 hash chain",
+    "tamperEvidence": "local in-memory chain verification",
+    "durability": "not provided"
+  }
+}

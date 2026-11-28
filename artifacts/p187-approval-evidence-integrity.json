@@ -1,0 +1,35 @@
+{
+  "phase": "P187",
+  "generatedAt": "2026-11-27T12:51:47.679Z",
+  "status": "OWNER_APPROVAL_REQUIRED",
+  "inventory": {
+    "semanticSha256": "e630dae4965a117f68a819bf74e3227715acf0599c564fdd456d30c17e931f25",
+    "fileSha256": "a75f64db4192dbd213ce742e96e41565c9a45273c33ad93265bccb13e285b65a",
+    "driftCount": 5
+  },
+  "p182": {
+    "templateStatus": "PENDING_OWNER_REVIEW",
+    "templateRows": 5,
+    "validatorStatus": "BLOCKED",
+    "inventoryFileSha256": "a75f64db4192dbd213ce742e96e41565c9a45273c33ad93265bccb13e285b65a",
+    "inventoryFileDigestBound": true
+  },
+  "p180": {
+    "templateStatus": "PENDING_OWNER_REVIEW",
+    "templateRows": 5,
+    "validatorStatus": "BLOCKED",
+    "lockfilePresent": false
+  },
+  "warnings": [],
+  "errors": [],
+  "gates": {
+    "ownerDependencyApproval": false,
+    "realLockfile": false,
+    "ownerLockfileApproval": false,
+    "registryResolutionPerformed": false,
+    "installationPerformed": false,
+    "buildsPerformed": false
+  },
+  "nextAction": "Owner completes the P182 decision template and runs its validator.",
+  "safety": "Integrity audit only; never grants approval, accesses a registry, creates a lockfile, installs dependencies or runs builds."
+}

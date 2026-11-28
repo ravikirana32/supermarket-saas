@@ -1,0 +1,279 @@
+{
+  "schemaVersion": 1,
+  "phase": "P202",
+  "evidenceStoreContract": {
+    "version": 1,
+    "methods": {
+      "put": "put({objectKey,bytes,sha256,mediaType,metadata,retentionUntil,ifAbsent:true}) -> immutable object receipt",
+      "getMetadata": "getMetadata(objectKey) -> sha256, bytes, mediaType, createdAt, retentionUntil, versionId",
+      "openReadStream": "openReadStream(objectKey,versionId) -> read-only stream",
+      "deleteOrTombstone": "deleteOrTombstone(objectKey,reason,actor) -> retention-policy-aware tombstone; hard deletion only when permitted",
+      "health": "health() -> provider, availability, encryption, retention and immutability capabilities"
+    },
+    "requirements": [
+      "server-side encryption at rest",
+      "TLS in transit",
+      "immutable/versioned objects",
+      "least-privilege credentials",
+      "retention and legal-hold support",
+      "audit every read/write/revoke",
+      "no public object access",
+      "provider-specific credentials supplied only at runtime"
+    ]
+  },
+  "adapterReadiness": {
+    "valid": false,
+    "missing": [
+      "put",
+      "getMetadata",
+      "openReadStream",
+      "deleteOrTombstone",
+      "health"
+    ]
+  },
+  "dashboard": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-11-28T01:25:15.866Z",
+    "readiness": "BLOCKED",
+    "blockerCount": 19,
+    "inheritedP200Blockers": 7,
+    "statusCounts": {
+      "MISSING": 7,
+      "PENDING": 5
+    },
+    "items": [
+      {
+        "kind": "EVIDENCE",
+        "id": "pnpm-lockfile",
+        "label": "Committed pnpm lockfile",
+        "status": "MISSING",
+        "errors": [
+          "EVIDENCE_NOT_SUBMITTED"
+        ]
+      },
+      {
+        "kind": "EVIDENCE",
+        "id": "generation-receipt",
+        "label": "Lockfile generation receipt",
+        "status": "MISSING",
+        "errors": [
+          "EVIDENCE_NOT_SUBMITTED"
+        ]
+      },
+      {
+        "kind": "EVIDENCE",
+        "id": "frozen-install-receipt",
+        "label": "Frozen install receipt",
+        "status": "MISSING",
+        "errors": [
+          "EVIDENCE_NOT_SUBMITTED"
+        ]
+      },
+      {
+        "kind": "EVIDENCE",
+        "id": "workspace-build-receipts",
+        "label": "Workspace build receipts",
+        "status": "MISSING",
+        "errors": [
+          "EVIDENCE_NOT_SUBMITTED"
+        ]
+      },
+      {
+        "kind": "EVIDENCE",
+        "id": "package-inventory",
+        "label": "Observed package inventory",
+        "status": "MISSING",
+        "errors": [
+          "EVIDENCE_NOT_SUBMITTED"
+        ]
+      },
+      {
+        "kind": "EVIDENCE",
+        "id": "artifact-manifest",
+        "label": "Build artifact manifest and hashes",
+        "status": "MISSING",
+        "errors": [
+          "EVIDENCE_NOT_SUBMITTED"
+        ]
+      },
+      {
+        "kind": "EVIDENCE",
+        "id": "security-review",
+        "label": "Security and license review",
+        "status": "MISSING",
+        "errors": [
+          "EVIDENCE_NOT_SUBMITTED"
+        ]
+      },
+      {
+        "kind": "DECISION",
+        "id": "dependency-drift",
+        "label": "Approve or reject shared dependency version drift",
+        "status": "PENDING",
+        "errors": [
+          "DECISION_NOT_RECORDED"
+        ]
+      },
+      {
+        "kind": "DECISION",
+        "id": "lockfile-generation",
+        "label": "Authorize lockfile-only generation using pinned pnpm",
+        "status": "PENDING",
+        "errors": [
+          "DECISION_NOT_RECORDED"
+        ]
+      },
+      {
+        "kind": "DECISION",
+        "id": "frozen-install",
+        "label": "Authorize frozen installation with lifecycle scripts disabled",
+        "status": "PENDING",
+        "errors": [
+          "DECISION_NOT_RECORDED"
+        ]
+      },
+      {
+        "kind": "DECISION",
+        "id": "workspace-build",
+        "label": "Authorize workspace build and artifact capture",
+        "status": "PENDING",
+        "errors": [
+          "DECISION_NOT_RECORDED"
+        ]
+      },
+      {
+        "kind": "DECISION",
+        "id": "release-signoff",
+        "label": "Approve final release handoff",
+        "status": "PENDING",
+        "errors": [
+          "DECISION_NOT_RECORDED"
+        ]
+      }
+    ],
+    "nextActions": [
+      {
+        "kind": "EVIDENCE",
+        "id": "pnpm-lockfile",
+        "label": "Committed pnpm lockfile",
+        "status": "MISSING",
+        "action": "Submit and verify evidence"
+      },
+      {
+        "kind": "EVIDENCE",
+        "id": "generation-receipt",
+        "label": "Lockfile generation receipt",
+        "status": "MISSING",
+        "action": "Submit and verify evidence"
+      },
+      {
+        "kind": "EVIDENCE",
+        "id": "frozen-install-receipt",
+        "label": "Frozen install receipt",
+        "status": "MISSING",
+        "action": "Submit and verify evidence"
+      },
+      {
+        "kind": "EVIDENCE",
+        "id": "workspace-build-receipts",
+        "label": "Workspace build receipts",
+        "status": "MISSING",
+        "action": "Submit and verify evidence"
+      },
+      {
+        "kind": "EVIDENCE",
+        "id": "package-inventory",
+        "label": "Observed package inventory",
+        "status": "MISSING",
+        "action": "Submit and verify evidence"
+      },
+      {
+        "kind": "EVIDENCE",
+        "id": "artifact-manifest",
+        "label": "Build artifact manifest and hashes",
+        "status": "MISSING",
+        "action": "Submit and verify evidence"
+      },
+      {
+        "kind": "EVIDENCE",
+        "id": "security-review",
+        "label": "Security and license review",
+        "status": "MISSING",
+        "action": "Submit and verify evidence"
+      },
+      {
+        "kind": "DECISION",
+        "id": "dependency-drift",
+        "label": "Approve or reject shared dependency version drift",
+        "status": "PENDING",
+        "action": "Obtain authorized owner decision"
+      },
+      {
+        "kind": "DECISION",
+        "id": "lockfile-generation",
+        "label": "Authorize lockfile-only generation using pinned pnpm",
+        "status": "PENDING",
+        "action": "Obtain authorized owner decision"
+      },
+      {
+        "kind": "DECISION",
+        "id": "frozen-install",
+        "label": "Authorize frozen installation with lifecycle scripts disabled",
+        "status": "PENDING",
+        "action": "Obtain authorized owner decision"
+      },
+      {
+        "kind": "DECISION",
+        "id": "workspace-build",
+        "label": "Authorize workspace build and artifact capture",
+        "status": "PENDING",
+        "action": "Obtain authorized owner decision"
+      },
+      {
+        "kind": "DECISION",
+        "id": "release-signoff",
+        "label": "Approve final release handoff",
+        "status": "PENDING",
+        "action": "Obtain authorized owner decision"
+      }
+    ],
+    "releaseGate": {
+      "ready": false,
+      "requiresZeroBlockers": true
+    }
+  },
+  "validation": {
+    "valid": true,
+    "errors": []
+  },
+  "authorizationPolicy": {
+    "rolePermissions": "scripts/p202-protected-evidence-access-lib.mjs",
+    "tenantScopeRequired": true,
+    "approvalRequiresIndependentActor": true,
+    "mfaActions": [
+      "evidence.approve",
+      "decision.approve",
+      "release.signoff"
+    ]
+  },
+  "sampleAuthorization": {
+    "allowed": false,
+    "errors": [
+      "ACTOR_IDENTITY_REQUIRED",
+      "ROLE_PERMISSION_DENIED"
+    ],
+    "actorId": null,
+    "action": "release.signoff"
+  },
+  "referenceTemplateValidation": {
+    "valid": false,
+    "errors": [
+      "REFERENCE_ID_REQUIRED",
+      "OBJECT_KEY_UNSAFE",
+      "SHA256_INVALID",
+      "BYTE_SIZE_INVALID",
+      "MEDIA_TYPE_REQUIRED",
+      "SUBMITTER_METADATA_REQUIRED"
+    ]
+  }
+}

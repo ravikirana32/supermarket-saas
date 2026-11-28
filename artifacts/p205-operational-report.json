@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "phase": "P205",
+  "audit": {
+    "chainValid": true,
+    "count": 0,
+    "reason": null,
+    "observed": false
+  },
+  "outbox": {
+    "total": 0,
+    "actions": [],
+    "observed": false
+  },
+  "uploads": {
+    "total": 0,
+    "actions": [],
+    "observed": false
+  },
+  "readiness": "BLOCKED",
+  "sourceContractStatus": "PASS",
+  "runtimeAcceptanceStatus": "NOT_RUN"
+}

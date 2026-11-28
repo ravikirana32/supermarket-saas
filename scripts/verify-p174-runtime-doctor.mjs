@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { inspectApiOrigin, inspectDatabaseTarget } from "../backend/api/scripts/p171-runtime-safety.mjs";
+
+const root=new URL("../",import.meta.url);
+const doctor=await readFile(new URL("./p174-runtime-doctor.mjs",import.meta.url),"utf8");
+const pkg=JSON.parse(await readFile(new URL("../package.json",import.meta.url),"utf8"));
+const compose=await readFile(new URL("../docker-compose.p173.yml",import.meta.url),"utf8");
+const checks=[];
+const check=(name,ok)=>{assert.ok(ok,name);checks.push(name);console.log(`PASS ${name}`);};
+check("doctor requires explicit read-only opt-in",doctor.includes('P174_RUNTIME_DOCTOR==="1"'));
+check("doctor writes evidence inside repository only",doctor.includes('evidencePath.startsWith(root+"/")'));
+check("doctor records no secrets and no mutations",doctor.includes("secretsCaptured:false")&&doctor.includes("databaseMutations:false")&&doctor.includes("migrationsApplied:false"));
+check("doctor checks Node, pnpm, Corepack, Docker Compose and psql",["pnpm","corepack","docker","compose","psql"].every(x=>doctor.includes(x)));
+check("doctor detects missing lockfile reproducibility risk",doctor.includes("pnpm-lock.yaml")&&doctor.includes("PNPM_LOCKFILE_MISSING_REPRODUCIBILITY_RISK"));
+check("doctor requires exact migration inventory and GR-07 migration files",doctor.includes("migrations.length===122")&&doctor.includes("governanceMigrations.length===2"));
+check("doctor checks exact disposable DB and API targets",doctor.includes('dbUrl.port==="55432"')&&doctor.includes('db.database==="supermarket_p173_test"')&&doctor.includes('apiUrl.port==="8080"'));
+check("doctor checks all five P169 sessions",["P169_TOKEN_NO_PLATFORM_PERMISSION","P169_TOKEN_PLATFORM_READ","P169_TOKEN_NO_MFA","P169_TOKEN_EXPIRED_MFA","P169_TOKEN_RECENT_MFA_NO_PERMISSION"].every(x=>doctor.includes(x)));
+check("doctor checks loopback service ports and API health",["55432","56379","8080","/health/live"].every(x=>doctor.includes(x)));
+check("doctor distinguishes blocked prerequisites from failed checks",doctor.includes('"BLOCKED"')&&doctor.includes('"READY"'));
+check("root package commands registered",Boolean(pkg.scripts["p174:doctor"])&&Boolean(pkg.scripts["verify:p174-doctor"]));
+check("P173 compose remains loopback-only",compose.includes('127.0.0.1:55432:5432')&&compose.includes('127.0.0.1:56379:6379'));
+check("safety helpers reject production DB and API targets",!inspectDatabaseTarget("postgres://u:p@remote.example/customer").ok&&!inspectApiOrigin("https://production.example.com").ok);
+console.log(`P174 verifier: ${checks.length}/${checks.length} PASS`);

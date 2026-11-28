@@ -1,0 +1,153 @@
+{
+  "phase": "P184",
+  "generatedAt": "2026-11-27T12:04:29.549Z",
+  "inventorySha256": "e630dae4965a117f68a819bf74e3227715acf0599c564fdd456d30c17e931f25",
+  "inventoryFileSha256": "a75f64db4192dbd213ce742e96e41565c9a45273c33ad93265bccb13e285b65a",
+  "driftCount": 5,
+  "declarationCount": 20,
+  "declarations": [
+    {
+      "dependency": "@types/react",
+      "workspace": "@supermarket/customer-mobile",
+      "path": "apps/customer-mobile/package.json",
+      "section": "devDependencies",
+      "spec": "~18.3.12"
+    },
+    {
+      "dependency": "@types/react",
+      "workspace": "@supermarket/pos-desktop",
+      "path": "apps/pos-desktop/package.json",
+      "section": "devDependencies",
+      "spec": "^18.3.12"
+    },
+    {
+      "dependency": "@types/react",
+      "workspace": "@supermarket/storefront",
+      "path": "apps/storefront/package.json",
+      "section": "devDependencies",
+      "spec": "^18.3.12"
+    },
+    {
+      "dependency": "@types/react",
+      "workspace": "@supermarket/superadmin",
+      "path": "apps/superadmin/package.json",
+      "section": "devDependencies",
+      "spec": "^18.3.18"
+    },
+    {
+      "dependency": "@types/react-dom",
+      "workspace": "@supermarket/pos-desktop",
+      "path": "apps/pos-desktop/package.json",
+      "section": "devDependencies",
+      "spec": "^18.3.1"
+    },
+    {
+      "dependency": "@types/react-dom",
+      "workspace": "@supermarket/storefront",
+      "path": "apps/storefront/package.json",
+      "section": "devDependencies",
+      "spec": "^18.3.1"
+    },
+    {
+      "dependency": "@types/react-dom",
+      "workspace": "@supermarket/superadmin",
+      "path": "apps/superadmin/package.json",
+      "section": "devDependencies",
+      "spec": "^18.3.5"
+    },
+    {
+      "dependency": "react",
+      "workspace": "@supermarket/customer-mobile",
+      "path": "apps/customer-mobile/package.json",
+      "section": "dependencies",
+      "spec": "18.3.1"
+    },
+    {
+      "dependency": "react",
+      "workspace": "@supermarket/pos-desktop",
+      "path": "apps/pos-desktop/package.json",
+      "section": "dependencies",
+      "spec": "^18.3.1"
+    },
+    {
+      "dependency": "react",
+      "workspace": "@supermarket/storefront",
+      "path": "apps/storefront/package.json",
+      "section": "dependencies",
+      "spec": "^18.3.1"
+    },
+    {
+      "dependency": "react",
+      "workspace": "@supermarket/superadmin",
+      "path": "apps/superadmin/package.json",
+      "section": "dependencies",
+      "spec": "^18.3.1"
+    },
+    {
+      "dependency": "typescript",
+      "workspace": "@supermarket/customer-mobile",
+      "path": "apps/customer-mobile/package.json",
+      "section": "devDependencies",
+      "spec": "~5.3.3"
+    },
+    {
+      "dependency": "typescript",
+      "workspace": "@supermarket/pos-desktop",
+      "path": "apps/pos-desktop/package.json",
+      "section": "devDependencies",
+      "spec": "^5.7.2"
+    },
+    {
+      "dependency": "typescript",
+      "workspace": "@supermarket/storefront",
+      "path": "apps/storefront/package.json",
+      "section": "devDependencies",
+      "spec": "^5.7.2"
+    },
+    {
+      "dependency": "typescript",
+      "workspace": "@supermarket/superadmin",
+      "path": "apps/superadmin/package.json",
+      "section": "dependencies",
+      "spec": "^5.7.2"
+    },
+    {
+      "dependency": "typescript",
+      "workspace": "@supermarket/api",
+      "path": "backend/api/package.json",
+      "section": "devDependencies",
+      "spec": "^5.7.2"
+    },
+    {
+      "dependency": "typescript",
+      "workspace": "supermarket-saas",
+      "path": "package.json",
+      "section": "devDependencies",
+      "spec": "^5.7.0"
+    },
+    {
+      "dependency": "vite",
+      "workspace": "@supermarket/pos-desktop",
+      "path": "apps/pos-desktop/package.json",
+      "section": "devDependencies",
+      "spec": "^6.0.1"
+    },
+    {
+      "dependency": "vite",
+      "workspace": "@supermarket/storefront",
+      "path": "apps/storefront/package.json",
+      "section": "devDependencies",
+      "spec": "^6.0.1"
+    },
+    {
+      "dependency": "vite",
+      "workspace": "@supermarket/superadmin",
+      "path": "apps/superadmin/package.json",
+      "section": "dependencies",
+      "spec": "^6.0.5"
+    }
+  ],
+  "status": "CURRENT",
+  "errors": [],
+  "limitations": "Source declaration closure only; does not resolve package versions, peer dependencies, security advisories, licenses or build compatibility."
+}

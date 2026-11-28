@@ -1,0 +1,24 @@
+# P20 Implementation Checklist
+
+- [x] Storefront settings schema and tenant RLS
+- [x] Storefront settings read/configure/publish/suspend APIs with store permissions
+- [x] Public tenant/storefront/store resolver
+- [x] Published storefront config endpoint
+- [x] Public category listing and filtering
+- [x] Product search, assortment filtering and pagination
+- [x] Variant detail endpoint
+- [x] Store stock availability hint
+- [x] Server-derived ecommerce price/tax quote
+- [x] Public route rate limiting
+- [x] Separate React/Vite white-label storefront app
+- [x] Responsive catalogue/search/category/product detail/cart summary UI
+- [x] SEO title/description metadata
+- [x] Contract tests and phase documentation
+- [ ] Store-admin visual configuration UI
+- [ ] Product media signed URLs/CDN and actual image rendering
+- [ ] Persistent cart and customer identity
+- [ ] Checkout, order creation, inventory reservation and payment
+- [ ] Delivery/pickup address serviceability and slot selection
+- [ ] Custom domains, SSL and domain verification
+- [ ] SSR, sitemap, structured data and production SEO
+- [ ] Runtime database/API/browser/security tests
