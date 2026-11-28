@@ -1330,3 +1330,13 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 | P217 | GR-07 provider circuit breaker and governed retry suppression | Source/schema/tests delivered; runtime acceptance pending | P218 — end-to-end emergency disable, re-enable and break-glass race acceptance |
 
 **Latest phase:** P217. Next: P218 — emergency control and break-glass end-to-end race acceptance.
+
+
+## P218 — GR-07 Emergency Control and Break-Glass Race Acceptance
+- Added a disposable PostgreSQL integration harness invoking the actual P212 repository with forced-RLS provider/control/grant fixtures. Covers disable request, re-enable/release and break-glass revocation races plus cross-tenant isolation.
+- Five DB tests and eight structural assertions authored, not executed. Harness refuses non-test databases, superuser/BYPASSRLS roles and existing identity/tenant schemas. Full P210 API/migration acceptance remains pending.
+- No product gap promoted. Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. Readiness BLOCKED.
+
+| P218 | GR-07 emergency control and break-glass race acceptance | Integration harness delivered; PostgreSQL execution pending | P219 — provider operational readiness, monitoring and incident evidence |
+
+**Latest phase:** P218. Next: P219 — provider operational readiness, monitoring and incident evidence.
