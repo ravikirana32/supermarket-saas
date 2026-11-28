@@ -1043,3 +1043,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Status: Integration harness delivered; PostgreSQL execution pending.
 - Scope: Actual P212 repository, forced-RLS fixture, emergency disable/re-enable and break-glass revocation races.
 - Next: P219 — provider operational readiness, monitoring and incident evidence.
+
+
+## P219 — GR-07 Provider Operational Readiness and Monitoring
+- Status: Source/API/tests delivered; migration and runtime acceptance pending.
+- Scope: Tenant-scoped readiness endpoint, certification/circuit/worker/incident/outcome aggregation and sandbox-only status.
+- Next: P220 — final provider governance acceptance and gap reconciliation.

@@ -1340,3 +1340,13 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 | P218 | GR-07 emergency control and break-glass race acceptance | Integration harness delivered; PostgreSQL execution pending | P219 — provider operational readiness, monitoring and incident evidence |
 
 **Latest phase:** P218. Next: P219 — provider operational readiness, monitoring and incident evidence.
+
+
+## P219 — GR-07 Provider Operational Readiness and Monitoring
+- Added tenant-scoped provider readiness repository and permission-protected API aggregating registry/certification, circuit state, worker heartbeats, open incidents and 24-hour operation outcomes.
+- Readiness can only return SANDBOX_READY; productionReady and productionEnabled remain false by policy. Five tests/eight structural assertions authored, not executed. Permission migration/API build/DB/RLS/sandbox acceptance pending.
+- No product gap promoted. Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding. Readiness BLOCKED.
+
+| P219 | GR-07 provider operational readiness and monitoring API | Source/API/tests delivered; runtime acceptance pending | P220 — final provider governance acceptance, master gap reconciliation and release decision |
+
+**Latest phase:** P219. Next: P220 — final provider governance acceptance and gap reconciliation.
