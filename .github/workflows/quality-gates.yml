@@ -83,6 +83,8 @@ jobs:
         run: node scripts/p226-business-workflow-contract.mjs --strict
       - name: P231 encrypted backup and restore lifecycle tests
         run: node --test scripts/postgres-backup.test.mjs
+      - name: P233 PostgreSQL round-trip orchestration tests
+        run: node --test scripts/p233-postgres-roundtrip-acceptance.test.mjs
       - name: P230 final release gate unit tests
         run: node --test scripts/p230-final-release-gate.test.mjs
       - name: P230 report current release decision (non-blocking)
@@ -238,21 +240,15 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE p228_restore_ci"
-      - name: Create encrypted PostgreSQL backup
+      - name: Verify encrypted PostgreSQL backup and restored application data
         env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/p222_ci
+          RESTORE_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/p228_restore_ci
           BACKUP_APPROVED: "true"
-          BACKUP_DIR: /tmp/p228-backups
-          BACKUP_NAME: p228-ci.smbak
-          BACKUP_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-        run: node scripts/postgres-backup.mjs backup
-      - name: Restore encrypted backup into disposable target
-        env:
-          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/p228_restore_ci
           RESTORE_APPROVED: "true"
-          BACKUP_DIR: /tmp/p228-backups
-          BACKUP_FILE: /tmp/p228-backups/p228-ci.smbak
+          BACKUP_DIR: /tmp/p233-backups
           BACKUP_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-        run: node scripts/postgres-backup.mjs restore
+        run: node scripts/p233-postgres-roundtrip-acceptance.mjs
       - name: Verify restored database migration ledger
         env:
           DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/p228_restore_ci
