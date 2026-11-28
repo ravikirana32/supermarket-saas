@@ -79,6 +79,8 @@ jobs:
         run: node --test scripts/p226-business-workflow-contract.test.mjs
       - name: P226 strict workflow contract inventory
         run: node scripts/p226-business-workflow-contract.mjs --strict
+      - name: P231 encrypted backup and restore lifecycle tests
+        run: node --test scripts/postgres-backup.test.mjs
       - name: P230 final release gate unit tests
         run: node --test scripts/p230-final-release-gate.test.mjs
       - name: P230 report current release decision (non-blocking)
