@@ -1404,3 +1404,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P225 | Tenant isolation, RBAC and security acceptance | Source/tests/CI delivered; runtime/independent review blocked | Programme A runtime validation and security remediation remain required |
+
+
+## P226 — Core Business Workflow Acceptance (2026-11-28)
+- Added eight core workflow contract checks, API mount verification, CI wiring and end-to-end runbook.
+- Static checks are authored but not executed; GitHub Actions runner allocation remains unavailable. No gap closure claimed.
+- Gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P226 | Core business workflow acceptance | Source/tests/CI delivered; runtime E2E blocked | P227 — performance and capacity engineering |

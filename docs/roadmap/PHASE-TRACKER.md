@@ -1112,3 +1112,13 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P225 | Tenant isolation, RBAC, authentication and security acceptance | Source/tests/CI delivered; runtime and independent review blocked | Programme A complete at source-delivery level; runtime acceptance and discovered remediation must continue before Programme B/production |
 
 **Latest phase:** P225. Programme A source/CI delivery complete; runtime certification remains BLOCKED by runner allocation and pending security review.
+
+
+## P226 — Core Business Workflow Acceptance
+- Added executable route/permission/idempotency contract coverage for eight critical supermarket workflows: commerce, public storefront, POS, inventory, procurement, replenishment, delivery and finance.
+- Added API mount verification, CI execution and runtime E2E acceptance runbook.
+- CI execution remains blocked by runner allocation; no workflow test is reported as passed. Gap counts remain 194 unique / 163 outstanding.
+
+| P226 | Core business workflow acceptance | Source/tests/CI delivered; runtime E2E blocked | P227 — performance and capacity engineering |
+
+**Latest phase:** P226. Next: P227 — performance, capacity and load-test engineering.

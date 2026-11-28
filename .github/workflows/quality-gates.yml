@@ -75,6 +75,10 @@ jobs:
         run: node --test scripts/p220-provider-governance-release-gate.test.mjs
       - name: P221 CI safety contract
         run: node --test scripts/p221-ci-contract.test.mjs
+      - name: P226 core business workflow contracts
+        run: node --test scripts/p226-business-workflow-contract.test.mjs
+      - name: P226 strict workflow contract inventory
+        run: node scripts/p226-business-workflow-contract.mjs --strict
 
   postgres-rls-integration:
     name: Disposable PostgreSQL RLS and provider concurrency
