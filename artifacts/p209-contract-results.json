@@ -1,0 +1,7 @@
+{
+  "phase": "P209",
+  "command": "node --test scripts/p209-provider-lifecycle.test.mjs",
+  "tests": 13,
+  "passed": 13,
+  "failed": 0
+}

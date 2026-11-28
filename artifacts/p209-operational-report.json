@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "phase": "P209",
+  "readiness": "BLOCKED",
+  "providerGovernance": {
+    "registration": "SOURCE_DELIVERED",
+    "approval": "SOURCE_DELIVERED",
+    "credentialRotation": "SOURCE_DELIVERED",
+    "revocation": "SOURCE_DELIVERED",
+    "liveSecretManager": "NOT_CONFIGURED",
+    "realProviderOperation": "NOT_OBSERVED",
+    "productionEnabled": false
+  },
+  "incidentResponse": {
+    "signalDetection": "SOURCE_DELIVERED",
+    "incidentWorkflow": "SOURCE_DELIVERED",
+    "liveTelemetry": "NOT_OBSERVED",
+    "onCallEscalation": "NOT_CONFIGURED"
+  },
+  "runtimeAcceptanceStatus": "NOT_RUN"
+}

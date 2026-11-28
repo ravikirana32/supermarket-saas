@@ -1230,3 +1230,14 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 | P208 | GR-07 evidence provider sandbox certification and worker health | Source/mock-provider/API/schema delivered; real provider/database acceptance pending | P209 provider approval/rotation/revocation controls, worker/outbox incident response and operational recovery evidence |
 
 **Latest phase:** P208. Next: P209 — provider approval/rotation/revocation controls, worker/outbox incident response and operational recovery evidence; production remains gated on provider sandbox and security approval.
+
+## P209 — GR-07 Provider Governance and Operational Incident Response
+
+- Added tenant-scoped provider registration tied to a recent same-tenant sandbox certificate, HTTPS origin validation and secret-manager references only; raw secret values are rejected.
+- Added independent MFA approval, staged credential-reference rotation, revision-controlled activation and provider revocation with append-only lifecycle evidence.
+- Added tenant-scoped stale/degraded worker, dead-letter threshold and failed audit-chain signal detection, plus revision-controlled incident acknowledgement, mitigation, resolution and closure.
+- Added P209 provider lifecycle/credential/incident schema, forced tenant RLS, immutable event history, guarded identity/credential transitions and authenticated permission-protected APIs.
+- P209 contracts 13/13 PASS; verifier 16/16 PASS; adjacent P207-P209 source contracts 45/45 PASS. PostgreSQL, secret manager, real provider and live API acceptance remain pending; readiness BLOCKED.
+- Product gap counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+| P209 | GR-07 provider governance and operational incident response | Source/API/schema and contract evidence delivered; external acceptance pending | P210 provider emergency controls, incident SLA/escalation and audited break-glass recovery |

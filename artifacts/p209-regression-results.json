@@ -1,0 +1,18 @@
+{
+  "scope": "P207-P209 adjacent GR-07 source contract regression rerun during P209",
+  "phases": [
+    { "phase": "P207", "tests": 21, "passed": 21, "failed": 0, "mode": "node-test" },
+    { "phase": "P208", "tests": 11, "passed": 11, "failed": 0, "mode": "node-test" },
+    { "phase": "P209", "tests": 13, "passed": 13, "failed": 0, "mode": "node-test" }
+  ],
+  "totalTests": 45,
+  "totalPassed": 45,
+  "totalFailed": 0,
+  "verifiers": [
+    { "phase": "P207", "passed": 14, "failed": 0, "status": "PASS" },
+    { "phase": "P208", "passed": 10, "failed": 0, "status": "PASS" },
+    { "phase": "P209", "passed": 16, "failed": 0, "status": "PASS" }
+  ],
+  "verifierPassed": 3,
+  "verifierFailed": 0
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "P209",
+  "checks": [
+    { "name": "provider registration requires recent sandbox certification and MFA", "status": "PASS" },
+    { "name": "secret-manager references are validated and raw secret values rejected", "status": "PASS" },
+    { "name": "provider approval enforces separation of duties", "status": "PASS" },
+    { "name": "credential rotation is staged then independently activated", "status": "PASS" },
+    { "name": "provider revocation clears active credential association and advances revision", "status": "PASS" },
+    { "name": "lifecycle command writes are idempotent and revision guarded", "status": "PASS" },
+    { "name": "worker/outbox/integrity incidents are detected from tenant-scoped database telemetry", "status": "PASS" },
+    { "name": "incident transitions are ordered and optimistic-revision guarded", "status": "PASS" },
+    { "name": "provider, credential and incident state are tenant RLS enforced", "status": "PASS" },
+    { "name": "lifecycle and incident event records are append-only", "status": "PASS" },
+    { "name": "credential references cannot be replaced/deleted and lifecycle state cannot move backwards", "status": "PASS" },
+    { "name": "provider lifecycle state is protected by immutable identity and monotonic revision guards", "status": "PASS" },
+    { "name": "all lifecycle APIs require authentication, MFA for commands and persisted permissions", "status": "PASS" },
+    { "name": "P209 router is mounted in the API server", "status": "PASS" },
+    { "name": "operational readiness remains blocked without live provider/database acceptance", "status": "PASS" },
+    { "name": "P209 source contract tests pass", "status": "PASS" }
+  ],
+  "passed": 16,
+  "failed": 0,
+  "readiness": "BLOCKED",
+  "contractTests": { "phase": "P209", "command": "node --test scripts/p209-provider-lifecycle.test.mjs", "tests": 13, "passed": 13, "failed": 0 }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P209 Operational Readiness",
+  "type": "object",
+  "required": ["schemaVersion", "phase", "readiness", "providerGovernance", "incidentResponse", "acceptance", "blockers"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "phase": { "const": "P209" },
+    "readiness": { "enum": ["BLOCKED", "REVIEW_REQUIRED", "READY"] },
+    "blockers": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": true
+}
