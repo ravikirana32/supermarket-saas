@@ -1661,3 +1661,14 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Provider callback is the only authority for won/lost. This phase does not post chargeback financial journals or store evidence bytes; external evidence retention, provider polling and chargeback accounting remain.
 - GAP-139/GAP-153 remain PARTIAL; no gap is marked resolved by P267.
 - Current table-derived inventory remains 180 unique classified IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
+
+
+## P268 implementation update — customer loyalty foundation
+- GAP-237 — High — PARTIAL: Store-scoped loyalty programme configuration, customer points accounts, forced-RLS append-only ledger and idempotent accrual for paid completed ecommerce orders are implemented. Store managers can make MFA-protected documented adjustments; customer/verified guest balance and ledger views are available. Redemption, expiry, refund/return reversal, POS accrual and multi-store wallets remain.
+- GAP-238 — Medium — OPEN: Customer referral attribution, abuse-resistant referral eligibility, reward caps and referral campaign administration are not implemented.
+- GAP-239 — Medium — OPEN: Loyalty points expiry, refund/return reward reversal, campaign analytics and lifecycle reporting are not implemented.
+- Current consolidated status-table inventory before new entries was 194 unique IDs (70 OPEN, 90 PARTIAL, 32 RESOLVED, 2 DEFERRED). With P268 additions: 197 unique IDs — 72 OPEN, 91 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding. Nineteen narrative-only references from the historical P249 audit still require reconciliation.
+- GitHub Actions remains manually disabled. P268 source contract tests are wired but not executed; migration, TypeScript, RLS, PostgreSQL and browser E2E are pending.
+| GAP-237 | High | PARTIAL | Store-scoped loyalty programmes, customer accounts, immutable points ledger, idempotent earning on paid completed ecommerce orders and MFA-protected adjustments are implemented. Checkout redemption, expiry/refund reversals, POS accrual and multi-store wallets remain. | P268/P269/P270 |
+| GAP-238 | Medium | OPEN | Customer referral attribution, abuse-resistant referral eligibility, reward caps and referral campaign administration are not implemented. | P269 |
+| GAP-239 | Medium | OPEN | Loyalty points expiry, refund/return reward reversal, campaign analytics and lifecycle reporting are not implemented. | P269/P270 |

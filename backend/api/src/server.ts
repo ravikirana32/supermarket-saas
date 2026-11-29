@@ -39,6 +39,7 @@ import { syncRouter } from "./sync/routes.js";
 import { storefrontRouter } from "./storefront/routes.js";
 import { discoveryRouter } from "./storefront/discovery-routes.js";
 import { commerceRouter } from "./commerce/routes.js";
+import { loyaltyRouter } from "./loyalty/routes.js";
 import { customerRouter } from "./commerce/customer-routes.js";
 import { marketplaceRouter } from "./marketplace/routes.js";
 import { deliveryRouter } from "./delivery/routes.js";
@@ -115,6 +116,7 @@ app.use("/api", deliveryRouter);
 app.use("/api", financeRouter);
 app.use("/api", marketplaceRouter);
 app.use("/api", commerceRouter);
+app.use("/api", loyaltyRouter);
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   // Avoid returning SQL, tokens, or stack details to clients.
   console.error("request_failed", error);
