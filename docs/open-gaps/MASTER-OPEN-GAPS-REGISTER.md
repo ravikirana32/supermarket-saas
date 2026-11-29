@@ -1539,3 +1539,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added contract tests and CI wiring. CI generates a lockfile candidate, runs P251 strict validation, verifies a frozen install and retains P251 evidence.
 - The baseline pnpm-lock.yaml is absent. This phase does not fabricate a lockfile or mark dependency reproducibility complete. GAP-228 remains OPEN; GAP-229 and GAP-230 remain PARTIAL pending actual CI, migration and runtime evidence.
 - No gap status is promoted by P251. PostgreSQL apply/verify/rollback, RLS and concurrency execution remain pending.
+
+
+## P252 implementation update — supplier self-service collaboration
+- Added supplier-contact authenticated access to released purchase orders and immutable supplier accept/reject responses with expected delivery date, reference, comments, request fingerprint and tenant-scoped idempotency.
+- Supplier response actions require recent MFA; draft purchase orders are excluded; response records use forced tenant RLS and forward/rollback migrations.
+- External supplier onboarding and verified-email enrollment, binary supplier document storage/expiry automation, quote submission and dedicated supplier portal UI remain outstanding. GAP-072 remains PARTIAL; GAP-073 remains OPEN pending runtime/database verification. No gap status or global counts are promoted.
