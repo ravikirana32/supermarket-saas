@@ -999,3 +999,6 @@ P248 adds persistent P226 business workflow contract evidence and a strict evalu
 
 ## P249 delivery update — 2026-11-29
 P249 audits the master gap register and corrects the current status-table baseline to 180 classified unique gaps (72 OPEN, 75 PARTIAL, 31 RESOLVED, 2 DEFERRED; 149 outstanding). Nineteen additional narrative-only identifiers need explicit classification; historical snapshots remain preserved. Tests and CI audit are wired. Next: P250 — final release readiness evidence and cumulative acceptance scorecard.
+
+## P250 delivery update — 2026-11-29
+P250 adds a machine-readable cumulative readiness scorecard combining P230 release gate, P240 lockfile, P237 migrations, P243 security posture, P224 frontend artifacts and P249 gap inventory. Missing evidence is reported as FAIL/NOT_RUN and production remains disabled. CI publishes the report non-blockingly. Current gap baseline is 180 classified IDs (72 OPEN, 75 PARTIAL, 31 RESOLVED, 2 DEFERRED; 149 outstanding) plus 19 narrative-only references for classification. Next: P251 — remediate outstanding gaps using P250 scorecard evidence.
