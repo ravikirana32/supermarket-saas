@@ -1245,3 +1245,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added versioned rollback-plan validator requiring immutable current/prior service images, database recovery strategy, verified backup for restore, health trigger, bounded observation and independent approval.
 - Contract tests wired into CI; staging rollback execution remains pending.
 - Next: P247 — tenant isolation and authorization evidence reconciliation.
+
+## P247 — Tenant Isolation Evidence
+- P225 audit now persists a restrictive-permission JSON report; P247 evaluator requires full forced-RLS/policy coverage, least-privilege role and cross-tenant read/write isolation.
+- Contract tests, runtime evaluation and artifact upload are wired in PostgreSQL security CI; execution pending.
+- Next: P248 — core business workflow acceptance and evidence aggregation.
