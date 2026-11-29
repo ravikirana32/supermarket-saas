@@ -1670,5 +1670,13 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Current consolidated status-table inventory before new entries was 194 unique IDs (70 OPEN, 90 PARTIAL, 32 RESOLVED, 2 DEFERRED). With P268 additions: 197 unique IDs — 72 OPEN, 91 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding. Nineteen narrative-only references from the historical P249 audit still require reconciliation.
 - GitHub Actions remains manually disabled. P268 source contract tests are wired but not executed; migration, TypeScript, RLS, PostgreSQL and browser E2E are pending.
 | GAP-237 | High | PARTIAL | Store-scoped loyalty programmes, customer accounts, immutable points ledger, idempotent earning on paid completed ecommerce orders and MFA-protected adjustments are implemented. Checkout redemption, expiry/refund reversals, POS accrual and multi-store wallets remain. | P268/P269/P270 |
-| GAP-238 | Medium | OPEN | Customer referral attribution, abuse-resistant referral eligibility, reward caps and referral campaign administration are not implemented. | P269 |
+| GAP-238 | Medium | PARTIAL | Store-specific referral codes, verified authenticated/guest code application, self-referral and existing-customer guards, and idempotent two-sided reward after the referred customer's first paid completed order are implemented. Device-level abuse scoring, reward reversal on refunds, campaign caps/analytics and multi-level referral controls remain. | P269/P270 |
 | GAP-239 | Medium | OPEN | Loyalty points expiry, refund/return reward reversal, campaign analytics and lifecycle reporting are not implemented. | P269/P270 |
+
+
+## P269 implementation update — loyalty referrals
+- Added store-scoped random referral codes, pending referral attribution and authenticated/guest application APIs. Self-referrals, repeat referral attempts and existing store customers are rejected.
+- Referrer and referred customer receive append-only idempotent bonus entries only after the referred customer's first order is paid and completed. The two customer account locks are acquired in stable customer-ID order.
+- GAP-238 advanced OPEN → PARTIAL; GAP-237 remains PARTIAL; GAP-239 remains OPEN. No gap is marked resolved by P269.
+- Current consolidated inventory: 197 unique IDs — 71 OPEN, 92 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding. Nineteen historical narrative-only references remain to be reconciled.
+- Actions are manually disabled. Source contract tests are wired but not executed; migrations, TypeScript, RLS, database concurrency and browser E2E remain pending.

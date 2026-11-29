@@ -183,6 +183,8 @@ jobs:
         run: node --test scripts/p267-commerce-dispute-contract.test.mjs
       - name: P268 customer loyalty foundation contract tests
         run: node --test scripts/p268-customer-loyalty-contract.test.mjs
+      - name: P269 loyalty referrals and rewards contract tests
+        run: node --test scripts/p269-loyalty-referrals-contract.test.mjs
       - name: P249 audit master gap register integrity
         run: node scripts/p249-gap-register-reconciliation.mjs --strict
       - name: P250 generate cumulative release readiness scorecard
