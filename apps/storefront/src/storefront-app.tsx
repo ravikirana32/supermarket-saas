@@ -36,7 +36,7 @@ export function StorefrontApp(){
  const [deliverySlots,setDeliverySlots]=useState<any[]>([]),[deliverySlotId,setDeliverySlotId]=useState("");
  const [deliveryQuote,setDeliveryQuote]=useState<any>(null),[promotionCode,setPromotionCode]=useState("");
  const [customerNote,setCustomerNote]=useState(""),[checkoutBusy,setCheckoutBusy]=useState(false),[paymentMethod,setPaymentMethod]=useState<"cash_on_delivery"|"online">("cash_on_delivery"),[paymentConfig,setPaymentConfig]=useState({enabled:false,providerCode:null as string|null}),[checkoutIdempotencyKey,setCheckoutIdempotencyKey]=useState(()=>sessionStorage.getItem(checkoutKeyStorageKey)||"");
- const [orders,setOrders]=useState<Order[]>([]),[savedAddresses,setSavedAddresses]=useState<any[]>([]),[selectedAddressId,setSelectedAddressId]=useState(""),[preferences,setPreferences]=useState({orderUpdates:true,promotions:false,preferredLocale:"en-IN" as string|null}),[preferencesBusy,setPreferencesBusy]=useState(false),[orderConfirmation,setOrderConfirmation]=useState<any>(null);
+ const [paymentReturn,setPaymentReturn]=useState<{paymentId:string;orderId:string}|null>(null),[paymentStatus,setPaymentStatus]=useState<any>(null),[orders,setOrders]=useState<Order[]>([]),[savedAddresses,setSavedAddresses]=useState<any[]>([]),[selectedAddressId,setSelectedAddressId]=useState(""),[preferences,setPreferences]=useState({orderUpdates:true,promotions:false,preferredLocale:"en-IN" as string|null}),[preferencesBusy,setPreferencesBusy]=useState(false),[orderConfirmation,setOrderConfirmation]=useState<any>(null);
  const cartCount=Object.values(cart).reduce((a,b)=>a+b,0);
  const money=(minor:string,currency=store?.currencyCode||"INR")=>new Intl.NumberFormat(store?.locale||"en-IN",{style:"currency",currency,maximumFractionDigits:2}).format(Number(minor)/100);
  const filtered=useMemo(()=>products.filter(p=>String(p.name+" "+p.sku).toLowerCase().includes(search.toLowerCase())&&(!categoryId||p.categoryId===categoryId)),[products,search,categoryId]);
@@ -100,6 +100,11 @@ export function StorefrontApp(){
   if(!token)return;
   try{const config=await apiRequest("/commerce/payment/session-config",{},token);setPaymentConfig({enabled:Boolean(config.enabled),providerCode:config.providerCode||null});if(!config.enabled)setPaymentMethod("cash_on_delivery");}
   catch(e){setPaymentConfig({enabled:false,providerCode:null});setNotice("Online payment is unavailable; cash on delivery remains available.");}
+ }
+ async function loadGuestPaymentConfig(){
+  if(!store||!guestToken)return;
+  try{const config=await guestApiRequest(guestPath("payment/session-config"));setPaymentConfig({enabled:Boolean(config.enabled),providerCode:config.providerCode||null});if(!config.enabled)setPaymentMethod("cash_on_delivery");}
+  catch{setPaymentConfig({enabled:false,providerCode:null});setPaymentMethod("cash_on_delivery");}
  }
  async function loadPreferences(token=accessToken){
   if(!token)return;
@@ -173,6 +178,9 @@ export function StorefrontApp(){
   }).catch(e=>setError(String(e.message||e))).finally(()=>setLoading(false));
  },[tenantSlug,storeSlug,storeCode]);
  useEffect(()=>{if(accessToken){void loadProfile(accessToken);void loadOrders(accessToken);void loadAddresses(accessToken);void loadPreferences(accessToken);void loadPaymentConfig(accessToken);}},[accessToken]);
+ useEffect(()=>{if(guestToken&&!accessToken&&store)void loadGuestPaymentConfig();},[guestToken,accessToken,store]);
+ useEffect(()=>{const q=new URLSearchParams(window.location.search),paymentId=q.get("payment_id"),orderId=q.get("order_id");if(paymentId&&orderId&&/^[0-9a-f-]{36}$/i.test(paymentId)&&/^[0-9a-f-]{36}$/i.test(orderId))setPaymentReturn({paymentId,orderId});},[]);
+ useEffect(()=>{if(!paymentReturn)return;let active=true;(async()=>{try{let status:any;if(guestToken&&!accessToken)status=await guestApiRequest(guestPath("payments/"+paymentReturn.paymentId+"/status"));else if(accessToken)status=await apiRequest("/commerce/payments/"+paymentReturn.paymentId+"/status",{},accessToken);else{setNotice("Payment return received. Resume the same guest session or sign in to verify the final status.");return;}if(!active)return;if(status.orderId!==paymentReturn.orderId)throw new Error("Payment return does not match this order.");setPaymentStatus(status);setNotice("Payment "+status.paymentStatus+" · order "+status.orderNumber+" is "+status.orderStatus+".");}catch(e){if(active)setNotice("Payment status is not yet available: "+String(e));}})();return()=>{active=false};},[paymentReturn,guestToken,accessToken]);
  useEffect(()=>{if(guestToken&&!accessToken)void loadGuestOrders(guestToken);},[guestToken,accessToken]);
  useEffect(()=>{if(store&&(accessToken||guestToken))void loadSlots(accessToken||"");},[store,accessToken,guestToken]);
  function add(p:Product){setCart(old=>({...old,[p.variantId]:Math.min(999,(old[p.variantId]||0)+1)}));setCheckoutIdempotencyKey("");sessionStorage.removeItem(checkoutKeyStorageKey);setNotice(p.name+" added to your cart.");}
@@ -205,6 +213,11 @@ export function StorefrontApp(){
   setGuestToken("");setGuestAccountCreated(false);setGuestPasswordSet(false);setGuestPassword("");setCheckoutIdempotencyKey("");setAccessToken("");setPaymentMethod("cash_on_delivery");setProfile(null);setOrders([]);setSavedAddresses([]);setSelectedAddressId("");
   setPreferences({orderUpdates:true,promotions:false,preferredLocale:"en-IN"});setAuthUser(null);setGuestMode(false);setNotice("Signed out. Your local cart is preserved on this device.");
  }
+ async function prepareGuestPaymentRetry(){
+  const key=crypto.randomUUID().replace(/-/g,"");setCheckoutIdempotencyKey(key);sessionStorage.setItem(checkoutKeyStorageKey,key);
+  setPaymentMethod("online");setPaymentStatus(null);setPaymentReturn(null);
+  setNotice("A new payment attempt is ready. Your guest cart is retained; review the cart and continue to secure payment.");
+ }
  async function checkout(){
   if(!accessToken&&!guestToken){setNotice("Sign in or verify your email/mobile to continue as a guest.");return;}
   if(!store||!cartCount||checkoutBusy)return;
@@ -215,10 +228,17 @@ export function StorefrontApp(){
    if(guestToken&&!accessToken){
     const key=checkoutIdempotencyKey||crypto.randomUUID().replace(/-/g,"");
     sessionStorage.setItem(checkoutKeyStorageKey,key);setCheckoutIdempotencyKey(key);
+    if(paymentMethod==="online"&&(!paymentConfig.enabled||!paymentConfig.providerCode))throw new Error("Guest online payment is not configured.");
     const result=await guestApiRequest(guestPath("checkout"),{method:"POST",body:JSON.stringify({
      lines:Object.entries(cart).map(([variantId,quantity])=>({variantId,quantity:String(quantity)})),
-     idempotencyKey:key,address,deliverySlotId:deliverySlotId||null,promotionCode:promotionCode.trim()||null,customerNote:customerNote||null
+     idempotencyKey:key,address,deliverySlotId:deliverySlotId||null,promotionCode:promotionCode.trim()||null,customerNote:customerNote||null,
+     paymentMethod,providerCode:paymentMethod==="online"?paymentConfig.providerCode:null
     })});
+    if(paymentMethod==="online"){
+     const payment=result.payment;if(!payment?.id)throw new Error("Guest checkout did not return a pending payment record.");
+     const session=await guestApiRequest(guestPath("payments/"+payment.id+"/session"),{method:"POST",body:"{}"});
+     setNotice("Redirecting to secure guest payment provider…");window.location.assign(session.checkoutUrl);return;
+    }
     setOrderConfirmation(result.order??result);setCart({});setPromotionCode("");setCustomerNote("");sessionStorage.removeItem(checkoutKeyStorageKey);setCheckoutIdempotencyKey("");
     await loadGuestOrders(guestToken);setNotice("Guest order placed successfully. Payment is due on delivery.");return;
    }
@@ -328,14 +348,15 @@ export function StorefrontApp(){
       <label>Delivery slot<select value={deliverySlotId} onChange={e=>setDeliverySlotId(e.target.value)}><option value="">First available / store default</option>{deliverySlots.map(slot=><option key={slot.id} value={slot.id}>{slot.label||new Date(slot.startsAt).toLocaleString()}</option>)}</select></label>
       <label>Promotion code (optional)<input value={promotionCode} onChange={e=>setPromotionCode(e.target.value)} placeholder="Enter coupon code"/></label>
       <label>Order note (optional)<textarea value={customerNote} onChange={e=>setCustomerNote(e.target.value)}/></label>
-      <label>Payment method<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as "cash_on_delivery"|"online")}><option value="cash_on_delivery">Cash on delivery</option>{paymentConfig.enabled&&!guestToken&&<option value="online">Pay online · {paymentConfig.providerCode}</option>}</select></label>
+      <label>Payment method<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as "cash_on_delivery"|"online")}><option value="cash_on_delivery">Cash on delivery</option>{paymentConfig.enabled&&<option value="online">Pay online · {paymentConfig.providerCode}</option>}</select></label>
       <div className="payment-note"><strong>{paymentMethod==="online"?"Secure online payment":"Payment: Cash on delivery"}</strong><small>{paymentMethod==="online"?"You will be redirected to the configured payment provider. The order is confirmed only after a verified provider callback.":"Payment is due when your delivery arrives."}</small></div>
       {deliveryQuote&&<div className="cart-total"><span>Estimated delivery fee + tax (before promotion)</span><strong>{money(String(BigInt(deliveryQuote.deliveryFeeMinor??"0")+BigInt(deliveryQuote.deliveryTaxMinor??"0")),store.currencyCode)}</strong></div>}
-      <button onClick={checkout} disabled={checkoutBusy||!store.deliveryEnabled}>{checkoutBusy?"Placing order…":"Place order · Cash on delivery"}</button>
+      <button onClick={checkout} disabled={checkoutBusy||!store.deliveryEnabled}>{checkoutBusy?"Processing…":paymentMethod==="online"?"Continue to secure payment":"Place order · Cash on delivery"}</button>
      </>}
     </div>
    </div>
   </section>}
+  {paymentStatus&&<section className="confirmation"><h2>Payment status</h2><p>{paymentStatus.paymentStatus} · Order {paymentStatus.orderNumber} · {paymentStatus.orderStatus}</p>{paymentStatus.paymentStatus==="failed"&&guestToken&&!accessToken&&cartCount>0&&<button onClick={prepareGuestPaymentRetry}>Prepare a new payment attempt</button>}</section>}
   {orderConfirmation&&<section className="confirmation"><h2>Order placed</h2><p>Order {orderConfirmation.orderNumber||orderConfirmation.id} · {orderConfirmation.status}</p><p>Payment due on delivery · {money(String(orderConfirmation.totalMinor??orderConfirmation.total_minor??0),store.currencyCode)}</p><button onClick={()=>setOrderConfirmation(null)}>Continue shopping</button></section>}
   {accessToken&&<section className="orders-section preferences-section"><h2>Communication preferences</h2>
    <p>Choose which customer updates the store may send to your verified email or mobile number.</p>
