@@ -3,7 +3,7 @@ import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {cancelDeliveryInTransaction} from "../delivery/service.js";
-import {reverseLoyaltyRedemptionInTransaction} from "../loyalty/service.js";
+import {reverseLoyaltyRedemptionInTransaction,reverseLoyaltyRedemptionForConfirmedRefundInTransaction} from "../loyalty/service.js";
 import {releaseOrderReservations,queueCustomerOrderNotificationInTransaction} from "./service.js";
 import {parseRefundProviderAdapterConfig,dispatchProviderRefund} from "../billing/refund-provider-adapter.js";
 import {createProviderOperationExecutor} from "../platform/provider-operation-governance-p214.mjs";
@@ -123,7 +123,7 @@ async function dispatchCommerceRefund(tenantId:string,refund:any,actorId:string)
  }
 }
 
-export async function reviewOrderCancellationRequest(tenantId:string,storeId:string,actorId:string,requestId:string,decision:"approve"|"reject",note:string){
+export async function reviewOrderCancellationRequest(tenantId:string,storeId:string,actorId:string,requestId:string,decision:"approve"|"reject",note:string,refundAmountMinor?:string){
  if(note.trim().length<5)fail("CANCELLATION_REVIEW_NOTE_REQUIRED",400);
  const result=await withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`
@@ -153,6 +153,11 @@ export async function reviewOrderCancellationRequest(tenantId:string,storeId:str
   if(request.request_type==="return"&&request.order_status!=="completed")fail("RETURN_REQUEST_REQUIRES_COMPLETED_ORDER");
   let refund:any=null,requestStatus="approved";
   if(request.payment_status==="paid"){
+   const requestedRefund=BigInt(refundAmountMinor??String(request.total_minor)),orderTotal=BigInt(request.total_minor);
+   if(requestedRefund<=0n||requestedRefund>orderTotal)fail("ORDER_REFUND_AMOUNT_OUT_OF_RANGE",400);
+   if(request.request_type==="cancellation"&&requestedRefund!==orderTotal)fail("CANCELLATION_REQUIRES_FULL_REFUND");
+   const priorRefunds=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS reserved_minor FROM commerce.order_refunds WHERE tenant_id=:tenantId AND order_id=:orderId AND status IN ('pending_dispatch','submitted','outcome_unknown','manual_review','confirmed')`,{replacements:{tenantId,orderId:request.order_id},type:QueryTypes.SELECT,transaction:tx});
+   if(BigInt(priorRefunds[0]?.reserved_minor??"0")+requestedRefund>orderTotal)fail("ORDER_REFUND_EXCEEDS_REMAINING_PAID_AMOUNT",409);
    const providerPayment=request.payment_method==="online"&&request.payment_id&&request.provider_payment_status==="confirmed";
    const refundStatus=providerPayment?"pending_dispatch":"manual_review";
    const method=providerPayment?"provider":"manual";
@@ -166,7 +171,7 @@ export async function reviewOrderCancellationRequest(tenantId:string,storeId:str
      original_provider_reference AS "originalProviderReference",status`,
     {replacements:{tenantId,orderId:request.order_id,requestId,paymentId:providerPayment?request.payment_id:null,
      method,providerCode:providerPayment?request.provider_code:null,providerReference:providerPayment?request.provider_reference:null,
-     amount:request.total_minor,currency:String(request.currency_code).trim(),status:refundStatus,
+     amount:requestedRefund.toString(),currency:String(request.currency_code).trim(),status:refundStatus,
      key:"commerce-order-refund:"+requestId,actor},type:QueryTypes.SELECT,transaction:tx});
    refund=inserted[0];
    if(!refund)fail("ORDER_REFUND_ALREADY_CREATED");
@@ -252,19 +257,13 @@ export async function confirmCommerceOrderRefund(tenantId:string,input:{refundId
    WHERE tenant_id=:tenantId AND refund_id=:refundId`,
    {replacements:{tenantId,refundId:input.refundId,requestStatus:input.success?"refunded":"manual_refund_review"},transaction:tx});
   if(input.success){
-   if(refund.payment_id)await sequelize.query(`UPDATE commerce.order_payments SET status='refunded',updated_at=now()
-    WHERE tenant_id=:tenantId AND id=:paymentId AND status='confirmed'`,
-    {replacements:{tenantId,paymentId:refund.payment_id},transaction:tx});
-   await sequelize.query(`UPDATE commerce.orders SET payment_status='refunded',updated_at=now()
-    WHERE tenant_id=:tenantId AND id=:orderId`,
-    {replacements:{tenantId,orderId:refund.order_id},transaction:tx});
-   await reverseLoyaltyRedemptionInTransaction(tx,tenantId,refund.order_id,"Confirmed full provider refund");
-   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,metadata)
-    VALUES(:tenantId,:orderId,'order_refund_confirmed',:status,:status,:metadata)`,
-    {replacements:{tenantId,orderId:refund.order_id,status:refund.order_status,metadata:JSON.stringify({refundId:input.refundId,providerCode:input.providerCode})},transaction:tx});
-   await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId:refund.customer_user_id,customerId:refund.customer_id,
-    orderId:refund.order_id,orderNumber:refund.order_number,status:"refunded",totalMinor:String(refund.amount_minor),
-    currencyCode:String(refund.currency_code).trim(),eventCode:"order-refunded"});
+   const confirmedTotals=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS confirmed_minor FROM commerce.order_refunds WHERE tenant_id=:tenantId AND order_id=:orderId AND status='confirmed'`,{replacements:{tenantId,orderId:refund.order_id},type:QueryTypes.SELECT,transaction:tx});
+   const fullyRefunded=BigInt(confirmedTotals[0]?.confirmed_minor??"0")>=BigInt(refund.order_total_minor);
+   if(fullyRefunded&&refund.payment_id)await sequelize.query(`UPDATE commerce.order_payments SET status='refunded',updated_at=now() WHERE tenant_id=:tenantId AND id=:paymentId AND status='confirmed'`,{replacements:{tenantId,paymentId:refund.payment_id},transaction:tx});
+   if(fullyRefunded)await sequelize.query(`UPDATE commerce.orders SET payment_status='refunded',updated_at=now() WHERE tenant_id=:tenantId AND id=:orderId`,{replacements:{tenantId,orderId:refund.order_id},transaction:tx});
+   const loyaltyReversal=await reverseLoyaltyRedemptionForConfirmedRefundInTransaction(tx,tenantId,refund.order_id,input.refundId,String(refund.order_total_minor),"Confirmed provider refund");
+   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,metadata) VALUES(:tenantId,:orderId,'order_refund_confirmed',:status,:status,:metadata)`,{replacements:{tenantId,orderId:refund.order_id,status:refund.order_status,metadata:JSON.stringify({refundId:input.refundId,providerCode:input.providerCode,fullyRefunded,confirmedRefundMinor:confirmedTotals[0]?.confirmed_minor,loyaltyPointsRestored:loyaltyReversal.points})},transaction:tx});
+   await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId:refund.customer_user_id,customerId:refund.customer_id,orderId:refund.order_id,orderNumber:refund.order_number,status:fullyRefunded?"refunded":"partially_refunded",totalMinor:String(refund.amount_minor),currencyCode:String(refund.currency_code).trim(),eventCode:fullyRefunded?"order-refunded":"order-partially-refunded"});
   }
   return {replayed:false,status,orderId:refund.order_id};
  });
@@ -275,7 +274,7 @@ export async function confirmManualCommerceOrderRefund(tenantId:string,storeId:s
 }){
  if(input.note.trim().length<5||input.reference.trim().length<3)fail("MANUAL_REFUND_EVIDENCE_REQUIRED",400);
  return withTenantTransaction(tenantId,async tx=>{
-  const rows=await sequelize.query<any>(`SELECT f.*,o.order_number,o.status AS order_status,o.customer_id,c.user_id AS customer_user_id
+  const rows=await sequelize.query<any>(`SELECT f.*,o.order_number,o.status AS order_status,o.customer_id,c.user_id AS customer_user_id,o.total_minor::text AS order_total_minor
    FROM commerce.order_refunds f JOIN commerce.orders o ON o.id=f.order_id AND o.tenant_id=f.tenant_id
    JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
    WHERE f.tenant_id=:tenantId AND f.id=:refundId AND o.store_id=:storeId FOR UPDATE OF f,o`,
@@ -287,11 +286,11 @@ export async function confirmManualCommerceOrderRefund(tenantId:string,storeId:s
   await sequelize.query(`UPDATE commerce.order_refunds SET method='manual',provider_code=NULL,status='confirmed',provider_refund_reference=:reference,
    confirmed_at=now(),last_dispatch_error=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:refundId`,
    {replacements:{tenantId,refundId,reference:input.reference.trim()},transaction:tx});
-  await sequelize.query(`UPDATE commerce.orders SET payment_status='refunded',updated_at=now()
-   WHERE tenant_id=:tenantId AND id=:orderId`,
-   {replacements:{tenantId,orderId:refund.order_id},transaction:tx});
-  await reverseLoyaltyRedemptionInTransaction(tx,tenantId,refund.order_id,"Confirmed full manual refund");
-  if(refund.payment_id)await sequelize.query(`UPDATE commerce.order_payments SET status='refunded',updated_at=now()
+  const confirmedTotals=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS confirmed_minor FROM commerce.order_refunds WHERE tenant_id=:tenantId AND order_id=:orderId AND status='confirmed'`,{replacements:{tenantId,orderId:refund.order_id},type:QueryTypes.SELECT,transaction:tx});
+  const fullyRefunded=BigInt(confirmedTotals[0]?.confirmed_minor??"0")>=BigInt(refund.order_total_minor);
+  if(fullyRefunded)await sequelize.query(`UPDATE commerce.orders SET payment_status='refunded',updated_at=now() WHERE tenant_id=:tenantId AND id=:orderId`,{replacements:{tenantId,orderId:refund.order_id},transaction:tx});
+  const loyaltyReversal=await reverseLoyaltyRedemptionForConfirmedRefundInTransaction(tx,tenantId,refund.order_id,refundId,String(refund.order_total_minor),"Confirmed manual refund");
+  if(fullyRefunded&&refund.payment_id)await sequelize.query(`UPDATE commerce.order_payments SET status='refunded',updated_at=now()
    WHERE tenant_id=:tenantId AND id=:paymentId AND status='confirmed'`,
    {replacements:{tenantId,paymentId:refund.payment_id},transaction:tx});
   await sequelize.query(`UPDATE commerce.order_cancellation_requests SET status='refunded',
@@ -299,10 +298,10 @@ export async function confirmManualCommerceOrderRefund(tenantId:string,storeId:s
    {replacements:{tenantId,refundId,note:input.note.trim()},transaction:tx});
   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,actor_user_id,metadata)
    VALUES(:tenantId,:orderId,'manual_order_refund_confirmed',:status,:status,:actor,:metadata)`,
-   {replacements:{tenantId,orderId:refund.order_id,status:refund.order_status,actor:actorId,metadata:JSON.stringify({refundId,reference:input.reference.trim(),note:input.note.trim()})},transaction:tx});
+   {replacements:{tenantId,orderId:refund.order_id,status:refund.order_status,actor:actorId,metadata:JSON.stringify({refundId,reference:input.reference.trim(),note:input.note.trim(),fullyRefunded,loyaltyPointsRestored:loyaltyReversal.points})},transaction:tx});
   await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId:refund.customer_user_id,customerId:refund.customer_id,
-   orderId:refund.order_id,orderNumber:refund.order_number,status:"refunded",totalMinor:String(refund.amount_minor),
-   currencyCode:String(refund.currency_code).trim(),eventCode:"order-refunded"});
+   orderId:refund.order_id,orderNumber:refund.order_number,status:fullyRefunded?"refunded":"partially_refunded",totalMinor:String(refund.amount_minor),
+   currencyCode:String(refund.currency_code).trim(),eventCode:fullyRefunded?"order-refunded":"order-partially-refunded"});
   return {refundId,status:"confirmed",orderId:refund.order_id};
  });
 }
