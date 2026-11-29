@@ -289,7 +289,8 @@
     "store-admin:build": "pnpm --dir apps/store-admin build",
     "test:p271-campaign-clawback-contract": "node scripts/p271-campaign-clawback-contract.test.mjs",
     "finance:posting-outbox-worker": "pnpm --dir backend/api worker:finance-posting-outbox",
-    "test:p272-finance-outbox-contract": "node scripts/p272-finance-posting-outbox-contract.test.mjs"
+    "test:p272-finance-outbox-contract": "node scripts/p272-finance-posting-outbox-contract.test.mjs",
+    "test:p273-inventory-costing-contract": "node --test scripts/p273-inventory-costing-contract.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.0",

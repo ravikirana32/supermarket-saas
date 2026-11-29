@@ -274,13 +274,16 @@ async function getInventoryIssueCostInTransaction(tx:any,tenantId:string,referen
  grouped AS(SELECT stock_movement_id,SUM(quantity) FILTER(WHERE costed) costed_qty,SUM(quantity) FILTER(WHERE NOT costed) uncosted_qty,
   SUM(extended_cost_minor) FILTER(WHERE costed) cost_minor,COUNT(DISTINCT currency_code) FILTER(WHERE costed) currency_count,
   MIN(currency_code) FILTER(WHERE costed) currency_code FROM costs GROUP BY stock_movement_id)
- SELECT COUNT(*)::int movement_count,COALESCE(SUM(m.quantity),0)::text issued_qty,COALESCE(SUM(g.costed_qty),0)::text costed_qty,
-  COALESCE(SUM(g.uncosted_qty),0)::text uncosted_qty,COALESCE(SUM(g.cost_minor),0)::text cost_minor,
-  COALESCE(MAX(g.currency_count),0)::int currency_count,MIN(g.currency_code) currency_code
+ SELECT COUNT(*)::int movement_count,round(COALESCE(SUM(m.quantity),0)*1000)::bigint::text issued_milli,
+  round(COALESCE(SUM(g.costed_qty),0)*1000)::bigint::text costed_milli,
+  round(COALESCE(SUM(g.uncosted_qty),0)*1000)::bigint::text uncosted_milli,
+  COALESCE(SUM(g.cost_minor),0)::text cost_minor,
+  GREATEST(COALESCE(MAX(g.currency_count),0),COUNT(DISTINCT g.currency_code))::int currency_count,
+  MIN(g.currency_code) currency_code
  FROM movements m LEFT JOIN grouped g ON g.stock_movement_id=m.id`,
  {replacements:{tenantId,referenceType,referenceId},type:QueryTypes.SELECT,transaction:tx});
  const r=rows[0],count=Number(r?.movement_count??0);if(!count)return {movementCount:0,costMinor:"0"};
- if(BigInt(r.issued_qty)!==BigInt(r.costed_qty)||BigInt(r.uncosted_qty)>0n||Number(r.currency_count)!==1||String(r.currency_code??"").trim()!==currencyCode)
+ if(BigInt(r.issued_milli)!==BigInt(r.costed_milli)||BigInt(r.uncosted_milli)>0n||Number(r.currency_count)!==1||String(r.currency_code??"").trim()!==currencyCode)
   throw fail("INVENTORY_COSTING_INCOMPLETE_OR_CURRENCY_MISMATCH",409);
  return {movementCount:count,costMinor:String(r.cost_minor)};
 }

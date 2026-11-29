@@ -13,4 +13,4 @@ Source implementation delivered; validation and broader valuation acceptance pen
 Weighted-average valuation roll-up, landed-cost and supplier-invoice variance allocation, opening-stock cost intake/backfill, return/exchange COGS reversal, and local migration/RLS/concurrency/POS/ecommerce runtime acceptance remain open.
 
 ## Validation boundary
-The source contract test is authored but not executed. GitHub Actions remain manually disabled. No TypeScript build, migration apply/rollback or runtime acceptance is claimed.
+The source contract test is authored and wired into the quality-gates workflow, but not executed. GitHub Actions remain manually disabled. No TypeScript build, migration apply/rollback or runtime acceptance is claimed.

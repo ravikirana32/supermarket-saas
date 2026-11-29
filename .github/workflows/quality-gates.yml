@@ -611,3 +611,6 @@ jobs:
           retention-days: 30
       - name: Verify auth, tenant permission and security middleware contracts
         run: node --test scripts/p225-security-contract.test.mjs
+
+      - name: P273 inventory costing and COGS source contract
+        run: pnpm test:p273-inventory-costing-contract
