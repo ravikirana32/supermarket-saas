@@ -2,12 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 const root=new URL("../",import.meta.url);
-const [migration,loyalty,billing,billingRoutes,pos]=await Promise.all([
+const [migration,refundMigration,loyalty,billing,billingRoutes,pos,advanced]=await Promise.all([
  readFile(new URL("database/migrations/202611290210-pos-loyalty-redemption.sql",root),"utf8"),
+ readFile(new URL("database/migrations/202611290211-pos-loyalty-refund-reversals.sql",root),"utf8"),
  readFile(new URL("backend/api/src/loyalty/service.ts",root),"utf8"),
  readFile(new URL("backend/api/src/billing/service.ts",root),"utf8"),
  readFile(new URL("backend/api/src/billing/routes.ts",root),"utf8"),
- readFile(new URL("apps/pos-desktop/src/renderer/pos-app.tsx",root),"utf8")
+ readFile(new URL("apps/pos-desktop/src/renderer/pos-app.tsx",root),"utf8"),
+ readFile(new URL("backend/api/src/billing/advanced-service.ts",root),"utf8")
 ]);
 test("POS redemptions are linked to bills with exactly one commerce source and tenant-safe FK",()=>{
  assert.match(migration,/ALTER COLUMN order_id DROP NOT NULL/);
@@ -35,4 +37,16 @@ test("POS quote and checkout apply the server loyalty discount before authoritat
  assert.match(billing,/discount\+=requested/);
  assert.match(billingRoutes,/loyaltyPointsToRedeem:z\.string\(\)\.regex/);
  assert.match(pos,/loyaltyPointsToRedeem:loyaltyRedeemPoints\.trim\(\)\|\|null/);
+});
+
+test("confirmed POS refunds restore bill redemption points cumulatively and once per refund intent",()=>{
+ assert.match(refundMigration,/loyalty_bill_redemption_refund_reversals/);
+ assert.match(refundMigration,/FOREIGN KEY\(refund_intent_id,tenant_id\) REFERENCES billing\.refund_intents\(id,tenant_id\)/);
+ assert.match(refundMigration,/FORCE ROW LEVEL SECURITY/);
+ assert.match(loyalty,/reverseLoyaltyRedemptionForConfirmedBillRefundInTransaction/);
+ assert.match(loyalty,/SUM\(r\.amount_minor\)/);
+ assert.match(loyalty,/bill-redemption-refund-reversal:/);
+ assert.match(advanced,/reverseLoyaltyRedemptionForConfirmedBillRefundInTransaction\(tx,tenantId/);
+ assert.match(advanced,/Confirmed POS provider refund/);
+ assert.match(advanced,/Confirmed POS cash refund/);
 });
