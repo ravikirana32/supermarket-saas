@@ -108,7 +108,7 @@ export async function previewLoyaltyCampaignAudience(tenantId:string,storeId:str
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   if(!stores.length)throw fail("ACTIVE_STORE_NOT_FOUND",404);
   const rows=await sequelize.query<any>(`WITH customer_activity AS(
-   SELECT c.id,COUNT(o.id)::int AS order_count,COALESCE(SUM(ol.total_minor),0)::text AS lifetime_spend,
+   SELECT c.id,COUNT(DISTINCT o.id)::int AS order_count,COALESCE(SUM(ol.total_minor),0)::text AS lifetime_spend,
     MAX(o.completed_at) AS last_order_at
    FROM commerce.customers c LEFT JOIN commerce.orders o ON o.tenant_id=c.tenant_id
     AND o.customer_id=c.id AND o.store_id=:storeId AND o.status='completed' AND o.payment_status='paid'
@@ -656,13 +656,25 @@ export async function expireLoyaltyPointsBatch(batchSize=100){
 async function applyLoyaltyCampaignAwardsInTransaction(tx:Transaction,tenantId:string,storeId:string,customerId:string,
  sourceType:"commerce_order"|"pos_bill",sourceId:string,spendMinor:bigint,baseAward:bigint,expireDays:number|null){
  if(spendMinor<=0n)return 0n;
- const activity=await sequelize.query<any>(`SELECT COUNT(o.id)::int AS order_count,
-  COALESCE(SUM(ol.total_minor),0)::text AS lifetime_spend,MAX(o.completed_at) AS last_order_at
-  FROM commerce.orders o LEFT JOIN commerce.order_lines ol
-   ON ol.tenant_id=o.tenant_id AND ol.order_id=o.id
+ const activity=await sequelize.query<any>(`WITH activity AS(
+  SELECT o.id,o.completed_at AS event_at,COALESCE(SUM(ol.total_minor),0)::numeric AS spend
+  FROM commerce.orders o LEFT JOIN commerce.order_lines ol ON ol.tenant_id=o.tenant_id AND ol.order_id=o.id
   WHERE o.tenant_id=:tenantId AND o.store_id=:storeId AND o.customer_id=:customerId
-   AND o.status='completed' AND o.payment_status='paid'`,
-  {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
+   AND o.status='completed' AND o.payment_status='paid'
+   AND (:sourceType<>'commerce_order' OR o.id<>:sourceId)
+  GROUP BY o.id,o.completed_at
+  UNION ALL
+  SELECT b.id,b.created_at AS event_at,b.total_minor::numeric AS spend
+  FROM billing.bills b JOIN commerce.customers c ON c.tenant_id=b.tenant_id
+   AND (b.customer_reference=c.id::text OR b.customer_reference=c.user_id::text
+    OR lower(b.customer_reference)=lower(c.email) OR b.customer_reference=c.phone)
+  WHERE b.tenant_id=:tenantId AND b.store_id=:storeId AND c.id=:customerId
+   AND b.status='posted' AND b.paid_minor>=b.total_minor
+   AND (:sourceType<>'pos_bill' OR b.id<>:sourceId)
+ )
+ SELECT COUNT(*)::int AS order_count,COALESCE(SUM(spend),0)::text AS lifetime_spend,MAX(event_at) AS last_order_at
+ FROM activity`,
+  {replacements:{tenantId,storeId,customerId,sourceType,sourceId},type:QueryTypes.SELECT,transaction:tx});
  const orderCount=Number(activity[0]?.order_count??0),lifetimeSpend=BigInt(activity[0]?.lifetime_spend??"0");
  const lastOrder=activity[0]?.last_order_at?new Date(activity[0].last_order_at).getTime():0;
  const campaigns=await sequelize.query<any>(`SELECT c.*,
@@ -681,7 +693,7 @@ async function applyLoyaltyCampaignAwardsInTransaction(tx:Transaction,tenantId:s
   if(campaign.max_total_awards!==null&&BigInt(campaign.total_awards)>=BigInt(campaign.max_total_awards))continue;
   if(Number(campaign.customer_awards)>=Number(campaign.max_awards_per_customer))continue;
   const segment=campaign.audience_segment;
-  if(segment==="new_customer"&&orderCount>1)continue;
+  if(segment==="new_customer"&&orderCount>0)continue;
   if(segment==="repeat_customer"&&orderCount<2)continue;
   if(segment==="dormant_customer"&&(orderCount===0||!lastOrder||lastOrder>Date.now()-Number(campaign.inactivity_days)*86400000))continue;
   if(segment==="high_value_customer"&&lifetimeSpend<BigInt(campaign.minimum_lifetime_spend_minor))continue;
@@ -830,7 +842,7 @@ export async function getLoyaltyCampaignAnalytics(tenantId:string,storeId:string
    WHERE tenant_id=:tenantId AND id=:storeId AND status='active'`,
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   if(!stores.length)throw fail("ACTIVE_STORE_NOT_FOUND",404);
-  const [ledger,redemptions,referrals,expiry]=await Promise.all([
+  const [ledger,redemptions,referrals,expiry,campaigns]=await Promise.all([
    sequelize.query<any>(`SELECT entry_type AS "entryType",COALESCE(SUM(points_delta) FILTER(WHERE points_delta>0),0)::text AS "pointsIssued",
     COALESCE(SUM(-points_delta) FILTER(WHERE points_delta<0),0)::text AS "pointsDebited",
     count(*)::int AS entries
@@ -859,8 +871,14 @@ export async function getLoyaltyCampaignAnalytics(tenantId:string,storeId:string
     COALESCE(SUM(-points_delta) FILTER(WHERE entry_type='expire'),0)::text AS "expiredPoints"
     FROM commerce.loyalty_ledger WHERE tenant_id=:tenantId AND store_id=:storeId
      AND created_at>=CAST(:from AS timestamptz) AND created_at<CAST(:to AS timestamptz)`,
+    {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}),
+   sequelize.query<any>(`SELECT count(*)::int AS awards,
+    COALESCE(SUM(points_awarded),0)::text AS "pointsIssued",
+    count(DISTINCT customer_id)::int AS "customersReached"
+    FROM commerce.loyalty_campaign_awards WHERE tenant_id=:tenantId AND store_id=:storeId
+     AND created_at>=CAST(:from AS timestamptz) AND created_at<CAST(:to AS timestamptz)`,
     {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx})
   ]);
-  return {storeId,period:{from,to},ledgerByType:ledger,redemptions:redemptions[0],referrals:referrals[0],expiry:expiry[0]};
+  return {storeId,period:{from,to},ledgerByType:ledger,redemptions:redemptions[0],referrals:referrals[0],expiry:expiry[0],campaigns:campaigns[0]};
  });
 }
