@@ -6,6 +6,7 @@
 - Added an atomic POS bill redemption service using the existing loyalty account lock, programme limits, FIFO unexpired point lots, allocation history, immutable negative ledger entry and balance/lifetime-redeemed update.
 - POS quote and checkout accept a points amount. The authoritative billing service resolves the customer reference, revalidates programme limits and balance, allocates the loyalty discount across merchandise after promotions, and recalculates tax using the existing billing tax calculation.
 - The redemption is recorded in the same tenant transaction as the bill, tender and stock workflow. The bill idempotency fingerprint includes the requested points.
+- Paid POS bills now accrue configured store loyalty points to the resolved customer. Cash/store-credit bills award points in the bill transaction; provider-paid bills award only after the authenticated callback posts the fully paid bill. Ledger idempotency and point-lot creation prevent duplicate rewards on retries.
 - To avoid consuming points for a payment that may never settle, POS loyalty redemption is restricted to confirmed cash/store-credit tender combinations; pending UPI/card/external tenders are rejected for a loyalty redemption checkout.
 - POS UI passes the selected points to both server quote and checkout, uses the server total for tender validation and clears the redemption selection after a successful sale.
 - Added guarded rollback, source contract tests and quality-gate wiring.
