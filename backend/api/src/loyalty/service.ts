@@ -576,22 +576,42 @@ export async function accrueLoyaltyForCompletedOrderInTransaction(tx:Transaction
   {replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
  const spend=BigInt(totals[0]?.total_minor??"0"),unit=BigInt(programs[0].spend_unit_minor);
  let award=0n;
- if(unit>0n&&spend>=unit){
-  const computed=(spend/unit)*BigInt(programs[0].points_per_unit);
-  award=computed>1000000000000n?1000000000000n:computed;
- }
+ if(unit>0n&&spend>=unit){const computed=(spend/unit)*BigInt(programs[0].points_per_unit);award=computed>1000000000000n?1000000000000n:computed;}
+ const accountId=await ensureLoyaltyAccountInTransaction(tx,tenantId,storeId,customerId);
  if(award>0n){
-  const accountId=await ensureLoyaltyAccountInTransaction(tx,tenantId,storeId,customerId);
   const inserted=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger
    (tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note)
    VALUES(:tenantId,:storeId,:accountId,:customerId,'earn',:points,'commerce_order',:orderId,:key,'Completed paid order reward')
    ON CONFLICT(tenant_id,store_id,idempotency_key) DO NOTHING RETURNING id`,
    {replacements:{tenantId,storeId,accountId,customerId,points:award.toString(),orderId,key:"order-completed:"+orderId},type:QueryTypes.SELECT,transaction:tx});
   if(inserted.length){
+   await sequelize.query(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance+:points,
+    lifetime_earned=lifetime_earned+:points,updated_at=now() WHERE tenant_id=:tenantId AND id=:accountId`,
+    {replacements:{tenantId,accountId,points:award.toString()},transaction:tx});
+   await createLoyaltyPointLotInTransaction(tx,tenantId,storeId,accountId,customerId,inserted[0].id,award.toString(),programs[0].points_expire_days);
+  }
+ }
+ let referralBonus=0n;
+ if(programs[0].referral_active){
+  const referrals=await sequelize.query<any>(`SELECT id,referrer_customer_id AS "referrerCustomerId"
+   FROM commerce.loyalty_referrals WHERE tenant_id=:tenantId AND store_id=:storeId
+    AND referred_customer_id=:customerId AND status='pending' FOR UPDATE`,
+   {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
+  for(const referral of referrals){
+   const bonus=BigInt(programs[0].referral_bonus_points);
+   for(const recipient of [customerId,String(referral.referrerCustomerId)]){
+    const recipientAccount=await ensureLoyaltyAccountInTransaction(tx,tenantId,storeId,recipient);
+    const key="referral-reward:"+referral.id+":"+recipient;
+    const reward=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger
+     (tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note)
+     VALUES(:tenantId,:storeId,:accountId,:customerId,'referral',:points,'commerce_order',:orderId,:key,'Qualified referral reward')
+     ON CONFLICT(tenant_id,store_id,idempotency_key) DO NOTHING RETURNING id`,
+     {replacements:{tenantId,storeId,accountId:recipientAccount,customerId:recipient,points:bonus.toString(),orderId,key},type:QueryTypes.SELECT,transaction:tx});
+    if(reward.length){
      await sequelize.query(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance+:points,
       lifetime_earned=lifetime_earned+:points,updated_at=now() WHERE tenant_id=:tenantId AND id=:accountId`,
-      {replacements:{tenantId,accountId,points:bonus.toString()},transaction:tx});
-     await createLoyaltyPointLotInTransaction(tx,tenantId,storeId,accountId,recipient,inserted[0].id,bonus.toString(),programs[0].points_expire_days);
+      {replacements:{tenantId,accountId:recipientAccount,points:bonus.toString()},transaction:tx});
+     await createLoyaltyPointLotInTransaction(tx,tenantId,storeId,recipientAccount,recipient,reward[0].id,bonus.toString(),programs[0].points_expire_days);
      referralBonus+=bonus;
     }
    }
@@ -600,10 +620,9 @@ export async function accrueLoyaltyForCompletedOrderInTransaction(tx:Transaction
     {replacements:{tenantId,orderId,referralId:referral.id},transaction:tx});
   }
  }
+ await applyLoyaltyCampaignAwardsInTransaction(tx,tenantId,storeId,customerId,"commerce_order",orderId,spend,award,programs[0].points_expire_days);
  return {awarded:award.toString(),referralBonus:referralBonus.toString()};
 }
-
-
 
 /**
  * POS loyalty accrual is awarded only after the bill is fully paid and posted.
