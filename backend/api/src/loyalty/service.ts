@@ -385,7 +385,7 @@ export async function consumeLoyaltyPointsForOrderInTransaction(tx:Transaction,t
   VALUES(:tenantId,:storeId,:accountId,:customerId,'redeem',-:points,'commerce_order',:orderId,:key,'Checkout loyalty points redemption')
   RETURNING id`,
   {replacements:{tenantId,storeId,accountId:accountRows[0].id,customerId,points,orderId,key:"order-redemption-ledger:"+orderId},type:QueryTypes.SELECT,transaction:tx});
- await sequelize.query(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance-:points,
+ const debited=await sequelize.query<any>(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance-:points,
   lifetime_redeemed=lifetime_redeemed+:points,updated_at=now()
   WHERE tenant_id=:tenantId AND id=:accountId AND points_balance>=:points RETURNING id`,
   {replacements:{tenantId,accountId:accountRows[0].id,points},type:QueryTypes.SELECT,transaction:tx});
@@ -815,7 +815,8 @@ export async function accrueLoyaltyForPostedPosBillInTransaction(tx:Transaction,
   lifetime_earned=lifetime_earned+:points,updated_at=now() WHERE tenant_id=:tenantId AND id=:accountId`,
   {replacements:{tenantId,accountId,points:award.toString()},transaction:tx});
  await createLoyaltyPointLotInTransaction(tx,tenantId,storeId,accountId,customerId,inserted[0].id,award.toString(),programs[0].points_expire_days);
- return {awarded:award.toString(),customerId};
+ const campaignBonus=await applyLoyaltyCampaignAwardsInTransaction(tx,tenantId,storeId,customerId,"pos_bill",billId,spend,award,programs[0].points_expire_days);
+ return {awarded:award.toString(),campaignBonus:campaignBonus.toString(),customerId};
 }
 
 /**
