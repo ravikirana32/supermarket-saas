@@ -954,3 +954,7 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 
 ## P235 — GitHub Actions Runner Recovery Diagnostics (2026-11-29)
 P235 adds a read-only GitHub Actions run/job diagnostics collector, runner-allocation classification, bounded queue-stall detection, sanitized evidence output, deterministic tests, a local Mac runbook and a non-blocking quality-workflow artifact. This is diagnostic tooling, not a hosted-runner repair. The quality workflow remains dependent on GitHub runner availability. No runtime check or product gap is promoted without executed evidence. Next: P236 — deterministic dependency provenance and recovery of the runtime validation pipeline.
+
+## P236 delivery update — 2026-11-29
+
+P236 adds a dependency-free workspace manifest integrity audit with deterministic manifest digest, pnpm version pin, duplicate package and workspace-reference validation, and explicit lockfile presence/checksum reporting. The real pnpm lockfile is still absent and GAP-228 remains OPEN; no generated lock candidate is treated as committed provenance. Tests are wired but not executed. Next: P237 — ordered migration inventory and schema integrity hardening.
