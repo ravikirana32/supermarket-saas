@@ -1216,3 +1216,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added strict HTTP probes for API /health/live and /health/ready, bounded timeouts, response metadata and fail-closed error handling.
 - Contract tests and disposable API CI probe are wired; execution pending.
 - Next: P242 — frontend artifact and HTTP delivery acceptance.
+
+## P242 — Frontend Delivery Acceptance
+- Added strict HTTP probes for storefront, superadmin and POS renderer previews; requires 200 and valid HTML response.
+- Contract tests and live CI preview checks are wired; execution pending.
+- Browser-level E2E and physical mobile acceptance remain separate gates.
+- Next: P243 — security configuration and secret hygiene acceptance.
