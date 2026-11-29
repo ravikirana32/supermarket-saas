@@ -1078,3 +1078,7 @@ P268 introduces tenant/store-scoped loyalty programmes, customer accounts and an
 
 ## P269 delivery update — Loyalty Referrals and Reward Qualification
 P269 adds cryptographically random per-store referral codes, authenticated/guest code application, anti-self-referral and existing-customer guards, and deferred rewards. Both referrer and referred customer receive idempotent ledger awards only after the referred customer's first eligible order is paid and completed. The storefront supports inviting/applying codes. GAP-238 advances to PARTIAL; GAP-237 remains PARTIAL and GAP-239 OPEN. Current inventory: 197 IDs (71 OPEN, 92 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding). Actions remain disabled. Next: P270 — Loyalty Redemption, Expiry and Lifecycle Completion.
+
+
+## P270 delivery update — Loyalty Redemption, Expiry and Lifecycle Completion
+P270 adds expiring point lots, FIFO redemption allocations, authenticated/guest checkout redemption, tax-aware merchandise discount allocation, immutable redemption ledger records and reversal on unpaid cancellation, online payment expiry and confirmed full refunds. An account-first multi-worker expiry process is added. GAP-239 advances to PARTIAL; GAP-237 and GAP-238 remain PARTIAL. Current register: 197 IDs (70 OPEN, 93 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding). Actions are manually disabled; runtime and production acceptance remain pending. Next: P271 — POS/Mobile Loyalty, Partial Refund Allocation, Campaign Analytics and Remaining Gap Remediation.

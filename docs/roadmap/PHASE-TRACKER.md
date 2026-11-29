@@ -1438,3 +1438,13 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Migration 149/rollback, contract tests and CI wiring added. GAP-238 advanced OPEN → PARTIAL; GAP-237 remains PARTIAL; GAP-239 remains OPEN.
 - Current register inventory: 197 unique IDs — 71 OPEN, 92 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding. GitHub Actions remains manually disabled, so CI/build/database/browser acceptance is pending.
 - Next: P270 — Loyalty Redemption, Expiry and Lifecycle Completion.
+
+
+## P270 — Loyalty Redemption, Expiry and Lifecycle Completion
+- Added point lots, redemption records and FIFO allocation history. Migration 150 backfills existing positive earn/referral/adjustment ledger entries and enables configurable point expiry and redemption conversion.
+- Authenticated and verified guest checkout can quote and redeem points. Checkout validates unexpired balance, programme limits and cart subtotal, distributes the discount over merchandise, recalculates tax, and atomically consumes point lots with immutable ledger and order redemption records.
+- Compensating ledger entries restore redeemed points for unpaid cancellation, online payment expiry and confirmed full provider/manual refunds. Unexpired source lots are restored; expired allocations receive a 30-day grace lot.
+- Added account-first SKIP LOCKED points-expiry worker and package command; storefront redemption UI, migration/rollback, contract tests and final P251–P270 readiness scorecard.
+- GAP-239 advanced OPEN → PARTIAL; GAP-237/GAP-238 remain PARTIAL. Current register inventory: 197 unique IDs — 70 OPEN, 93 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding.
+- GitHub Actions is manually disabled. CI, TypeScript, migration, PostgreSQL RLS/concurrency, provider/refund and browser E2E are not executed; production remains blocked.
+- Next: P271 — POS/Mobile Loyalty, Partial Refund Allocation, Campaign Analytics and Remaining Gap Remediation.

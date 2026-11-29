@@ -36,7 +36,7 @@ export function StorefrontApp(){
  const [deliverySlots,setDeliverySlots]=useState<any[]>([]),[deliverySlotId,setDeliverySlotId]=useState("");
  const [deliveryQuote,setDeliveryQuote]=useState<any>(null),[promotionCode,setPromotionCode]=useState("");
  const [customerNote,setCustomerNote]=useState(""),[checkoutBusy,setCheckoutBusy]=useState(false),[paymentMethod,setPaymentMethod]=useState<"cash_on_delivery"|"online">("cash_on_delivery"),[paymentConfig,setPaymentConfig]=useState({enabled:false,providerCode:null as string|null}),[checkoutIdempotencyKey,setCheckoutIdempotencyKey]=useState(()=>sessionStorage.getItem(checkoutKeyStorageKey)||"");
- const [paymentReturn,setPaymentReturn]=useState<{paymentId:string;orderId:string}|null>(null),[paymentStatus,setPaymentStatus]=useState<any>(null),[loyaltySummary,setLoyaltySummary]=useState<any>(null),[referralSummary,setReferralSummary]=useState<any>(null),[referralCodeInput,setReferralCodeInput]=useState(""),[orderDisputes,setOrderDisputes]=useState<any[]>([]),[selectedDisputeOrder,setSelectedDisputeOrder]=useState<string>(""),[orders,setOrders]=useState<Order[]>([]),[savedAddresses,setSavedAddresses]=useState<any[]>([]),[selectedAddressId,setSelectedAddressId]=useState(""),[preferences,setPreferences]=useState({orderUpdates:true,promotions:false,preferredLocale:"en-IN" as string|null}),[preferencesBusy,setPreferencesBusy]=useState(false),[orderConfirmation,setOrderConfirmation]=useState<any>(null);
+ const [paymentReturn,setPaymentReturn]=useState<{paymentId:string;orderId:string}|null>(null),[paymentStatus,setPaymentStatus]=useState<any>(null),[loyaltySummary,setLoyaltySummary]=useState<any>(null),[referralSummary,setReferralSummary]=useState<any>(null),[referralCodeInput,setReferralCodeInput]=useState(""),[redemptionPointsInput,setRedemptionPointsInput]=useState(""),[redemptionQuote,setRedemptionQuote]=useState<any>(null),[orderDisputes,setOrderDisputes]=useState<any[]>([]),[selectedDisputeOrder,setSelectedDisputeOrder]=useState<string>(""),[orders,setOrders]=useState<Order[]>([]),[savedAddresses,setSavedAddresses]=useState<any[]>([]),[selectedAddressId,setSelectedAddressId]=useState(""),[preferences,setPreferences]=useState({orderUpdates:true,promotions:false,preferredLocale:"en-IN" as string|null}),[preferencesBusy,setPreferencesBusy]=useState(false),[orderConfirmation,setOrderConfirmation]=useState<any>(null);
  const cartCount=Object.values(cart).reduce((a,b)=>a+b,0);
  const money=(minor:string,currency=store?.currencyCode||"INR")=>new Intl.NumberFormat(store?.locale||"en-IN",{style:"currency",currency,maximumFractionDigits:2}).format(Number(minor)/100);
  const filtered=useMemo(()=>products.filter(p=>String(p.name+" "+p.sku).toLowerCase().includes(search.toLowerCase())&&(!categoryId||p.categoryId===categoryId)),[products,search,categoryId]);
@@ -144,6 +144,14 @@ export function StorefrontApp(){
     :guestToken?await guestApiRequest(guestPath("loyalty"),{},guestToken):null;
    setLoyaltySummary(summary);
   }catch(e){setLoyaltySummary(null);setNotice("Loyalty balance is unavailable: "+String(e));}
+ }
+ async function quoteLoyaltyRedemption(){
+  const points=redemptionPointsInput.trim();if(!points)return;
+  try{
+   const quote=accessToken?await apiRequest("/commerce/customer/loyalty/redemption-quote?"+new URLSearchParams({storeId:store!.id,points}).toString(),{},accessToken)
+    :await guestApiRequest(guestPath("loyalty/redemption-quote")+"?"+new URLSearchParams({points}).toString(),{},guestToken);
+   setRedemptionQuote(quote);setNotice("Loyalty points discount is quoted. Checkout will revalidate the balance and cart.");
+  }catch(e){setRedemptionQuote(null);setError("Points cannot be applied: "+String(e));}
  }
  async function loadReferralSummary(token=accessToken){
   try{
@@ -265,15 +273,16 @@ export function StorefrontApp(){
     const result=await guestApiRequest(guestPath("checkout"),{method:"POST",body:JSON.stringify({
      lines:Object.entries(cart).map(([variantId,quantity])=>({variantId,quantity:String(quantity)})),
      idempotencyKey:key,address,deliverySlotId:deliverySlotId||null,promotionCode:promotionCode.trim()||null,customerNote:customerNote||null,
-     paymentMethod,providerCode:paymentMethod==="online"?paymentConfig.providerCode:null
+     paymentMethod,providerCode:paymentMethod==="online"?paymentConfig.providerCode:null,
+     loyaltyPointsToRedeem:redemptionQuote?.points??null
     })});
     if(paymentMethod==="online"){
      const payment=result.payment;if(!payment?.id)throw new Error("Guest checkout did not return a pending payment record.");
      const session=await guestApiRequest(guestPath("payments/"+payment.id+"/session"),{method:"POST",body:"{}"});
      setNotice("Redirecting to secure guest payment provider…");window.location.assign(session.checkoutUrl);return;
     }
-    setOrderConfirmation(result.order??result);setCart({});setPromotionCode("");setCustomerNote("");sessionStorage.removeItem(checkoutKeyStorageKey);setCheckoutIdempotencyKey("");
-    await loadGuestOrders(guestToken);setNotice("Guest order placed successfully. Payment is due on delivery.");return;
+    setOrderConfirmation(result.order??result);setCart({});setPromotionCode("");setCustomerNote("");setRedemptionQuote(null);setRedemptionPointsInput("");sessionStorage.removeItem(checkoutKeyStorageKey);setCheckoutIdempotencyKey("");
+    await loadGuestOrders(guestToken);await loadLoyalty("");setNotice("Guest order placed successfully. Payment is due on delivery.");return;
    }
    const customerProfile=profile||{displayName:authUser?.displayName||"Customer",email:authUser?.email??null,phone:authUser?.phone??address.phone};
    const cartData=await apiRequest("/commerce/carts",{method:"POST",body:JSON.stringify({storeId:store.id,profile:customerProfile})});
@@ -293,15 +302,15 @@ export function StorefrontApp(){
     cartId,idempotencyKey:(()=>{const key=checkoutIdempotencyKey||crypto.randomUUID().replace(/-/g,"");sessionStorage.setItem(checkoutKeyStorageKey,key);setCheckoutIdempotencyKey(key);return key;})(),
     paymentMethod,providerCode:paymentMethod==="online"?paymentConfig.providerCode:null,fulfilmentMethod:"delivery",address,
     deliverySlotId:deliverySlotId||null,customerNote:customerNote||null,
-    promotionCode:promotionCode.trim()||null,profile:customerProfile
+    promotionCode:promotionCode.trim()||null,loyaltyPointsToRedeem:redemptionQuote?.points??null,profile:customerProfile
    })});
    if(paymentMethod==="online"){
     const payment=result.payment;if(!payment?.id)throw new Error("Checkout did not return a pending payment record.");
     const session=await apiRequest("/commerce/payments/"+payment.id+"/session",{method:"POST",body:"{}"});
     setNotice("Redirecting to the secure payment provider…");window.location.assign(session.checkoutUrl);return;
    }
-   setOrderConfirmation(result.order??result);setCart({});setPromotionCode("");setCustomerNote("");sessionStorage.removeItem(checkoutKeyStorageKey);setCheckoutIdempotencyKey("");
-   await loadOrders(accessToken);
+   setOrderConfirmation(result.order??result);setCart({});setPromotionCode("");setCustomerNote("");setRedemptionQuote(null);setRedemptionPointsInput("");sessionStorage.removeItem(checkoutKeyStorageKey);setCheckoutIdempotencyKey("");
+   await loadOrders(accessToken);await loadLoyalty(accessToken);
    setNotice("Order placed successfully. Payment is due on delivery.");
   }catch(e){setError(String(e));}
   finally{setCheckoutBusy(false);}
@@ -419,7 +428,7 @@ export function StorefrontApp(){
     {["awaiting_payment","confirmed"].includes(order.status)&&order.paymentStatus!=="paid"&&<button className="secondary" onClick={()=>cancelOrder(order.id)}>Cancel order</button>}
     {order.paymentStatus==="paid"&&["confirmed","processing","ready_for_pickup","out_for_delivery","completed"].includes(order.status)&&<><button className="secondary" onClick={()=>requestOrderCancellation(order.id)}>Request cancellation / return</button><button className="secondary" onClick={()=>loadOrderDisputes(order.id)}>Payment dispute status</button></>}
    </article>):<p className="empty">No orders yet.</p>}{selectedDisputeOrder&&<div className="notice"><strong>Disputes for order {selectedDisputeOrder}</strong>{orderDisputes.length?orderDisputes.map(d=><p key={d.id}>{d.providerCode} · {d.providerDisputeId} · {d.status} · {money(d.amountMinor,d.currencyCode)}{d.evidenceDueAt?" · Evidence due "+new Date(d.evidenceDueAt).toLocaleString():""}</p>):<p>No payment disputes reported.</p>}</div>}</section>}
-  {(accessToken||guestToken)&&<section className="orders-section loyalty-section"><h2>Store rewards</h2>{loyaltySummary?.account||loyaltySummary?.balancePoints!=null?<><div className="loyalty-balance"><strong>{loyaltySummary.balancePoints??loyaltySummary.account?.balancePoints??"0"}</strong><span>Available points</span></div><p>Lifetime earned: {loyaltySummary.lifetimeEarned??loyaltySummary.account?.lifetimeEarned??"0"} · Redeemed: {loyaltySummary.lifetimeRedeemed??loyaltySummary.account?.lifetimeRedeemed??"0"}</p>{(loyaltySummary.ledger||[]).slice(0,8).map((entry:any)=><div className="loyalty-entry" key={entry.id}><span>{entry.entryType} · {entry.note||entry.referenceType}</span><strong>{Number(entry.pointsDelta)>0?"+":""}{entry.pointsDelta}</strong></div>)}</>:<p>Join this store’s rewards programme by completing a paid order. Points are credited after order completion.</p>}<div className="referral-panel"><h3>Invite friends</h3>{referralSummary?.code?<><p>Your referral code</p><strong className="referral-code">{referralSummary.code}</strong><p>{referralSummary.invited} invited · {referralSummary.rewarded} qualified</p></>:<p>Referral rewards are available when this store activates its referral programme.</p>}<label>Have a referral code?<input value={referralCodeInput} onChange={e=>setReferralCodeInput(e.target.value.toUpperCase())} maxLength={24} placeholder="Enter referral code"/></label><button className="secondary" onClick={applyReferralCode} disabled={!referralCodeInput.trim()}>Apply referral code</button><small>Referral bonuses are issued only after the referred customer completes and pays for an eligible first order.</small></div></section>}
+  {(accessToken||guestToken)&&<section className="orders-section loyalty-section"><h2>Store rewards</h2>{loyaltySummary?.account||loyaltySummary?.balancePoints!=null?<><div className="loyalty-balance"><strong>{loyaltySummary.balancePoints??loyaltySummary.account?.balancePoints??"0"}</strong><span>Available points</span></div><p>Lifetime earned: {loyaltySummary.lifetimeEarned??loyaltySummary.account?.lifetimeEarned??"0"} · Redeemed: {loyaltySummary.lifetimeRedeemed??loyaltySummary.account?.lifetimeRedeemed??"0"}</p>{(loyaltySummary.ledger||[]).slice(0,8).map((entry:any)=><div className="loyalty-entry" key={entry.id}><span>{entry.entryType} · {entry.note||entry.referenceType}</span><strong>{Number(entry.pointsDelta)>0?"+":""}{entry.pointsDelta}</strong></div>)}</>:<p>Join this store’s rewards programme by completing a paid order. Points are credited after order completion.</p>}<div className="redemption-panel"><h3>Redeem points</h3><label>Points to use<input inputMode="numeric" value={redemptionPointsInput} onChange={e=>{setRedemptionPointsInput(e.target.value.replace(/[^0-9]/g,""));setRedemptionQuote(null);}} placeholder="Enter points"/></label><button className="secondary" onClick={quoteLoyaltyRedemption} disabled={!redemptionPointsInput||!(/^[1-9][0-9]*$/.test(redemptionPointsInput))}>Quote points discount</button>{redemptionQuote&&<p>{redemptionQuote.points} points · discount {money(redemptionQuote.discountMinor,store.currencyCode)} <button className="link" onClick={()=>{setRedemptionQuote(null);setRedemptionPointsInput("");}}>Remove</button></p>}</div><div className="referral-panel"><h3>Invite friends</h3>{referralSummary?.code?<><p>Your referral code</p><strong className="referral-code">{referralSummary.code}</strong><p>{referralSummary.invited} invited · {referralSummary.rewarded} qualified</p></>:<p>Referral rewards are available when this store activates its referral programme.</p>}<label>Have a referral code?<input value={referralCodeInput} onChange={e=>setReferralCodeInput(e.target.value.toUpperCase())} maxLength={24} placeholder="Enter referral code"/></label><button className="secondary" onClick={applyReferralCode} disabled={!referralCodeInput.trim()}>Apply referral code</button><small>Referral bonuses are issued only after the referred customer completes and pays for an eligible first order.</small></div></section>}
   {error&&<p className="inline-error">{error}</p>}{notice&&<p className="inline-notice">{notice}</p>}
   {selected&&<div className="modal-backdrop" onClick={()=>setSelected(null)}><section className="modal" onClick={e=>e.stopPropagation()}>
    <button className="close" onClick={()=>setSelected(null)}>×</button><h2>{selected.name}</h2><p>{selected.description||selected.variantName||selected.sku}</p>

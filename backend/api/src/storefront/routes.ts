@@ -9,7 +9,7 @@ import {listAvailableDeliverySlots} from "../delivery/service.js";
 import {createOrderCancellationRequest,listCustomerCancellationRequests} from "../commerce/cancellation-service.js";
 import {listCustomerOrderDisputes} from "../commerce/dispute-service.js";
 import {env} from "../config/env.js";
-import {applyCustomerReferralCode,getCustomerLoyalty,getOrCreateCustomerReferralCode} from "../loyalty/service.js";
+import {applyCustomerReferralCode,getCustomerLoyalty,getCustomerLoyaltyRedemptionQuote,getOrCreateCustomerReferralCode} from "../loyalty/service.js";
 import {upsertStorefront,getStorefrontSettings,setStorefrontStatus,getPublicStorefront,listPublicCategories,listPublicProducts,getPublicProduct,getPublicCheckoutContext} from "./service.js";
 import {requestGuestCheckoutChallenge,confirmGuestCheckoutChallenge,resolveGuestCheckoutSession,guestCheckout,listGuestOrders,getGuestOrder,cancelGuestOrder,revokeGuestCheckoutSession,claimGuestCheckoutAccount,createGuestCommercePaymentSession,getGuestCommercePaymentStatus} from "./guest-checkout-service.js";
 
@@ -107,7 +107,7 @@ storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/gues
  try{
   const p=z.object({lines:z.array(z.object({variantId:z.string().uuid(),quantity:z.string().regex(/^[1-9][0-9]{0,5}$/)}).strict()).min(1).max(100),
    idempotencyKey:z.string().regex(/^[A-Za-z0-9._:-]{12,120}$/),address:guestAddress,deliverySlotId:z.string().uuid().nullable().optional(),
-   promotionCode:z.string().trim().min(2).max(60).nullable().optional(),customerNote:z.string().max(500).nullable().optional(),paymentMethod:z.enum(["cash_on_delivery","online"]).default("cash_on_delivery"),providerCode:z.string().trim().min(2).max(60).nullable().optional()}).strict()
+   promotionCode:z.string().trim().min(2).max(60).nullable().optional(),loyaltyPointsToRedeem:z.string().regex(/^[1-9][0-9]{0,11}$/).nullable().optional(),customerNote:z.string().max(500).nullable().optional(),paymentMethod:z.enum(["cash_on_delivery","online"]).default("cash_on_delivery"),providerCode:z.string().trim().min(2).max(60).nullable().optional()}).strict()
    .superRefine((v,ctx)=>{if(new Set(v.lines.map(x=>x.variantId)).size!==v.lines.length)ctx.addIssue({code:z.ZodIssueCode.custom,path:["lines"],message:"Duplicate product variants are not allowed"});})
    .safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
@@ -117,6 +117,13 @@ storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/gues
   if(p.data.paymentMethod==="online"&&p.data.providerCode!==env.PAYMENT_ADAPTER_PROVIDER_CODE)return res.status(400).json({error:"PAYMENT_PROVIDER_NOT_ALLOWED"});
   const result=await guestCheckout(ctx.tenantId,ctx.storeId,session,{...p.data,deliverySlotId:p.data.deliverySlotId??null});
   return res.status(result.replayed?200:201).json({data:result});
+ }catch(e){return next(e);}
+});
+storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/loyalty/redemption-quote",rateLimit({windowMs:60_000,max:30}),async(req,res,next)=>{
+ try{const p=z.object({points:z.string().regex(/^[1-9][0-9]{0,11}$/)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const ctx=await guestContext(req);const session=await guestSession(req,ctx);
+  return res.json({data:await getCustomerLoyaltyRedemptionQuote(ctx.tenantId,session.userId,ctx.storeId,p.data.points)});
  }catch(e){return next(e);}
 });
 storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/loyalty/referral",rateLimit({windowMs:60_000,max:30}),async(req,res,next)=>{

@@ -5,7 +5,7 @@ import {resolveTenantContext} from "../tenancy/context.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
 import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
-import {adjustCustomerLoyalty,applyCustomerReferralCode,getCustomerLoyalty,getLoyaltyProgram,getOrCreateCustomerReferralCode,upsertLoyaltyProgram} from "./service.js";
+import {adjustCustomerLoyalty,applyCustomerReferralCode,getCustomerLoyalty,getCustomerLoyaltyRedemptionQuote,getLoyaltyProgram,getOrCreateCustomerReferralCode,upsertLoyaltyProgram} from "./service.js";
 export const loyaltyRouter=Router();
 
 const programSchema=z.object({
@@ -14,7 +14,9 @@ const programSchema=z.object({
  spendUnitMinor:z.string().regex(/^[1-9][0-9]{0,13}$/),
  minimumRedemptionPoints:z.number().int().min(1).max(100000000),
  maximumRedemptionPoints:z.number().int().min(1).max(100000000),
- active:z.boolean(),referralActive:z.boolean().default(false),referralBonusPoints:z.number().int().min(1).max(1000000).default(100)
+ active:z.boolean(),referralActive:z.boolean().default(false),referralBonusPoints:z.number().int().min(1).max(1000000).default(100),
+ redemptionValueMinorPerPoint:z.string().regex(/^[1-9][0-9]{0,8}$/).default("1"),
+ pointsExpireDays:z.number().int().min(1).max(3650).nullable().default(365)
 }).strict().refine(v=>v.maximumRedemptionPoints>=v.minimumRedemptionPoints,{path:["maximumRedemptionPoints"],message:"Maximum redemption must be at least the minimum"});
 
 loyaltyRouter.get("/stores/:storeId/loyalty/program",requireAuth,resolveTenantContext,resolveStoreContext,
@@ -30,6 +32,13 @@ loyaltyRouter.get("/commerce/customer/loyalty",requireAuth,resolveTenantContext,
  requireTenantPermission("commerce.customer.profile.manage"),async(req,res,next)=>{
  try{const p=z.object({storeId:z.string().uuid()}).safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
  return res.json({data:await getCustomerLoyalty(req.tenant!.tenantId,req.auth!.userId,p.data.storeId)});}catch(e){return next(e);}
+});
+loyaltyRouter.get("/commerce/customer/loyalty/redemption-quote",requireAuth,resolveTenantContext,
+ requireTenantPermission("commerce.customer.profile.manage"),async(req,res,next)=>{
+ try{const p=z.object({storeId:z.string().uuid(),points:z.string().regex(/^[1-9][0-9]{0,11}$/)}).safeParse(req.query);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.json({data:await getCustomerLoyaltyRedemptionQuote(req.tenant!.tenantId,req.auth!.userId,p.data.storeId,p.data.points)});
+ }catch(e){return next(e);}
 });
 loyaltyRouter.get("/commerce/customer/loyalty/referral",requireAuth,resolveTenantContext,
  requireTenantPermission("commerce.customer.profile.manage"),async(req,res,next)=>{

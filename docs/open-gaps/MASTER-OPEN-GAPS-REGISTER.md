@@ -1669,9 +1669,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - GAP-239 — Medium — OPEN: Loyalty points expiry, refund/return reward reversal, campaign analytics and lifecycle reporting are not implemented.
 - Current consolidated status-table inventory before new entries was 194 unique IDs (70 OPEN, 90 PARTIAL, 32 RESOLVED, 2 DEFERRED). With P268 additions: 197 unique IDs — 72 OPEN, 91 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding. Nineteen narrative-only references from the historical P249 audit still require reconciliation.
 - GitHub Actions remains manually disabled. P268 source contract tests are wired but not executed; migration, TypeScript, RLS, PostgreSQL and browser E2E are pending.
-| GAP-237 | High | PARTIAL | Store-scoped loyalty programmes, customer accounts, immutable points ledger, idempotent earning on paid completed ecommerce orders and MFA-protected adjustments are implemented. Checkout redemption, expiry/refund reversals, POS accrual and multi-store wallets remain. | P268/P269/P270 |
+| GAP-237 | High | PARTIAL | Store-scoped loyalty programmes, customer accounts, immutable ledger, idempotent paid-completion accrual, MFA-protected adjustments, checkout redemption, FIFO point lots, expiry and full-refund/unpaid-cancellation reversal are implemented. POS/mobile accrual, partial-refund allocation and multi-store wallets remain. | P268/P269/P270 |
 | GAP-238 | Medium | PARTIAL | Store-specific referral codes, verified authenticated/guest code application, self-referral and existing-customer guards, and idempotent two-sided reward after the referred customer's first paid completed order are implemented. Device-level abuse scoring, reward reversal on refunds, campaign caps/analytics and multi-level referral controls remain. | P269/P270 |
-| GAP-239 | Medium | OPEN | Loyalty points expiry, refund/return reward reversal, campaign analytics and lifecycle reporting are not implemented. | P269/P270 |
+| GAP-239 | Medium | PARTIAL | Configurable point expiry, FIFO unexpired balance calculation, batch expiry ledger entries and redemption-point restoration on unpaid cancellation, payment expiry and confirmed full refunds are implemented. Campaign analytics, lifecycle reporting and partial-refund point allocation remain. | P270/P271 |
 
 
 ## P269 implementation update — loyalty referrals
@@ -1680,3 +1680,12 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - GAP-238 advanced OPEN → PARTIAL; GAP-237 remains PARTIAL; GAP-239 remains OPEN. No gap is marked resolved by P269.
 - Current consolidated inventory: 197 unique IDs — 71 OPEN, 92 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding. Nineteen historical narrative-only references remain to be reconciled.
 - Actions are manually disabled. Source contract tests are wired but not executed; migrations, TypeScript, RLS, database concurrency and browser E2E remain pending.
+
+
+## P270 implementation update — loyalty redemption and expiry
+- Added point-lot balances and FIFO redemption allocations; existing positive earn/referral/adjustment entries are backfilled with configured expiry. Expired lots are excluded from quotes even before the worker catches up.
+- Checkout redemption applies a server-calculated discount to merchandise lines, recalculates tax, and atomically debits unexpired lots with append-only ledger and redemption records.
+- Compensating points are restored on unpaid cancellation, online payment expiry and confirmed full provider/manual refund. Expired source lots receive a 30-day grace restoration lot.
+- Added account-first SKIP LOCKED expiry worker. GAP-239 advanced OPEN → PARTIAL; GAP-237/GAP-238 remain PARTIAL. Partial refunds, POS/mobile accrual and redemption, multi-store wallets, referral abuse scoring and campaign analytics remain open.
+- Current consolidated inventory: 197 unique IDs — 70 OPEN, 93 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding. Nineteen historical narrative-only references remain to be reconciled.
+- GitHub Actions is manually disabled; contract tests are wired but not executed. No TypeScript, database, RLS, concurrency, provider or browser runtime pass is claimed.

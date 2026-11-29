@@ -3,6 +3,7 @@ import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {cancelDeliveryInTransaction} from "../delivery/service.js";
+import {reverseLoyaltyRedemptionInTransaction} from "../loyalty/service.js";
 import {releaseOrderReservations,queueCustomerOrderNotificationInTransaction} from "./service.js";
 import {parseRefundProviderAdapterConfig,dispatchProviderRefund} from "../billing/refund-provider-adapter.js";
 import {createProviderOperationExecutor} from "../platform/provider-operation-governance-p214.mjs";
@@ -182,6 +183,7 @@ export async function reviewOrderCancellationRequest(tenantId:string,storeId:str
      payment_status=CASE WHEN payment_method='online' THEN 'failed' ELSE payment_status END,updated_at=now()
      WHERE tenant_id=:tenantId AND id=:orderId`,
      {replacements:{tenantId,orderId:request.order_id},transaction:tx});
+    await reverseLoyaltyRedemptionInTransaction(tx,tenantId,request.order_id,"Approved unpaid order cancellation");
     await sequelize.query(`UPDATE commerce.order_payments SET status='failed',session_request_started_at=NULL,
      session_retry_after=NULL,session_last_error_code='ORDER_CANCELLED',updated_at=now()
      WHERE tenant_id=:tenantId AND order_id=:orderId AND status='pending'`,
@@ -256,6 +258,7 @@ export async function confirmCommerceOrderRefund(tenantId:string,input:{refundId
    await sequelize.query(`UPDATE commerce.orders SET payment_status='refunded',updated_at=now()
     WHERE tenant_id=:tenantId AND id=:orderId`,
     {replacements:{tenantId,orderId:refund.order_id},transaction:tx});
+   await reverseLoyaltyRedemptionInTransaction(tx,tenantId,refund.order_id,"Confirmed full provider refund");
    await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,metadata)
     VALUES(:tenantId,:orderId,'order_refund_confirmed',:status,:status,:metadata)`,
     {replacements:{tenantId,orderId:refund.order_id,status:refund.order_status,metadata:JSON.stringify({refundId:input.refundId,providerCode:input.providerCode})},transaction:tx});
@@ -287,6 +290,7 @@ export async function confirmManualCommerceOrderRefund(tenantId:string,storeId:s
   await sequelize.query(`UPDATE commerce.orders SET payment_status='refunded',updated_at=now()
    WHERE tenant_id=:tenantId AND id=:orderId`,
    {replacements:{tenantId,orderId:refund.order_id},transaction:tx});
+  await reverseLoyaltyRedemptionInTransaction(tx,tenantId,refund.order_id,"Confirmed full manual refund");
   if(refund.payment_id)await sequelize.query(`UPDATE commerce.order_payments SET status='refunded',updated_at=now()
    WHERE tenant_id=:tenantId AND id=:paymentId AND status='confirmed'`,
    {replacements:{tenantId,paymentId:refund.payment_id},transaction:tx});
