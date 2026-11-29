@@ -21,6 +21,10 @@ test("POS bill redemption consumes unexpired FIFO lots and records a bill-linked
  assert.match(loyalty,/bill-redemption:/);
  assert.match(loyalty,/bill-redemption-ledger:/);
  assert.match(loyalty,/consumeLoyaltyPointLotsInTransaction\(tx,tenantId,accountRows\[0\]\.id,points,redemptionId\)/);
+ assert.match(loyalty,/accrueLoyaltyForPostedPosBillInTransaction/);
+ assert.match(loyalty,/pos-bill-completed:/);
+ assert.match(billing,/accrueLoyaltyForPostedPosBillInTransaction\(transaction,tenantId,input\.storeId/);
+ assert.match(billing,/accrueLoyaltyForPostedPosBillInTransaction\(transaction,tenantId,t\.store_id,t\.bill_id,t\.customer_reference\)/);
  assert.match(billing,/consumeLoyaltyPointsForBillInTransaction\(transaction,tenantId,input\.storeId/);
  assert.match(billing,/LOYALTY_REDEMPTION_REQUIRES_CONFIRMED_TENDERS/);
  assert.match(billing,/loyaltyPointsToRedeem:input\.loyaltyPointsToRedeem\?\?null/);
