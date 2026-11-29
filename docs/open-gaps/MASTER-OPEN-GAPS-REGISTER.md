@@ -1464,3 +1464,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added rollback availability reporting and orphan rollback detection; wired strict audit and contract tests into quality-gates.
 - Tests and strict audit are authored/wired but not executed. PostgreSQL apply/verify/idempotency, rollback, RLS and concurrency gates remain open; no historical gap is promoted.
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+## P238 implementation update — verifiable release evidence manifest (2026-11-29)
+- Added versioned source/CI provenance manifest creation and verification with commit/workflow metadata, sorted file path/size/SHA-256 records and aggregate manifest digest.
+- Path traversal, absolute/noncanonical paths, symlinks, duplicate entries, invalid commit identifiers and content tampering fail closed.
+- CI contract tests and manifest create/verify/artifact-upload steps are wired. They have not executed in this environment; this artifact is source provenance only and does not prove build, test, database or production acceptance.
+- No gap is promoted. Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.

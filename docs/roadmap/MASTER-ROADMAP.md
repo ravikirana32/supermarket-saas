@@ -962,3 +962,7 @@ P236 adds a dependency-free workspace manifest integrity audit with deterministi
 ## P237 delivery update — 2026-11-29
 
 P237 adds strict ordered migration inventory validation, filename/sequence checks, transaction-boundary validation, per-migration and aggregate SHA-256 fingerprints, and rollback-reference reconciliation. The strict audit and tests are wired into CI but not executed here; no database acceptance is claimed. Next: P238 — release evidence manifest and verifiable CI evidence chain.
+
+## P238 delivery update — 2026-11-29
+
+P238 adds a versioned evidence manifest generator/verifier that binds exact source and CI contract files to commit/workflow metadata with per-file and aggregate SHA-256 integrity. CI creates, verifies and uploads the provenance artifact. It does not claim runtime test or production acceptance. Tests are wired but not executed here. Next: P239 — reconcile executed CI evidence and remaining release blockers against the master gap register.

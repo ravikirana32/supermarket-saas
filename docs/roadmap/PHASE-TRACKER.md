@@ -1192,3 +1192,10 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Contract tests and strict CI audit are wired but not executed in this environment.
 - PostgreSQL migration execution, rollback rehearsal, RLS and concurrency acceptance remain pending.
 - Next: P238 — release evidence manifest and verifiable CI evidence chain.
+
+## P238 — Verifiable Release Evidence Manifest
+
+- Added versioned source/CI provenance manifest generation and verification, with sorted SHA-256 file records, aggregate digest, commit/workflow metadata and path/symlink/tamper protections.
+- CI contract tests and provenance artifact generation/verification/upload are wired; execution pending an available runner.
+- The artifact is source/CI-contract provenance only, not runtime acceptance evidence. P230 release gates remain blocked.
+- Next: P239 — reconcile executed CI evidence and remaining release blockers against the master gap register.
