@@ -123,6 +123,8 @@ jobs:
         run: node --test scripts/p243-security-posture-audit.test.mjs
       - name: P244 encrypted backup evidence contract tests
         run: node --test scripts/p244-backup-evidence.test.mjs
+      - name: P245 performance budget evaluator contract tests
+        run: node --test scripts/p245-performance-capacity.test.mjs
       - name: P243 strict security configuration posture audit
         run: node scripts/p243-security-posture-audit.mjs --strict
       - name: P239 collect recent main workflow evidence
@@ -418,12 +420,26 @@ jobs:
         env:
           P227_LOAD_APPROVED: "true"
           P227_LOAD_TARGET: http://127.0.0.1:8080/health/live
+          P227_REPORT_PATH: ${{ runner.temp }}/p245-live-load.json
         run: node scripts/p227-http-load-harness.mjs --concurrency 5 --duration-ms 5000 --max-requests 1000 --strict
       - name: P227 bounded loopback load on API readiness
         env:
           P227_LOAD_APPROVED: "true"
           P227_LOAD_TARGET: http://127.0.0.1:8080/health/ready
+          P227_REPORT_PATH: ${{ runner.temp }}/p245-ready-load.json
         run: node scripts/p227-http-load-harness.mjs --concurrency 5 --duration-ms 5000 --max-requests 1000 --strict
+      - name: P245 evaluate liveness and readiness performance budgets
+        run: |
+          node scripts/p245-performance-capacity.mjs "$RUNNER_TEMP/p245-live-load.json" performance/p227-budget.json
+          node scripts/p245-performance-capacity.mjs "$RUNNER_TEMP/p245-ready-load.json" performance/p227-budget.json
+      - name: Upload P245 bounded performance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p245-api-load-evidence-${{ github.run_id }}
+          path: ${{ runner.temp }}/p245-*-load.json
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Stop API process
         if: always()
         run: |

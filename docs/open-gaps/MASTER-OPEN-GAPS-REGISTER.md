@@ -1501,3 +1501,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added SMBK1 encrypted-backup header, restrictive permission, file type/size and SHA-256 sidecar verifier; added tamper/truncation tests and CI verification.
 - Full authenticated restore, data reconciliation, offsite retention and RPO/RTO evidence remain pending execution.
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+## P245 implementation update — bounded performance acceptance (2026-11-29)
+- Added persisted P227 load-test JSON and P245 evaluator for failures, error rate, p95 and p99 against checked-in budgets; wired CI evidence artifact.
+- CI measurements not yet executed. Health endpoint load does not prove full business workflow capacity; no performance gap promoted.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.

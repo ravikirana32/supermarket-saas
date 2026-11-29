@@ -28,7 +28,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(new URL(import.
  const arg=n=>{const i=process.argv.indexOf(n);return i<0?undefined:process.argv[i+1];},target=process.env.P227_LOAD_TARGET??arg("--url");
  if(!target){console.error("P227_LOAD_TARGET or --url is required.");process.exit(2);}
  try{const report=await runLoadTest({url:target,concurrency:Number(arg("--concurrency")??5),durationMs:Number(arg("--duration-ms")??10000),timeoutMs:Number(arg("--timeout-ms")??2000),maxRequests:Number(arg("--max-requests")??5000)});
- console.log(JSON.stringify(report,null,2));const budget=JSON.parse(fs.readFileSync(path.join(process.cwd(),"performance","p227-budget.json"),"utf8"));
+ const serialized=JSON.stringify(report,null,2);console.log(serialized);if(process.env.P227_REPORT_PATH)fs.writeFileSync(path.resolve(process.env.P227_REPORT_PATH),serialized+"\n",{mode:0o600});const budget=JSON.parse(fs.readFileSync(path.join(process.cwd(),"performance","p227-budget.json"),"utf8"));
  if(process.argv.includes("--strict")&&(report.failed||report.latencyMs.p95>budget.healthEndpoint.p95MaxMs||report.latencyMs.p99>budget.healthEndpoint.p99MaxMs||report.errorRate>budget.healthEndpoint.maxErrorRate))process.exitCode=1;
  }catch(e){console.error(e.message);process.exitCode=1;}
 }

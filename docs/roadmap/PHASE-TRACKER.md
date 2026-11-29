@@ -1234,3 +1234,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Contract tests and post-backup CI verification are wired; execution pending.
 - Authenticated restore, application-data reconciliation and offsite RPO/RTO acceptance remain required.
 - Next: P245 — bounded performance and capacity acceptance.
+
+## P245 — Bounded Performance Acceptance
+- Extended loopback P227 load harness to persist valid JSON request/latency reports.
+- Added evaluator enforcing error-rate, failed-request, p95 and p99 budgets; CI runs and uploads liveness/readiness measurements.
+- Live capacity measurements remain pending CI execution; synthetic health endpoint probes are not representative business-load capacity evidence.
+- Next: P246 — deployment rollback and recovery acceptance.
