@@ -6,15 +6,60 @@ import { requirePlatformPermission } from "./authorization.js";
 import { resolveTenantContext } from "../tenancy/context.js";
 import { requireTenantPermission } from "../tenancy/authorization.js";
 import { env } from "../config/env.js";
+import { configurePlatformFinance, getPlatformFinanceConfiguration, upsertTenantBillingProfile, platformFinanceLedgerReport, listPlatformSubscriptionInvoices, createPlatformEInvoiceSubmission, listPlatformEInvoiceQueue, confirmPlatformEInvoiceSubmission, failPlatformEInvoiceSubmission } from "./finance-ledger-service.js";
 import {
  listPlans,savePlan,getSubscription,recordUsage,usageSummary,createSubscriptionInvoice,platformCommercializationOverview,runSubscriptionLifecycle,createCreditNote,
- createPaymentAttempt,confirmSubscriptionPayment,verifyProviderSignature,addTenantDomain,
+ createPaymentAttempt,confirmSubscriptionPayment,confirmSubscriptionRefund,createSubscriptionRefundAttempt,verifyProviderSignature,addTenantDomain,
  verifyTenantDomain,setTenantFlag,tenantUsageLimits
 } from "./commercialization-service.js";
 
 export const subscriptionWebhookRouter=Router();
 export const commercializationRouter=Router();
 commercializationRouter.use(requireAuth);
+
+commercializationRouter.get("/platform/finance/config",requirePlatformPermission("platform.finance.read"),async(_req,res,next)=>{
+ try{return res.json({data:await getPlatformFinanceConfiguration()});}catch(e){return next(e);}
+});
+commercializationRouter.put("/platform/finance/config",requirePlatformPermission("platform.finance.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({legalName:z.string().min(2).max(200),gstin:z.string().length(15).nullable(),stateCode:z.string().regex(/^[0-9]{2}$/),
+   registered:z.boolean(),currencyCode:z.string().regex(/^[A-Z]{3}$/),sacCode:z.string().regex(/^[0-9]{6,8}$/),
+   taxRateBps:z.number().int().min(0).max(10000),effectiveFrom:z.string().datetime(),sourceReference:z.string().min(8).max(500)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await configurePlatformFinance({...p.data,effectiveFrom:new Date(p.data.effectiveFrom),actorUserId:req.auth!.userId})});
+ }catch(e){return next(e);}
+});
+commercializationRouter.put("/platform/tenants/:tenantId/billing-profile",requirePlatformPermission("platform.finance.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({legalName:z.string().min(2).max(200),gstin:z.string().length(15).nullable(),stateCode:z.string().regex(/^[A-Z]{2}$/),billingAddress:z.record(z.unknown()).default({})}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await upsertTenantBillingProfile({tenantId:req.params.tenantId,...p.data,actorUserId:req.auth!.userId})});
+ }catch(e){return next(e);}
+});
+commercializationRouter.get("/platform/finance/e-invoice-queue",requirePlatformPermission("platform.finance.manage"),async(_req,res,next)=>{
+ try{return res.json({data:await listPlatformEInvoiceQueue()});}catch(e){return next(e);}
+});
+commercializationRouter.post("/platform/invoices/:invoiceId/e-invoice-submissions",requirePlatformPermission("platform.finance.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({providerCode:z.string().min(2).max(60)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.status(202).json({data:await createPlatformEInvoiceSubmission({invoiceId:req.params.invoiceId,providerCode:p.data.providerCode,actorUserId:req.auth!.userId})});
+ }catch(e){return next(e);}
+});
+commercializationRouter.get("/platform/finance/invoices",requirePlatformPermission("platform.finance.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({tenantId:z.string().uuid().optional()}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await listPlatformSubscriptionInvoices(p.data.tenantId)});
+ }catch(e){return next(e);}
+});
+commercializationRouter.get("/platform/finance/ledger",requirePlatformPermission("platform.finance.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({from:z.string().datetime(),to:z.string().datetime()}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await platformFinanceLedgerReport(new Date(p.data.from),new Date(p.data.to))});
+ }catch(e){return next(e);}
+});
 commercializationRouter.get("/platform/plans",requirePlatformPermission("platform.plans.read"),async(_req,res,next)=>{
  try{return res.json({data:await listPlans()});}catch(e){return next(e);}
 });
@@ -29,7 +74,7 @@ commercializationRouter.put("/platform/plans/:code",requirePlatformPermission("p
 });
 commercializationRouter.post("/platform/tenants/:tenantId/invoices",requirePlatformPermission("platform.subscriptions.manage"),async(req,res,next)=>{
  try{
-  const p=z.object({from:z.string().datetime(),to:z.string().datetime(),taxMinor:z.string().regex(/^\d{1,14}$/),dueAt:z.string().datetime().nullable().optional()}).safeParse(req.body);
+  const p=z.object({from:z.string().datetime(),to:z.string().datetime(),taxMinor:z.string().regex(/^\d{1,14}$/).optional(),dueAt:z.string().datetime().nullable().optional()}).safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await createSubscriptionInvoice({tenantId:req.params.tenantId,actorUserId:req.auth!.userId,from:new Date(p.data.from),to:new Date(p.data.to),taxMinor:p.data.taxMinor,dueAt:p.data.dueAt?new Date(p.data.dueAt):null})});
  }catch(e){return next(e);}
@@ -47,6 +92,49 @@ subscriptionWebhookRouter.post("/platform/subscription-payments/confirm",async(r
  }catch(e){return next(e);}
 });
 
+commercializationRouter.post("/platform/credit-notes/:creditNoteId/refund-attempts",requirePlatformPermission("platform.subscriptions.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({providerCode:z.string().min(2).max(60),amountMinor:z.string().regex(/^\\d{1,14}$/),idempotencyKey:z.string().min(8).max(160)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createSubscriptionRefundAttempt({creditNoteId:req.params.creditNoteId,...p.data})});
+ }catch(e){return next(e);}
+});
+subscriptionWebhookRouter.post("/platform/subscription-einvoices/confirm",async(req,res,next)=>{
+ try{
+  if(!env.PAYMENT_ADAPTER_SECRET)return res.status(503).json({error:"PLATFORM_ADAPTER_SECRET_NOT_CONFIGURED"});
+  const valid=await verifyProviderSignature(req.rawBody,String(req.header("x-payment-signature")??""),env.PAYMENT_ADAPTER_SECRET);
+  if(!valid)return res.status(401).json({error:"ADAPTER_SIGNATURE_INVALID"});
+  const p=z.object({providerCode:z.string().min(2).max(60),eventId:z.string().min(4).max(180),invoiceId:z.string().uuid(),
+   irn:z.string().regex(/^[a-fA-F0-9]{64}$/),acknowledgementNumber:z.string().min(1).max(40),
+   acknowledgementDate:z.string().datetime(),signedInvoice:z.record(z.unknown()),signedQr:z.string().min(20)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const {createHash}=await import("node:crypto");
+  return res.json({data:await confirmPlatformEInvoiceSubmission({...p.data,acknowledgementDate:new Date(p.data.acknowledgementDate),
+   payloadHash:createHash("sha256").update(req.rawBody!).digest("hex")})});
+ }catch(e){return next(e);}
+});
+subscriptionWebhookRouter.post("/platform/subscription-einvoices/fail",async(req,res,next)=>{
+ try{
+  if(!env.PAYMENT_ADAPTER_SECRET)return res.status(503).json({error:"PLATFORM_ADAPTER_SECRET_NOT_CONFIGURED"});
+  const valid=await verifyProviderSignature(req.rawBody,String(req.header("x-payment-signature")??""),env.PAYMENT_ADAPTER_SECRET);
+  if(!valid)return res.status(401).json({error:"ADAPTER_SIGNATURE_INVALID"});
+  const p=z.object({providerCode:z.string().min(2).max(60),eventId:z.string().min(4).max(180),invoiceId:z.string().uuid(),errorCode:z.string().min(2).max(120)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const {createHash}=await import("node:crypto");
+  return res.json({data:await failPlatformEInvoiceSubmission({...p.data,payloadHash:createHash("sha256").update(req.rawBody!).digest("hex")})});
+ }catch(e){return next(e);}
+});
+subscriptionWebhookRouter.post("/platform/subscription-refunds/confirm",async(req,res,next)=>{
+ try{
+  if(!env.PAYMENT_ADAPTER_SECRET)return res.status(503).json({error:"PAYMENT_ADAPTER_NOT_CONFIGURED"});
+  const valid=await verifyProviderSignature(req.rawBody,String(req.header("x-payment-signature")??""),env.PAYMENT_ADAPTER_SECRET);
+  if(!valid)return res.status(401).json({error:"PAYMENT_SIGNATURE_INVALID"});
+  const p=z.object({providerCode:z.string().min(2).max(60),eventId:z.string().min(4).max(180),refundAttemptId:z.string().uuid(),providerReference:z.string().min(3).max(180),amountMinor:z.string().regex(/^\\d{1,14}$/),currencyCode:z.string().regex(/^[A-Z]{3}$/)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const {createHash}=await import("node:crypto");
+  return res.json({data:await confirmSubscriptionRefund({...p.data,payloadHash:createHash("sha256").update(req.rawBody!).digest("hex")})});
+ }catch(e){return next(e);}
+});
 commercializationRouter.get("/platform/commercialization/overview",requirePlatformPermission("platform.tenants.read"),async(_req,res,next)=>{
  try{return res.json({data:(await platformCommercializationOverview())[0]});}catch(e){return next(e);}
 });
@@ -55,7 +143,7 @@ commercializationRouter.post("/platform/commercialization/run-lifecycle",require
 });
 commercializationRouter.post("/platform/invoices/:invoiceId/credit-notes",requirePlatformPermission("platform.subscriptions.manage"),async(req,res,next)=>{
  try{
-  const p=z.object({amountMinor:z.string().regex(/^\d{1,14}$/),reason:z.string().min(5).max(500)}).safeParse(req.body);
+  const p=z.object({amountMinor:z.string().regex(/^\d{1,14}$/),reason:z.string().min(5).max(500),idempotencyKey:z.string().min(8).max(160)}).safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
   return res.status(201).json({data:await createCreditNote({invoiceId:req.params.invoiceId,...p.data,actorUserId:req.auth!.userId})});
  }catch(e){return next(e);}

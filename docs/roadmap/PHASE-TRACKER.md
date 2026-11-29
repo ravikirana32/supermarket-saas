@@ -1480,3 +1480,11 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - POS and ecommerce journals add balanced COGS/inventory lines only when all linked issue quantities have complete same-currency cost evidence. Incomplete costing defers the finance outbox item.
 - GAP-217 advances OPEN → PARTIAL. Weighted-average roll-up, landed-cost variance, opening-stock intake/backfill, return COGS reversal and runtime acceptance remain. Inventory: 197 IDs — 67 OPEN, 96 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding.
 - Migration/rollback, source contract and docs added. Local validation remains pending; GitHub Actions remain manually disabled.
+
+
+## P274 — Platform Finance Ledger, GST and Refund Settlement (source implementation delivered; validation pending)
+- Added a separate platform ledger with a seeded chart of accounts, immutable journal headers/lines, deferred database-level balanced-journal enforcement and idempotent posting for subscription invoices, confirmed payments, credit notes and confirmed refund settlements.
+- Added platform legal/GST settings, effective-dated SAC rate rules with source references, tenant billing profiles and immutable invoice tax snapshots for numeric place-of-supply state and CGST/SGST/IGST components. Invoice tax is calculated server-side; an optional caller-provided amount is checked for exact equality.
+- Added cumulative proportional tax allocation for credit notes, refund-payable and refund settlement accounting, provider-signed callbacks, platform finance reports, GSTR-1 invoice/credit-note detail data, invoice administration and IRP/GSP submission queue/callback lifecycle.
+- GAP-225 advances OPEN → PARTIAL. Live IRP/GSP network integration, statutory filing, cancellation and professional tax/legal review remain outstanding. GAP-226 remains OPEN for runtime and acceptance testing. Typecheck/build, migrations/rollback, RLS/security, concurrency and browser/provider acceptance were not run; GitHub Actions remain manually disabled.
+- Current register: 197 IDs — 66 OPEN, 97 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding. Next: P275 — subscription renewal, dunning and recovery communications (GAP-221/222/227).

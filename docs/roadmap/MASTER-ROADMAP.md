@@ -1109,3 +1109,11 @@ P270 adds expiring point lots, FIFO redemption allocations, authenticated/guest 
 
 ## P273 delivery update — GRN FIFO cost capture and automatic COGS
 P273 captures purchase-order unit cost at GRN receipt into FIFO layers, consumes non-batch layers for issue/write-off/transfer-out and carries weighted source cost through transfer-in. POS and ecommerce sales journals add COGS/inventory lines only when linked issue quantities have complete same-currency cost evidence; incomplete costing is deferred rather than guessed. GAP-217 advances to PARTIAL. Weighted-average roll-up, landed-cost variance, opening-stock intake/backfill, return COGS reversal and PostgreSQL/runtime acceptance remain. Current register: 197 IDs (67 OPEN, 96 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding). GitHub Actions remain manually disabled.
+
+
+## P274 — Platform Finance Ledger, GST and Subscription Refund Settlement (source implementation delivered; validation pending)
+- Added a separate platform-owned chart of accounts and immutable double-entry ledger; subscription invoice, successful payment, credit note and confirmed refund settlement are posted atomically with their source transaction.
+- Platform GST configuration uses an effective-dated SAC rate rule and authoritative source reference. Tenant billing profiles capture legal name, GSTIN and numeric state code. Invoice generation snapshots supplier/recipient identity, place of supply and CGST/SGST/IGST amounts, and calculates tax server-side; an optional caller tax assertion must match the result.
+- Added cumulative tax allocation for credit notes, refund payable and provider-confirmed settlement, ledger/trial-balance reporting, GSTR-1 outward invoice/credit-note detail, invoice and credit-note administration, and an IRP/GSP submission queue with signed provider success/failure callbacks.
+- GAP-225 advances OPEN → PARTIAL. Remaining external acceptance includes live IRP/GSP connectivity and credentials, statutory return filing, e-invoice cancellation, and tax/legal sign-off. Runtime/build/database/provider/browser validation remains pending; Actions are manually disabled.
+- Current register: 197 IDs — 66 OPEN, 97 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding. Next: P275 — SaaS subscription renewal, dunning and customer recovery communications (GAP-221, GAP-222, GAP-227).
