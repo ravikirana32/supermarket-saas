@@ -20,6 +20,8 @@ type CheckoutInput={
  tenders:TenderInput[];
  exchangeAdjustmentId?:string|null;
  exchangeCreditMinor?:string;
+ expectedTotalMinor?:string;
+ expectedCurrencyCode?:string;
 };
 type Quote=Record<string,any>;
 const sha256=(v:string)=>createHash("sha256").update(v).digest("hex");
@@ -241,7 +243,7 @@ export async function createCheckout(tenantId:string,actorUserId:string,input:Ch
   throw Object.assign(new Error("STORE_CREDIT_CANNOT_COMBINE_WITH_PENDING_PROVIDER_TENDER"),{statusCode:409});
  const tenderTotal=input.tenders.reduce((a,t)=>a+bi(t.amountMinor),0n);
  const checkoutFingerprint=sha256(JSON.stringify({storeId:input.storeId,warehouseId:input.warehouseId,stockLocationId:input.stockLocationId,
-  terminalId:input.terminalId??null,customerReference:input.customerReference??null,
+  terminalId:input.terminalId??null,customerReference:input.customerReference??null,expectedTotalMinor:input.expectedTotalMinor??null,expectedCurrencyCode:input.expectedCurrencyCode??null,
   promotionCodes:[...(input.promotionCodes??[]),...(input.promotionCode?[input.promotionCode]:[])].map(x=>x.trim()).filter(Boolean).sort(),
   lines:input.lines.map(x=>({variantId:x.variantId,quantity:x.quantity})),
   tenders:input.tenders.map(x=>({method:x.method,amountMinor:x.amountMinor,providerCode:x.providerCode??null,
@@ -329,6 +331,8 @@ export async function createCheckout(tenantId:string,actorUserId:string,input:Ch
   const taxable=lineData.reduce((a,l)=>a+l.result.taxable,0n);
   const tax=lineData.reduce((a,l)=>a+l.result.tax,0n);
   const total=lineData.reduce((a,l)=>a+l.result.total,0n);
+  if(input.expectedTotalMinor!==undefined&&total!==bi(input.expectedTotalMinor))throw Object.assign(new Error("CHECKOUT_EXPECTED_TOTAL_MISMATCH"),{statusCode:409});
+  if(input.expectedCurrencyCode!==undefined&&currency.toUpperCase()!==input.expectedCurrencyCode.trim().toUpperCase())throw Object.assign(new Error("CHECKOUT_EXPECTED_CURRENCY_MISMATCH"),{statusCode:409});
   const appliedDiscount=lineData.reduce((a,l)=>a+l.discount,0n);
   if(appliedDiscount!==discount)throw new Error("DISCOUNT_ALLOCATION_MISMATCH");
   if(tenderTotal+exchangeCredit!==total)throw Object.assign(new Error("TENDER_AND_EXCHANGE_CREDIT_MUST_EQUAL_BILL_TOTAL"),{statusCode:400});

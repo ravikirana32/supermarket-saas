@@ -1323,3 +1323,12 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Important: provisional offline sale is not a posted bill, stock issue or GL journal. P257 will implement server-side re-quote, stock validation, cash-sale posting and operator conflict resolution. Offline card/UPI remains unsupported.
 - GAP-122 and GAP-126 advanced OPEN → PARTIAL; GAP-124/GAP-125 remain PARTIAL; GAP-123/GAP-127/GAP-128/GAP-129 remain OPEN. Current counts: 180 IDs — 66 OPEN, 80 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
 - Next: P257 — Complete POS Billing, Payment and Cash Management.
+
+
+## P257 — Offline Cash Sale Reconciliation and POS Billing Convergence
+- Added strict offline cash event validation for snapshot/store ownership, snapshot time, line arithmetic, cash tender total and original cashier shift.
+- Server re-quotes current POS prices/tax/currency and rejects changes or unavailable stock as durable conflicts. Billing checkout now accepts expected total/currency guards included in its idempotency fingerprint and checked before bill posting.
+- Matching offline cash sales post through the authoritative billing service with cash shift assignment, inventory issue and deterministic bill/tender idempotency. Event inbox stores bill reference/result and processing attempts.
+- Added offline conflict list and MFA-protected dismissal with audit reason; POS sync automatically discovers/reconciles server-stored offline sale events.
+- Migration 141/rollback, contract tests and CI wiring added. GAP-127 advanced OPEN → PARTIAL; GAP-122 remains PARTIAL. GAP-128 remains OPEN for live DB/RLS/concurrency/E2E.
+- Current counts: 180 IDs — 65 OPEN, 81 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P258 — Complete Web Storefront Commerce.

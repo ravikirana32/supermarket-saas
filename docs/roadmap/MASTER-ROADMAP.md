@@ -1026,3 +1026,7 @@ P255 adds raw ESC/POS thermal receipt encoding and private-LAN/serial output, dr
 
 ## P256 delivery update — Offline POS and Synchronization Foundation
 P256 adds OS-encrypted, fsync-backed offline journal records with quotas/compaction, encrypted four-hour catalogue/price snapshots and a tenant/store-bound snapshot endpoint. POS supports cached offline search, provisional cash-only sale intent and provisional receipt, with online-event and 30-second retry. These intents are not posted bills; P257 adds server-side reconciliation and posting. GAP-122/GAP-126 advance to PARTIAL; GAP-123/GAP-127/GAP-128/GAP-129 remain OPEN. Current counts: 180 classified IDs (66 OPEN, 80 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P257 — Complete POS Billing, Payment and Cash Management.
+
+
+## P257 delivery update — Offline Cash Sale Reconciliation and POS Billing Convergence
+P257 revalidates provisional offline cash sales against current server pricing/tax/currency, the original open cashier shift and stock. Matching sales post via the normal billing service with expected-total guards, cash tender, stock issue and idempotent replay. Mismatches create durable conflicts with MFA-audited dismissal. GAP-127 advances to PARTIAL; GAP-122 remains PARTIAL; GAP-128 remains OPEN for runtime acceptance. Current classified counts: 180 IDs (65 OPEN, 81 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P258 — Complete Web Storefront Commerce.

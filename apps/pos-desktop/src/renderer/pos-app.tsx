@@ -28,7 +28,7 @@ export function App(){
  const [drawerId,setDrawerId]=useState(""),[openingFloat,setOpeningFloat]=useState("0"),[cashShiftId,setCashShiftId]=useState("");
  const [cashAmount,setCashAmount]=useState(""),[cashReason,setCashReason]=useState(""),[cashMovementType,setCashMovementType]=useState<"cash_in"|"cash_out"|"safe_drop">("cash_in");
  const [countedCash,setCountedCash]=useState(""),[approvalReason,setApprovalReason]=useState(""),[shiftReport,setShiftReport]=useState<any|null>(null);
- const [syncSummary,setSyncSummary]=useState({pending:0,lastSequence:0,journalBytes:0,encrypted:false}),[syncBusy,setSyncBusy]=useState(false),[offlineSnapshot,setOfflineSnapshot]=useState<any|null>(null),[offlineSnapshotBusy,setOfflineSnapshotBusy]=useState(false),[offlineSaleBusy,setOfflineSaleBusy]=useState(false),[hardware,setHardware]=useState<HardwareDevice[]>([]),[hardwareDiscovery,setHardwareDiscovery]=useState(""),[barcode,setBarcode]=useState(""),[scaleWeight,setScaleWeight]=useState(""),[hardwareBusy,setHardwareBusy]=useState(false);
+ const [syncSummary,setSyncSummary]=useState({pending:0,lastSequence:0,journalBytes:0,encrypted:false}),[syncBusy,setSyncBusy]=useState(false),[offlineSnapshot,setOfflineSnapshot]=useState<any|null>(null),[offlineSnapshotBusy,setOfflineSnapshotBusy]=useState(false),[offlineSaleBusy,setOfflineSaleBusy]=useState(false),[offlineConflicts,setOfflineConflicts]=useState<any[]>([]),[hardware,setHardware]=useState<HardwareDevice[]>([]),[hardwareDiscovery,setHardwareDiscovery]=useState(""),[barcode,setBarcode]=useState(""),[scaleWeight,setScaleWeight]=useState(""),[hardwareBusy,setHardwareBusy]=useState(false);
  const headers=useMemo(()=>({"Content-Type":"application/json","Authorization":`Bearer ${token}`,"x-tenant-slug":tenant}),[token,tenant]);
  useEffect(()=>{void window.posBridge.runtimeInfo().then(setRuntime);void refreshSyncSummary();void window.posBridge.readOfflineSnapshot().then(setOfflineSnapshot).catch(err=>setStatus(`Offline snapshot unavailable: ${String(err)}`));},[]);
  async function request(path:string,init:RequestInit={},extra:Record<string,string>={}){
@@ -85,6 +85,19 @@ export function App(){
    await window.posBridge.enqueueSyncEvent({eventType:"pos.operator_note",payload:{message:"Operator-created offline sync diagnostic",storeId:credential?.storeId??null}});
    await refreshSyncSummary();setStatus("Event safely appended to this terminal's local offline journal.");
   }catch(err){setStatus(String(err));}
+ }
+ async function loadOfflineConflicts(){
+  if(!credential)return;
+  try{const rows=await request("/sync/offline-sales/conflicts",{},{"x-pos-terminal-id":credential.terminalId,"x-pos-terminal-secret":credential.terminalSecret,"x-store-id":credential.storeId});setOfflineConflicts(rows??[]);}
+  catch(err){setStatus(`Unable to load offline sale conflicts: ${String(err)}`);}
+ }
+ async function dismissOfflineConflict(conflictId:string){
+  if(!credential)return;
+  const reason=window.prompt("Explain how this offline sale conflict was reviewed and resolved.");
+  if(!reason||reason.trim().length<5)return;
+  try{await request(`/sync/offline-sales/conflicts/${conflictId}/dismiss`,{method:"POST",body:JSON.stringify({reason})},{"x-pos-terminal-id":credential.terminalId,"x-pos-terminal-secret":credential.terminalSecret,"x-store-id":credential.storeId});
+   await loadOfflineConflicts();setStatus("Offline reconciliation conflict dismissed with an audit reason. This does not create or modify a sale bill.");
+  }catch(err){setStatus(`Conflict dismissal requires terminal-management permission and recent MFA: ${String(err)}`);}
  }
  async function syncPendingEvents(){
   if(!credential||!token||syncBusy)return;
@@ -412,6 +425,8 @@ export function App(){
    <h2>Offline synchronization</h2>
    <p>Local journal: <strong>{syncSummary.pending}</strong> pending event(s) · Last sequence: {syncSummary.lastSequence} · {syncSummary.encrypted?"Encrypted at rest":"Secure storage unavailable"} · {Math.round((syncSummary.journalBytes??0)/1024)} KB</p>
    <p>Offline snapshot: {offlineSnapshot?`${offlineSnapshot.items.length} variants · expires ${new Date(offlineSnapshot.expiresAt).toLocaleString()}`:"Not saved"}</p>
+   <div className="actions"><button className="secondary" onClick={loadOfflineConflicts}>Review offline sale conflicts</button></div>
+   {offlineConflicts.map(conflict=><div className="notice" key={conflict.conflictId}><strong>{conflict.code}</strong><p>Event {conflict.eventId}</p><pre>{JSON.stringify(conflict.details,null,2)}</pre><button className="secondary" onClick={()=>dismissOfflineConflict(conflict.conflictId)}>Dismiss with MFA audit</button></div>)}
    <div className="actions"><button className="secondary" onClick={refreshOfflineSnapshot} disabled={!credential||!token||!warehouseId||!stockLocationId||offlineSnapshotBusy}>{offlineSnapshotBusy?"Refreshing…":"Refresh encrypted catalogue snapshot"}</button><button className="secondary" onClick={loadOfflineSnapshot}>Load saved snapshot</button><button className="secondary" onClick={compactOfflineJournal}>Compact local queue</button></div>
    <div className="actions">
     <button className="secondary" onClick={queueSyncDiagnostic}>Queue offline diagnostic event</button>

@@ -2,12 +2,13 @@ import { Router } from "express";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { QueryTypes } from "sequelize";
-import { requireAuth } from "../auth/middleware.js";
+import { requireAuth,requireRecentMfa } from "../auth/middleware.js";
 import { resolveTenantContext, withTenantTransaction } from "../tenancy/context.js";
 import { resolvePosTerminal } from "../pos/middleware.js";
 import { requireTenantPermission } from "../tenancy/authorization.js";
 import { sequelize } from "../db/index.js";
 import { quotePrice } from "../pricing/service.js";
+import { quoteCheckout,createCheckout } from "../billing/service.js";
 
 export const syncRouter = Router();
 const envelopeSchema = z.object({
@@ -148,6 +149,176 @@ syncRouter.post("/sync/push", requireTenantPermission("pos.terminal.use"), async
  }catch(e){return next(e);}
 });
 
+const offlineCashPayloadSchema=z.object({
+ storeId:z.string().uuid(),warehouseId:z.string().uuid(),stockLocationId:z.string().uuid(),
+ snapshotVersion:z.string().regex(/^[a-f0-9]{64}$/),snapshotGeneratedAt:z.string().datetime({offset:true}),
+ snapshotExpiresAt:z.string().datetime({offset:true}),currencyCode:z.string().length(3),
+ cashShiftId:z.string().uuid(),
+ lines:z.array(z.object({variantId:z.string().uuid(),quantity:z.string().regex(/^[1-9][0-9]{0,5}$/),
+  snapshotUnitTotalMinor:z.string().regex(/^(0|[1-9][0-9]{0,13})$/),
+  snapshotLineTotalMinor:z.string().regex(/^(0|[1-9][0-9]{0,13})$/)}).strict()).min(1).max(100),
+ snapshotTotalMinor:z.string().regex(/^[1-9][0-9]{0,13}$/),
+ cashTenderMinor:z.string().regex(/^[1-9][0-9]{0,13}$/),
+ customerReference:z.string().max(320).nullable().optional()
+}).strict();
+
+async function markOfflineSaleConflict(tenantId:string,terminal:any,event:any,code:string,details:Record<string,unknown>){
+ await withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query(`UPDATE sync.terminal_event_inbox SET processing_status='conflict',
+   processing_code=:code,processed_at=now(),processing_attempts=processing_attempts+1,result_payload=CAST(:details AS jsonb)
+   WHERE tenant_id=:tenantId AND terminal_id=:terminalId AND event_id=:eventId
+    AND processing_status<>'applied'`,
+   {replacements:{tenantId,terminalId:terminal.id,eventId:event.event_id,code,details:JSON.stringify(details)},transaction:tx});
+  await sequelize.query(`INSERT INTO sync.terminal_conflicts
+   (tenant_id,store_id,terminal_id,event_id,conflict_code,details)
+   VALUES(:tenantId,:storeId,:terminalId,:eventId,:code,CAST(:details AS jsonb))
+   ON CONFLICT(tenant_id,terminal_id,event_id,conflict_code) DO NOTHING`,
+   {replacements:{tenantId,storeId:terminal.storeId,terminalId:terminal.id,eventId:event.event_id,code,details:JSON.stringify(details)},transaction:tx});
+ });
+}
+
+syncRouter.get("/sync/offline-sales/pending",async(req,res,next)=>{
+ try{
+  const p=z.object({limit:z.coerce.number().int().min(1).max(50).default(20)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const rows=await withTenantTransaction(req.tenant!.tenantId,tx=>sequelize.query<any>(`
+   SELECT event_id AS "eventId",terminal_sequence AS sequence,occurred_at AS "occurredAt",payload
+   FROM sync.terminal_event_inbox
+   WHERE tenant_id=:tenantId AND terminal_id=:terminalId AND event_type='pos.offline_cash_sale'
+    AND processing_status IN ('received','review_required')
+   ORDER BY terminal_sequence LIMIT :limit`,
+   {replacements:{tenantId:req.tenant!.tenantId,terminalId:req.posTerminal!.id,limit:p.data.limit},type:QueryTypes.SELECT,transaction:tx}));
+  return res.json({data:rows});
+ }catch(e){return next(e);}
+});
+
+syncRouter.post("/sync/offline-sales/reconcile",async(req,res,next)=>{
+ try{
+  const p=z.object({eventId:z.string().uuid()}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const terminal=req.posTerminal!,tenantId=req.tenant!.tenantId;
+  const eventRows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
+   SELECT event_id,terminal_sequence,event_type,occurred_at,payload,processing_status,processing_code,
+    result_reference_id,result_payload
+   FROM sync.terminal_event_inbox
+   WHERE tenant_id=:tenantId AND terminal_id=:terminalId AND event_id=:eventId FOR UPDATE`,
+   {replacements:{tenantId,terminalId:terminal.id,eventId:p.data.eventId},type:QueryTypes.SELECT,transaction:tx}));
+  if(!eventRows.length)return res.status(404).json({error:"OFFLINE_SALE_EVENT_NOT_FOUND"});
+  const event=eventRows[0];
+  if(event.event_type!=="pos.offline_cash_sale")return res.status(400).json({error:"UNSUPPORTED_OFFLINE_EVENT_TYPE"});
+  if(event.processing_status==="applied")return res.json({data:{status:"applied",duplicate:true,billId:event.result_reference_id,result:event.result_payload}});
+  if(event.processing_status==="conflict")return res.status(409).json({data:{status:"conflict",code:event.processing_code,details:event.result_payload}});
+  if(!["received","review_required"].includes(event.processing_status))return res.status(409).json({error:"OFFLINE_SALE_EVENT_NOT_RECONCILABLE",status:event.processing_status});
+
+  const parsed=offlineCashPayloadSchema.safeParse(event.payload);
+  if(!parsed.success){
+   await markOfflineSaleConflict(tenantId,terminal,event,"OFFLINE_SALE_PAYLOAD_INVALID",{issues:parsed.error.issues.map(x=>({path:x.path,code:x.code}))});
+   return res.status(409).json({data:{status:"conflict",code:"OFFLINE_SALE_PAYLOAD_INVALID"}});
+  }
+  const payload=parsed.data;
+  const occurredAt=new Date(event.occurred_at).getTime(),generatedAt=Date.parse(payload.snapshotGeneratedAt),expiresAt=Date.parse(payload.snapshotExpiresAt);
+  if(payload.storeId!==terminal.storeId||!Number.isFinite(occurredAt)||occurredAt<generatedAt||occurredAt>expiresAt){
+   await markOfflineSaleConflict(tenantId,terminal,event,"OFFLINE_SALE_SNAPSHOT_OR_STORE_INVALID",{storeMatches:payload.storeId===terminal.storeId,occurredAt:event.occurred_at,snapshotGeneratedAt:payload.snapshotGeneratedAt,snapshotExpiresAt:payload.snapshotExpiresAt});
+   return res.status(409).json({data:{status:"conflict",code:"OFFLINE_SALE_SNAPSHOT_OR_STORE_INVALID"}});
+  }
+  let computed=0n;
+  for(const line of payload.lines){
+   const unit=BigInt(line.snapshotUnitTotalMinor),quantity=BigInt(line.quantity),lineTotal=BigInt(line.snapshotLineTotalMinor);
+   if(unit*quantity!==lineTotal){
+    await markOfflineSaleConflict(tenantId,terminal,event,"OFFLINE_SALE_LINE_TOTAL_MISMATCH",{variantId:line.variantId});
+    return res.status(409).json({data:{status:"conflict",code:"OFFLINE_SALE_LINE_TOTAL_MISMATCH"}});
+   }
+   computed+=lineTotal;
+  }
+  if(computed!==BigInt(payload.snapshotTotalMinor)||payload.cashTenderMinor!==payload.snapshotTotalMinor){
+   await markOfflineSaleConflict(tenantId,terminal,event,"OFFLINE_SALE_TOTAL_OR_CASH_MISMATCH",{computedMinor:computed.toString(),snapshotTotalMinor:payload.snapshotTotalMinor,cashTenderMinor:payload.cashTenderMinor});
+   return res.status(409).json({data:{status:"conflict",code:"OFFLINE_SALE_TOTAL_OR_CASH_MISMATCH"}});
+  }
+  const shifts=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
+   SELECT id FROM cash.shifts WHERE tenant_id=:tenantId AND id=:cashShiftId AND store_id=:storeId
+    AND terminal_id=:terminalId AND cashier_user_id=:userId AND status='open'
+    AND opened_at<=:occurredAt LIMIT 1`,
+   {replacements:{tenantId,cashShiftId:payload.cashShiftId,storeId:terminal.storeId,terminalId:terminal.id,userId:req.auth!.userId,occurredAt:event.occurred_at},type:QueryTypes.SELECT,transaction:tx}));
+  if(!shifts.length){
+   await markOfflineSaleConflict(tenantId,terminal,event,"OFFLINE_SALE_CASH_SHIFT_NOT_ACTIVE",{cashShiftId:payload.cashShiftId});
+   return res.status(409).json({data:{status:"conflict",code:"OFFLINE_SALE_CASH_SHIFT_NOT_ACTIVE"}});
+  }
+  const lines=payload.lines.map(line=>({variantId:line.variantId,quantity:line.quantity}));
+  let quote:any;
+  try{quote=await quoteCheckout(tenantId,{storeId:terminal.storeId,lines,customerReference:payload.customerReference??null});}
+  catch(error:any){
+   await markOfflineSaleConflict(tenantId,terminal,event,"OFFLINE_SALE_REQUOTE_FAILED",{reason:String(error?.message??"REQUOTE_FAILED").slice(0,120)});
+   return res.status(409).json({data:{status:"conflict",code:"OFFLINE_SALE_REQUOTE_FAILED"}});
+  }
+  if(String(quote.totalMinor)!==payload.snapshotTotalMinor||String(quote.currencyCode).trim().toUpperCase()!==payload.currencyCode.toUpperCase()){
+   await markOfflineSaleConflict(tenantId,terminal,event,"OFFLINE_SALE_PRICE_OR_TAX_CHANGED",{snapshotTotalMinor:payload.snapshotTotalMinor,currentTotalMinor:String(quote.totalMinor),snapshotCurrency:payload.currencyCode,currentCurrency:quote.currencyCode});
+   return res.status(409).json({data:{status:"conflict",code:"OFFLINE_SALE_PRICE_OR_TAX_CHANGED",currentTotalMinor:String(quote.totalMinor),currencyCode:quote.currencyCode}});
+  }
+  let checkout:any;
+  try{
+   checkout=await createCheckout(tenantId,req.auth!.userId,{
+    storeId:terminal.storeId,warehouseId:payload.warehouseId,stockLocationId:payload.stockLocationId,
+    terminalId:terminal.id,idempotencyKey:`offline:${terminal.id}:${event.event_id}`,
+    customerReference:payload.customerReference??null,lines,
+    expectedTotalMinor:payload.snapshotTotalMinor,expectedCurrencyCode:payload.currencyCode,
+    tenders:[{method:"cash",amountMinor:payload.cashTenderMinor,idempotencyKey:`offline:${event.event_id}:cash`}]
+   });
+  }catch(error:any){
+   await markOfflineSaleConflict(tenantId,terminal,event,"OFFLINE_SALE_POSTING_FAILED",{reason:String(error?.message??"POSTING_FAILED").slice(0,120)});
+   return res.status(409).json({data:{status:"conflict",code:"OFFLINE_SALE_POSTING_FAILED"}});
+  }
+  const bill=checkout.bill;
+  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE sync.terminal_event_inbox
+   SET processing_status='applied',processing_code='OFFLINE_CASH_SALE_POSTED',processed_at=now(),
+    result_reference_id=:billId,result_payload=CAST(:result AS jsonb),processing_attempts=processing_attempts+1
+   WHERE tenant_id=:tenantId AND terminal_id=:terminalId AND event_id=:eventId
+    AND processing_status IN ('received','review_required','conflict')`,
+   {replacements:{tenantId,terminalId:terminal.id,eventId:event.event_id,billId:bill.id,
+    result:JSON.stringify({billId:bill.id,billNumber:bill.bill_number,status:bill.status,totalMinor:bill.total_minor})},type:QueryTypes.UPDATE,transaction:tx}));
+  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE sync.terminal_conflicts SET resolution_status='resolved',resolved_at=now()
+   WHERE tenant_id=:tenantId AND terminal_id=:terminalId AND event_id=:eventId AND resolution_status='open'`,
+   {replacements:{tenantId,terminalId:terminal.id,eventId:event.event_id},type:QueryTypes.UPDATE,transaction:tx}));
+  return res.json({data:{status:"applied",duplicate:Boolean(checkout.replayed),bill}});
+ }catch(e){return next(e);}
+});
+
+syncRouter.get("/sync/offline-sales/conflicts",async(req,res,next)=>{
+ try{
+  const rows=await withTenantTransaction(req.tenant!.tenantId,tx=>sequelize.query<any>(`
+   SELECT c.id AS "conflictId",c.event_id AS "eventId",c.conflict_code AS code,c.details,
+    c.created_at AS "createdAt",e.processing_code AS "processingCode",e.result_payload AS "processingDetails"
+   FROM sync.terminal_conflicts c JOIN sync.terminal_event_inbox e
+    ON e.tenant_id=c.tenant_id AND e.terminal_id=c.terminal_id AND e.event_id=c.event_id
+   WHERE c.tenant_id=:tenantId AND c.terminal_id=:terminalId AND c.resolution_status='open'
+    AND e.event_type='pos.offline_cash_sale'
+   ORDER BY c.created_at DESC LIMIT 50`,
+   {replacements:{tenantId:req.tenant!.tenantId,terminalId:req.posTerminal!.id},type:QueryTypes.SELECT,transaction:tx}));
+  return res.json({data:rows});
+ }catch(e){return next(e);}
+});
+syncRouter.post("/sync/offline-sales/conflicts/:conflictId/dismiss",requireTenantPermission("pos.terminal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{
+  const p=z.object({reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const rows=await withTenantTransaction(req.tenant!.tenantId,tx=>sequelize.query<any>(`
+   UPDATE sync.terminal_conflicts SET resolution_status='dismissed',resolved_at=now(),
+    resolved_by=:userId,resolution_note=:reason
+   WHERE tenant_id=:tenantId AND terminal_id=:terminalId AND id=:id AND resolution_status='open'
+   RETURNING id,event_id,resolution_status,resolved_at,resolution_note`,
+   {replacements:{tenantId:req.tenant!.tenantId,terminalId:req.posTerminal!.id,id:req.params.conflictId,userId:req.auth!.userId,reason:p.data.reason},type:QueryTypes.SELECT,transaction:tx}));
+  if(!rows.length)return res.status(404).json({error:"OFFLINE_CONFLICT_NOT_FOUND_OR_ALREADY_CLOSED"});
+  await withTenantTransaction(req.tenant!.tenantId,tx=>sequelize.query(`
+   UPDATE sync.terminal_event_inbox e SET processing_status='rejected',
+    processing_code='OFFLINE_SALE_CONFLICT_DISMISSED',processed_at=now(),
+    result_payload=jsonb_build_object('resolutionNote',:reason,'resolvedBy',:userId)
+   WHERE e.tenant_id=:tenantId AND e.terminal_id=:terminalId AND e.event_id=:eventId
+    AND e.processing_status='conflict'
+    AND NOT EXISTS(SELECT 1 FROM sync.terminal_conflicts c WHERE c.tenant_id=e.tenant_id
+      AND c.terminal_id=e.terminal_id AND c.event_id=e.event_id AND c.resolution_status='open')`,
+   {replacements:{tenantId:req.tenant!.tenantId,terminalId:req.posTerminal!.id,eventId:rows[0].event_id,reason:p.data.reason,userId:req.auth!.userId},type:QueryTypes.UPDATE,transaction:tx}));
+  return res.json({data:rows[0]});
+ }catch(e){return next(e);}
+});
 syncRouter.get("/sync/pull", requireTenantPermission("pos.catalogue.read"), async (req,res,next)=>{
  try{
   const p=z.object({cursor:z.coerce.number().int().nonnegative().default(0),limit:z.coerce.number().int().min(1).max(500).default(200)}).safeParse(req.query);
