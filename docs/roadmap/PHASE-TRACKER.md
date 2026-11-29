@@ -1295,3 +1295,12 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Posting checks batch and aggregate snapshot consistency; added migration 139/rollback, API routes, contract tests and CI wiring.
 - GAP-083 moved OPEN → RESOLVED at source level. GAP-086 remains OPEN pending PostgreSQL migration/RLS/trigger/concurrency/API runtime execution. Global classified counts: 180 IDs — 71 OPEN, 75 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only identifiers still require classification.
 - Next: P254 — POS Security and Terminal Lifecycle.
+
+
+## P254 — POS Security and Terminal Lifecycle
+- Added one-time terminal secret rotation with versioning and audit; sensitive actions require recent MFA.
+- Added suspend/resume, lost-device reporting with immediate server-side revocation, and an explicit remote-wipe request marker. Physical device wipe is not claimed and requires a managed-device agent.
+- Added configurable idle timeout with enforced idle lock and MFA-protected supervisor unlock; optional cashier/open-shift requirement binds terminal use to the active cash shift.
+- Added migration 140/rollback, terminal policy and lifecycle routes, contract tests and CI wiring.
+- GAP-087 advanced OPEN → PARTIAL: secret rotation and lost-device server revocation are source-delivered, while physical remote wipe and deployed-device recovery remain. GAP-088 remains PARTIAL; GAP-092 remains OPEN for build/OS/runtime verification. Current counts: 180 IDs — 70 OPEN, 76 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
+- Next: P255 — Physical POS Hardware Integration.

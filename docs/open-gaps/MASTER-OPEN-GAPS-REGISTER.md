@@ -163,7 +163,7 @@ All P01–P12 gap entries and resolved history are retained. P13 adds reporting 
 
 | ID | Severity | Status | Gap | Target |
 |---|---|---|---|---|
-| GAP-087 | High | OPEN | Terminal secret rotation, revocation propagation, lost-device recovery and remote wipe are not implemented; terminal secret currently remains valid until revoked. | P18/P30 |
+| GAP-087 | High | PARTIAL | One-time terminal secret rotation/versioning, suspend/resume, lost-device server-side revocation, remote-wipe request evidence, idle lock/unlock and optional open-shift binding are implemented. Physical remote wipe, managed-device agent integration and deployed lost-device recovery remain. | P254 |
 | GAP-088 | High | PARTIAL | POS session UX has staff login and terminal credential storage but lacks refresh/logout lifecycle, idle timeout, shift-bound access and supervisor override. | P15/P17 |
 | GAP-089 | Medium | OPEN | POS catalogue lookup is API-backed; local SQLite schema is not wired to a native database driver or cache invalidation/snapshot sync. | P19 |
 ## P91 — GR-07 payment reconciliation audit history (2026-11-26)
@@ -1523,7 +1523,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 ## P249 current register reconciliation — 2026-11-29
-- Current status-table inventory contains **180 unique classified GAP IDs**: 71 OPEN, 75 PARTIAL, 32 RESOLVED and 2 DEFERRED; **148 remain outstanding** (OPEN + PARTIAL + DEFERRED).
+- Current status-table inventory contains **180 unique classified GAP IDs**: 70 OPEN, 76 PARTIAL, 32 RESOLVED and 2 DEFERRED; **148 remain outstanding** (OPEN + PARTIAL + DEFERRED).
 - This replaces the stale 194 / 79 / 82 historical summary as the current table-derived baseline. Historical phase snapshots above are retained as history and are not retroactively rewritten.
 - A further 19 distinct GAP identifiers occur in narrative references but have no current status-table row: GAP-010, GAP-017, GAP-020, GAP-025, GAP-029, GAP-133, GAP-139, GAP-140, GAP-177, GAP-180, GAP-182, GAP-186, GAP-189, GAP-200, GAP-206, GAP-214, GAP-217, GAP-225 and GAP-230. Some may be resolved-history references; each needs explicit classification/reconciliation before the register is considered complete.
 - P249 adds a deterministic parser/test to detect duplicate status rows, unclassified narrative references and stale summaries. No gap is automatically changed to RESOLVED.
@@ -1531,7 +1531,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P250 implementation update — cumulative release readiness scorecard (2026-11-29)
 - Added scorecard that combines P230 release gate with lockfile, migration, security, frontend artifact and gap-register audits; missing evidence fails closed and production remains disabled.
 - CI tests and non-blocking scorecard artifact upload are wired. Actual workflow execution and review remain pending.
-- Current classified table baseline: 180 unique gap IDs (71 OPEN, 75 PARTIAL, 32 RESOLVED, 2 DEFERRED); 148 outstanding. Nineteen narrative-only identifiers remain to be classified/reconciled. No gap status is promoted by P250.
+- Current classified table baseline: 180 unique gap IDs (70 OPEN, 76 PARTIAL, 32 RESOLVED, 2 DEFERRED); 148 outstanding. Nineteen narrative-only identifiers remain to be classified/reconciled. No gap status is promoted by P250.
 
 
 ## P251 implementation update — dependency, CI and migration foundation
@@ -1551,3 +1551,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added zero-stock discovery, blind count masking, optional stock movement freeze enforced by a database trigger, cancellation/unfreeze, batch-level count capture, batch-total reconciliation and idempotent batch-specific variance posting with snapshot consistency checks.
 - GAP-083 moved OPEN → RESOLVED at source level. GAP-086 remains OPEN for PostgreSQL migration/rollback, RLS, trigger, concurrency and API runtime acceptance. No other gap status is promoted.
 - Current table-derived inventory: 180 unique classified GAP IDs — 71 OPEN, 75 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references still require classification.
+
+
+## P254 implementation update — POS terminal security lifecycle
+- Added versioned one-time terminal secret rotation, suspend/resume, lost-device reporting with server-side revocation and remote-wipe request evidence, configurable idle timeout lock/unlock, and optional cashier/open-shift enforcement.
+- Sensitive lifecycle actions require recent MFA. The remote-wipe timestamp is an auditable request marker only; no physical wipe is claimed without a managed-device agent.
+- GAP-087 advanced OPEN → PARTIAL. GAP-088 remains PARTIAL and GAP-092 remains OPEN for runtime/device build acceptance. No other status promoted.
+- Current table-derived inventory: 180 unique classified IDs — 70 OPEN, 76 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
