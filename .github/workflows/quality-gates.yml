@@ -127,6 +127,8 @@ jobs:
         run: node --test scripts/p245-performance-capacity.test.mjs
       - name: P246 deployment rollback plan contract tests
         run: node --test scripts/p246-deployment-rollback.test.mjs
+      - name: P247 tenant isolation evidence contract tests
+        run: node --test scripts/p247-tenant-isolation-evidence.test.mjs
       - name: P243 strict security configuration posture audit
         run: node scripts/p243-security-posture-audit.mjs --strict
       - name: P239 collect recent main workflow evidence
@@ -496,6 +498,18 @@ jobs:
       - name: Run tenant RLS policy evaluation unit tests
         run: pnpm --dir backend/api exec node --test scripts/p225-tenant-security-audit.test.mjs
       - name: Audit all tenant_id tables and execute forced-RLS isolation probe
+        env:
+          P225_REPORT_PATH: ${{ runner.temp }}/p247-tenant-audit.json
         run: pnpm --dir backend/api exec node scripts/p225-tenant-security-audit.mjs --strict
+      - name: P247 evaluate tenant isolation runtime evidence
+        run: node scripts/p247-tenant-isolation-evidence.mjs "$RUNNER_TEMP/p247-tenant-audit.json"
+      - name: Upload P247 tenant isolation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p247-tenant-isolation-${{ github.run_id }}
+          path: ${{ runner.temp }}/p247-tenant-audit.json
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Verify auth, tenant permission and security middleware contracts
         run: node --test scripts/p225-security-contract.test.mjs

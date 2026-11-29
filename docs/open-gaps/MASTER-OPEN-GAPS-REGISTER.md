@@ -1511,3 +1511,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added strict rollback-plan schema validation and tests for image immutability, database restore evidence, health-trigger, observation window and independent approver.
 - Actual staging promotion/rollback and RTO/RPO acceptance remain pending; no deployment gap promoted.
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+## P247 implementation update — tenant isolation evidence (2026-11-29)
+- Added persistent runtime report and acceptance evaluator for forced-RLS coverage, policy presence, least-privilege audit role and cross-tenant read/write isolation; wired into PostgreSQL CI.
+- Database job execution and broader route-level RBAC acceptance remain pending; no gap promoted.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
