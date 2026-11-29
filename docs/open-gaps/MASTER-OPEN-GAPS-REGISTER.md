@@ -1496,3 +1496,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added static workflow/Compose posture checks and tests for write permissions, private keys, inline secrets, privileged mode, host networking and mutable images.
 - CI execution and independent security review remain pending; no security gap is promoted to RESOLVED.
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+## P244 implementation update — encrypted backup evidence (2026-11-29)
+- Added SMBK1 encrypted-backup header, restrictive permission, file type/size and SHA-256 sidecar verifier; added tamper/truncation tests and CI verification.
+- Full authenticated restore, data reconciliation, offsite retention and RPO/RTO evidence remain pending execution.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.

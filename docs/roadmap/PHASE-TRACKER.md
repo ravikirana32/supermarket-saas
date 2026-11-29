@@ -1228,3 +1228,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Contract tests and strict CI posture check are wired; execution pending.
 - Independent security review and penetration testing remain release gates.
 - Next: P244 — encrypted backup and restore evidence hardening.
+
+## P244 — Encrypted Backup Evidence
+- Added offline encrypted backup artifact validation for regular-file status, restrictive permissions, SMBK1 envelope, truncation and SHA-256 sidecar integrity.
+- Contract tests and post-backup CI verification are wired; execution pending.
+- Authenticated restore, application-data reconciliation and offsite RPO/RTO acceptance remain required.
+- Next: P245 — bounded performance and capacity acceptance.

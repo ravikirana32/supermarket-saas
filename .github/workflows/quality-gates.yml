@@ -121,6 +121,8 @@ jobs:
         run: node --test scripts/p242-frontend-delivery-acceptance.test.mjs
       - name: P243 security posture audit contract tests
         run: node --test scripts/p243-security-posture-audit.test.mjs
+      - name: P244 encrypted backup evidence contract tests
+        run: node --test scripts/p244-backup-evidence.test.mjs
       - name: P243 strict security configuration posture audit
         run: node scripts/p243-security-posture-audit.mjs --strict
       - name: P239 collect recent main workflow evidence
@@ -337,6 +339,11 @@ jobs:
           BACKUP_DIR: /tmp/p233-backups
           BACKUP_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
         run: node scripts/p233-postgres-roundtrip-acceptance.mjs
+      - name: P244 verify encrypted backup artifact envelope and checksum
+        run: |
+          backup_file="$(find /tmp/p233-backups -maxdepth 1 -type f -name '*.smbak' -print -quit)"
+          test -n "$backup_file"
+          node scripts/p244-backup-evidence.mjs "$backup_file"
       - name: Verify restored database migration ledger
         env:
           DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/p228_restore_ci
