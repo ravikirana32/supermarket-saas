@@ -145,3 +145,9 @@ Rollback: `database/migrations/rollback/202611290217-subscription-renewal-dunnin
 Apply `202611290218-subscription-plan-proration.sql` after P275. It adds the `invoice_kind` discriminator and auditable `platform.subscription_plan_changes` records, with one pending/scheduled change per subscription. Proration invoices use the P274 effective-dated GST and balanced platform ledger path.
 
 Rollback: `database/migrations/rollback/202611290218-subscription-plan-proration.rollback.sql`. Upgrades remain pending until the proration invoice payment callback is signed and confirmed. Downgrades issue a proportional credit note against a paid current-period invoice; the resulting refund payable must be settled through the existing refund workflow. Changes are scheduled after any unpaid or already-issued renewal invoice, and the P275 subscription billing worker applies scheduled changes before the next renewal invoice. Hosted checkout initiation is not yet wired to a concrete provider.
+
+
+## P277 — Subscription refund failure recovery
+Apply `202611290219-subscription-refund-recovery.sql` after P276. It stores provider refund failure codes/timestamps, the last refund callback event/hash, and optional entity linkage on provider webhook events. The signed failure callback is `POST /api/platform/subscription-refunds/fail`; successful settlement remains `POST /api/platform/subscription-refunds/confirm`.
+
+Rollback: `database/migrations/rollback/202611290219-subscription-refund-recovery.rollback.sql`. A failed attempt is terminal and does not consume credit-note refund capacity; create a new refund attempt with a new idempotency key after correcting the provider-side issue. A successful attempt cannot be marked failed or retried. Duplicate delivery of the same signed callback is idempotent only when event ID, payload hash and refund attempt match; reusing an event ID with different payload/entity is rejected.

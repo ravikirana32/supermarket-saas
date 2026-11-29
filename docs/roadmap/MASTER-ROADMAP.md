@@ -1137,3 +1137,12 @@ P273 captures purchase-order unit cost at GRN receipt into FIFO layers, consumes
 - Added idempotency, one-pending-change-per-subscription protection, history API, Superadmin controls and Store Admin invoice visibility. Hosted checkout initiation and actual refund-provider settlement remain pending.
 - GAP-221 remains PARTIAL pending runtime/payment-provider and statutory acceptance. Current register: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding.
 - Validation pending (typecheck/build, migrations/rollback, concurrent plan changes, payment callbacks, credit-note/refund settlement, scheduler, browser). Next: P277 — subscription lifecycle acceptance hardening and plan-change/refund recovery.
+
+
+## P277 — Subscription refund failure recovery and webhook integrity (source implementation delivered; validation pending)
+- Added signed refund-failure callback endpoint. Failed attempts retain a normalized machine-readable provider failure code, failed timestamp, last event ID and payload hash, plus immutable platform audit evidence.
+- Exact duplicate callback delivery is idempotent only for the same provider/event ID, payload hash and refund attempt. Reused event IDs with a different payload/entity are rejected. A settled refund cannot be reversed by a later failure callback.
+- Failed attempts no longer reserve credit-note refundable capacity; operators can create a fresh attempt with a new idempotency key after provider-side correction. Pending/succeeded attempts continue to reserve capacity.
+- Finance invoice detail exposes refund provider, reference, failure code and callback timestamps; Superadmin surfaces attempt status and failure details.
+- GAP-225 remains PARTIAL pending live provider/IRP, statutory and tax/legal acceptance. GAP-226 remains OPEN pending runtime validation. Register: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding.
+- Validation pending (typecheck/build, migrations/rollback, signed provider sandbox, concurrent duplicate/collision callbacks, refund retry, browser). Next: P278 — subscription payment checkout/recovery orchestration and payment-attempt lifecycle hardening.

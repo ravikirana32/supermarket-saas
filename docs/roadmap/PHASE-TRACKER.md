@@ -1506,3 +1506,12 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added idempotency, pending-change exclusion, history API, Superadmin controls, Store Admin invoice visibility and month-end/proration contract tests. Hosted checkout and refund-provider settlement remain pending.
 - GAP-221 remains PARTIAL pending runtime/payment-provider and statutory acceptance. Register: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding. No validation run; GitHub Actions remain disabled.
 - Next: P277 — subscription lifecycle acceptance hardening and plan-change/refund recovery.
+
+
+## P277 — Subscription refund failure recovery and webhook integrity (source implementation delivered; validation pending)
+- Added signed provider refund-failure callback, normalized failure code, failure timestamp, event hash and entity linkage.
+- Refund callback replays are bound to provider event ID + payload hash + refund attempt. Exact duplicates are idempotent; payload/entity conflicts and contradictory terminal states fail closed.
+- Failed refund attempts release reserved credit-note amount and may be retried as a new attempt with a new idempotency key. Settled attempts cannot be reversed.
+- Finance invoice detail and Superadmin expose provider/refund status and failure reason.
+- GAP-225 remains PARTIAL; GAP-226 remains OPEN pending local/runtime/DB/browser validation. Register: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding. No validation run; GitHub Actions remain disabled.
+- Next: P278 — subscription payment checkout/recovery orchestration and payment-attempt lifecycle hardening.

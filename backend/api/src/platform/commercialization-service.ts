@@ -5,6 +5,7 @@ import { calculatePlatformInvoiceTaxInTransaction, postPlatformInvoiceLedgerInTr
 import { enqueueSubscriptionBillingNoticeInTransaction } from "./subscription-billing-service.js";
 
 function fail(code:string,statusCode=409):never{throw Object.assign(new Error(code),{statusCode});}
+export function normalizeSubscriptionRefundFailureCode(value:string){const code=value.trim().toUpperCase();if(!/^[A-Z][A-Z0-9_]{2,79}$/.test(code))fail("INVALID_REFUND_FAILURE_CODE",400);return code;}
 const safeCode=/^[a-z][a-z0-9_.-]{1,99}$/;
 export async function listPlans(){
  return sequelize.query(`SELECT p.id,p.code,p.name,p.description,p.billing_interval,p.currency_code,p.price_minor::text,
@@ -171,6 +172,46 @@ export async function confirmSubscriptionPayment(input:{providerCode:string;even
   return {status:"succeeded",replayed:false};
  });
 }
+export async function failSubscriptionRefund(input:{providerCode:string;eventId:string;refundAttemptId:string;amountMinor:string;currencyCode:string;failureCode:string;payloadHash:string}){
+ const code=normalizeSubscriptionRefundFailureCode(input.failureCode);
+ return sequelize.transaction(async tx=>{
+  const rows=await sequelize.query<any>(`SELECT r.*,c.id credit_note_id,i.tenant_id,i.currency_code invoice_currency
+   FROM platform.subscription_refund_attempts r
+   JOIN platform.subscription_credit_notes c ON c.id=r.credit_note_id
+   JOIN platform.subscription_invoices i ON i.id=c.invoice_id
+   WHERE r.id=:id FOR UPDATE OF r,c,i`,
+   {replacements:{id:input.refundAttemptId},type:QueryTypes.SELECT,transaction:tx});
+  const r=rows[0];if(!r||r.provider_code!==input.providerCode)fail("REFUND_ATTEMPT_NOT_FOUND",404);
+  if(String(r.amount_minor)!==input.amountMinor||String(r.currency_code)!==input.currencyCode)fail("REFUND_AMOUNT_OR_CURRENCY_MISMATCH",400);
+  if(r.status==="failed"){
+   if(r.last_provider_event_id===input.eventId&&r.last_payload_hash===input.payloadHash)return {status:"failed",failureCode:r.failure_code,replayed:true};
+   fail("REFUND_ATTEMPT_ALREADY_FAILED");
+  }
+  if(r.status==="succeeded")fail("REFUND_ALREADY_SETTLED");
+  if(r.status!=="pending")fail("REFUND_ATTEMPT_NOT_CONFIRMABLE");
+  const prior=await sequelize.query<any>(`SELECT payload_hash,entity_type,entity_id FROM platform.provider_webhook_events
+   WHERE provider_code=:provider AND provider_event_id=:event`,
+   {replacements:{provider:input.providerCode,event:input.eventId},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){
+   if(prior[0].payload_hash!==input.payloadHash)fail("PROVIDER_EVENT_PAYLOAD_CONFLICT",409);
+   if(prior[0].entity_type!=="subscription_refund"||prior[0].entity_id!==r.id)fail("PROVIDER_EVENT_ENTITY_CONFLICT",409);
+   fail("PROVIDER_EVENT_ALREADY_PROCESSED",409);
+  }
+  const ev=await sequelize.query<any>(`INSERT INTO platform.provider_webhook_events(provider_code,provider_event_id,payload_hash,entity_type,entity_id)
+   VALUES(:provider,:event,:hash,'subscription_refund',:attemptId) ON CONFLICT(provider_code,provider_event_id) DO NOTHING RETURNING id`,
+   {replacements:{provider:input.providerCode,event:input.eventId,hash:input.payloadHash,attemptId:r.id},type:QueryTypes.SELECT,transaction:tx});
+  if(!ev.length)fail("DUPLICATE_PROVIDER_EVENT");
+  await sequelize.query(`UPDATE platform.subscription_refund_attempts
+   SET status='failed',failure_code=:code,failed_at=now(),last_provider_event_id=:event,last_payload_hash=:hash
+   WHERE id=:id`,
+   {replacements:{code,event:input.eventId,hash:input.payloadHash,id:r.id},transaction:tx});
+  await sequelize.query(`INSERT INTO platform.audit_events(actor_user_id,tenant_id,event_type,entity_type,entity_id,metadata)
+   VALUES(NULL,:tenantId,'subscription.refund_failed','subscription_refund',:id,CAST(:meta AS jsonb))`,
+   {replacements:{tenantId:r.tenant_id,id:r.id,meta:JSON.stringify({creditNoteId:r.credit_note_id,amountMinor:String(r.amount_minor),providerCode:r.provider_code,failureCode:code,eventId:input.eventId})},transaction:tx});
+  return {status:"failed",failureCode:code,replayed:false};
+ });
+}
+
 export async function verifyProviderSignature(raw:Buffer|undefined,signature:string,secret:string){
  if(!raw||!/^[a-f0-9]{64}$/i.test(signature))return false;
  const expected=createHmac("sha256",secret).update(raw).digest(),provided=Buffer.from(signature,"hex");
@@ -300,16 +341,32 @@ export async function confirmSubscriptionRefund(input:{providerCode:string;event
    WHERE r.id=:id FOR UPDATE OF r,c,i`,
    {replacements:{id:input.refundAttemptId},type:QueryTypes.SELECT,transaction:tx});
   const r=rows[0];if(!r||r.provider_code!==input.providerCode)fail("REFUND_ATTEMPT_NOT_FOUND",404);
-  if(r.status==="succeeded")return {status:"succeeded",replayed:true};
+  if(r.status==="succeeded"){
+   if(r.last_provider_event_id===input.eventId&&r.last_payload_hash===input.payloadHash)return {status:"succeeded",replayed:true};
+   fail("REFUND_ALREADY_SETTLED");
+  }
+  if(r.status==="failed"){
+   if(r.last_provider_event_id===input.eventId&&r.last_payload_hash===input.payloadHash)return {status:"failed",replayed:true};
+   fail("REFUND_ATTEMPT_ALREADY_FAILED");
+  }
   if(r.status!=="pending")fail("REFUND_ATTEMPT_NOT_CONFIRMABLE");
   if(String(r.amount_minor)!==input.amountMinor||String(r.currency_code)!==input.currencyCode)fail("REFUND_AMOUNT_OR_CURRENCY_MISMATCH",400);
-  const ev=await sequelize.query<any>(`INSERT INTO platform.provider_webhook_events(provider_code,provider_event_id,payload_hash)
-   VALUES(:provider,:event,:hash) ON CONFLICT(provider_code,provider_event_id) DO NOTHING RETURNING id`,
-   {replacements:{provider:input.providerCode,event:input.eventId,hash:input.payloadHash},type:QueryTypes.SELECT,transaction:tx});
+  const priorEvent=await sequelize.query<any>(`SELECT payload_hash,entity_type,entity_id FROM platform.provider_webhook_events
+   WHERE provider_code=:provider AND provider_event_id=:event`,
+   {replacements:{provider:input.providerCode,event:input.eventId},type:QueryTypes.SELECT,transaction:tx});
+  if(priorEvent.length){
+   if(priorEvent[0].payload_hash!==input.payloadHash)fail("PROVIDER_EVENT_PAYLOAD_CONFLICT",409);
+   if(priorEvent[0].entity_type!=="subscription_refund"||priorEvent[0].entity_id!==r.id)fail("PROVIDER_EVENT_ENTITY_CONFLICT",409);
+   fail("PROVIDER_EVENT_ALREADY_PROCESSED",409);
+  }
+  const ev=await sequelize.query<any>(`INSERT INTO platform.provider_webhook_events(provider_code,provider_event_id,payload_hash,entity_type,entity_id)
+   VALUES(:provider,:event,:hash,'subscription_refund',:attemptId) ON CONFLICT(provider_code,provider_event_id) DO NOTHING RETURNING id`,
+   {replacements:{provider:input.providerCode,event:input.eventId,hash:input.payloadHash,attemptId:r.id},type:QueryTypes.SELECT,transaction:tx});
   if(!ev.length)fail("DUPLICATE_PROVIDER_EVENT");
   await sequelize.query(`UPDATE platform.subscription_refund_attempts
-   SET status='succeeded',provider_reference=:reference,confirmed_at=now() WHERE id=:id`,
-   {replacements:{reference:input.providerReference,id:r.id},transaction:tx});
+   SET status='succeeded',provider_reference=:reference,confirmed_at=now(),last_provider_event_id=:event,last_payload_hash=:hash
+   WHERE id=:id`,
+   {replacements:{reference:input.providerReference,event:input.eventId,hash:input.payloadHash,id:r.id},transaction:tx});
   await postPlatformRefundSettlementLedgerInTransaction(tx,{refundAttemptId:r.id,creditNoteId:r.credit_note_id,
    tenantId:r.tenant_id,amountMinor:String(r.amount_minor),currencyCode:String(r.currency_code)});
   await sequelize.query(`INSERT INTO platform.audit_events(actor_user_id,tenant_id,event_type,entity_type,entity_id,metadata)

@@ -303,7 +303,7 @@ export async function listPlatformSubscriptionInvoices(tenantId?: string) {
     to_jsonb(tax) - 'invoice_id' AS gst_snapshot,
     (SELECT jsonb_build_object('id',e.id,'status',e.status,'irn',e.irn,'acknowledgementNumber',e.acknowledgement_number,'acknowledgementDate',e.acknowledgement_date) FROM platform.subscription_einvoice_submissions e WHERE e.invoice_id=i.id) e_invoice,
     COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'amountMinor',c.amount_minor::text,'reason',c.reason,'createdAt',c.created_at,
-      'refunds',(SELECT COALESCE(jsonb_agg(jsonb_build_object('id',r.id,'status',r.status,'amountMinor',r.amount_minor::text)), '[]'::jsonb)
+      'refunds',(SELECT COALESCE(jsonb_agg(jsonb_build_object('id',r.id,'status',r.status,'providerCode',r.provider_code,'providerReference',r.provider_reference,'amountMinor',r.amount_minor::text,'failureCode',r.failure_code,'createdAt',r.created_at,'confirmedAt',r.confirmed_at,'failedAt',r.failed_at,'lastProviderEventId',r.last_provider_event_id)), '[]'::jsonb)
        FROM platform.subscription_refund_attempts r WHERE r.credit_note_id=c.id))
       ORDER BY c.created_at) FROM platform.subscription_credit_notes c WHERE c.invoice_id=i.id),'[]'::jsonb) credit_notes
     FROM platform.subscription_invoices i
