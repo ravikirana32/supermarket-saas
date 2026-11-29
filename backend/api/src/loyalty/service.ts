@@ -107,14 +107,23 @@ export async function previewLoyaltyCampaignAudience(tenantId:string,storeId:str
   const stores=await sequelize.query<any>(`SELECT id FROM store.stores WHERE tenant_id=:tenantId AND id=:storeId AND status='active'`,
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   if(!stores.length)throw fail("ACTIVE_STORE_NOT_FOUND",404);
-  const rows=await sequelize.query<any>(`WITH customer_activity AS(
-   SELECT c.id,COUNT(DISTINCT o.id)::int AS order_count,COALESCE(SUM(ol.total_minor),0)::text AS lifetime_spend,
-    MAX(o.updated_at) AS last_order_at
-   FROM commerce.customers c LEFT JOIN commerce.orders o ON o.tenant_id=c.tenant_id
-    AND o.customer_id=c.id AND o.store_id=:storeId AND o.status='completed' AND o.payment_status='paid'
-   LEFT JOIN commerce.order_lines ol ON ol.tenant_id=o.tenant_id AND ol.order_id=o.id
-   WHERE c.tenant_id=:tenantId AND c.status='active'
-   GROUP BY c.id
+  const rows=await sequelize.query<any>(`WITH activity AS(
+   SELECT o.customer_id,o.updated_at AS event_at,COALESCE(SUM(ol.total_minor),0)::numeric AS spend
+   FROM commerce.orders o LEFT JOIN commerce.order_lines ol
+    ON ol.tenant_id=o.tenant_id AND ol.order_id=o.id
+   WHERE o.tenant_id=:tenantId AND o.store_id=:storeId AND o.status='completed' AND o.payment_status='paid'
+   GROUP BY o.id,o.customer_id,o.updated_at
+   UNION ALL
+   SELECT c.id,b.posted_at AS event_at,b.total_minor::numeric AS spend
+   FROM billing.bills b JOIN commerce.customers c ON c.tenant_id=b.tenant_id
+    AND (b.customer_reference=c.id::text OR b.customer_reference=c.user_id::text
+     OR lower(b.customer_reference)=lower(c.email) OR b.customer_reference=c.phone)
+   WHERE b.tenant_id=:tenantId AND b.store_id=:storeId AND b.status='posted' AND b.paid_minor>=b.total_minor
+  ),customer_activity AS(
+   SELECT c.id,COUNT(a.customer_id)::int AS order_count,COALESCE(SUM(a.spend),0)::text AS lifetime_spend,
+    MAX(a.event_at) AS last_order_at
+   FROM commerce.customers c LEFT JOIN activity a ON a.customer_id=c.id
+   WHERE c.tenant_id=:tenantId AND c.status='active' GROUP BY c.id
   )
   SELECT COUNT(*)::int AS "eligibleCustomers" FROM customer_activity
   WHERE (:segment='all'
