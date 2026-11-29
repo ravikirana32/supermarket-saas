@@ -309,7 +309,7 @@ export function StorefrontApp(){
     const session=await apiRequest("/commerce/payments/"+payment.id+"/session",{method:"POST",body:"{}"});
     setNotice("Redirecting to the secure payment provider…");window.location.assign(session.checkoutUrl);return;
    }
-   setOrderConfirmation(result.order??result);setCart({});setPromotionCode("");setCustomerNote("");sessionStorage.removeItem(checkoutKeyStorageKey);setCheckoutIdempotencyKey("");
+   setOrderConfirmation(result.order??result);setCart({});setPromotionCode("");setCustomerNote("");setRedemptionQuote(null);setRedemptionPointsInput("");sessionStorage.removeItem(checkoutKeyStorageKey);setCheckoutIdempotencyKey("");
    await loadOrders(accessToken);await loadLoyalty(accessToken);
    setNotice("Order placed successfully. Payment is due on delivery.");
   }catch(e){setError(String(e));}
