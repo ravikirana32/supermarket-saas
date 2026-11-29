@@ -366,6 +366,8 @@ export function App(){
  }
  async function checkout(){
   if(!credential||!cart.length||!warehouseId||!stockLocationId||checkoutBusy)return;
+  if(loyaltyRedeemPoints.trim()&&!/^[1-9][0-9]{0,11}$/.test(loyaltyRedeemPoints.trim())){setStatus("Enter a valid positive whole number of loyalty points.");return;}
+  if(loyaltyRedeemPoints.trim()&&!customerReference.trim()){setStatus("Select a customer before redeeming loyalty points.");return;}
   setCheckoutBusy(true);
   try{
    const lines=cart.map(line=>({variantId:line.variantId,quantity:line.quantity}));
@@ -568,7 +570,7 @@ export function App(){
    {billHistory.map(x=><article key={x.id}><div><strong>{x.bill_number}</strong><small>{x.status} · {x.total_minor} {x.currency_code} · {new Date(x.created_at).toLocaleString()}</small></div><button className="secondary" onClick={async()=>{try{setReceipt(await request(`/billing/bills/${x.id}/receipt`));}catch(e){setStatus(String(e));}}}>Reprint / view</button></article>)}
    <label>Customer reference<input value={customerReference} onChange={e=>{setCustomerReference(e.target.value);setCustomerCreditNotes([]);setCustomerCreditBalances([]);setQuotePreview(null);setCustomerLoyalty(null);setLoyaltyRedeemPoints("");}} placeholder="Optional customer ID"/></label>
    <div className="search"><input value={customerQuery} onChange={e=>setCustomerQuery(e.target.value)} placeholder="Find customer by name, phone or email"/><button className="secondary" onClick={searchCustomers}>Find customer</button></div>
-   {customerMatches.map(c=><button className="secondary" key={c.id} onClick={()=>{setCustomerReference(c.id);setCustomerMatches([]);setCustomerCreditNotes([]);setCustomerCreditBalances([]);}}>{c.display_name} · {c.phone??c.email??c.id}</button>)}
+   {customerMatches.map(c=><button className="secondary" key={c.id} onClick={()=>{setCustomerReference(c.id);setCustomerMatches([]);setCustomerCreditNotes([]);setCustomerCreditBalances([]);setCustomerLoyalty(null);setLoyaltyRedeemPoints("");setQuotePreview(null);}}>{c.display_name} · {c.phone??c.email??c.id}</button>)}
    <div className="panel">
     <h3>Customer loyalty</h3>
     <button className="secondary" type="button" onClick={()=>void loadCustomerLoyalty()} disabled={!customerReference.trim()}>Load loyalty balance</button>
