@@ -667,9 +667,13 @@ export async function getLoyaltyCampaignAnalytics(tenantId:string,storeId:string
      AND created_at>=CAST(:from AS timestamptz) AND created_at<CAST(:to AS timestamptz)
     GROUP BY entry_type ORDER BY entry_type`,
     {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}),
-   sequelize.query<any>(`SELECT count(*)::int AS count,COALESCE(SUM(points_redeemed),0)::text AS "pointsRedeemed",
+   sequelize.query<any>(`SELECT count(*)::int AS count,
+    COALESCE(SUM(points_redeemed),0)::text AS "pointsRedeemed",
     COALESCE(SUM(discount_minor),0)::text AS "discountMinor",
-    count(*) FILTER(WHERE status='reversed')::int AS reversed
+    COALESCE(SUM(points_reversed),0)::text AS "pointsReversed",
+    COALESCE(SUM(discount_minor_reversed),0)::text AS "discountMinorReversed",
+    count(*) FILTER(WHERE status='partially_reversed')::int AS "partiallyReversed",
+    count(*) FILTER(WHERE status='reversed')::int AS "fullyReversed"
     FROM commerce.loyalty_redemptions WHERE tenant_id=:tenantId AND store_id=:storeId
      AND created_at>=CAST(:from AS timestamptz) AND created_at<CAST(:to AS timestamptz)`,
     {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}),
