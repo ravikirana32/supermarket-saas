@@ -6,6 +6,7 @@ import {cancelDeliveryInTransaction} from "../delivery/service.js";
 import {releaseOrderReservations,queueCustomerOrderNotificationInTransaction} from "./service.js";
 import {parseRefundProviderAdapterConfig,dispatchProviderRefund} from "../billing/refund-provider-adapter.js";
 import {createProviderOperationExecutor} from "../platform/provider-operation-governance-p214.mjs";
+import {applyLoyaltyRefundAdjustments} from "./loyalty-service.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode})};
 const fingerprint=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -186,6 +187,7 @@ export async function reviewOrderCancellationRequest(tenantId:string,storeId:str
      session_retry_after=NULL,session_last_error_code='ORDER_CANCELLED',updated_at=now()
      WHERE tenant_id=:tenantId AND order_id=:orderId AND status='pending'`,
      {replacements:{tenantId,orderId:request.order_id},transaction:tx});
+    await applyLoyaltyRefundAdjustments(tenantId,tx,request.order_id);
    }
    await sequelize.query(`UPDATE commerce.order_cancellation_requests SET status='approved',
     reviewed_by=:actor,reviewed_at=now(),resolution_note=:note,updated_at=now()

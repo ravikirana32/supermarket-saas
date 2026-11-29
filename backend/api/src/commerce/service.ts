@@ -342,7 +342,7 @@ export async function quoteCartDelivery(tenantId:string,userId:string,input:{
 
 export async function checkoutCart(tenantId:string,userId:string,input:{
  cartId:string;idempotencyKey:string;paymentMethod:"online"|"cash_on_delivery";providerCode?:string|null;
- fulfilmentMethod:"pickup"|"delivery";address?:Address|null;customerNote?:string|null;channel?:"ecommerce"|"marketplace";deliverySlotId?:string|null;promotionCode?:string|null;promotionCodes?:string[];
+ fulfilmentMethod:"pickup"|"delivery";address?:Address|null;customerNote?:string|null;channel?:"ecommerce"|"marketplace";deliverySlotId?:string|null;promotionCode?:string|null;promotionCodes?:string[];loyaltyPointsToRedeem?:number;
  profile:{displayName:string;email?:string|null;phone?:string|null};
 }){
  if(!/^[A-Za-z0-9._:-]{12,120}$/.test(input.idempotencyKey))throw fail("INVALID_IDEMPOTENCY_KEY",400);
@@ -399,6 +399,8 @@ export async function checkoutCart(tenantId:string,userId:string,input:{
  const promotionsApplied:Array<{promotion:any;discount:bigint}>=[];
  const lineDiscounts=priced.map(()=>0n);
  const lineTaxableDiscounts=priced.map(()=>0n);
+ let loyaltyRedemption:{points:number;discountMinor:string;program?:any}={points:0,discountMinor:"0"};
+ let loyaltyEligibleBaseMinor="0";
  for(const code of promoCodes){
   const productSubtotals:Record<string,string>={};
   for(let i=0;i<priced.length;i++){const item=priced[i],id=item.line.productId,basis=BigInt(item.quote.is_tax_inclusive?item.quote.total_minor:item.quote.taxable_minor)-lineDiscounts[i];productSubtotals[id]=(BigInt(productSubtotals[id]??"0")+basis).toString();}
@@ -412,6 +414,21 @@ export async function checkoutCart(tenantId:string,userId:string,input:{
   let remaining=BigInt(promotion.discountMinor),allocated=0n;
   eligibleIndexes.forEach((index,position)=>{const share=position===eligibleIndexes.length-1?remaining-allocated:(BigInt(promotion.discountMinor)*bases[position]/eligibleBase);allocated+=share;lineDiscounts[index]+=share;});
   promotionsApplied.push({promotion,discount:BigInt(promotion.discountMinor)});
+ }
+ const requestedLoyaltyPoints=input.loyaltyPointsToRedeem??0;
+ if(!Number.isInteger(requestedLoyaltyPoints)||requestedLoyaltyPoints<0)throw fail("INVALID_LOYALTY_POINTS",400);
+ if(requestedLoyaltyPoints>0){
+  const bases=priced.map((item,index)=>BigInt(item.quote.is_tax_inclusive?item.quote.total_minor:item.quote.taxable_minor)-lineDiscounts[index]);
+  const remainingBase=bases.reduce((sum,value)=>sum+value,0n);
+  loyaltyEligibleBaseMinor=remainingBase.toString();
+  loyaltyRedemption=await quoteLoyaltyRedemption(tenantId,cart.storeId,customer.id,requestedLoyaltyPoints,remainingBase.toString());
+  let remaining=BigInt(loyaltyRedemption.discountMinor),allocated=0n;
+  const eligible=bases.map((base,index)=>base>0n?index:-1).filter(index=>index>=0);
+  eligible.forEach((index,position)=>{
+   const share=position===eligible.length-1?remaining-allocated:(BigInt(loyaltyRedemption.discountMinor)*bases[index]/remainingBase);
+   allocated+=share;lineDiscounts[index]+=share;
+  });
+  if(allocated!==BigInt(loyaltyRedemption.discountMinor))throw fail("LOYALTY_DISCOUNT_ALLOCATION_FAILED",409);
  }
  for(let index=0;index<priced.length;index++){
   const item=priced[index],q=item.quote,share=lineDiscounts[index];if(share===0n)continue;
@@ -472,11 +489,11 @@ export async function checkoutCart(tenantId:string,userId:string,input:{
   const sequence=await sequelize.query<any>(`INSERT INTO commerce.orders(tenant_id,order_number,customer_id,store_id,
     warehouse_id,stock_location_id,cart_id,channel,fulfilment_method,status,payment_status,payment_method,currency_code,
     subtotal_minor,tax_minor,delivery_fee_minor,delivery_taxable_minor,delivery_tax_minor,delivery_cgst_minor,delivery_sgst_minor,delivery_igst_minor,delivery_cess_minor,
-    total_minor,discount_minor,promotion_id,promotion_code,customer_note,address_snapshot,idempotency_key,expires_at)
+    total_minor,discount_minor,loyalty_points_redeemed,loyalty_discount_minor,promotion_id,promotion_code,customer_note,address_snapshot,idempotency_key,expires_at)
    SELECT :tenantId,:orderNumber,:customerId,:storeId,:warehouseId,:locationId,:cartId,:channel,:fulfilment,
-    :status,:paymentStatus,:paymentMethod,:currency,:subtotal,:tax,:deliveryFee,:deliveryTaxable,:deliveryTax,:deliveryCgst,:deliverySgst,:deliveryIgst,:deliveryCess,:total,:discount,:promotionId,:promotionCode,:note,:address,:key,
+    :status,:paymentStatus,:paymentMethod,:currency,:subtotal,:tax,:deliveryFee,:deliveryTaxable,:deliveryTax,:deliveryCgst,:deliverySgst,:deliveryIgst,:deliveryCess,:total,:discount,:loyaltyPoints,:loyaltyDiscount,:promotionId,:promotionCode,:note,:address,:key,
     CASE WHEN :paymentMethod='online' THEN now()+interval '20 minutes' ELSE NULL END
-   RETURNING id,order_number,status,payment_status,total_minor`,
+   RETURNING id,order_number,status,payment_status,total_minor,loyalty_points_redeemed,loyalty_discount_minor`,
    {replacements:{tenantId,orderNumber:`${store.code}-${new Date().toISOString().replace(/\D/g,"").slice(0,14)}-${randomUUID().slice(0,6).toUpperCase()}`,
     customerId:customer.id,storeId:cart.storeId,warehouseId:location.warehouse_id,locationId:location.location_id,
     cartId:cart.id,channel:input.channel??"ecommerce",fulfilment:input.fulfilmentMethod,status:input.paymentMethod==="online"?"awaiting_payment":"confirmed",
@@ -484,10 +501,12 @@ export async function checkoutCart(tenantId:string,userId:string,input:{
     subtotal:(subtotal+discount).toString(),tax:tax.toString(),deliveryFee:deliveryFee.toString(),
     deliveryTaxable:deliveryTaxable.toString(),deliveryTax:deliveryTax.toString(),deliveryCgst:deliveryCgst.toString(),
     deliverySgst:deliverySgst.toString(),deliveryIgst:deliveryIgst.toString(),deliveryCess:deliveryCess.toString(),
-    total:orderTotal.toString(),discount:discount.toString(),promotionId:promotionsApplied[0]?.promotion.promotionId??null,promotionCode:promotionsApplied.map(x=>x.promotion.couponCode??x.promotion.code).join(",")||null,
+    total:orderTotal.toString(),discount:discount.toString(),loyaltyPoints:loyaltyRedemption.points,loyaltyDiscount:loyaltyRedemption.discountMinor,promotionId:promotionsApplied[0]?.promotion.promotionId??null,promotionCode:promotionsApplied.map(x=>x.promotion.couponCode??x.promotion.code).join(",")||null,
     note:input.customerNote??null,address:input.address?JSON.stringify(input.address):null,key:orderIdempotency},
     type:QueryTypes.SELECT,transaction:tx});
   const created=sequence[0];
+  if(loyaltyRedemption.points>0)await consumeLoyaltyPointsInTransaction(tenantId,tx,{storeId:cart.storeId,customerId:customer.id,orderId:created.id,points:loyaltyRedemption.points,discountMinor:loyaltyRedemption.discountMinor,pointValueMinor:Number(loyaltyRedemption.program?.point_value_minor??1),
+   eligibleSubtotalMinor:loyaltyEligibleBaseMinor,maxRedemptionBps:Number(loyaltyRedemption.program?.max_redemption_bps??0)});
   for(const applied of promotionsApplied) await sequelize.query(`INSERT INTO pricing.promotion_customer_redemptions(tenant_id,promotion_id,customer_id,order_id,discount_minor) VALUES(:tenantId,:promotionId,:customerId,:orderId,:discount)`,{replacements:{tenantId,promotionId:applied.promotion.promotionId,customerId:customer.id,orderId:created.id,discount:applied.discount.toString()},transaction:tx});
   for(let i=0;i<priced.length;i++){
    const {line,quote}=priced[i];
@@ -722,6 +741,7 @@ export async function expirePendingCommercePayments(batchSize=50){
     await sequelize.query(`UPDATE commerce.orders SET status='payment_failed',payment_status='failed',updated_at=now()
      WHERE tenant_id=:tenantId AND id=:orderId AND status='awaiting_payment'`,
      {replacements:{tenantId:tenant.id,orderId:row.orderId},transaction:tx});
+    await applyLoyaltyRefundAdjustments(tenant.id,tx,row.orderId);
     await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,metadata)
      VALUES(:tenantId,:orderId,'payment_expired','awaiting_payment','payment_failed',:metadata)`,
      {replacements:{tenantId:tenant.id,orderId:row.orderId,metadata:JSON.stringify({paymentId:row.paymentId,reason:'ORDER_PAYMENT_DEADLINE_EXCEEDED'})},transaction:tx});
@@ -876,6 +896,7 @@ export async function cancelOrder(tenantId:string,userId:string,orderId:string){
   await cancelDeliveryInTransaction(tx,tenantId,orderId,userId);
   await sequelize.query(`UPDATE commerce.orders SET status='cancelled',updated_at=now() WHERE tenant_id=:tenantId AND id=:orderId`,
    {replacements:{tenantId,orderId},transaction:tx});
+  await applyLoyaltyRefundAdjustments(tenantId,tx,orderId);
   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,actor_user_id)
    VALUES(:tenantId,:orderId,'customer_cancelled',:fromStatus,'cancelled',:userId)`,
    {replacements:{tenantId,orderId,fromStatus:o.status,userId},transaction:tx});
@@ -1013,11 +1034,20 @@ export async function transitionStoreOrder(tenantId:string,storeId:string,actorU
    payment_status=CASE WHEN :status='completed' AND payment_method='cash_on_delivery' THEN 'paid' ELSE payment_status END,
    updated_at=now() WHERE tenant_id=:tenantId AND id=:orderId`,
    {replacements:{tenantId,status,orderId},transaction:tx});
+  if(status==="cancelled")await applyLoyaltyRefundAdjustments(tenantId,tx,orderId);
+  let loyaltyEarnedPoints=0;
+  if(status==="completed"){
+   const award=await awardLoyaltyPointsForCompletedOrder(tenantId,tx,orderId);
+   loyaltyEarnedPoints=award.earnedPoints;
+   if(loyaltyEarnedPoints>0)await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId:o.customer_user_id,
+    customerId:o.customer_id,orderId,orderNumber:o.order_number,status:"loyalty_points_earned",
+    totalMinor:String(o.total_minor),currencyCode:String(o.currency_code).trim(),eventCode:"loyalty-earned"});
+  }
   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,actor_user_id)
    VALUES(:tenantId,:orderId,'store_status_changed',:fromStatus,:status,:actor)`,
    {replacements:{tenantId,orderId,fromStatus:o.status,status,actor:actorUserId},transaction:tx});
   await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId:o.customer_user_id,customerId:o.customer_id,orderId,
    orderNumber:o.order_number,status,totalMinor:String(o.total_minor),currencyCode:String(o.currency_code).trim(),eventCode:`store-status-${status}`});
-  return {id:orderId,status};
+  return {id:orderId,status,loyaltyEarnedPoints};
  });
 }
