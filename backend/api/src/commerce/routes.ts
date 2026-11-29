@@ -9,7 +9,8 @@ import {requireStorePermission} from "../stores/authorization.js";
 import {env} from "../config/env.js";
 import {listAvailableDeliverySlots} from "../delivery/service.js";
 import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,quoteCartDelivery,checkoutCart,
- confirmOrderPayment,cancelOrder,listCustomerOrders,getCustomerOrder,listStoreOrders,transitionStoreOrder} from "./service.js";
+ confirmOrderPayment,cancelOrder,listCustomerOrders,getCustomerOrder,listStoreOrders,transitionStoreOrder,
+ listCustomerAddresses,saveCustomerAddress,setDefaultCustomerAddress,deleteCustomerAddress} from "./service.js";
 
 declare global { namespace Express { interface Request { rawBody?:Buffer; } } }
 export const commerceRouter=Router();
@@ -40,6 +41,32 @@ commerceRouter.post("/commerce/payment-adapter/confirm",async(req,res,next)=>{
 });
 
 commerceRouter.use("/commerce",requireAuth,resolveTenantContext);
+const customerAddress=z.object({
+ id:z.string().uuid().optional(),label:z.string().trim().min(1).max(60).default("Home"),
+ recipientName:z.string().trim().min(2).max(180),phone:z.string().trim().min(7).max(32),
+ line1:z.string().trim().min(3).max(180),line2:z.string().max(180).nullable().optional(),
+ locality:z.string().max(120).nullable().optional(),city:z.string().trim().min(2).max(100),
+ district:z.string().max(100).nullable().optional(),stateCode:z.string().length(2).transform(v=>v.toUpperCase()),
+ postalCode:z.string().trim().min(4).max(12),countryCode:z.string().length(2).default("IN").transform(v=>v.toUpperCase()),
+ isDefault:z.boolean().default(false)
+}).strict();
+commerceRouter.get("/commerce/customer/addresses",requireTenantPermission("commerce.cart.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listCustomerAddresses(req.tenant!.tenantId,req.auth!.userId)});}catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/customer/addresses",requireTenantPermission("commerce.cart.manage"),async(req,res,next)=>{
+ try{const p=customerAddress.safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.status(201).json({data:await saveCustomerAddress(req.tenant!.tenantId,req.auth!.userId,p.data)});}catch(e){return next(e);}
+});
+commerceRouter.put("/commerce/customer/addresses/:addressId",requireTenantPermission("commerce.cart.manage"),async(req,res,next)=>{
+ try{const p=customerAddress.extend({id:z.string().uuid().optional()}).safeParse({...req.body,id:req.params.addressId});if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.json({data:await saveCustomerAddress(req.tenant!.tenantId,req.auth!.userId,p.data)});}catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/customer/addresses/:addressId/default",requireTenantPermission("commerce.cart.manage"),async(req,res,next)=>{
+ try{return res.json({data:await setDefaultCustomerAddress(req.tenant!.tenantId,req.auth!.userId,req.params.addressId)});}catch(e){return next(e);}
+});
+commerceRouter.delete("/commerce/customer/addresses/:addressId",requireTenantPermission("commerce.cart.manage"),async(req,res,next)=>{
+ try{return res.json({data:await deleteCustomerAddress(req.tenant!.tenantId,req.auth!.userId,req.params.addressId)});}catch(e){return next(e);}
+});
 commerceRouter.get("/commerce/customer/profile",requireTenantPermission("commerce.cart.manage"),async(req,res,next)=>{
  try{return res.json({data:await getCustomerProfile(req.tenant!.tenantId,req.auth!.userId)});}catch(e){return next(e);}
 });

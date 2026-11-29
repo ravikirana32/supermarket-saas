@@ -277,7 +277,7 @@ P20 storefront stock is informational and not reserved. The browser cart is tran
 | GAP-143 | High | OPEN | Reservation expiry worker, payment timeout reconciliation and automatic order cancellation/release are not implemented. | P21 |
 | GAP-144 | High | PARTIAL | Checkout selects one fulfilment location able to satisfy all lines; split-location allocation, partial fulfilment and substitutions remain. | P21/P27 |
 | GAP-145 | High | OPEN | Commerce orders/payment ledger are separate from POS billing bills and general ledger; unified invoice, tax reporting and accounting postings remain. | P29 |
-| GAP-146 | Medium | OPEN | Customer address book, address verification, notification preferences, order SMS/email/push and privacy lifecycle are not implemented. | P24 |
+| GAP-146 | Medium | PARTIAL | Tenant-scoped authenticated customer address CRUD, selection, default management and storefront checkout integration are implemented. Address geocoding/verification, notification preferences, order SMS/email/push and privacy lifecycle remain. | P259 |
 | GAP-147 | High | PARTIAL | Common Expo customer app and web storefront now support authenticated cart/checkout continuity, COD delivery orders and order history. Online PSP redirect/deep-link return, guest checkout and cross-client runtime validation remain. | P258 |
 | GAP-148 | High | OPEN | PostgreSQL migration, cart/order ownership, tenant RLS, advisory-lock idempotency, reservation concurrency, payment callback and order transition tests have not been executed. | CI/release gate |
 
@@ -1523,7 +1523,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 ## P249 current register reconciliation — 2026-11-29
-- Current status-table inventory contains **180 unique classified GAP IDs**: 65 OPEN, 81 PARTIAL, 32 RESOLVED and 2 DEFERRED; **148 remain outstanding** (OPEN + PARTIAL + DEFERRED).
+- Current status-table inventory contains **180 unique classified GAP IDs**: 64 OPEN, 82 PARTIAL, 32 RESOLVED and 2 DEFERRED; **148 remain outstanding** (OPEN + PARTIAL + DEFERRED).
 - This replaces the stale 194 / 79 / 82 historical summary as the current table-derived baseline. Historical phase snapshots above are retained as history and are not retroactively rewritten.
 - A further 19 distinct GAP identifiers occur in narrative references but have no current status-table row: GAP-010, GAP-017, GAP-020, GAP-025, GAP-029, GAP-133, GAP-139, GAP-140, GAP-177, GAP-180, GAP-182, GAP-186, GAP-189, GAP-200, GAP-206, GAP-214, GAP-217, GAP-225 and GAP-230. Some may be resolved-history references; each needs explicit classification/reconciliation before the register is considered complete.
 - P249 adds a deterministic parser/test to detect duplicate status rows, unclassified narrative references and stale summaries. No gap is automatically changed to RESOLVED.
@@ -1557,7 +1557,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added versioned one-time terminal secret rotation, suspend/resume, lost-device reporting with server-side revocation and remote-wipe request evidence, configurable idle timeout lock/unlock, and optional cashier/open-shift enforcement.
 - Sensitive lifecycle actions require recent MFA. The remote-wipe timestamp is an auditable request marker only; no physical wipe is claimed without a managed-device agent.
 - GAP-087 advanced OPEN → PARTIAL. GAP-088 remains PARTIAL and GAP-092 remains OPEN for runtime/device build acceptance. No other status promoted.
-- Current table-derived inventory: 180 unique classified IDs — 65 OPEN, 81 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
+- Current table-derived inventory: 180 unique classified IDs — 64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
 
 
 ## P255 implementation update — POS hardware runtime adapters
@@ -1588,3 +1588,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Online PSP session/redirect/refunds and guest checkout remain out of scope. The checkout uses server pricing, promotion, delivery, reservation and order services; browser/database E2E is pending.
 - GAP-132/GAP-139/GAP-141/GAP-147/GAP-154 remain PARTIAL with reduced residual scope; GAP-153 remains OPEN. No status promoted to RESOLVED.
 - Current table-derived inventory unchanged: 180 unique IDs — 65 OPEN, 81 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
+
+
+## P259 implementation update — customer address book
+- Added authenticated tenant-scoped customer address list/create/update/delete/default APIs using the existing commerce.customer_addresses table and RLS tenant transaction boundary.
+- Address payloads are strictly validated and bounded; maximum 20 addresses per customer. Customer row locking serializes default-address changes; deleting the default promotes the most recently updated remaining address.
+- Web storefront now loads saved addresses, selects an address for checkout, saves new/edited addresses, sets defaults and deletes addresses. Address remains a server-validated delivery input; geocoding and serviceability verification are not claimed.
+- GAP-146 advanced OPEN → PARTIAL. Current table-derived counts: 180 classified IDs — 64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references still require classification.

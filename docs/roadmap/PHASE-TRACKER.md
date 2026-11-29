@@ -1341,3 +1341,10 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added responsive checkout styling and SEO canonical/meta/Store JSON-LD. Tests CI-wired; browser/DB runtime acceptance pending.
 - GAP-132/GAP-139/GAP-141/GAP-147/GAP-154 remain PARTIAL with reduced residual scope; GAP-153 remains OPEN for online PSP session/redirect/refund. Guest checkout remains unavailable.
 - Current counts unchanged: 180 IDs — 65 OPEN, 81 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P259 — Customer Engagement and Notifications.
+
+
+## P259 — Customer Address Book and Checkout Integration
+- Added authenticated tenant-scoped customer address list/create/update/delete/default APIs, strict field validation and 20-address cap. Customer row locking serializes default changes; deleting a default promotes the most recently updated remaining address.
+- Storefront loads and selects saved addresses, supports save/update, set default and delete actions, and uses selected values for server-priced checkout.
+- GAP-146 advanced OPEN → PARTIAL. Address geocoding/verification, notification preferences, SMS/email/push and privacy lifecycle remain open.
+- Current counts: 180 IDs — 64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P260 — Customer Engagement and Notifications.
