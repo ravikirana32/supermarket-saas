@@ -1014,3 +1014,7 @@ P252 adds authenticated supplier-contact access to released purchase orders, ord
 
 ## P253 delivery update — Inventory Intelligence and Advanced Stocktake
 P253 adds zero-stock discovery, blind count, database-enforced movement freeze, freeze cancellation, batch-level count reconciliation and idempotent batch-specific variance posting with snapshot checks. GAP-083 is resolved at source level; GAP-086 remains open for PostgreSQL/RLS/concurrency/API runtime validation. Current classified inventory is 180 IDs (71 OPEN, 75 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding), plus 19 narrative-only references awaiting classification. Next: P254 — POS Security and Terminal Lifecycle.
+
+
+## P254 delivery update — POS Security and Terminal Lifecycle
+P254 adds one-time secret rotation, suspend/resume, lost-device server revocation, remote-wipe request evidence, configurable idle lock/unlock and optional active-cash-shift binding. Sensitive lifecycle operations require recent MFA. Physical device wipe is not claimed. GAP-087 advances to PARTIAL; GAP-088 remains PARTIAL and GAP-092 remains OPEN for runtime/OS acceptance. Current classified gap counts: 180 IDs (70 OPEN, 76 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P255 — Physical POS Hardware Integration.
