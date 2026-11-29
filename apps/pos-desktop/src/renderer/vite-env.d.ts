@@ -13,6 +13,9 @@ interface Window {
   listHardware:()=>Promise<HardwareDevice[]>;
   saveHardware:(devices:HardwareDevice[])=>Promise<{saved:boolean;count:number}>;
   printReceipt:(receipt:{title:string;lines:Array<{name:string;quantity:string;amount:string}>;footer?:string})=>Promise<{printed:boolean}>;
+  printEscPosReceipt:(receipt:{title:string;lines:Array<{name:string;quantity:string;amount:string}>;footer?:string})=>Promise<{sentBytes:number;transport:string;printerId:string}>;
+  kickCashDrawer:()=>Promise<{sentBytes:number;drawerId:string;pulseSent:boolean}>;
+  readScale:()=>Promise<{deviceId:string;weightKg:number;unit:"kg";stable:boolean;sampleCount:number;raw:string;readAt:string}>;
   enqueueSyncEvent:(event:{eventType:string;payload:Record<string,unknown>})=>Promise<{eventId:string;sequence:number;eventType:string;schemaVersion:number;occurredAt:string;payload:Record<string,unknown>}>;
   listPendingSyncEvents:()=>Promise<Array<{eventId:string;sequence:number;eventType:string;schemaVersion:number;occurredAt:string;payload:Record<string,unknown>}>>;
   acknowledgeSyncEvents:(ids:string[])=>Promise<{acknowledged:number}>;

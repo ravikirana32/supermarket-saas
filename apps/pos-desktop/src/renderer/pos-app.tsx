@@ -102,6 +102,22 @@ export function App(){
   try{await window.posBridge.printReceipt({title:"SUPERMARKET POS TEST",lines:[{name:"Printer test",quantity:"1",amount:"0.00"}],footer:"Hardware bridge test"});setStatus("Print dialog opened for the selected operating-system printer.");}
   catch(err){setStatus(`Print test failed: ${String(err)}`);}
  }
+ async function printEscPosTest(){
+  try{const result=await window.posBridge.printEscPosReceipt({title:"SUPERMARKET POS TEST",lines:[{name:"ESC/POS printer test",quantity:"1",amount:"0.00"}],footer:"Thermal printer bridge"});
+   setStatus(`ESC/POS bytes sent to ${result.printerId} via ${result.transport}; physical print confirmation depends on the printer.`);
+  }catch(err){setStatus(`ESC/POS print failed: ${String(err)}`);}
+ }
+ async function kickDrawerTest(){
+  try{const result=await window.posBridge.kickCashDrawer();setStatus(`Cash drawer pulse sent for ${result.drawerId}; verify physical drawer response.`);}
+  catch(err){setStatus(`Cash drawer pulse failed: ${String(err)}`);}
+ }
+ async function readScaleHardware(){
+  try{const result=await window.posBridge.readScale();setScaleWeight(String(result.weightKg));setStatus(`Stable scale reading: ${result.weightKg.toFixed(3)} kg from ${result.sampleCount} samples.`);}
+  catch(err){setStatus(`Scale read failed: ${String(err)}`);}
+ }
+ function updateHardwareConfig(deviceId:string,key:string,value:string){
+  setHardware(current=>current.map(device=>device.id===deviceId?{...device,config:{...(device.config??{}),[key]:value}}:device));
+ }
  async function printCurrentReceipt(){
   if(!receipt)return;
   try{
@@ -334,12 +350,15 @@ export function App(){
    <div className="actions">
     <button className="secondary" onClick={loadHardware}>Discover / load devices</button>
     <button onClick={saveHardware} disabled={hardwareBusy}>Save device configuration</button>
-    <button className="secondary" onClick={printTestReceipt}>Test receipt printer</button>
+    <button className="secondary" onClick={printTestReceipt}>OS print test</button>
+    <button className="secondary" onClick={printEscPosTest}>ESC/POS test</button>
+    <button className="secondary" onClick={kickDrawerTest}>Kick cash drawer</button>
+    <button className="secondary" onClick={readScaleHardware}>Read weighing scale</button>
    </div>
    <div className="actions">
     <button className="secondary" onClick={()=>addHardware("barcode_scanner","keyboard_wedge")}>Add barcode scanner</button>
     <button className="secondary" onClick={()=>addHardware("receipt_printer","os_printer")}>Add receipt printer</button>
-    <button className="secondary" onClick={()=>addHardware("cash_drawer","serial")}>Add cash drawer</button>
+    <button className="secondary" onClick={()=>addHardware("cash_drawer","os_printer")}>Add cash drawer</button>
     <button className="secondary" onClick={()=>addHardware("weighing_scale","serial")}>Add weighing scale</button>
     <button className="secondary" onClick={()=>addHardware("payment_terminal","network")}>Add payment terminal</button>
    </div>
@@ -349,15 +368,28 @@ export function App(){
      <option value="barcode_scanner">Barcode scanner</option><option value="receipt_printer">Receipt printer</option><option value="cash_drawer">Cash drawer</option><option value="weighing_scale">Weighing scale</option><option value="payment_terminal">Payment terminal</option></select></label>
     <label>Connection<select value={device.connection} onChange={e=>setHardware(current=>current.map(x=>x.id===device.id?{...x,connection:e.target.value as HardwareDevice["connection"]}:x))}>
      <option value="usb">USB</option><option value="serial">Serial</option><option value="network">Network</option><option value="keyboard_wedge">Keyboard wedge</option><option value="os_printer">OS printer</option></select></label>
+    {device.type==="receipt_printer"&&device.connection==="network"&&<label>Private network host<input value={device.config?.host??""} onChange={e=>updateHardwareConfig(device.id,"host",e.target.value)} placeholder="192.168.1.50"/></label>}
+    {device.type==="receipt_printer"&&device.connection==="network"&&<label>TCP port<input value={device.config?.port??"9100"} onChange={e=>updateHardwareConfig(device.id,"port",e.target.value)}/></label>}
+    {(device.type==="receipt_printer"||device.type==="weighing_scale")&&device.connection==="serial"&&<label>Serial device path<input value={device.config?.devicePath??""} onChange={e=>updateHardwareConfig(device.id,"devicePath",e.target.value)} placeholder="/dev/ttyUSB0 or /dev/cu.usbserial"/></label>}
+    {(device.type==="receipt_printer"||device.type==="weighing_scale")&&device.connection==="serial"&&<label>Baud rate<input value={device.config?.baudRate??"9600"} onChange={e=>updateHardwareConfig(device.id,"baudRate",e.target.value)}/></label>}
+    {device.type==="receipt_printer"&&<label>Receipt columns<select value={device.config?.columns??"32"} onChange={e=>updateHardwareConfig(device.id,"columns",e.target.value)}><option value="32">32 columns</option><option value="42">42 columns</option></select></label>}
+    {device.type==="weighing_scale"&&<><label>Scale unit<select value={device.config?.unit??"kg"} onChange={e=>updateHardwareConfig(device.id,"unit",e.target.value)}><option value="kg">Kilograms</option><option value="g">Grams</option></select></label>
+     <label>Scale protocol<select value={device.config?.protocol??"line_decimal"} onChange={e=>updateHardwareConfig(device.id,"protocol",e.target.value)}><option value="line_decimal">Line decimal</option></select></label>
+     <label>Calibration factor<input value={device.config?.calibrationFactor??"1"} onChange={e=>updateHardwareConfig(device.id,"calibrationFactor",e.target.value)}/></label>
+     <label>Offset (kg)<input value={device.config?.offsetKg??"0"} onChange={e=>updateHardwareConfig(device.id,"offsetKg",e.target.value)}/></label>
+     <label>Tare offset (kg)<input value={device.config?.tareKg??"0"} onChange={e=>updateHardwareConfig(device.id,"tareKg",e.target.value)}/></label>
+     <label>Stable samples<input value={device.config?.stableSamples??"3"} onChange={e=>updateHardwareConfig(device.id,"stableSamples",e.target.value)}/></label>
+     <label>Stability tolerance (kg)<input value={device.config?.toleranceKg??"0.005"} onChange={e=>updateHardwareConfig(device.id,"toleranceKg",e.target.value)}/></label></>}
+    {device.type==="cash_drawer"&&<label>Drawer pulse pin<input value={device.config?.drawerPin??"0"} onChange={e=>updateHardwareConfig(device.id,"drawerPin",e.target.value)}/></label>}
     <label><input type="checkbox" checked={device.enabled} onChange={e=>setHardware(current=>current.map(x=>x.id===device.id?{...x,enabled:e.target.checked}:x))}/> Enabled</label>
     <button className="secondary" onClick={()=>setHardware(current=>current.filter(x=>x.id!==device.id))}>Remove</button>
    </div>)}
    <pre>{hardwareDiscovery||"Select Discover / load devices to inspect connected USB devices."}</pre>
    <div className="grid">
     <label>Barcode scanner input (keyboard wedge)<input value={barcode} onChange={e=>setBarcode(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void lookupBarcode();}} placeholder="Scan barcode and press Enter"/></label>
-    <label>Scale weight (kg)<input value={scaleWeight} onChange={e=>setScaleWeight(e.target.value)} placeholder="Manual scale reading for now"/></label>
+    <label>Scale weight (kg)<input value={scaleWeight} onChange={e=>setScaleWeight(e.target.value)} placeholder="Use Read weighing scale for configured serial device"/></label>
    </div>
-   <p>Current integration boundary: keyboard-wedge scanning and OS print dialog are supported. Direct serial scale, cash-drawer pulse, ESC/POS raw printing and provider-specific payment terminal protocols require approved device/provider adapters.</p>
+   <p>ESC/POS raw printing and drawer pulse use a configured private-LAN printer. Serial scales use a configurable line-decimal protocol with unit conversion, calibration and stable-sample checks. Vendor-specific barcode protocols and payment terminal SDKs remain separate adapters.</p>
   </section>
   <section className="panel">
    <h2>Cash drawer and cashier shift</h2>

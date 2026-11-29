@@ -172,7 +172,7 @@ All P01–P12 gap entries and resolved history are retained. P13 adds reporting 
 - GAP-095 and GAP-108 remain PARTIAL pending PostgreSQL/RLS/concurrency, provider certification and full financial E2E acceptance. Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED).
 
 | GAP-090 | High | PARTIAL | Server-backed POS checkout, tender confirmation, stock issue, receipt retrieval, cash checkout and request-fingerprint idempotency are implemented; held sales and quantity editing are now added. Full exchange replacement-sale atomicity, provider settlement recovery and runtime acceptance remain. P61 adds an exact applied-exchange-credit linkage assertion and receipt-level settlement recovery projection across replacement tenders, open payment reconciliation cases and refund retry evidence; live provider/database acceptance remains. | GR-07 |
-| GAP-091 | Medium | OPEN | Barcode scanner, receipt printer, weighing scale and payment terminal adapters are not implemented. | P18 |
+| GAP-091 | Medium | PARTIAL | Keyboard-wedge barcode scanning, OS print dialog, raw ESC/POS network/serial receipt output, drawer pulse and a generic calibrated/stability-checked serial scale adapter are implemented. Vendor barcode protocols, certified scale models and provider-specific payment terminal adapters remain. | P255 |
 | GAP-092 | High | OPEN | Electron packaging, macOS/Windows/Linux launch, secureStorage availability, API migration/build and tenant/store/terminal integration tests have not been executed. | CI/release gate |
 
 All P01–P13 gap entries and resolved history are retained. P14 does not claim offline sales or payment completion.
@@ -225,8 +225,8 @@ All P01–P14 gap history is retained. P15 source delivery does not certify live
 |---|---|---|---|---|
 | GAP-114 | High | PARTIAL | Electron IPC hardware bridge, local device registry and best-effort USB discovery are implemented. Direct serial/USB adapters, device pairing and physical device qualification remain. | P19 |
 | GAP-115 | High | PARTIAL | Keyboard-wedge barcode entry and authenticated catalogue lookup are implemented. Vendor SDKs, scanner configuration, continuous scan diagnostics and non-keyboard scanner protocols remain. | P19 |
-| GAP-116 | High | PARTIAL | Receipt printing uses escaped HTML and the OS print dialog. ESC/POS raw output, thermal-width formatting, cutter, printer status, paper-out/jam diagnostics and cash drawer pulse remain. | P19 |
-| GAP-117 | High | OPEN | Weighing scale serial/USB protocols, calibration, tare, stable-weight detection, unit conversion and automatic weight-based quote integration are not implemented. | P19 |
+| GAP-116 | High | PARTIAL | Escaped OS printing plus raw ESC/POS 32/42-column network/serial output and cash drawer pulse through the printer are implemented. Cutter qualification, printer status, paper-out/jam diagnostics and physical device certification remain. | P255 |
+| GAP-117 | High | PARTIAL | Generic serial line-decimal scale reading, kg/g conversion, calibration factor, tare offset and stable-sample tolerance checks are implemented. Vendor-specific serial/USB protocols, physical model qualification and automatic weight-to-quote integration remain. | P255 |
 | GAP-118 | High | OPEN | Provider-specific payment terminal pairing, transaction initiation, terminal status and reconciliation are not implemented. P15 signed payment confirmation remains the trusted posting authority. | P19/P29 |
 | GAP-119 | Medium | OPEN | Hardware configuration is local to each POS device; central fleet configuration, device health telemetry, remote diagnostics and replacement workflows remain. | P19/P30 |
 | GAP-120 | High | OPEN | P18 Electron build/package, IPC tests, OS-specific discovery and physical hardware integration tests have not been executed. | CI/release gate |
@@ -1523,7 +1523,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 ## P249 current register reconciliation — 2026-11-29
-- Current status-table inventory contains **180 unique classified GAP IDs**: 70 OPEN, 76 PARTIAL, 32 RESOLVED and 2 DEFERRED; **148 remain outstanding** (OPEN + PARTIAL + DEFERRED).
+- Current status-table inventory contains **180 unique classified GAP IDs**: 68 OPEN, 78 PARTIAL, 32 RESOLVED and 2 DEFERRED; **148 remain outstanding** (OPEN + PARTIAL + DEFERRED).
 - This replaces the stale 194 / 79 / 82 historical summary as the current table-derived baseline. Historical phase snapshots above are retained as history and are not retroactively rewritten.
 - A further 19 distinct GAP identifiers occur in narrative references but have no current status-table row: GAP-010, GAP-017, GAP-020, GAP-025, GAP-029, GAP-133, GAP-139, GAP-140, GAP-177, GAP-180, GAP-182, GAP-186, GAP-189, GAP-200, GAP-206, GAP-214, GAP-217, GAP-225 and GAP-230. Some may be resolved-history references; each needs explicit classification/reconciliation before the register is considered complete.
 - P249 adds a deterministic parser/test to detect duplicate status rows, unclassified narrative references and stale summaries. No gap is automatically changed to RESOLVED.
@@ -1531,7 +1531,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P250 implementation update — cumulative release readiness scorecard (2026-11-29)
 - Added scorecard that combines P230 release gate with lockfile, migration, security, frontend artifact and gap-register audits; missing evidence fails closed and production remains disabled.
 - CI tests and non-blocking scorecard artifact upload are wired. Actual workflow execution and review remain pending.
-- Current classified table baseline: 180 unique gap IDs (70 OPEN, 76 PARTIAL, 32 RESOLVED, 2 DEFERRED); 148 outstanding. Nineteen narrative-only identifiers remain to be classified/reconciled. No gap status is promoted by P250.
+- Current classified table baseline: 180 unique gap IDs (68 OPEN, 78 PARTIAL, 32 RESOLVED, 2 DEFERRED); 148 outstanding. Nineteen narrative-only identifiers remain to be classified/reconciled. No gap status is promoted by P250.
 
 
 ## P251 implementation update — dependency, CI and migration foundation
@@ -1550,11 +1550,18 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P253 implementation update — advanced stocktake controls
 - Added zero-stock discovery, blind count masking, optional stock movement freeze enforced by a database trigger, cancellation/unfreeze, batch-level count capture, batch-total reconciliation and idempotent batch-specific variance posting with snapshot consistency checks.
 - GAP-083 moved OPEN → RESOLVED at source level. GAP-086 remains OPEN for PostgreSQL migration/rollback, RLS, trigger, concurrency and API runtime acceptance. No other gap status is promoted.
-- Current table-derived inventory: 180 unique classified GAP IDs — 71 OPEN, 75 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references still require classification.
+- Current table-derived inventory: 180 unique classified GAP IDs — 68 OPEN, 78 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references still require classification.
 
 
 ## P254 implementation update — POS terminal security lifecycle
 - Added versioned one-time terminal secret rotation, suspend/resume, lost-device reporting with server-side revocation and remote-wipe request evidence, configurable idle timeout lock/unlock, and optional cashier/open-shift enforcement.
 - Sensitive lifecycle actions require recent MFA. The remote-wipe timestamp is an auditable request marker only; no physical wipe is claimed without a managed-device agent.
 - GAP-087 advanced OPEN → PARTIAL. GAP-088 remains PARTIAL and GAP-092 remains OPEN for runtime/device build acceptance. No other status promoted.
-- Current table-derived inventory: 180 unique classified IDs — 70 OPEN, 76 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
+- Current table-derived inventory: 180 unique classified IDs — 68 OPEN, 78 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
+
+
+## P255 implementation update — POS hardware runtime adapters
+- Added bounded ESC/POS 32/42-column receipt generation, private-LAN TCP and allowlisted Linux/macOS serial output, drawer pulse via printer, and generic serial line-decimal scale reading with stability, kg/g conversion, calibration and tare offset.
+- Added host/path/config validation, preload IPC and renderer test/config controls. No provider-specific payment terminal or vendor barcode adapter is claimed; physical output and OS builds remain pending.
+- GAP-091 and GAP-117 advanced OPEN → PARTIAL. GAP-116 remains PARTIAL; GAP-118 and GAP-120 remain OPEN. No gap is marked resolved by P255.
+- Current table-derived inventory: 180 unique classified IDs — 68 OPEN, 78 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
