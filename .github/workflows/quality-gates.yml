@@ -191,6 +191,8 @@ jobs:
         run: node --test scripts/p271-loyalty-campaign-analytics-contract.test.mjs
       - name: P271 customer mobile loyalty contract tests
         run: node --test scripts/p271-customer-mobile-loyalty-contract.test.mjs
+      - name: P271 mobile loyalty checkout contract tests
+        run: node --test scripts/p271-mobile-loyalty-checkout-contract.test.mjs
       - name: P271 POS customer loyalty contract tests
         run: node --test scripts/p271-pos-customer-loyalty-contract.test.mjs
       - name: P271 POS loyalty checkout contract tests
