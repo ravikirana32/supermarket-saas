@@ -1240,3 +1240,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added evaluator enforcing error-rate, failed-request, p95 and p99 budgets; CI runs and uploads liveness/readiness measurements.
 - Live capacity measurements remain pending CI execution; synthetic health endpoint probes are not representative business-load capacity evidence.
 - Next: P246 — deployment rollback and recovery acceptance.
+
+## P246 — Deployment Rollback Readiness
+- Added versioned rollback-plan validator requiring immutable current/prior service images, database recovery strategy, verified backup for restore, health trigger, bounded observation and independent approval.
+- Contract tests wired into CI; staging rollback execution remains pending.
+- Next: P247 — tenant isolation and authorization evidence reconciliation.
