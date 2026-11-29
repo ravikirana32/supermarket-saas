@@ -302,6 +302,45 @@ export async function consumeLoyaltyPointsForOrderInTransaction(tx:Transaction,t
  return {redemptionId,ledgerId:ledger[0].id,points,discountMinor};
 }
 
+
+/**
+ * POS counterpart to commerce-order redemption. The bill and point debit are
+ * committed in the same tenant transaction; a bill can have exactly one
+ * loyalty redemption, and retries are protected by the bill idempotency key.
+ */
+export async function consumeLoyaltyPointsForBillInTransaction(tx:Transaction,tenantId:string,storeId:string,customerId:string,billId:string,points:string,discountMinor:string){
+ const programs=await sequelize.query<any>(`SELECT minimum_redemption_points,maximum_redemption_points,
+  redemption_value_minor_per_point::text AS value_per_point
+  FROM commerce.loyalty_programs WHERE tenant_id=:tenantId AND store_id=:storeId AND active FOR UPDATE`,
+  {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+ if(!programs.length)throw fail("LOYALTY_PROGRAM_NOT_ACTIVE",409);
+ const count=BigInt(points),value=BigInt(programs[0].value_per_point);
+ if(count<BigInt(programs[0].minimum_redemption_points)||count>BigInt(programs[0].maximum_redemption_points)||count*value!==BigInt(discountMinor))
+  throw fail("LOYALTY_REDEMPTION_RULE_CHANGED",409);
+ const accountRows=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts
+  WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId FOR UPDATE`,
+  {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
+ if(!accountRows.length)throw fail("LOYALTY_ACCOUNT_NOT_FOUND",409);
+ const redemption=await sequelize.query<any>(`INSERT INTO commerce.loyalty_redemptions
+  (tenant_id,store_id,account_id,customer_id,order_id,bill_id,points_redeemed,discount_minor,idempotency_key)
+  VALUES(:tenantId,:storeId,:accountId,:customerId,NULL,:billId,:points,:discount,:key)
+  RETURNING id`,
+  {replacements:{tenantId,storeId,accountId:accountRows[0].id,customerId,billId,points,discount:discountMinor,key:"bill-redemption:"+billId},type:QueryTypes.SELECT,transaction:tx});
+ const redemptionId=redemption[0].id;
+ await consumeLoyaltyPointLotsInTransaction(tx,tenantId,accountRows[0].id,points,redemptionId);
+ const ledger=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger
+  (tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note)
+  VALUES(:tenantId,:storeId,:accountId,:customerId,'redeem',-:points,'pos_bill',:billId,:key,'POS checkout loyalty points redemption')
+  RETURNING id`,
+  {replacements:{tenantId,storeId,accountId:accountRows[0].id,customerId,points,billId,key:"bill-redemption-ledger:"+billId},type:QueryTypes.SELECT,transaction:tx});
+ const debited=await sequelize.query<any>(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance-:points,
+  lifetime_redeemed=lifetime_redeemed+:points,updated_at=now()
+  WHERE tenant_id=:tenantId AND id=:accountId AND points_balance>=:points RETURNING id`,
+  {replacements:{tenantId,accountId:accountRows[0].id,points},type:QueryTypes.SELECT,transaction:tx});
+ if(!debited.length)throw fail("LOYALTY_ACCOUNT_BALANCE_CHANGED",409);
+ return {redemptionId,ledgerId:ledger[0].id,points,discountMinor};
+}
+
 export async function reverseLoyaltyRedemptionInTransaction(tx:Transaction,tenantId:string,orderId:string,reason:string){
  const rows=await sequelize.query<any>(`SELECT id,store_id,account_id,customer_id,points_redeemed::text AS points_redeemed,status
   FROM commerce.loyalty_redemptions WHERE tenant_id=:tenantId AND order_id=:orderId FOR UPDATE`,
