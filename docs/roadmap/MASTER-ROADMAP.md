@@ -1105,3 +1105,7 @@ P270 adds expiring point lots, FIFO redemption allocations, authenticated/guest 
 - Added source-to-ledger reconciliation for missing sales/refund journals and an aggregate outbox operations API with recent attempt history. The Store Admin workspace exposes pending/stale/dead-letter status, reconciliation and MFA-protected retry. Ecommerce partial refunds receive cumulative tax-component allocation and balanced return journals.
 - GAP-211 and GAP-214 advance to PARTIAL; register counts are 197 IDs (68 OPEN, 95 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding). No gap is marked RESOLVED.
 - Local validation remains pending: TypeScript/build, migration/rollback, forced-RLS tenant isolation, concurrent workers/restarts, refund allocation and provider/browser E2E. GitHub Actions remain manually disabled.
+
+
+## P273 delivery update — GRN FIFO cost capture and automatic COGS
+P273 captures purchase-order unit cost at GRN receipt into FIFO layers, consumes non-batch layers for issue/write-off/transfer-out and carries weighted source cost through transfer-in. POS and ecommerce sales journals add COGS/inventory lines only when linked issue quantities have complete same-currency cost evidence; incomplete costing is deferred rather than guessed. GAP-217 advances to PARTIAL. Weighted-average roll-up, landed-cost variance, opening-stock intake/backfill, return COGS reversal and PostgreSQL/runtime acceptance remain. Current register: 197 IDs (67 OPEN, 96 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding). GitHub Actions remain manually disabled.

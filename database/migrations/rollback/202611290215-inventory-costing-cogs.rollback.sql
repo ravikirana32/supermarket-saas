@@ -1,0 +1,10 @@
+BEGIN;
+DROP TRIGGER IF EXISTS stock_movement_inventory_costing ON inventory.stock_movements;
+DROP FUNCTION IF EXISTS inventory.capture_stock_cost_layers();
+DROP TRIGGER IF EXISTS stock_cost_consumptions_append_only ON inventory.stock_cost_consumptions;
+DROP FUNCTION IF EXISTS inventory.reject_stock_cost_consumption_mutation();
+DROP TRIGGER IF EXISTS stock_cost_layers_guard ON inventory.stock_cost_layers;
+DROP FUNCTION IF EXISTS inventory.guard_stock_cost_layer_mutation();
+DROP TABLE IF EXISTS inventory.stock_cost_consumptions;
+DROP TABLE IF EXISTS inventory.stock_cost_layers;
+COMMIT;

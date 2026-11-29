@@ -400,7 +400,7 @@ P28 delivery checkout requires an enabled store delivery profile and an active m
 | GAP-214 | Critical | PARTIAL | Durable tenant-scoped finance posting outbox, idempotent source events, SKIP LOCKED leased worker, append-only attempt history, bounded retries/dead letters, MFA operator requeue and missing-source reconciliation are implemented. PostgreSQL/RLS, multi-worker/restart, production alerting and runtime acceptance remain. | P29 / P30 / P272 |
 | GAP-215 | Medium | PARTIAL | Outward POS and ecommerce GST summary now includes HSN/SAC, effective tax component rates, reverse-charge/treatment flags and supplier/place-of-supply states; input tax, statutory GSTR reconciliation and delivery-fee aggregation remain | GR-12 |
 | GAP-216 | High | OPEN | Bank statement import, cash drawer/shift to GL reconciliation, automated matching and unreconciled-item ageing are not implemented | P29 / P30 |
-| GAP-217 | Critical | OPEN | Valuation snapshots are manual/imported cost inputs; GRN unit-cost capture, FIFO layer depletion, weighted-average cost roll-up and automatic COGS at POS/ecommerce fulfilment remain | P29 |
+| GAP-217 | Critical | PARTIAL | P273 captures GRN PO unit cost into tenant-scoped FIFO layers, consumes non-batch layers for issue/write-off/transfer-out, carries cost across transfers, and posts POS/ecommerce COGS only when issue quantities have complete same-currency cost evidence. Weighted-average roll-up, landed-cost/supplier-invoice variance, opening-stock intake/backfill, return COGS reversal and runtime acceptance remain | P29/P273 |
 | GAP-218 | High | OPEN | Backend semantic typecheck, PostgreSQL migration/RLS/trigger tests, journal and source posting concurrency, supplier/settlement/valuation/commission API integration and finance E2E have not been run | CI / release gate |
 
 P29 enforces one tenant functional currency. Stores and source transactions in another currency cannot be posted until FX support is implemented. Non-zero delivery fees now require a service tax code and effective destination-state service GST rate; existing stores must configure this before fee-bearing delivery checkout is used. P29 source posting is explicit/API initiated and does not claim automatic posting or live statutory compliance.
@@ -1731,3 +1731,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added a worker with SKIP LOCKED claims, fenced leases, exponential retry, dead-letter recovery, append-only attempts and an MFA-protected operator retry path with a mandatory reason.
 - Added source-to-ledger reconciliation for missing sales/refund journals, a finance operations summary endpoint with recent attempt history and a Store Admin Finance Outbox tab for operator visibility/recovery. Ecommerce partial refund journals allocate GST components cumulatively so multiple refunds reconcile to the original order totals at full refund.
 - GAP-211 and GAP-214 advance OPEN → PARTIAL. Recount: 197 unique IDs (68 OPEN, 95 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding). No gap is marked RESOLVED; runtime and production acceptance remain pending.
+
+
+## P273 implementation update — GRN FIFO costing and COGS
+- GRN receipts linked to purchase orders capture source unit price and currency into batch or non-batch FIFO cost layers. Non-batch stock issue/write-off/transfer-out consumes FIFO layers; transfer-in carries source weighted cost.
+- POS and ecommerce sales journals include COGS/inventory lines only when all linked issue quantities are fully costed in one source currency. Uncosted quantities are explicit and defer journal posting rather than using guessed costs.
+- GAP-217 advances OPEN → PARTIAL. Weighted-average valuation, landed-cost/invoice variance, opening-stock backfill, return COGS reversal and local runtime acceptance remain.
+- Current register: 197 IDs — 67 OPEN, 96 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding. No gap is marked RESOLVED.

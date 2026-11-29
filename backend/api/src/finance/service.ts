@@ -263,6 +263,28 @@ async function createJournalWithSavepoint(tx:any,tenantId:string,userId:string|n
  catch(error:any){return {skipped:true,reason:"JOURNAL_POST_DEFERRED",error:String(error?.message??error).slice(0,500)};}
 }
 
+async function getInventoryIssueCostInTransaction(tx:any,tenantId:string,referenceType:string,referenceId:string,currencyCode:string){
+ const rows=await sequelize.query<any>(`WITH movements AS(SELECT id,abs(quantity_delta) quantity FROM inventory.stock_movements
+  WHERE tenant_id=:tenantId AND reference_type=:referenceType AND reference_id=:referenceId AND movement_type='issue'),
+ costs AS(
+  SELECT c.stock_movement_id,c.quantity,c.extended_cost_minor,c.costed,l.currency_code FROM inventory.batch_cost_consumptions c
+   LEFT JOIN inventory.batch_cost_layers l ON l.id=c.cost_layer_id AND l.tenant_id=c.tenant_id WHERE c.tenant_id=:tenantId
+  UNION ALL SELECT c.stock_movement_id,c.quantity,c.extended_cost_minor,c.costed,l.currency_code FROM inventory.stock_cost_consumptions c
+   LEFT JOIN inventory.stock_cost_layers l ON l.id=c.cost_layer_id AND l.tenant_id=c.tenant_id WHERE c.tenant_id=:tenantId),
+ grouped AS(SELECT stock_movement_id,SUM(quantity) FILTER(WHERE costed) costed_qty,SUM(quantity) FILTER(WHERE NOT costed) uncosted_qty,
+  SUM(extended_cost_minor) FILTER(WHERE costed) cost_minor,COUNT(DISTINCT currency_code) FILTER(WHERE costed) currency_count,
+  MIN(currency_code) FILTER(WHERE costed) currency_code FROM costs GROUP BY stock_movement_id)
+ SELECT COUNT(*)::int movement_count,COALESCE(SUM(m.quantity),0)::text issued_qty,COALESCE(SUM(g.costed_qty),0)::text costed_qty,
+  COALESCE(SUM(g.uncosted_qty),0)::text uncosted_qty,COALESCE(SUM(g.cost_minor),0)::text cost_minor,
+  COALESCE(MAX(g.currency_count),0)::int currency_count,MIN(g.currency_code) currency_code
+ FROM movements m LEFT JOIN grouped g ON g.stock_movement_id=m.id`,
+ {replacements:{tenantId,referenceType,referenceId},type:QueryTypes.SELECT,transaction:tx});
+ const r=rows[0],count=Number(r?.movement_count??0);if(!count)return {movementCount:0,costMinor:"0"};
+ if(BigInt(r.issued_qty)!==BigInt(r.costed_qty)||BigInt(r.uncosted_qty)>0n||Number(r.currency_count)!==1||String(r.currency_code??"").trim()!==currencyCode)
+  throw fail("INVENTORY_COSTING_INCOMPLETE_OR_CURRENCY_MISMATCH",409);
+ return {movementCount:count,costMinor:String(r.cost_minor)};
+}
+
 export async function postSalesSource(tenantId:string,userId:string|null,input:{sourceType:"pos_bill"|"commerce_order";sourceId:string}){
  return withTenantTransaction(tenantId,async tx=>{
   await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
@@ -329,6 +351,11 @@ export async function postSalesSource(tenantId:string,userId:string|null,input:{
     if(amount>0n)lines.push({accountCode:code,storeId,debitMinor:"0",creditMinor:amount.toString(),description:label});
    }
   }else if(tax>0n)lines.push({accountCode:"2100",storeId,debitMinor:"0",creditMinor:tax.toString(),description:"Output GST payable"});
+  const issueCost=await getInventoryIssueCostInTransaction(tx,tenantId,input.sourceType==="pos_bill"?"bill":"ecommerce_order",input.sourceId,currency);
+  if(issueCost.movementCount>0&&BigInt(issueCost.costMinor)>0n){
+   lines.push({accountCode:"5000",storeId,debitMinor:issueCost.costMinor,creditMinor:"0",description:"FIFO inventory cost of goods sold"});
+   lines.push({accountCode:"1200",storeId,debitMinor:"0",creditMinor:issueCost.costMinor,description:"FIFO inventory cost release"});
+  }
   const sumD=lines.reduce((a,l)=>a+BigInt(l.debitMinor),0n),sumC=lines.reduce((a,l)=>a+BigInt(l.creditMinor),0n);
   if(sumD!==sumC)throw fail("SOURCE_TOTALS_DO_NOT_BALANCE",409);
   await enqueueFinancePostingInTransaction(tx,tenantId,input.sourceType,input.sourceId,storeId);
@@ -395,6 +422,13 @@ export async function postPosBillSalesJournalInTransaction(tx:any,tenantId:strin
  if(BigInt(b.taxable_minor)>0n)lines.push({accountCode:"4000",storeId:b.store_id,debitMinor:"0",creditMinor:String(b.taxable_minor),description:"Net merchandise sales"});
  for(const [code,amount,label] of taxComponents)if(amount>0n)lines.push({accountCode:code,storeId:b.store_id,
   debitMinor:"0",creditMinor:amount.toString(),description:label});
+ let issueCost:{movementCount:number;costMinor:string};
+ try{issueCost=await getInventoryIssueCostInTransaction(tx,tenantId,"bill",billId,String(b.currency_code).trim());}
+ catch(error:any){return {queued:true,skipped:true,reason:"INVENTORY_COSTING_PENDING",error:String(error?.message??error).slice(0,300),sourceType:"pos_bill",sourceId:billId};}
+ if(issueCost.movementCount>0&&BigInt(issueCost.costMinor)>0n){
+  lines.push({accountCode:"5000",storeId:b.store_id,debitMinor:issueCost.costMinor,creditMinor:"0",description:"FIFO inventory cost of goods sold"});
+  lines.push({accountCode:"1200",storeId:b.store_id,debitMinor:"0",creditMinor:issueCost.costMinor,description:"FIFO inventory cost release"});
+ }
  const entry=await createJournalWithSavepoint(tx,tenantId,userId,{entryDate:String(b.entry_date).slice(0,10),
   description:`POS bill ${billId}`,reference:billId,sourceType:"pos_bill",sourceId:billId,
   currencyCode:String(b.currency_code).trim(),lines,post:true});

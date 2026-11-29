@@ -1472,3 +1472,11 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added partial ecommerce refund journal posting with cumulative tax-component rounding, plus finance outbox summary/attempt history, missing-source reconciliation and MFA-protected recovery APIs. The Store Admin workspace includes a Finance Outbox tab for operational visibility and recovery.
 - GAP-211 and GAP-214 advance OPEN → PARTIAL. Counts from the register: 197 unique IDs (68 OPEN, 95 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding). No gaps are marked RESOLVED.
 - Migration, worker, contract test and documentation are committed. Local TypeScript/build, PostgreSQL/RLS, multi-worker/restart, source-to-ledger and provider acceptance remain pending. GitHub Actions remain manually disabled.
+
+
+## P273 — GRN FIFO Cost Capture and Automatic COGS (source implementation delivered; validation pending)
+- GRN receipts capture purchase-order unit price/currency into FIFO cost layers. Batch stock seeds existing batch layers; non-batch stock uses new tenant/location-scoped layers.
+- Non-batch issue/write-off/transfer-out consumes FIFO layers; uncovered stock remains explicitly uncosted. Transfer-in carries source weighted cost.
+- POS and ecommerce journals add balanced COGS/inventory lines only when all linked issue quantities have complete same-currency cost evidence. Incomplete costing defers the finance outbox item.
+- GAP-217 advances OPEN → PARTIAL. Weighted-average roll-up, landed-cost variance, opening-stock intake/backfill, return COGS reversal and runtime acceptance remain. Inventory: 197 IDs — 67 OPEN, 96 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding.
+- Migration/rollback, source contract and docs added. Local validation remains pending; GitHub Actions remain manually disabled.
