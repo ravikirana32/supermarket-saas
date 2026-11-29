@@ -1002,3 +1002,7 @@ P249 audits the master gap register and corrects the current status-table baseli
 
 ## P250 delivery update — 2026-11-29
 P250 adds a machine-readable cumulative readiness scorecard combining P230 release gate, P240 lockfile, P237 migrations, P243 security posture, P224 frontend artifacts and P249 gap inventory. Missing evidence is reported as FAIL/NOT_RUN and production remains disabled. CI publishes the report non-blockingly. Current gap baseline is 180 classified IDs (72 OPEN, 75 PARTIAL, 31 RESOLVED, 2 DEFERRED; 149 outstanding) plus 19 narrative-only references for classification. Next: P251 — remediate outstanding gaps using P250 scorecard evidence.
+
+
+## P251 delivery update — Dependency, CI and Migration Foundation
+P251 adds a workspace foundation preflight for Node/pnpm pins, workspace package manifests, lockfile schema/importer coverage and ordered migration integrity, with contract tests and CI evidence generation. The real pnpm lockfile remains uncommitted until the generated CI candidate is reviewed; frozen install and PostgreSQL migration runtime evidence are pending. GAP-228 remains OPEN and GAP-229/GAP-230 remain PARTIAL. No runtime or production acceptance is claimed. Next: P252 — Supplier Portal and Advanced Procurement.

@@ -1532,3 +1532,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added scorecard that combines P230 release gate with lockfile, migration, security, frontend artifact and gap-register audits; missing evidence fails closed and production remains disabled.
 - CI tests and non-blocking scorecard artifact upload are wired. Actual workflow execution and review remain pending.
 - Current classified table baseline: 180 unique gap IDs (72 OPEN, 75 PARTIAL, 31 RESOLVED, 2 DEFERRED); 149 outstanding. Nineteen narrative-only identifiers remain to be classified/reconciled. No gap status is promoted by P250.
+
+
+## P251 implementation update — dependency, CI and migration foundation
+- Added a strict preflight for pinned Node/pnpm versions, workspace glob and package-manifest coverage, pnpm lockfile v9 importer completeness, and P237 ordered migration inventory integrity.
+- Added contract tests and CI wiring. CI generates a lockfile candidate, runs P251 strict validation, verifies a frozen install and retains P251 evidence.
+- The baseline pnpm-lock.yaml is absent. This phase does not fabricate a lockfile or mark dependency reproducibility complete. GAP-228 remains OPEN; GAP-229 and GAP-230 remain PARTIAL pending actual CI, migration and runtime evidence.
+- No gap status is promoted by P251. PostgreSQL apply/verify/rollback, RLS and concurrency execution remain pending.
