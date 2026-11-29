@@ -10,10 +10,11 @@
 - To avoid consuming points for a payment that may never settle, POS loyalty redemption is restricted to confirmed cash/store-credit tender combinations; pending UPI/card/external tenders are rejected for a loyalty redemption checkout.
 - POS UI passes the selected points to both server quote and checkout, uses the server total for tender validation and clears the redemption selection after a successful sale.
 - Added guarded rollback, source contract tests and quality-gate wiring.
+- Added a tenant-isolated bill refund reversal migration and hooked it into both cash-refund confirmation and authenticated provider refund callbacks.
 
 ## Boundaries and remaining P271 scope
 - POS redemption is supported for paid/posted bills. Pending provider-tender checkout cannot combine with loyalty redemption.
-- POS bill refund/return reversal integration remains to be implemented against the billing adjustment/refund lifecycle; this increment does not claim it.
+- Confirmed cash/provider POS refunds now restore bill-linked redeemed points cumulatively and proportionally, using an idempotent refund-intent event table. Partial refunds restore only the cumulative earned-back portion; full refunds restore the full redeemed amount. Expired source lots receive the existing 30-day restoration grace lot.
 - Customer mobile checkout redemption, campaign configuration/segmentation, expanded campaign operations and full cross-channel acceptance remain open.
 - The new migration has not been applied. Contract tests have been authored and wired but not executed. TypeScript compilation, PostgreSQL FK/RLS/concurrency tests, Electron checkout, tax/tender reconciliation and runtime acceptance remain unverified.
 - GitHub Actions remain manually disabled and were not enabled or awaited.
