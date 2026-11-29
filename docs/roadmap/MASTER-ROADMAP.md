@@ -1010,3 +1010,7 @@ P251 adds a workspace foundation preflight for Node/pnpm pins, workspace package
 
 ## P252 delivery update — Supplier Self-Service Portal
 P252 adds authenticated supplier-contact access to released purchase orders, order details and supplier acceptance/rejection responses with expected delivery commitments. Access is tenant-scoped, draft POs are hidden, response actions require recent MFA, and response history is append-only/idempotent under forced RLS. External supplier onboarding, verified email, document storage/expiry, quote submission and a dedicated supplier UI remain pending. Migration apply/RLS/runtime validation is not claimed. Next: P253 — Inventory Intelligence and Advanced Stocktake.
+
+
+## P253 delivery update — Inventory Intelligence and Advanced Stocktake
+P253 adds zero-stock discovery, blind count, database-enforced movement freeze, freeze cancellation, batch-level count reconciliation and idempotent batch-specific variance posting with snapshot checks. GAP-083 is resolved at source level; GAP-086 remains open for PostgreSQL/RLS/concurrency/API runtime validation. Current classified inventory is 180 IDs (71 OPEN, 75 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding), plus 19 narrative-only references awaiting classification. Next: P254 — POS Security and Terminal Lifecycle.

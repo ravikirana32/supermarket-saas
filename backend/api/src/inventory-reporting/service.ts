@@ -91,60 +91,196 @@ export async function replenishmentSummary(tenantId:string,warehouseId?:string) 
   WHERE (:warehouseId::uuid IS NULL OR r.warehouse_id=:warehouseId)
   GROUP BY r.id ORDER BY r.created_at DESC`,{replacements:{warehouseId:warehouseId??null},type:QueryTypes.SELECT,transaction:tx}));
 }
-export async function createStocktake(tenantId:string,input:{warehouseId:string;stocktakeNumber:string;actorUserId:string;locationId?:string}) {
+export async function createStocktake(tenantId:string,input:{
+ warehouseId:string;stocktakeNumber:string;actorUserId:string;locationId?:string;
+ includeZeroStock?:boolean;blindCount?:boolean;freezeMovements?:boolean;notes?:string|null;
+}) {
  return withTenantTransaction(tenantId,async tx=>{
-  const [row]=await sequelize.query<any>(`INSERT INTO inventory_reporting.stocktakes(tenant_id,warehouse_id,stocktake_number,scope,created_by)
-   VALUES(:tenantId,:warehouseId,:number,CAST(:scope AS jsonb),:actor) RETURNING *`,
-   {replacements:{tenantId,warehouseId:input.warehouseId,number:input.stocktakeNumber,actor:input.actorUserId,scope:JSON.stringify({locationId:input.locationId??null})},type:QueryTypes.SELECT,transaction:tx});
-  const lines=await sequelize.query(`INSERT INTO inventory_reporting.stocktake_lines(tenant_id,stocktake_id,location_id,variant_id,system_quantity)
-   SELECT b.tenant_id,:stocktakeId,b.location_id,b.variant_id,b.on_hand
-   FROM inventory.stock_balances b JOIN inventory.stock_locations l
-    ON l.id=b.location_id AND l.tenant_id=b.tenant_id
-   WHERE b.tenant_id=:tenantId AND b.warehouse_id=:warehouseId AND b.on_hand>0
-    AND (:locationId::uuid IS NULL OR b.location_id=:locationId)
-   ON CONFLICT(tenant_id,stocktake_id,location_id,variant_id) DO NOTHING`,
-   {replacements:{tenantId,stocktakeId:row.id,warehouseId:input.warehouseId,locationId:input.locationId??null},type:QueryTypes.INSERT,transaction:tx});
-  return {stocktake:row,seededLines:lines};
+  const [stocktake]=await sequelize.query<any>(`INSERT INTO inventory_reporting.stocktakes
+   (tenant_id,warehouse_id,stocktake_number,scope,created_by,blind_count,freeze_movements,snapshot_at,notes)
+   SELECT :tenantId,w.id,:stocktakeNumber,CAST(:scope AS jsonb),:actorUserId,:blindCount,:freezeMovements,now(),:notes
+   FROM store.warehouses w WHERE w.id=:warehouseId AND w.tenant_id=:tenantId AND w.status='active'
+   RETURNING id,warehouse_id,stocktake_number,status,blind_count,freeze_movements,snapshot_at,created_at`,
+   {replacements:{tenantId,...input,blindCount:input.blindCount??false,freezeMovements:input.freezeMovements??false,
+    scope:JSON.stringify({locationId:input.locationId??null,includeZeroStock:input.includeZeroStock??false}),notes:input.notes??null},
+    type:QueryTypes.SELECT,transaction:tx});
+  if(!stocktake) throw Object.assign(new Error("WAREHOUSE_NOT_FOUND"),{statusCode:404});
+  await sequelize.query(`INSERT INTO inventory_reporting.stocktake_lines
+    (tenant_id,stocktake_id,location_id,variant_id,system_quantity)
+    SELECT l.tenant_id,:stocktakeId,l.id,v.id,COALESCE(b.on_hand,0)
+    FROM inventory.stock_locations l
+    JOIN catalogue.product_variants v ON v.tenant_id=l.tenant_id AND v.status='active'
+    LEFT JOIN inventory.stock_balances b ON b.tenant_id=l.tenant_id AND b.location_id=l.id AND b.variant_id=v.id
+    WHERE l.tenant_id=:tenantId AND l.warehouse_id=:warehouseId AND l.status='active'
+      AND (:locationId::uuid IS NULL OR l.id=:locationId)
+      AND (:includeZeroStock OR COALESCE(b.on_hand,0)>0)
+    ON CONFLICT(tenant_id,stocktake_id,location_id,variant_id) DO NOTHING`,
+    {replacements:{tenantId,stocktakeId:stocktake.id,warehouseId:input.warehouseId,
+      locationId:input.locationId??null,includeZeroStock:input.includeZeroStock??false},transaction:tx});
+  await sequelize.query(`INSERT INTO inventory_reporting.stocktake_batch_lines
+    (tenant_id,stocktake_id,stocktake_line_id,batch_id,system_quantity)
+    SELECT l.tenant_id,l.stocktake_id,l.id,bb.batch_id,bb.on_hand
+    FROM inventory_reporting.stocktake_lines l
+    JOIN inventory.batch_stock_balances bb ON bb.tenant_id=l.tenant_id
+      AND bb.location_id=l.location_id AND bb.variant_id=l.variant_id AND bb.on_hand>0
+    WHERE l.tenant_id=:tenantId AND l.stocktake_id=:stocktakeId
+    ON CONFLICT(tenant_id,stocktake_id,stocktake_line_id,batch_id) DO NOTHING`,
+    {replacements:{tenantId,stocktakeId:stocktake.id},transaction:tx});
+  const [counts]=await sequelize.query<any>(`SELECT count(*)::int AS line_count FROM inventory_reporting.stocktake_lines
+    WHERE tenant_id=:tenantId AND stocktake_id=:stocktakeId`,
+    {replacements:{tenantId,stocktakeId:stocktake.id},type:QueryTypes.SELECT,transaction:tx});
+  return {...stocktake,seededLines:counts.line_count};
  });
 }
-export async function recordStocktakeCount(tenantId:string,input:{stocktakeId:string;lineId:string;countedQuantity:string;note?:string;actorUserId:string}) {
+
+export async function recordStocktakeCount(tenantId:string,input:{
+ stocktakeId:string;lineId:string;countedQuantity:string;note?:string;actorUserId:string;
+}) {
  return withTenantTransaction(tenantId,async tx=>{
   const [row]=await sequelize.query<any>(`UPDATE inventory_reporting.stocktake_lines l SET counted_quantity=:qty,
    count_note=:note,counted_by=:actor,counted_at=now(),updated_at=now()
    FROM inventory_reporting.stocktakes s WHERE l.stocktake_id=s.id AND l.tenant_id=s.tenant_id
    AND l.tenant_id=:tenantId AND l.id=:lineId AND s.id=:stocktakeId AND s.status IN ('draft','counting')
-   RETURNING l.*`,{replacements:{tenantId,lineId:input.lineId,stocktakeId:input.stocktakeId,qty:input.countedQuantity,note:input.note??null,actor:input.actorUserId},type:QueryTypes.SELECT,transaction:tx});
+   RETURNING l.id,CASE WHEN s.blind_count AND s.status IN ('draft','counting') THEN NULL ELSE l.system_quantity END AS system_quantity,
+    l.counted_quantity,l.counted_at`,
+   {replacements:{tenantId,lineId:input.lineId,stocktakeId:input.stocktakeId,qty:input.countedQuantity,
+    note:input.note??null,actor:input.actorUserId},type:QueryTypes.SELECT,transaction:tx});
   if(!row) throw Object.assign(new Error("STOCKTAKE_LINE_NOT_FOUND_OR_LOCKED"),{statusCode:409});
-  await sequelize.query(`UPDATE inventory_reporting.stocktakes SET status='counting',updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND status='draft'`,
-   {replacements:{tenantId,id:input.stocktakeId},type:QueryTypes.UPDATE,transaction:tx});
+  await sequelize.query(`UPDATE inventory_reporting.stocktakes SET status='counting',updated_at=now()
+    WHERE tenant_id=:tenantId AND id=:id AND status='draft'`,
+    {replacements:{tenantId,id:input.stocktakeId},transaction:tx});
   return row;
  });
 }
+
+export async function recordStocktakeBatchCount(tenantId:string,input:{
+ stocktakeId:string;batchLineId:string;countedQuantity:string;note?:string;actorUserId:string;
+}) {
+ return withTenantTransaction(tenantId,async tx=>{
+  const [row]=await sequelize.query<any>(`UPDATE inventory_reporting.stocktake_batch_lines bl
+   SET counted_quantity=:qty,count_note=:note,counted_by=:actor,counted_at=now(),updated_at=now()
+   FROM inventory_reporting.stocktakes s
+   WHERE bl.stocktake_id=s.id AND bl.tenant_id=s.tenant_id AND bl.tenant_id=:tenantId
+    AND bl.id=:batchLineId AND s.id=:stocktakeId AND s.status IN ('draft','counting')
+   RETURNING bl.id,bl.batch_id,CASE WHEN s.blind_count AND s.status IN ('draft','counting')
+    THEN NULL ELSE bl.system_quantity END AS system_quantity,bl.counted_quantity,bl.counted_at`,
+   {replacements:{tenantId,batchLineId:input.batchLineId,stocktakeId:input.stocktakeId,
+    qty:input.countedQuantity,note:input.note??null,actor:input.actorUserId},type:QueryTypes.SELECT,transaction:tx});
+  if(!row) throw Object.assign(new Error("STOCKTAKE_BATCH_LINE_NOT_FOUND_OR_LOCKED"),{statusCode:409});
+  await sequelize.query(`UPDATE inventory_reporting.stocktakes SET status='counting',updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:id AND status='draft'`,
+   {replacements:{tenantId,id:input.stocktakeId},transaction:tx});
+  return row;
+ });
+}
+
 export async function submitStocktake(tenantId:string,stocktakeId:string,actorUserId:string) {
  return withTenantTransaction(tenantId,async tx=>{
   const [row]=await sequelize.query<any>(`UPDATE inventory_reporting.stocktakes s SET status='submitted',
    submitted_by=:actor,submitted_at=now(),updated_at=now()
    WHERE s.tenant_id=:tenantId AND s.id=:id AND s.status IN ('draft','counting')
    AND NOT EXISTS(SELECT 1 FROM inventory_reporting.stocktake_lines l WHERE l.tenant_id=s.tenant_id
-    AND l.stocktake_id=s.id AND l.counted_quantity IS NULL) RETURNING s.*`,
+    AND l.stocktake_id=s.id AND l.counted_quantity IS NULL)
+   AND NOT EXISTS(SELECT 1 FROM inventory_reporting.stocktake_batch_lines bl WHERE bl.tenant_id=s.tenant_id
+    AND bl.stocktake_id=s.id AND bl.counted_quantity IS NULL)
+   AND NOT EXISTS(SELECT 1 FROM inventory_reporting.stocktake_lines l
+    WHERE l.tenant_id=s.tenant_id AND l.stocktake_id=s.id
+      AND EXISTS(SELECT 1 FROM inventory_reporting.stocktake_batch_lines bl
+        WHERE bl.tenant_id=l.tenant_id AND bl.stocktake_line_id=l.id)
+      AND l.counted_quantity<>(SELECT COALESCE(sum(bl.counted_quantity),0)
+        FROM inventory_reporting.stocktake_batch_lines bl
+        WHERE bl.tenant_id=l.tenant_id AND bl.stocktake_line_id=l.id))
+   RETURNING s.*`,
    {replacements:{tenantId,id:stocktakeId,actor:actorUserId},type:QueryTypes.SELECT,transaction:tx});
-  if(!row) throw Object.assign(new Error("STOCKTAKE_INCOMPLETE_OR_INVALID_STATE"),{statusCode:409});
+  if(!row) throw Object.assign(new Error("STOCKTAKE_INCOMPLETE_OR_BATCH_TOTAL_MISMATCH"),{statusCode:409});
   return row;
  });
 }
+
+export async function cancelStocktake(tenantId:string,input:{stocktakeId:string;actorUserId:string;reason:string}) {
+ return withTenantTransaction(tenantId,async tx=>{
+  const [row]=await sequelize.query<any>(`UPDATE inventory_reporting.stocktakes
+   SET status='cancelled',cancelled_by=:actor,cancelled_at=now(),cancel_reason=:reason,updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:stocktakeId AND status IN ('draft','counting')
+   RETURNING id,status,cancel_reason,cancelled_at`,
+   {replacements:{tenantId,...input},type:QueryTypes.SELECT,transaction:tx});
+  if(!row) throw Object.assign(new Error("STOCKTAKE_NOT_CANCELLABLE"),{statusCode:409});
+  return row;
+ });
+}
+
 export async function postStocktake(tenantId:string,stocktakeId:string,actorUserId:string) {
- const lines=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
-  SELECT l.*,s.warehouse_id FROM inventory_reporting.stocktake_lines l
-  JOIN inventory_reporting.stocktakes s ON s.id=l.stocktake_id AND s.tenant_id=l.tenant_id
-  WHERE l.tenant_id=:tenantId AND s.id=:id AND s.status='submitted' AND l.posted_movement_id IS NULL
-   AND l.counted_quantity<>l.system_quantity ORDER BY l.id`,
+ const headerRows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,warehouse_id,status
+  FROM inventory_reporting.stocktakes WHERE tenant_id=:tenantId AND id=:id AND status='submitted'`,
+  {replacements:{tenantId,id:stocktakeId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!headerRows.length) throw Object.assign(new Error("STOCKTAKE_NOT_SUBMITTED"),{statusCode:409});
+ const header=headerRows[0];
+ const lines=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT l.*,s.warehouse_id
+  FROM inventory_reporting.stocktake_lines l JOIN inventory_reporting.stocktakes s
+   ON s.id=l.stocktake_id AND s.tenant_id=l.tenant_id
+  WHERE l.tenant_id=:tenantId AND s.id=:id AND s.status='submitted'
+   AND l.posted_movement_id IS NULL ORDER BY l.id`,
   {replacements:{tenantId,id:stocktakeId},type:QueryTypes.SELECT,transaction:tx}));
  const posted:any[]=[];
  for(const line of lines){
+  const batchLines=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT * FROM inventory_reporting.stocktake_batch_lines
+   WHERE tenant_id=:tenantId AND stocktake_id=:stocktakeId AND stocktake_line_id=:lineId
+   ORDER BY batch_id`,{replacements:{tenantId,stocktakeId,lineId:line.id},type:QueryTypes.SELECT,transaction:tx}));
+  if(batchLines.length){
+   const total= batchLines.reduce((sum:any,item:any)=>sum+Number(item.counted_quantity),0);
+   if(total!==Number(line.counted_quantity)) throw Object.assign(new Error("STOCKTAKE_BATCH_TOTAL_MISMATCH"),{statusCode:409});
+   const aggregate=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT COALESCE(sum(on_hand),0)::text AS on_hand
+    FROM inventory.batch_stock_balances WHERE tenant_id=:tenantId AND location_id=:locationId AND variant_id=:variantId`,
+    {replacements:{tenantId,locationId:line.location_id,variantId:line.variant_id},type:QueryTypes.SELECT,transaction:tx}));
+   if(Number(aggregate[0]?.on_hand??0)!==Number(line.system_quantity))
+    throw Object.assign(new Error("STOCKTAKE_BATCH_AGGREGATE_CHANGED_SINCE_SNAPSHOT"),{statusCode:409});
+   const movementIds:string[]=[];
+   for(const batch of batchLines){
+    const delta=Number(batch.counted_quantity)-Number(batch.system_quantity);
+    if(!delta) continue;
+    const idempotencyKey=`stocktake:${stocktakeId}:batch:${batch.id}`;
+    const prior=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id FROM inventory.stock_movements
+      WHERE tenant_id=:tenantId AND idempotency_key=:idempotencyKey`,
+      {replacements:{tenantId,idempotencyKey},type:QueryTypes.SELECT,transaction:tx}));
+    if(!prior.length){
+     const current=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT on_hand::text FROM inventory.batch_stock_balances
+      WHERE tenant_id=:tenantId AND batch_id=:batchId AND location_id=:locationId FOR UPDATE`,
+      {replacements:{tenantId,batchId:batch.batch_id,locationId:line.location_id},type:QueryTypes.SELECT,transaction:tx}));
+     const currentQty=Number(current[0]?.on_hand??0);
+     if(currentQty!==Number(batch.system_quantity)) throw Object.assign(new Error("STOCKTAKE_BATCH_CHANGED_SINCE_SNAPSHOT"),{statusCode:409});
+    }
+    const result:any=await adjustStock(tenantId,{warehouseId:header.warehouse_id,locationId:line.location_id,
+      variantId:line.variant_id,batchId:batch.batch_id,quantity:String(Math.abs(delta)),
+      adjustmentDirection:delta>0?"increase":"decrease",idempotencyKey,
+      referenceType:"stocktake",referenceId:stocktakeId,notes:"Batch-level stocktake variance",actorUserId});
+    const movementId=result?.movement?.id??result?.id??null;
+    await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE inventory_reporting.stocktake_batch_lines
+      SET posted_movement_id=:movementId,updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND posted_movement_id IS NULL`,
+      {replacements:{tenantId,id:batch.id,movementId},type:QueryTypes.UPDATE,transaction:tx}));
+    movementIds.push(movementId);
+    posted.push({lineId:line.id,batchId:batch.batch_id,delta,movementId});
+   }
+   await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE inventory_reporting.stocktake_lines
+    SET posted_movement_id=:movementId,updated_at=now() WHERE tenant_id=:tenantId AND id=:lineId AND posted_movement_id IS NULL`,
+    {replacements:{tenantId,lineId:line.id,movementId:movementIds[0]??null},type:QueryTypes.UPDATE,transaction:tx}));
+   continue;
+  }
   const delta=Number(line.counted_quantity)-Number(line.system_quantity);
-  const result:any=await adjustStock(tenantId,{warehouseId:line.warehouse_id,locationId:line.location_id,
+  if(!delta){continue;}
+  const idempotencyKey=`stocktake:${stocktakeId}:${line.id}`;
+  const prior=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id FROM inventory.stock_movements
+   WHERE tenant_id=:tenantId AND idempotency_key=:idempotencyKey`,
+   {replacements:{tenantId,idempotencyKey},type:QueryTypes.SELECT,transaction:tx}));
+  if(!prior.length){
+   const current=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT on_hand::text FROM inventory.stock_balances
+    WHERE tenant_id=:tenantId AND location_id=:locationId AND variant_id=:variantId FOR UPDATE`,
+    {replacements:{tenantId,locationId:line.location_id,variantId:line.variant_id},type:QueryTypes.SELECT,transaction:tx}));
+   const currentQty=Number(current[0]?.on_hand??0);
+   if(currentQty!==Number(line.system_quantity)) throw Object.assign(new Error("STOCKTAKE_CHANGED_SINCE_SNAPSHOT"),{statusCode:409});
+  }
+  const result:any=await adjustStock(tenantId,{warehouseId:header.warehouse_id,locationId:line.location_id,
    variantId:line.variant_id,quantity:String(Math.abs(delta)),adjustmentDirection:delta>0?"increase":"decrease",
-   idempotencyKey:`stocktake:${stocktakeId}:${line.id}`,referenceType:"stocktake",referenceId:stocktakeId,
+   idempotencyKey,referenceType:"stocktake",referenceId:stocktakeId,
    notes:`Stocktake variance: counted ${line.counted_quantity}, snapshot ${line.system_quantity}`,actorUserId});
   const movementId=result?.movement?.id??result?.id??null;
   await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE inventory_reporting.stocktake_lines
@@ -155,16 +291,32 @@ export async function postStocktake(tenantId:string,stocktakeId:string,actorUser
  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE inventory_reporting.stocktakes SET status='posted',
   posted_by=:actor,posted_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND status='submitted'
   AND NOT EXISTS(SELECT 1 FROM inventory_reporting.stocktake_lines WHERE tenant_id=:tenantId AND stocktake_id=:id
+   AND counted_quantity<>system_quantity AND posted_movement_id IS NULL)
+  AND NOT EXISTS(SELECT 1 FROM inventory_reporting.stocktake_batch_lines WHERE tenant_id=:tenantId AND stocktake_id=:id
    AND counted_quantity<>system_quantity AND posted_movement_id IS NULL)`,
   {replacements:{tenantId,id:stocktakeId,actor:actorUserId},type:QueryTypes.UPDATE,transaction:tx}));
  return {stocktakeId,postedVariances:posted};
 }
+
 export async function getStocktake(tenantId:string,id:string) {
  return withTenantTransaction(tenantId,async tx=>{
-  const [stocktake]=await sequelize.query(`SELECT * FROM inventory_reporting.stocktakes WHERE tenant_id=:tenantId AND id=:id`,
+  const [stocktake]=await sequelize.query<any>(`SELECT * FROM inventory_reporting.stocktakes WHERE tenant_id=:tenantId AND id=:id`,
    {replacements:{tenantId,id},type:QueryTypes.SELECT,transaction:tx});
-  const lines=await sequelize.query(`SELECT * FROM inventory_reporting.stocktake_lines WHERE tenant_id=:tenantId AND stocktake_id=:id ORDER BY location_id,variant_id`,
+  if(!stocktake) throw Object.assign(new Error("STOCKTAKE_NOT_FOUND"),{statusCode:404});
+  const lines=await sequelize.query<any>(`SELECT l.id,l.location_id,l.variant_id,
+   CASE WHEN s.blind_count AND s.status IN ('draft','counting') THEN NULL ELSE l.system_quantity END AS system_quantity,
+   l.counted_quantity,l.count_note,l.counted_at,l.posted_movement_id
+   FROM inventory_reporting.stocktake_lines l JOIN inventory_reporting.stocktakes s
+    ON s.id=l.stocktake_id AND s.tenant_id=l.tenant_id
+   WHERE l.tenant_id=:tenantId AND l.stocktake_id=:id ORDER BY l.location_id,l.variant_id`,
    {replacements:{tenantId,id},type:QueryTypes.SELECT,transaction:tx});
-  return {stocktake,lines};
+  const batchLines=await sequelize.query<any>(`SELECT bl.id,bl.stocktake_line_id,bl.batch_id,
+   CASE WHEN s.blind_count AND s.status IN ('draft','counting') THEN NULL ELSE bl.system_quantity END AS system_quantity,
+   bl.counted_quantity,bl.count_note,bl.counted_at,bl.posted_movement_id
+   FROM inventory_reporting.stocktake_batch_lines bl JOIN inventory_reporting.stocktakes s
+    ON s.id=bl.stocktake_id AND s.tenant_id=bl.tenant_id
+   WHERE bl.tenant_id=:tenantId AND bl.stocktake_id=:id ORDER BY bl.stocktake_line_id,bl.batch_id`,
+   {replacements:{tenantId,id},type:QueryTypes.SELECT,transaction:tx});
+  return {...stocktake,lines,batchLines};
  });
 }

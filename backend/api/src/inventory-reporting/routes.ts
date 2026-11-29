@@ -4,7 +4,7 @@ import { requireAuth } from "../auth/middleware.js";
 import { resolveTenantContext } from "../tenancy/context.js";
 import { requireTenantPermission } from "../tenancy/authorization.js";
 import { stockPosition,movementReport,expiryExposure,stockAging,estimatedValuation,replenishmentSummary,
- createStocktake,recordStocktakeCount,submitStocktake,postStocktake,getStocktake } from "./service.js";
+ createStocktake,recordStocktakeCount,recordStocktakeBatchCount,submitStocktake,postStocktake,getStocktake,cancelStocktake } from "./service.js";
 
 export const inventoryReportingRouter=Router();
 inventoryReportingRouter.use(requireAuth,resolveTenantContext);
@@ -33,17 +33,26 @@ inventoryReportingRouter.get("/reports/inventory/valuation",requireTenantPermiss
 inventoryReportingRouter.get("/reports/inventory/replenishment",requireTenantPermission("inventory.reporting.read"),(req,res,next)=>report(req,res,next,(t,f)=>replenishmentSummary(t,f.warehouseId),"replenishment-summary.csv"));
 
 inventoryReportingRouter.post("/inventory/stocktakes",requireTenantPermission("inventory.stocktake.manage"),async(req,res,next)=>{
- try{const p=z.object({warehouseId:uuid,stocktakeNumber:z.string().trim().min(1).max(60),locationId:uuid.optional()}).safeParse(req.body);
+ try{const p=z.object({warehouseId:uuid,stocktakeNumber:z.string().trim().min(1).max(60),locationId:uuid.optional(),includeZeroStock:z.boolean().default(false),blindCount:z.boolean().default(false),freezeMovements:z.boolean().default(false),notes:z.string().max(500).nullable().optional()}).safeParse(req.body);
  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
  return res.status(201).json({data:await createStocktake(req.tenant!.tenantId,{...p.data,actorUserId:req.auth!.userId})});}catch(e){return next(e);}
 });
 inventoryReportingRouter.get("/inventory/stocktakes/:id",requireTenantPermission("inventory.reporting.read"),async(req,res,next)=>{
  try{return res.json({data:await getStocktake(req.tenant!.tenantId,req.params.id)});}catch(e){return next(e);}
 });
+inventoryReportingRouter.put("/inventory/stocktakes/:id/batches/:batchLineId/count",requireTenantPermission("inventory.stocktake.manage"),async(req,res,next)=>{
+ try{const p=z.object({countedQuantity:z.string().regex(/^\\d{1,15}(\\.\\d{1,3})?$/),note:z.string().max(500).optional()}).safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.json({data:await recordStocktakeBatchCount(req.tenant!.tenantId,{stocktakeId:req.params.id,batchLineId:req.params.batchLineId,...p.data,actorUserId:req.auth!.userId})});}catch(e){return next(e);}
+});
 inventoryReportingRouter.put("/inventory/stocktakes/:id/lines/:lineId/count",requireTenantPermission("inventory.stocktake.manage"),async(req,res,next)=>{
  try{const p=z.object({countedQuantity:z.string().regex(/^\d{1,15}(\.\d{1,3})?$/),note:z.string().max(500).optional()}).safeParse(req.body);
  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
  return res.json({data:await recordStocktakeCount(req.tenant!.tenantId,{stocktakeId:req.params.id,lineId:req.params.lineId,...p.data,actorUserId:req.auth!.userId})});}catch(e){return next(e);}
+});
+inventoryReportingRouter.post("/inventory/stocktakes/:id/cancel",requireTenantPermission("inventory.stocktake.manage"),async(req,res,next)=>{
+ try{const p=z.object({reason:z.string().trim().min(5).max(500)}).safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.json({data:await cancelStocktake(req.tenant!.tenantId,{stocktakeId:req.params.id,actorUserId:req.auth!.userId,reason:p.data.reason})});}catch(e){return next(e);}
 });
 inventoryReportingRouter.post("/inventory/stocktakes/:id/submit",requireTenantPermission("inventory.stocktake.manage"),async(req,res,next)=>{
  try{return res.json({data:await submitStocktake(req.tenant!.tenantId,req.params.id,req.auth!.userId)});}catch(e){return next(e);}

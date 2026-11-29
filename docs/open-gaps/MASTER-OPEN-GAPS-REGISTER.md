@@ -151,7 +151,7 @@ All P01–P11 gap entries and resolved history are retained.
 |---|---|---|---|---|
 | GAP-081 | High | PARTIAL | Stock aging and slow/dead classifications use last inventory movement because POS/ecommerce sales history is not yet available; true sell-through, demand velocity and margin aging require sales integration. | P16/P21 |
 | GAP-082 | High | OPEN | Valuation is an estimated latest effective supplier-price proxy; perpetual cost layers, weighted-average/FIFO, landed-cost allocation, currency handling and GL posting remain unimplemented. | P29 |
-| GAP-083 | Medium | OPEN | Stocktake snapshots existing positive balance rows only; blind count, zero-stock discovery, movement freeze/cutoff and batch-level count reconciliation are not implemented. | P16/P19 |
+| GAP-083 | Medium | RESOLVED | Stocktake supports zero-stock active variant/location discovery, blind count masking, optional database-enforced movement freeze/cancellation, batch-level counts and variant total reconciliation, and idempotent batch variance posting with snapshot consistency checks. PostgreSQL/RLS/concurrency runtime acceptance remains separately tracked by GAP-086. | P253 |
 | GAP-084 | Medium | OPEN | Scheduled report snapshots, alert thresholds, notification delivery and background export jobs are not implemented. | P19/P30 |
 | GAP-085 | High | RESOLVED | Supplier analytics now report on-time delivery, rejected receipt quantity/rate and purchase-price variance alongside fill rate. | GR-06 |
 | GAP-086 | High | OPEN | P13 migrations, TypeScript build, report query correctness, CSV export, stocktake idempotency/recovery, RLS and API integration have not been executed in a PostgreSQL runtime. | CI/release gate |
@@ -1523,7 +1523,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 ## P249 current register reconciliation — 2026-11-29
-- Current status-table inventory contains **180 unique classified GAP IDs**: 72 OPEN, 75 PARTIAL, 31 RESOLVED and 2 DEFERRED; **149 remain outstanding** (OPEN + PARTIAL + DEFERRED).
+- Current status-table inventory contains **180 unique classified GAP IDs**: 71 OPEN, 75 PARTIAL, 32 RESOLVED and 2 DEFERRED; **148 remain outstanding** (OPEN + PARTIAL + DEFERRED).
 - This replaces the stale 194 / 79 / 82 historical summary as the current table-derived baseline. Historical phase snapshots above are retained as history and are not retroactively rewritten.
 - A further 19 distinct GAP identifiers occur in narrative references but have no current status-table row: GAP-010, GAP-017, GAP-020, GAP-025, GAP-029, GAP-133, GAP-139, GAP-140, GAP-177, GAP-180, GAP-182, GAP-186, GAP-189, GAP-200, GAP-206, GAP-214, GAP-217, GAP-225 and GAP-230. Some may be resolved-history references; each needs explicit classification/reconciliation before the register is considered complete.
 - P249 adds a deterministic parser/test to detect duplicate status rows, unclassified narrative references and stale summaries. No gap is automatically changed to RESOLVED.
@@ -1531,7 +1531,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P250 implementation update — cumulative release readiness scorecard (2026-11-29)
 - Added scorecard that combines P230 release gate with lockfile, migration, security, frontend artifact and gap-register audits; missing evidence fails closed and production remains disabled.
 - CI tests and non-blocking scorecard artifact upload are wired. Actual workflow execution and review remain pending.
-- Current classified table baseline: 180 unique gap IDs (72 OPEN, 75 PARTIAL, 31 RESOLVED, 2 DEFERRED); 149 outstanding. Nineteen narrative-only identifiers remain to be classified/reconciled. No gap status is promoted by P250.
+- Current classified table baseline: 180 unique gap IDs (71 OPEN, 75 PARTIAL, 32 RESOLVED, 2 DEFERRED); 148 outstanding. Nineteen narrative-only identifiers remain to be classified/reconciled. No gap status is promoted by P250.
 
 
 ## P251 implementation update — dependency, CI and migration foundation
@@ -1545,3 +1545,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added supplier-contact authenticated access to released purchase orders and immutable supplier accept/reject responses with expected delivery date, reference, comments, request fingerprint and tenant-scoped idempotency.
 - Supplier response actions require recent MFA; draft purchase orders are excluded; response records use forced tenant RLS and forward/rollback migrations.
 - External supplier onboarding and verified-email enrollment, binary supplier document storage/expiry automation, quote submission and dedicated supplier portal UI remain outstanding. GAP-072 remains PARTIAL; GAP-073 remains OPEN pending runtime/database verification. No gap status or global counts are promoted.
+
+
+## P253 implementation update — advanced stocktake controls
+- Added zero-stock discovery, blind count masking, optional stock movement freeze enforced by a database trigger, cancellation/unfreeze, batch-level count capture, batch-total reconciliation and idempotent batch-specific variance posting with snapshot consistency checks.
+- GAP-083 moved OPEN → RESOLVED at source level. GAP-086 remains OPEN for PostgreSQL migration/rollback, RLS, trigger, concurrency and API runtime acceptance. No other gap status is promoted.
+- Current table-derived inventory: 180 unique classified GAP IDs — 71 OPEN, 75 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references still require classification.
