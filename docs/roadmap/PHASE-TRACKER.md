@@ -1222,3 +1222,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Contract tests and live CI preview checks are wired; execution pending.
 - Browser-level E2E and physical mobile acceptance remain separate gates.
 - Next: P243 — security configuration and secret hygiene acceptance.
+
+## P243 — Security Configuration Posture
+- Added static checks for broad workflow permissions, private-key/inline-secret material, privileged containers, host networking and mutable images.
+- Contract tests and strict CI posture check are wired; execution pending.
+- Independent security review and penetration testing remain release gates.
+- Next: P244 — encrypted backup and restore evidence hardening.
