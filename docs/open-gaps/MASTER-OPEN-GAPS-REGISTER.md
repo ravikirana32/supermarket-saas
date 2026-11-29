@@ -1444,3 +1444,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Final gap baseline: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 | P230 | Final release evidence and acceptance | Gate implemented; release blocked by missing runtime and governance evidence | Remediate and rerun P221-P230 runtime acceptance before production |
+
+
+## P235 — GitHub Actions Runner Recovery Diagnostics (2026-11-29)
+- Added read-only run/job inspection to distinguish runner allocation failure from queue delay and actual application-step failures.
+- Added sanitized report output, bounded API use, mocked-API tests, local execution runbook and non-blocking CI artifact integration.
+- Tests and live diagnosis remain NOT RUN. No gap status is changed by diagnostic tooling.
+- Gap counts remain 194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED (163 outstanding).
+- Production readiness remains BLOCKED pending runtime evidence, dependency lockfile approval, immutable image provenance, independent security review, deployment/rollback evidence and full gap review.
