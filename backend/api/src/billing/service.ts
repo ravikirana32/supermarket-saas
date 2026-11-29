@@ -11,11 +11,12 @@ import { quotePrice } from "../pricing/service.js";
 import { postPosBillSalesJournalInTransaction, createJournalInTransaction } from "../finance/service.js";
 import { allocateProportionalDiscount,calculateTaxBreakdown } from "./calculations.js";
 import { reserveSerialUnitsInTransaction,fulfillSerialUnitsInTransaction,issueSerialUnitsInTransaction,releaseSerialUnitsInTransaction } from "../inventory/batch-operations-service.js";
+import { getPosCustomerLoyalty,consumeLoyaltyPointsForBillInTransaction } from "../loyalty/service.js";
 
 type TenderInput={method:"cash"|"upi"|"card"|"external"|"store_credit";amountMinor:string;providerCode?:string|null;storeCreditNoteId?:string|null;idempotencyKey:string};
 type CheckoutInput={
  storeId:string;warehouseId:string;stockLocationId:string;terminalId?:string|null;
- idempotencyKey:string;customerReference?:string|null;promotionCode?:string|null;promotionCodes?:string[];
+ idempotencyKey:string;customerReference?:string|null;promotionCode?:string|null;promotionCodes?:string[];loyaltyPointsToRedeem?:string|null;
  lines:Array<{variantId:string;quantity:string}>;
  tenders:TenderInput[];
  exchangeAdjustmentId?:string|null;
@@ -209,15 +210,43 @@ async function promotionForCheckout(tenantId:string,transaction:any,code:string,
  }
  return p;
 }
-export async function quoteCheckout(tenantId:string,input:{storeId:string;lines:Array<{variantId:string;quantity:string}>;promotionCode?:string|null;promotionCodes?:string[];customerReference?:string|null}){
+
+async function resolvePosLoyaltyCustomer(tenantId:string,customerReference?:string|null){
+ if(!customerReference?.trim())throw Object.assign(new Error("LOYALTY_REDEMPTION_REQUIRES_CUSTOMER"),{statusCode:400});
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id FROM commerce.customers
+  WHERE tenant_id=:tenantId AND status='active'
+   AND (id::text=:reference OR user_id::text=:reference OR lower(email)=lower(:reference) OR phone=:reference)
+  ORDER BY CASE WHEN id::text=:reference THEN 0 ELSE 1 END LIMIT 1`,
+  {replacements:{tenantId,reference:customerReference.trim()},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)throw Object.assign(new Error("ACTIVE_LOYALTY_CUSTOMER_NOT_FOUND"),{statusCode:404});
+ return String(rows[0].id);
+}
+async function getPosLoyaltyQuote(tenantId:string,storeId:string,customerReference:string|undefined|null,points:string){
+ const customerId=await resolvePosLoyaltyCustomer(tenantId,customerReference);
+ const summary=await getPosCustomerLoyalty(tenantId,storeId,customerId,points);
+ if(!summary.active||!summary.quote)throw Object.assign(new Error("LOYALTY_PROGRAM_NOT_ACTIVE"),{statusCode:409});
+ return {customerId,points:summary.quote.points,discountMinor:summary.quote.discountMinor};
+}
+
+export async function quoteCheckout(tenantId:string,input:{storeId:string;lines:Array<{variantId:string;quantity:string}>;promotionCode?:string|null;promotionCodes?:string[];customerReference?:string|null;loyaltyPointsToRedeem?:string|null}){
  if(!input.lines.length||input.lines.length>100)throw Object.assign(new Error("CHECKOUT_LINES_REQUIRED"),{statusCode:400});
  const storeRows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT s.currency_code,a.state_code FROM store.stores s JOIN store.store_addresses a ON a.store_id=s.id AND a.tenant_id=s.tenant_id AND a.address_type='registered' WHERE s.id=:storeId AND s.tenant_id=:tenantId AND s.status='active' LIMIT 1`,{replacements:{tenantId,storeId:input.storeId},type:QueryTypes.SELECT,transaction:tx}));
  if(!storeRows.length)throw Object.assign(new Error("ACTIVE_STORE_NOT_FOUND"),{statusCode:404});
  const lineData:any[]=[];for(let i=0;i<input.lines.length;i++){const line=input.lines[i];const quote=await quotePrice(tenantId,{variantId:line.variantId,quantity:line.quantity,channel:"pos",storeId:input.storeId,stateCode:String(storeRows[0].state_code)});lineData.push({quote,variant_id:quote.variant_id,quantity:line.quantity,discountBasis:Boolean(quote.is_tax_inclusive)?bi(quote.total_minor):bi(quote.taxable_minor),discount:0n,line_number:i+1});}
  const codes=[...new Set([...(input.promotionCodes??[]),...(input.promotionCode?[input.promotionCode]:[])].map(x=>x.trim()).filter(Boolean).sort((a,b)=>a.localeCompare(b)))];if(codes.length>3)throw Object.assign(new Error("MAXIMUM_THREE_PROMOTION_CODES"),{statusCode:400});
  const promos=await withTenantTransaction(tenantId,async tx=>{const applied:any[]=[];let discount=0n;for(const code of codes){const promo=await promotionForCheckout(tenantId,tx,code,"pos",lineData.reduce((a,l)=>a+l.discountBasis,0n)-discount,input.customerReference);if(applied.length&&(promo.stacking_mode!=="stackable"||applied.some(x=>x.promo.stacking_mode!=="stackable")))throw Object.assign(new Error("PROMOTION_COMBINATION_NOT_ALLOWED"),{statusCode:409});const variants=await sequelize.query<any>(`SELECT variant_id,product_id FROM catalogue.product_variants WHERE tenant_id=:tenantId AND variant_id IN (:ids)`,{replacements:{tenantId,ids:lineData.map(l=>l.variant_id)},type:QueryTypes.SELECT,transaction:tx});const allowed=await sequelize.query<any>(`SELECT product_id FROM pricing.promotion_products WHERE tenant_id=:tenantId AND promotion_id=:id`,{replacements:{tenantId,id:promo.id},type:QueryTypes.SELECT,transaction:tx});const map=new Map(variants.map((v:any)=>[v.variant_id,v.product_id]));const allowedIds=new Set(allowed.map((x:any)=>x.product_id));const eligible=lineData.filter(l=>(!allowed.length||allowedIds.has(map.get(l.variant_id)))&&l.discountBasis>l.discount);const base=eligible.reduce((a,l)=>a+l.discountBasis-l.discount,0n);if(base<bi(promo.min_subtotal_minor))throw Object.assign(new Error("PROMOTION_MINIMUM_NOT_MET"),{statusCode:400});let value=promo.discount_type==="percent"?base*bi(promo.discount_value)/10000n:bi(promo.discount_value);if(promo.max_discount_minor!==null&&value>bi(promo.max_discount_minor))value=bi(promo.max_discount_minor);if(value>base)value=base;const shares=allocateProportionalDiscount(eligible.map(l=>l.discountBasis-l.discount),value);eligible.forEach((l,i)=>l.discount+=shares[i]);discount+=value;applied.push({promo,discount:value});}return applied;});
+ let loyaltyQuote:{customerId:string;points:string;discountMinor:string}|null=null;
+ if(input.loyaltyPointsToRedeem){
+  loyaltyQuote=await getPosLoyaltyQuote(tenantId,input.storeId,input.customerReference,input.loyaltyPointsToRedeem);
+  const discount=BigInt(loyaltyQuote.discountMinor),eligible=lineData.map(l=>l.discountBasis-l.discount);
+  const eligibleBase=eligible.reduce((sum,value)=>sum+(value>0n?value:0n),0n);
+  if(discount<=0n||discount>eligibleBase)throw Object.assign(new Error("LOYALTY_REDEMPTION_EXCEEDS_CART_SUBTOTAL"),{statusCode:409});
+  const indexes=eligible.map((value,index)=>value>0n?index:-1).filter(index=>index>=0);
+  const shares=allocateProportionalDiscount(indexes.map(index=>eligible[index]),discount);
+  indexes.forEach((index,position)=>{lineData[index].discount+=shares[position];});
+ }
  lineData.forEach(l=>recalculateLine(l,false));const taxable=lineData.reduce((a,l)=>a+l.result.taxable,0n),tax=lineData.reduce((a,l)=>a+l.result.tax,0n),total=lineData.reduce((a,l)=>a+l.result.total,0n),discount=lineData.reduce((a,l)=>a+l.discount,0n);
- return {currencyCode:String(storeRows[0].currency_code).trim(),subtotalMinor:lineData.reduce((a,l)=>a+l.discountBasis,0n).toString(),discountMinor:discount.toString(),taxableMinor:taxable.toString(),taxMinor:tax.toString(),totalMinor:total.toString(),promotions:promos.map(x=>({code:x.promo.code,discountMinor:x.discount.toString()}))};
+ return {currencyCode:String(storeRows[0].currency_code).trim(),subtotalMinor:lineData.reduce((a,l)=>a+l.discountBasis,0n).toString(),discountMinor:discount.toString(),taxableMinor:taxable.toString(),taxMinor:tax.toString(),totalMinor:total.toString(),promotions:promos.map(x=>({code:x.promo.code,discountMinor:x.discount.toString()})),loyaltyRedemption:loyaltyQuote?{points:loyaltyQuote.points,discountMinor:loyaltyQuote.discountMinor}:null};
 }
 
 export async function createCheckout(tenantId:string,actorUserId:string,input:CheckoutInput, callerTransaction?:Transaction){
@@ -226,6 +255,7 @@ export async function createCheckout(tenantId:string,actorUserId:string,input:Ch
  const exchangeCreditText=input.exchangeCreditMinor??"0";
  if(!/^\d{1,14}$/.test(exchangeCreditText))throw Object.assign(new Error("INVALID_EXCHANGE_CREDIT"),{statusCode:400});
  const exchangeCredit=bi(exchangeCreditText);
+ if(input.loyaltyPointsToRedeem&&input.tenders.some(t=>t.method!=="cash"&&t.method!=="store_credit"))throw Object.assign(new Error("LOYALTY_REDEMPTION_REQUIRES_CONFIRMED_TENDERS"),{statusCode:409});
  if(exchangeCredit<0n||exchangeCredit>0n&&!input.exchangeAdjustmentId||exchangeCredit===0n&&input.exchangeAdjustmentId)
   throw Object.assign(new Error("INVALID_EXCHANGE_CREDIT"),{statusCode:400});
  if(!input.tenders.length&&exchangeCredit===0n)throw Object.assign(new Error("CHECKOUT_TENDERS_REQUIRED"),{statusCode:400});
@@ -243,7 +273,7 @@ export async function createCheckout(tenantId:string,actorUserId:string,input:Ch
   throw Object.assign(new Error("STORE_CREDIT_CANNOT_COMBINE_WITH_PENDING_PROVIDER_TENDER"),{statusCode:409});
  const tenderTotal=input.tenders.reduce((a,t)=>a+bi(t.amountMinor),0n);
  const checkoutFingerprint=sha256(JSON.stringify({storeId:input.storeId,warehouseId:input.warehouseId,stockLocationId:input.stockLocationId,
-  terminalId:input.terminalId??null,customerReference:input.customerReference??null,expectedTotalMinor:input.expectedTotalMinor??null,expectedCurrencyCode:input.expectedCurrencyCode??null,
+  terminalId:input.terminalId??null,customerReference:input.customerReference??null,loyaltyPointsToRedeem:input.loyaltyPointsToRedeem??null,expectedTotalMinor:input.expectedTotalMinor??null,expectedCurrencyCode:input.expectedCurrencyCode??null,
   promotionCodes:[...(input.promotionCodes??[]),...(input.promotionCode?[input.promotionCode]:[])].map(x=>x.trim()).filter(Boolean).sort(),
   lines:input.lines.map(x=>({variantId:x.variantId,quantity:x.quantity})),
   tenders:input.tenders.map(x=>({method:x.method,amountMinor:x.amountMinor,providerCode:x.providerCode??null,
@@ -283,6 +313,9 @@ export async function createCheckout(tenantId:string,actorUserId:string,input:Ch
    discountBasis:basis,discount:0n,eligible:true,line_number:i+1};
  });
  const baseSubtotal=lineData.reduce((a,l)=>a+l.discountBasis,0n);
+ const loyaltyQuote=input.loyaltyPointsToRedeem
+  ? await getPosLoyaltyQuote(tenantId,input.storeId,input.customerReference,input.loyaltyPointsToRedeem)
+  : null;
  const execute=async(transaction:Transaction)=>{
   await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:lockKey,0))",
    {replacements:{lockKey:`billing:${tenantId}:${input.idempotencyKey}`},transaction});
@@ -325,6 +358,14 @@ export async function createCheckout(tenantId:string,actorUserId:string,input:Ch
     discount+=promoDiscount;promosApplied.push({promo,discount:promoDiscount});
    }
   }
+  if(loyaltyQuote){
+   const requested=bi(loyaltyQuote.discountMinor),bases=lineData.map(line=>line.discountBasis-line.discount);
+   const eligibleBase=bases.reduce((sum,value)=>sum+(value>0n?value:0n),0n);
+   if(requested<=0n||requested>eligibleBase)throw Object.assign(new Error("LOYALTY_REDEMPTION_EXCEEDS_CART_SUBTOTAL"),{statusCode:409});
+   const indexes=bases.map((value,index)=>value>0n?index:-1).filter(index=>index>=0);
+   const shares=allocateProportionalDiscount(indexes.map(index=>bases[index]),requested);
+   indexes.forEach((index,position)=>{lineData[index].discount+=shares[position];});
+  }
   const interstate=false;
   lineData.forEach(l=>recalculateLine(l,interstate));
   const subtotal=baseSubtotal;
@@ -362,6 +403,10 @@ export async function createCheckout(tenantId:string,actorUserId:string,input:Ch
     promotionId:promosApplied[0]?.promo.id??null,customerReference:input.customerReference??null,actor:actorUserId,terminalId:input.terminalId??null,fingerprint:checkoutFingerprint},
     type:QueryTypes.SELECT,transaction});
   let bill=bills[0];
+  if(loyaltyQuote){
+   await consumeLoyaltyPointsForBillInTransaction(transaction,tenantId,input.storeId,loyaltyQuote.customerId,
+    bill.id,loyaltyQuote.points,loyaltyQuote.discountMinor);
+  }
   if(exchangeCredit>0n){
    await sequelize.query(`INSERT INTO billing.exchange_bill_credits(tenant_id,bill_id,adjustment_id,amount_minor,currency_code,idempotency_key)
     VALUES(:tenantId,:billId,:adjustmentId,:amount,:currency,:key)`,
