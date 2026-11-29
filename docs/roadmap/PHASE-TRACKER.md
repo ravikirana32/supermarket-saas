@@ -1250,3 +1250,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - P225 audit now persists a restrictive-permission JSON report; P247 evaluator requires full forced-RLS/policy coverage, least-privilege role and cross-tenant read/write isolation.
 - Contract tests, runtime evaluation and artifact upload are wired in PostgreSQL security CI; execution pending.
 - Next: P248 — core business workflow acceptance and evidence aggregation.
+
+## P248 — Core Business Workflow Evidence
+- P226 contract inventory now persists JSON; P248 evaluator requires all eight core commerce/POS/inventory/procurement/replenishment/delivery/finance domains.
+- Contract tests and evidence artifact upload are wired; execution pending.
+- Static route contracts are not substitutes for real business transaction E2E.
+- Next: P249 — master gap register integrity and release blocker reconciliation.

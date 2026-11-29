@@ -26,6 +26,7 @@ export function buildWorkflowContractReport(root=process.cwd()) {
 }
 
 if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(new URL(import.meta.url).pathname)){
- const report=buildWorkflowContractReport();console.log(JSON.stringify(report,null,2));
+ const report=buildWorkflowContractReport();const json=JSON.stringify(report,null,2);console.log(json);
+ if(process.env.P226_REPORT_PATH)fs.writeFileSync(process.env.P226_REPORT_PATH,json+"\n",{mode:0o600});
  if(process.argv.includes("--strict")&&report.failed)process.exitCode=1;
 }
