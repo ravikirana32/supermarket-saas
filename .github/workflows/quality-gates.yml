@@ -99,6 +99,8 @@ jobs:
         run: node scripts/p226-business-workflow-contract.mjs --strict
       - name: P231 encrypted backup and restore lifecycle tests
         run: node --test scripts/postgres-backup.test.mjs
+      - name: P235 Actions runner recovery diagnostics contract tests
+        run: node --test scripts/p235-actions-runner-recovery.test.mjs
       - name: P233 PostgreSQL round-trip orchestration tests
         run: node --test scripts/p233-postgres-roundtrip-acceptance.test.mjs
       - name: P230 final release gate unit tests
