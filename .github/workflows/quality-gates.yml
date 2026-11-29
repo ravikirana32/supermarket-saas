@@ -145,8 +145,21 @@ jobs:
         run: node --test scripts/p248-business-workflow-evidence.test.mjs
       - name: P249 gap register reconciliation contract tests
         run: node --test scripts/p249-gap-register-reconciliation.test.mjs
+      - name: P250 release readiness scorecard contract tests
+        run: node --test scripts/p250-release-readiness-scorecard.test.mjs
       - name: P249 audit master gap register integrity
         run: node scripts/p249-gap-register-reconciliation.mjs --strict
+      - name: P250 generate cumulative release readiness scorecard
+        if: always()
+        run: node scripts/p250-release-readiness-scorecard.mjs --output "$RUNNER_TEMP/p250-release-readiness.json"
+      - name: Upload P250 release readiness scorecard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p250-release-readiness-${{ github.run_id }}
+          path: ${{ runner.temp }}/p250-release-readiness.json
+          if-no-files-found: ignore
+          retention-days: 90
       - name: P243 strict security configuration posture audit
         run: node scripts/p243-security-posture-audit.mjs --strict
       - name: P239 collect recent main workflow evidence
