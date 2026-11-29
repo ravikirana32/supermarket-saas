@@ -1703,3 +1703,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Redemption estimate is requested from the server; no local point balance calculation or redemption mutation is performed.
 - POS and mobile checkout redemption, partial refund allocation/reversal, and campaign configuration/segmentation remain open. No gap status or global count is promoted.
 - A contract test is wired into quality gates but has not been executed; GitHub Actions remain manually disabled.
+
+
+## P271 implementation update — POS loyalty lookup and quote
+- Added a POS terminal-authenticated customer loyalty endpoint scoped to the terminal's store and selected customer. It returns that store's active loyalty balance, lifetime totals and recent ledger entries.
+- POS UI can load a customer's loyalty balance and request a server-validated redemption estimate within program min/max and available-point limits. The UI explicitly treats the result as a quote only; checkout does not debit points yet.
+- POS/mobile checkout redemption and partial refund allocation/reversal remain open. No gap status or global counts are promoted.
+- Contract test is wired but not executed; Actions remain manually disabled.

@@ -14,6 +14,7 @@ IN PROGRESS — incremental implementation. This is not a completed P271.
 ## Remaining P271 scope
 - POS customer lookup and loyalty redemption at the register, including transaction-safe association to the POS sale.
 - Apply loyalty redemption to customer mobile checkout (quote is available, but redemption is not yet attached to checkout).
+- Apply loyalty redemption to POS billing checkout (POS lookup and quote are available, but redemption is not yet attached to the bill).
 - Proportional partial-refund allocation and idempotent points reversal, preserving confirmed-refund-only semantics.
 - Campaign configuration/segmentation and analytics filters/exports.
 - Cross-channel contract, regression, database and E2E acceptance.

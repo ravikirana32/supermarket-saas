@@ -9,6 +9,7 @@ import { resolvePosTerminal } from "../pos/middleware.js";
 import { env } from "../config/env.js";
 import { createCheckout,quoteCheckout,getReceipt,confirmPaymentFromAdapter,createPromotion,activatePromotion,cancelPendingBill,listPaymentReconciliationCases,resolvePaymentReconciliationCase,listPendingPaymentRecoveryCases,resolvePendingPaymentRecoveryCase,resumePendingPaymentRecoveryCase,listPaymentReconciliationCaseEvents,listLateCaptureRecoveryObligations } from "./service.js";
 import { holdSale,listHeldSales,resumeHeldSale,voidHeldSale,listBillHistory,searchPosCustomers } from "./held-sales-service.js";
+import { getPosCustomerLoyalty } from "../loyalty/service.js";
 
 declare global { namespace Express { interface Request { rawBody?:Buffer; } } }
 export const billingRouter=Router();
@@ -60,6 +61,14 @@ billingRouter.get("/billing/customers/search",resolvePosTerminal,requireTenantPe
  try{const p=z.object({q:z.string().trim().max(120).default(""),limit:z.coerce.number().int().min(1).max(50).default(20)}).parse(req.query);return res.json({data:await searchPosCustomers(req.tenant!.tenantId,p.q,p.limit)});}catch(e){return next(e);}
 });
 
+billingRouter.get("/billing/customers/:customerId/loyalty",resolvePosTerminal,
+ requireTenantPermission("pos.terminal.use"),requireTenantPermission("billing.bill.read"),async(req,res,next)=>{
+ try{const p=z.object({points:z.string().regex(/^[1-9][0-9]{0,11}$/).optional()}).safeParse(req.query);
+  const customerId=z.string().uuid().safeParse(req.params.customerId);
+  if(!p.success||!customerId.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.json({data:await getPosCustomerLoyalty(req.tenant!.tenantId,req.posTerminal!.storeId,customerId.data,p.data.points)});
+ }catch(e){return next(e);}
+});
 billingRouter.post("/billing/promotions",requireTenantPermission("billing.promotion.manage"),async(req,res,next)=>{
  try{
   const parsed=z.object({code:z.string().trim().min(2).max(60),name:z.string().trim().min(2).max(120),

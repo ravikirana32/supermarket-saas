@@ -13,6 +13,7 @@ export function App(){
  const [heldSales,setHeldSales]=useState<any[]>([]),[billHistory,setBillHistory]=useState<any[]>([]),[customerMatches,setCustomerMatches]=useState<any[]>([]),[customerQuery,setCustomerQuery]=useState("");
  const [splitCart,setSplitCart]=useState<any[]>([]);
  const [customerCreditNotes,setCustomerCreditNotes]=useState<any[]>([]);
+ const [customerLoyalty,setCustomerLoyalty]=useState<any|null>(null),[loyaltyRedeemPoints,setLoyaltyRedeemPoints]=useState("");
  const [customerCreditBalances,setCustomerCreditBalances]=useState<any[]>([]);
  const [reconciliationCases,setReconciliationCases]=useState<any[]>([]),[recoveryCases,setRecoveryCases]=useState<any[]>([]),[lateCaptureObligations,setLateCaptureObligations]=useState<any[]>([]),[reconciliationEvents,setReconciliationEvents]=useState<any[]>([]);
  const [reconciliationFilter,setReconciliationFilter]=useState<"open"|"resolved"|"rejected"|"all">("open"),[reconciliationBusy,setReconciliationBusy]=useState(false);
@@ -257,6 +258,13 @@ export function App(){
  async function searchCustomers(){if(!credential)return;try{setCustomerMatches(await request(`/billing/customers/search?q=${encodeURIComponent(customerQuery)}`,{}, {"x-pos-terminal-id":credential.terminalId,"x-pos-terminal-secret":credential.terminalSecret,"x-store-id":credential.storeId}));}catch(err){setStatus(String(err));}}
  const cartTotal=cart.reduce((sum,line)=>sum+BigInt(line.quote.total_minor),0n);
 
+ async function loadCustomerLoyalty(points?:string){
+  if(!credential||!customerReference.trim())return;
+  try{const query=points?"?points="+encodeURIComponent(points):"";
+   const data=await request("/billing/customers/"+encodeURIComponent(customerReference.trim())+"/loyalty"+query,{},{"x-pos-terminal-id":credential.terminalId,"x-pos-terminal-secret":credential.terminalSecret,"x-store-id":credential.storeId});
+   setCustomerLoyalty(data);
+  }catch(err){setCustomerLoyalty(null);setStatus("Customer loyalty unavailable: "+String(err));}
+ }
  async function loadCustomerCreditNotes(){
   if(!credential||!customerReference.trim())return;
   try{
@@ -558,9 +566,14 @@ export function App(){
    <div className="actions"><button className="secondary" onClick={holdCurrentSale} disabled={!cart.length}>Suspend / hold sale</button><button className="secondary" onClick={loadHeldSales}>Load held sales</button><button className="secondary" onClick={loadBillHistory}>Receipt history</button></div>
    {heldSales.map(x=><article key={x.id}>Held #{x.hold_number} · {new Date(x.held_at).toLocaleString()} <button className="secondary" onClick={()=>void resumeSale(x.id)}>Resume</button></article>)}
    {billHistory.map(x=><article key={x.id}><div><strong>{x.bill_number}</strong><small>{x.status} · {x.total_minor} {x.currency_code} · {new Date(x.created_at).toLocaleString()}</small></div><button className="secondary" onClick={async()=>{try{setReceipt(await request(`/billing/bills/${x.id}/receipt`));}catch(e){setStatus(String(e));}}}>Reprint / view</button></article>)}
-   <label>Customer reference<input value={customerReference} onChange={e=>{setCustomerReference(e.target.value);setCustomerCreditNotes([]);setCustomerCreditBalances([]);setQuotePreview(null);}} placeholder="Optional customer ID"/></label>
+   <label>Customer reference<input value={customerReference} onChange={e=>{setCustomerReference(e.target.value);setCustomerCreditNotes([]);setCustomerCreditBalances([]);setQuotePreview(null);setCustomerLoyalty(null);setLoyaltyRedeemPoints("");}} placeholder="Optional customer ID"/></label>
    <div className="search"><input value={customerQuery} onChange={e=>setCustomerQuery(e.target.value)} placeholder="Find customer by name, phone or email"/><button className="secondary" onClick={searchCustomers}>Find customer</button></div>
    {customerMatches.map(c=><button className="secondary" key={c.id} onClick={()=>{setCustomerReference(c.id);setCustomerMatches([]);setCustomerCreditNotes([]);setCustomerCreditBalances([]);}}>{c.display_name} · {c.phone??c.email??c.id}</button>)}
+   <div className="panel">
+    <h3>Customer loyalty</h3>
+    <button className="secondary" type="button" onClick={()=>void loadCustomerLoyalty()} disabled={!customerReference.trim()}>Load loyalty balance</button>
+    {customerLoyalty&&<><p>{customerLoyalty.active?`Available: ${customerLoyalty.availablePoints} points · Lifetime earned: ${customerLoyalty.lifetimeEarned??"0"} · Redeemed: ${customerLoyalty.lifetimeRedeemed??"0"}`:"Loyalty is not active for this store."}</p>{customerLoyalty.active&&<><label>Points to estimate<input inputMode="numeric" pattern="[0-9]*" value={loyaltyRedeemPoints} onChange={e=>setLoyaltyRedeemPoints(e.target.value)} /></label><button className="secondary" type="button" onClick={()=>void loadCustomerLoyalty(loyaltyRedeemPoints)} disabled={!/^[1-9][0-9]{0,11}$/.test(loyaltyRedeemPoints)}>Estimate loyalty discount</button>{customerLoyalty.quote&&<p>Estimated discount: {customerLoyalty.quote.discountMinor} minor units for {customerLoyalty.quote.points} points. This is a quote only; it does not debit points or change the bill.</p>}</>}</>}
+   </div>
    <button className="secondary" type="button" onClick={loadCustomerCreditNotes} disabled={!customerReference.trim()}>Load customer credit balance</button>
    {customerCreditBalances.map((balance:any)=><p key={balance.currency_code}><strong>Available store credit: {balance.available_minor} {balance.currency_code}</strong></p>)}
    <div className="panel">

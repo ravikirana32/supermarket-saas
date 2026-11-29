@@ -221,6 +221,26 @@ export async function getLoyaltyRedemptionQuote(tenantId:string,storeId:string,c
  });
 }
 
+export async function getPosCustomerLoyalty(tenantId:string,storeId:string,customerId:string,points?:string){
+ if(points!==undefined&&!/^[1-9][0-9]{0,11}$/.test(points))throw fail("INVALID_LOYALTY_REDEMPTION_POINTS",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const customers=await sequelize.query<any>("SELECT id FROM commerce.customers WHERE tenant_id=:tenantId AND id=:customerId AND status='active'",{replacements:{tenantId,customerId},type:QueryTypes.SELECT,transaction:tx});
+  if(!customers.length)throw fail("ACTIVE_CUSTOMER_NOT_FOUND",404);
+  const programs=await sequelize.query<any>("SELECT minimum_redemption_points AS \"minimumRedemptionPoints\",maximum_redemption_points AS \"maximumRedemptionPoints\",redemption_value_minor_per_point::text AS \"valuePerPoint\" FROM commerce.loyalty_programs WHERE tenant_id=:tenantId AND store_id=:storeId AND active",{replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!programs.length)return {active:false,customerId,availablePoints:"0",ledger:[]};
+  const accounts=await sequelize.query<any>("SELECT id,lifetime_earned::text AS \"lifetimeEarned\",lifetime_redeemed::text AS \"lifetimeRedeemed\" FROM commerce.loyalty_accounts WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId",{replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
+  if(!accounts.length)return {active:true,customerId,availablePoints:"0",ledger:[],...programs[0]};
+  const accountId=accounts[0].id;
+  const [available,ledger]=await Promise.all([
+   sequelize.query<any>("SELECT COALESCE(SUM(remaining_points),0)::text AS points FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND store_id=:storeId AND account_id=:accountId AND remaining_points>0 AND (expires_at IS NULL OR expires_at>now())",{replacements:{tenantId,storeId,accountId},type:QueryTypes.SELECT,transaction:tx}),
+   sequelize.query<any>("SELECT entry_type AS \"entryType\",points_delta::text AS \"pointsDelta\",note,created_at AS \"createdAt\" FROM commerce.loyalty_ledger WHERE tenant_id=:tenantId AND store_id=:storeId AND account_id=:accountId ORDER BY created_at DESC,id DESC LIMIT 10",{replacements:{tenantId,storeId,accountId},type:QueryTypes.SELECT,transaction:tx})
+  ]);
+  const balance=BigInt(available[0]?.points??"0");
+  const result:any={active:true,customerId,availablePoints:balance.toString(),lifetimeEarned:accounts[0].lifetimeEarned,lifetimeRedeemed:accounts[0].lifetimeRedeemed,ledger,...programs[0]};
+  if(points!==undefined){const count=BigInt(points),program=programs[0];if(count<BigInt(program.minimumRedemptionPoints)||count>BigInt(program.maximumRedemptionPoints))throw fail("LOYALTY_REDEMPTION_LIMIT_INVALID",400);if(count>balance)throw fail("LOYALTY_INSUFFICIENT_UNEXPIRED_POINTS",409);result.quote={points,discountMinor:(count*BigInt(program.valuePerPoint)).toString(),valuePerPoint:program.valuePerPoint};}
+  return result;
+ });
+}
 export async function getCustomerLoyaltyRedemptionQuote(tenantId:string,userId:string,storeId:string,points:string){
  if(!/^[1-9][0-9]{0,11}$/.test(points))throw fail("INVALID_LOYALTY_REDEMPTION_POINTS",400);
  return withTenantTransaction(tenantId,async tx=>{
