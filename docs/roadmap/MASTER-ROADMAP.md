@@ -984,3 +984,6 @@ P243 adds a targeted security configuration audit and fixture tests, wired into 
 
 ## P244 delivery update — 2026-11-29
 P244 adds encrypted PostgreSQL backup artifact integrity verification and CI checks after the round-trip backup job. It validates the authenticated-encryption envelope marker, restrictive permissions and SHA-256 sidecar. Actual restore and data reconciliation remain separate release evidence. Next: P245 — bounded performance and capacity acceptance.
+
+## P245 delivery update — 2026-11-29
+P245 persists P227 loopback load evidence and evaluates p95/p99/error budgets for API liveness and readiness. CI runs and uploads both reports. Actual execution is pending; broader transaction throughput/capacity modelling remains open. Next: P246 — deployment rollback and recovery acceptance.
