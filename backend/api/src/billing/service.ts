@@ -365,6 +365,7 @@ export async function createCheckout(tenantId:string,actorUserId:string,input:Ch
    const indexes=bases.map((value,index)=>value>0n?index:-1).filter(index=>index>=0);
    const shares=allocateProportionalDiscount(indexes.map(index=>bases[index]),requested);
    indexes.forEach((index,position)=>{lineData[index].discount+=shares[position];});
+   discount+=requested;
   }
   const interstate=false;
   lineData.forEach(l=>recalculateLine(l,interstate));
