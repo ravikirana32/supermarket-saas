@@ -1516,3 +1516,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added persistent runtime report and acceptance evaluator for forced-RLS coverage, policy presence, least-privilege audit role and cross-tenant read/write isolation; wired into PostgreSQL CI.
 - Database job execution and broader route-level RBAC acceptance remain pending; no gap promoted.
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+## P248 implementation update — business workflow evidence (2026-11-29)
+- Added P226 inventory report persistence and P248 evaluator for eight required business domains; wired CI tests and artifact retention.
+- Transactional E2E evidence remains pending; no business workflow gap is promoted based solely on static contracts.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
