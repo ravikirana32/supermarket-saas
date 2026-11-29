@@ -1278,3 +1278,12 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - The source baseline still has no committed pnpm-lock.yaml. CI candidate generation and frozen install have not been executed in this turn; GAP-228 remains OPEN and GAP-229/GAP-230 remain PARTIAL pending evidence.
 - PostgreSQL migration apply/verify/rollback, RLS and concurrency execution remain acceptance gates. No runtime or production pass is claimed.
 - Next: P252 — supplier portal and advanced procurement.
+
+
+## P252 — Supplier Self-Service Portal and Procurement Collaboration
+- Added tenant-scoped supplier portal APIs for linked supplier contacts to view their active supplier profile and released purchase orders, inspect order lines and response history, and accept/reject a PO with expected delivery date, supplier reference and comments.
+- Supplier identity is resolved from the authenticated tenant user's account email matching an active supplier contact. Draft purchase orders are not exposed. PO responses require recent MFA, are append-only, tenant-RLS protected and idempotency-fingerprint bound.
+- Added migration 138 and rollback, source contract tests and CI wiring.
+- External supplier account invitation/provisioning, verified-email enrollment, document binary storage/expiry automation, supplier quote submission and supplier portal UI remain open; this phase does not claim those capabilities.
+- Database migration, RLS, MFA and API runtime tests are authored/wired but not executed here. No supplier gap is promoted to RESOLVED.
+- Next: P253 — Inventory Intelligence and Advanced Stocktake.

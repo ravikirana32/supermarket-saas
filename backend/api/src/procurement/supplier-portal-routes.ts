@@ -1,0 +1,42 @@
+import { Router } from "express";
+import { z } from "zod";
+import { requireAuth, requireRecentMfa } from "../auth/middleware.js";
+import { resolveTenantContext } from "../tenancy/context.js";
+import {
+  getSupplierPortalProfile, listSupplierPortalPurchaseOrders,
+  getSupplierPortalPurchaseOrder, respondToSupplierPortalPurchaseOrder
+} from "./supplier-portal-service.js";
+
+export const supplierPortalRouter = Router();
+supplierPortalRouter.use(requireAuth, resolveTenantContext);
+
+supplierPortalRouter.get("/procurement/supplier-portal/profile", async (req, res, next) => {
+  try { return res.json({ data: await getSupplierPortalProfile(req.tenant!.tenantId, req.auth!.userId) }); }
+  catch (error) { return next(error); }
+});
+
+supplierPortalRouter.get("/procurement/supplier-portal/purchase-orders", async (req, res, next) => {
+  try { return res.json({ data: await listSupplierPortalPurchaseOrders(req.tenant!.tenantId, req.auth!.userId) }); }
+  catch (error) { return next(error); }
+});
+
+supplierPortalRouter.get("/procurement/supplier-portal/purchase-orders/:purchaseOrderId", async (req, res, next) => {
+  try { return res.json({ data: await getSupplierPortalPurchaseOrder(req.tenant!.tenantId, req.auth!.userId, req.params.purchaseOrderId) }); }
+  catch (error) { return next(error); }
+});
+
+supplierPortalRouter.post("/procurement/supplier-portal/purchase-orders/:purchaseOrderId/respond", requireRecentMfa, async (req, res, next) => {
+  try {
+    const parsed = z.object({
+      response: z.enum(["accepted", "rejected"]),
+      idempotencyKey: z.string().min(12).max(120),
+      expectedDeliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+      supplierReference: z.string().max(120).nullable().optional(),
+      comments: z.string().max(1000).nullable().optional()
+    }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", details: parsed.error.flatten() });
+    return res.status(201).json({ data: await respondToSupplierPortalPurchaseOrder(req.tenant!.tenantId, req.auth!.userId, {
+      purchaseOrderId: req.params.purchaseOrderId, ...parsed.data
+    }) });
+  } catch (error) { return next(error); }
+});

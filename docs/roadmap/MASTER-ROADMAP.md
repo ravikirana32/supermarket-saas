@@ -1006,3 +1006,7 @@ P250 adds a machine-readable cumulative readiness scorecard combining P230 relea
 
 ## P251 delivery update — Dependency, CI and Migration Foundation
 P251 adds a workspace foundation preflight for Node/pnpm pins, workspace package manifests, lockfile schema/importer coverage and ordered migration integrity, with contract tests and CI evidence generation. The real pnpm lockfile remains uncommitted until the generated CI candidate is reviewed; frozen install and PostgreSQL migration runtime evidence are pending. GAP-228 remains OPEN and GAP-229/GAP-230 remain PARTIAL. No runtime or production acceptance is claimed. Next: P252 — Supplier Portal and Advanced Procurement.
+
+
+## P252 delivery update — Supplier Self-Service Portal
+P252 adds authenticated supplier-contact access to released purchase orders, order details and supplier acceptance/rejection responses with expected delivery commitments. Access is tenant-scoped, draft POs are hidden, response actions require recent MFA, and response history is append-only/idempotent under forced RLS. External supplier onboarding, verified email, document storage/expiry, quote submission and a dedicated supplier UI remain pending. Migration apply/RLS/runtime validation is not claimed. Next: P253 — Inventory Intelligence and Advanced Stocktake.

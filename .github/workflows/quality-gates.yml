@@ -149,6 +149,8 @@ jobs:
         run: node --test scripts/p250-release-readiness-scorecard.test.mjs
       - name: P251 workspace and migration foundation contract tests
         run: node --test scripts/p251-foundation-preflight.test.mjs
+      - name: P252 supplier self-service portal contract tests
+        run: node --test scripts/p252-supplier-portal-contract.test.mjs
       - name: P249 audit master gap register integrity
         run: node scripts/p249-gap-register-reconciliation.mjs --strict
       - name: P250 generate cumulative release readiness scorecard
