@@ -1018,3 +1018,7 @@ P253 adds zero-stock discovery, blind count, database-enforced movement freeze, 
 
 ## P254 delivery update — POS Security and Terminal Lifecycle
 P254 adds one-time secret rotation, suspend/resume, lost-device server revocation, remote-wipe request evidence, configurable idle lock/unlock and optional active-cash-shift binding. Sensitive lifecycle operations require recent MFA. Physical device wipe is not claimed. GAP-087 advances to PARTIAL; GAP-088 remains PARTIAL and GAP-092 remains OPEN for runtime/OS acceptance. Current classified gap counts: 180 IDs (70 OPEN, 76 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P255 — Physical POS Hardware Integration.
+
+
+## P255 delivery update — POS Hardware Runtime Adapters
+P255 adds raw ESC/POS thermal receipt encoding and private-LAN/serial output, drawer pulse through the receipt printer, and a generic serial line-decimal scale reader with stability, calibration, tare offset and unit conversion. Device host/path inputs are constrained. Physical hardware and Electron OS acceptance remain pending. GAP-091/GAP-117 advance to PARTIAL; GAP-116 remains PARTIAL; GAP-118/GAP-120 remain OPEN. Current classified gap counts: 180 IDs (68 OPEN, 78 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P256 — Offline POS and Synchronization Engine.

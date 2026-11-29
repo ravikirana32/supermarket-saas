@@ -1304,3 +1304,13 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added migration 140/rollback, terminal policy and lifecycle routes, contract tests and CI wiring.
 - GAP-087 advanced OPEN → PARTIAL: secret rotation and lost-device server revocation are source-delivered, while physical remote wipe and deployed-device recovery remain. GAP-088 remains PARTIAL; GAP-092 remains OPEN for build/OS/runtime verification. Current counts: 180 IDs — 70 OPEN, 76 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
 - Next: P255 — Physical POS Hardware Integration.
+
+
+## P255 — POS Hardware Runtime Adapters
+- Added ESC/POS receipt encoding for 32/42-column thermal printers, private-LAN TCP printing and allowlisted Linux/macOS serial printing.
+- Added ESC/POS cash drawer pulse through the configured receipt printer.
+- Added generic serial line-decimal scale reader with stable-sample/tolerance checks, kg/g conversion, calibration factor, offset and tare offset.
+- Added private-network host and serial-path allowlists, bounded device config validation, preload IPC and POS renderer controls.
+- Added source contract tests and CI wiring. Physical hardware and Electron OS builds remain pending; TCP byte delivery is not proof of physical print output.
+- GAP-091 and GAP-117 advanced OPEN → PARTIAL. GAP-116 remains PARTIAL; GAP-118 and GAP-120 remain OPEN. Current counts: 180 IDs — 68 OPEN, 78 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
+- Next: P256 — Offline POS and Synchronization Engine.

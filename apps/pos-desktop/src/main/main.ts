@@ -2,6 +2,8 @@ import { app,BrowserWindow,ipcMain,safeStorage } from "electron";
 import { randomUUID } from "node:crypto";
 import { readFile,writeFile,mkdir,appendFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
+import { open } from "node:fs/promises";
+import { createConnection,isIP } from "node:net";
 import { promisify } from "node:util";
 import path from "node:path";
 
@@ -55,6 +57,145 @@ function assertTrustedSender(event:Electron.IpcMainInvokeEvent){
  const trusted=app.isPackaged?url.startsWith("file://"):url.startsWith("http://127.0.0.1:5173/");
  if(!trusted)throw new Error("UNTRUSTED_IPC_SENDER");
 }
+
+function privatePrinterHost(host:string){
+ if(isIP(host)!==4)return false;
+ const p=host.split(".").map(Number);
+ return p[0]===10 || p[0]===127 || (p[0]===172&&p[1]>=16&&p[1]<=31) || (p[0]===192&&p[1]===168);
+}
+function validSerialPath(devicePath:string){
+ if(process.platform==="win32")return /^COM[1-9][0-9]*$/i.test(devicePath);
+ if(process.platform==="darwin")return /^\/dev\/cu\.[A-Za-z0-9._-]{1,80}$/.test(devicePath);
+ return /^\/dev\/(ttyUSB|ttyACM|ttyS)[0-9]{1,3}$/.test(devicePath);
+}
+function assertPrivatePrinterHost(host:string){
+ if(!privatePrinterHost(host))throw new Error("PRINTER_HOST_MUST_BE_PRIVATE_IPV4");
+}
+function serialSettings(device:HardwareDevice){
+ const devicePath=device.config?.devicePath??"";
+ if(!validSerialPath(devicePath))throw new Error("UNSUPPORTED_SERIAL_DEVICE_PATH");
+ const baud=Number(device.config?.baudRate??9600);
+ if(![9600,19200,38400,57600,115200].includes(baud))throw new Error("UNSUPPORTED_SERIAL_BAUD_RATE");
+ if(process.platform==="win32")throw new Error("WINDOWS_SERIAL_ADAPTER_NOT_CONFIGURED");
+ return {devicePath,baud,args:process.platform==="darwin"?["-f",devicePath,String(baud),"raw","-echo","min","0","time","10"]:["-F",devicePath,String(baud),"raw","-echo","min","0","time","10"]};
+}
+async function configureSerial(device:HardwareDevice){
+ const spec=serialSettings(device);
+ await execFileAsync("stty",spec.args,{timeout:5000,maxBuffer:4096,windowsHide:true});
+ return spec;
+}
+async function sendNetworkBytes(host:string,port:number,payload:Buffer){
+ assertPrivatePrinterHost(host);
+ if(!Number.isInteger(port)||port<1||port>65535)throw new Error("INVALID_PRINTER_PORT");
+ return await new Promise<{sentBytes:number}>((resolve,reject)=>{
+  const socket=createConnection({host,port});
+  let settled=false;
+  const finish=(error?:Error)=>{if(settled)return;settled=true;socket.destroy();error?reject(error):resolve({sentBytes:payload.length});};
+  socket.setTimeout(5000,()=>finish(new Error("PRINTER_CONNECTION_TIMEOUT")));
+  socket.once("error",error=>finish(error));
+  socket.once("connect",()=>socket.write(payload,error=>{if(error)return finish(error);socket.end();}));
+  socket.once("close",()=>{if(!settled){settled=true;resolve({sentBytes:payload.length});}});
+ });
+}
+async function sendSerialBytes(device:HardwareDevice,payload:Buffer){
+ const spec=await configureSerial(device);
+ const handle=await open(spec.devicePath,"r+");
+ try{await handle.write(payload,0,payload.length,null);return {sentBytes:payload.length,devicePath:spec.devicePath};}
+ finally{await handle.close();}
+}
+function safePrinterText(value:unknown,max:number){
+ return String(value??"").replace(/[^\x20-\x7e]/g,"?").replace(/[\r
+]/g," ").slice(0,max);
+}
+function escPosReceipt(input:unknown,columns:number){
+ if(!input||typeof input!=="object")throw new Error("INVALID_PRINT_JOB");
+ const data=input as {title?:unknown;lines?:unknown;footer?:unknown};
+ if(typeof data.title!=="string"||data.title.length>120||!Array.isArray(data.lines)||data.lines.length>100)throw new Error("INVALID_PRINT_JOB");
+ if(columns!==32&&columns!==42)throw new Error("INVALID_ESCPOS_COLUMNS");
+ const ESC=0x1b,GS=0x1d;
+ const chunks:Buffer[]=[Buffer.from([ESC,0x40]),Buffer.from([ESC,0x61,0x01]),Buffer.from(safePrinterText(data.title,columns)+"
+","ascii"),Buffer.from([ESC,0x61,0x00])];
+ const nameWidth=columns-14;
+ for(const raw of data.lines as any[]){
+  const name=safePrinterText(raw?.name,nameWidth).padEnd(nameWidth," ");
+  const qty=safePrinterText(raw?.quantity,5).padStart(5," ");
+  const amount=safePrinterText(raw?.amount,9).padStart(9," ");
+  chunks.push(Buffer.from(name+qty+amount+"
+","ascii"));
+ }
+ chunks.push(Buffer.from("------------------------------------------".slice(0,columns)+"
+","ascii"));
+ chunks.push(Buffer.from([ESC,0x61,0x01]));
+ chunks.push(Buffer.from(safePrinterText(data.footer??"Thank you",columns)+"
+
+","ascii"));
+ chunks.push(Buffer.from([GS,0x56,0x00]));
+ return Buffer.concat(chunks);
+}
+function enabledDevice(type:string){
+ return readHardwareConfig().then(devices=>devices.find(device=>device.enabled&&device.type===type));
+}
+async function sendToPrinter(device:HardwareDevice,payload:Buffer){
+ if(device.connection==="network"){
+  const host=device.config?.host??"";
+  const port=Number(device.config?.port??9100);
+  return sendNetworkBytes(host,port,payload);
+ }
+ if(device.connection==="serial")return sendSerialBytes(device,payload);
+ throw new Error("ESCPOS_REQUIRES_NETWORK_OR_SERIAL_PRINTER");
+}
+async function printEscPosReceipt(input:unknown){
+ const printer=await enabledDevice("receipt_printer");
+ if(!printer)throw new Error("NO_ENABLED_RECEIPT_PRINTER");
+ const columns=Number(printer.config?.columns??32);
+ const result=await sendToPrinter(printer,escPosReceipt(input,columns));
+ return {...result,transport:printer.connection,printerId:printer.id};
+}
+async function kickCashDrawer(){
+ const drawer=await enabledDevice("cash_drawer");
+ if(!drawer)throw new Error("NO_ENABLED_CASH_DRAWER");
+ const printer=await enabledDevice("receipt_printer");
+ if(!printer)throw new Error("CASH_DRAWER_REQUIRES_ENABLED_RECEIPT_PRINTER");
+ const pin=Number(drawer.config?.drawerPin??0),on=Number(drawer.config?.drawerOnMs??25),off=Number(drawer.config?.drawerOffMs??250);
+ if(![0,1].includes(pin)||!Number.isInteger(on)||!Number.isInteger(off)||on<1||on>255||off<1||off>255)
+  throw new Error("INVALID_CASH_DRAWER_PULSE_CONFIG");
+ const result=await sendToPrinter(printer,Buffer.from([0x1b,0x70,pin,on,off]));
+ return {...result,drawerId:drawer.id,pulseSent:true};
+}
+async function readScale(){
+ const device=await enabledDevice("weighing_scale");
+ if(!device)throw new Error("NO_ENABLED_WEIGHING_SCALE");
+ if(device.connection!=="serial")throw new Error("SCALE_REQUIRES_SERIAL_CONNECTION");
+ if(device.config?.protocol && device.config.protocol!=="line_decimal")throw new Error("UNSUPPORTED_SCALE_PROTOCOL");
+ const spec=await configureSerial(device);
+ const handle=await open(spec.devicePath,"r");
+ let raw="";
+ try{
+  const buffer=Buffer.alloc(1024);
+  const result=await handle.read(buffer,0,buffer.length,null);
+  raw=buffer.subarray(0,result.bytesRead).toString("ascii");
+ }finally{await handle.close();}
+ const values=(raw.match(/[-+]?[0-9]+(?:[.,][0-9]+)?/g)??[]).map(value=>Number(value.replace(",","."))).filter(Number.isFinite);
+ const stableSamples=Number(device.config?.stableSamples??3);
+ if(!Number.isInteger(stableSamples)||stableSamples<1||stableSamples>10)throw new Error("INVALID_SCALE_STABLE_SAMPLE_COUNT");
+ if(values.length<stableSamples)throw new Error("SCALE_READING_INSUFFICIENT_SAMPLES");
+ const samples=values.slice(-stableSamples);
+ const tolerance=Number(device.config?.toleranceKg??0.005);
+ if(!Number.isFinite(tolerance)||tolerance<0)throw new Error("INVALID_SCALE_STABILITY_TOLERANCE");
+ const unit=device.config?.unit??"kg";
+ if(unit!=="kg"&&unit!=="g")throw new Error("INVALID_SCALE_UNIT");
+ const rawUnit=unit==="g"?"g":"kg";
+ const kgSamples=samples.map(value=>rawUnit==="g"?value/1000:value);
+ if(Math.max(...kgSamples)-Math.min(...kgSamples)>tolerance)throw new Error("SCALE_WEIGHT_NOT_STABLE");
+ const factor=Number(device.config?.calibrationFactor??1),offset=Number(device.config?.offsetKg??0);
+ if(!Number.isFinite(factor)||factor<=0||!Number.isFinite(offset))throw new Error("INVALID_SCALE_CALIBRATION");
+ const tareKg=Number(device.config?.tareKg??0);
+ if(!Number.isFinite(tareKg)||tareKg<0)throw new Error("INVALID_SCALE_TARE");
+ const weightKg=kgSamples.reduce((sum,value)=>sum+value,0)/kgSamples.length*factor+offset-tareKg;
+ if(weightKg<0||weightKg>10000)throw new Error("SCALE_WEIGHT_OUT_OF_RANGE");
+ return {deviceId:device.id,weightKg:Number(weightKg.toFixed(3)),unit:"kg",stable:true,sampleCount:samples.length,raw:raw.slice(0,256),readAt:new Date().toISOString()};
+}
+
 async function createWindow(){
  const win=new BrowserWindow({width:1280,height:820,minWidth:900,minHeight:620,
   webPreferences:{preload:path.join(import.meta.dirname,"../preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});
@@ -75,12 +216,22 @@ ipcMain.handle("hardware:save",async(event,input:unknown)=>{
    ids.add(d.id);
   }
   if(JSON.stringify(d).length>4096)throw new Error("HARDWARE_DEVICE_CONFIG_TOO_LARGE");
+  if(d.config!==undefined){
+   if(!d.config||typeof d.config!=="object"||Array.isArray(d.config)||Object.keys(d.config).length>20)throw new Error("INVALID_HARDWARE_DEVICE_CONFIG");
+   const allowedKeys=new Set(["host","port","devicePath","baudRate","columns","unit","stableSamples","toleranceKg","calibrationFactor","offsetKg","tareKg","drawerPin","drawerOnMs","drawerOffMs","protocol"]);
+   for(const [key,value] of Object.entries(d.config)){if(!allowedKeys.has(key)||typeof value!=="string"||value.length>256)throw new Error("INVALID_HARDWARE_DEVICE_CONFIG");}
+   if(d.config.host)assertPrivatePrinterHost(d.config.host);
+   if(d.config.devicePath&&!validSerialPath(d.config.devicePath))throw new Error("UNSUPPORTED_SERIAL_DEVICE_PATH");
+  }
   if(typeof d.id!=="string"||d.id.length>100||!allowedDeviceTypes.has(d.type)||typeof d.name!=="string"||d.name.length>120||
    !["usb","serial","network","keyboard_wedge","os_printer"].includes(d.connection)||typeof d.enabled!=="boolean")throw new Error("INVALID_HARDWARE_DEVICE");
  }
  await saveHardwareConfig(devices);return {saved:true,count:devices.length};
 });
 ipcMain.handle("hardware:print-receipt",async(event,input:unknown)=>{assertTrustedSender(event);return printReceipt(input);});
+ipcMain.handle("hardware:print-escpos",async(event,input:unknown)=>{assertTrustedSender(event);return printEscPosReceipt(input);});
+ipcMain.handle("hardware:kick-drawer",async(event)=>{assertTrustedSender(event);return kickCashDrawer();});
+ipcMain.handle("hardware:read-scale",async(event)=>{assertTrustedSender(event);return readScale();});
 ipcMain.handle("pos:runtime-info",async(event)=>{assertTrustedSender(event);return ({appVersion:app.getVersion(),platform:process.platform,secureStorageAvailable:safeStorage.isEncryptionAvailable(),deviceFingerprint:await getDeviceId()});});
 ipcMain.handle("pos:credential:save",async(event,credential:unknown)=>{
  assertTrustedSender(event);
@@ -109,7 +260,8 @@ function serializeSyncJournal<T>(work:()=>Promise<T>):Promise<T>{
  return next;
 }
 async function readSyncJournal(){
- try{return (await readFile(syncJournalFile(),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));}
+ try{return (await readFile(syncJournalFile(),"utf8")).split("
+").filter(Boolean).map(line=>JSON.parse(line));}
  catch(error:any){if(error?.code==="ENOENT")return [];throw new Error("OFFLINE_SYNC_JOURNAL_CORRUPT_OR_UNREADABLE");}
 }
 ipcMain.handle("sync:enqueue",async(event,input:unknown)=>serializeSyncJournal(async()=>{
@@ -123,7 +275,8 @@ ipcMain.handle("sync:enqueue",async(event,input:unknown)=>serializeSyncJournal(a
  const record:OfflineEvent={eventId:randomUUID(),sequence,eventType:x.eventType,schemaVersion:1,
   occurredAt:new Date().toISOString(),payload:x.payload as Record<string,unknown>};
  await mkdir(path.dirname(syncJournalFile()),{recursive:true});
- await appendFile(syncJournalFile(),JSON.stringify({kind:"event",event:record})+"\n",{mode:0o600});
+ await appendFile(syncJournalFile(),JSON.stringify({kind:"event",event:record})+"
+",{mode:0o600});
  return record;
 }));
 ipcMain.handle("sync:list-pending",async(event)=>{
@@ -137,7 +290,8 @@ ipcMain.handle("sync:ack",async(event,input:unknown)=>serializeSyncJournal(async
  assertTrustedSender(event);
  if(!Array.isArray(input)||input.length>100||input.some(x=>typeof x!=="string"||x.length>64))throw new Error("INVALID_SYNC_ACK");
  await mkdir(path.dirname(syncJournalFile()),{recursive:true});
- for(const eventId of input as string[])await appendFile(syncJournalFile(),JSON.stringify({kind:"ack",eventId,at:new Date().toISOString()})+"\n",{mode:0o600});
+ for(const eventId of input as string[])await appendFile(syncJournalFile(),JSON.stringify({kind:"ack",eventId,at:new Date().toISOString()})+"
+",{mode:0o600});
  return {acknowledged:(input as string[]).length};
 }));
 ipcMain.handle("sync:summary",async(event)=>{
