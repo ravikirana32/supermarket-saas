@@ -13,6 +13,7 @@
     "inventory:batch-expiry-alert-worker": "tsx scripts/batch-expiry-alert-worker.ts",
     "replenishment:scheduler-worker": "tsx scripts/replenishment-scheduler-worker.ts",
     "pos:pending-payment-expiry-worker": "tsx scripts/pos-pending-payment-expiry-worker.ts",
+    "commerce:pending-payment-expiry-worker": "tsx scripts/commerce-pending-payment-expiry-worker.ts",
     "billing:refund-retry-dispatch-worker": "tsx scripts/refund-retry-dispatch-worker.ts",
     "billing:refund-dispute-deadline-alert-worker": "tsx scripts/refund-dispute-deadline-alert-worker.ts",
     "billing:refund-dispute-provider-poll-worker": "tsx scripts/refund-dispute-provider-poll-worker.ts",

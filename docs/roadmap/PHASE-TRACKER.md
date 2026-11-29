@@ -1393,3 +1393,11 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Web and Expo guest checkout can open hosted online payment and verify return status from the server. Client return does not settle payment; only the signed provider callback can do so.
 - Guest cart is retained during pending/failed online attempts; clients can prepare a new idempotency key for a new order after a failed attempt. Same-order expired session renewal, provider SDK certification, refunds/chargebacks and automated reconciliation remain.
 - GAP-139/GAP-147/GAP-153 remain PARTIAL with guest online initiation and status continuity added. Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P265 — Payment Expiry, Retry and Reconciliation Recovery.
+
+
+## P265 — Payment Expiry, Retry and Reconciliation Recovery
+- Hosted payment sessions now use serialized attempt claims, a 30-second in-progress lease, 15-second retry cooldown and distinct provider idempotency key per attempt. Active sessions replay; expired sessions can be renewed while the order/payment remain pending.
+- Added tenant-scoped session attempt audit table with requesting/ready/failed/expired states, bounded errors, provider session reference and expiry. Authenticated and guest status APIs expose attempt/retry diagnostics.
+- Added commerce pending online payment expiry worker. It locks overdue awaiting-payment orders with SKIP LOCKED, releases stock reservations, marks order/payment failed, expires attempts and queues customer notification. Late signed success is flagged for refund review and does not reopen the order.
+- Web and Expo can renew an expired hosted payment session. Failed payment requires a new order; same failed payment is not replayed.
+- Migration 145/rollback, worker package script, contract tests and docs added. GAP-153 remains PARTIAL. Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P266 — Refund, Cancellation and Chargeback Operations.
