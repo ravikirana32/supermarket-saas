@@ -993,3 +993,6 @@ P246 adds a structured deployment rollback-plan contract with immutable image di
 
 ## P247 delivery update — 2026-11-29
 P247 persists the PostgreSQL tenant RLS audit and adds a fail-closed evaluator for table coverage, policy presence, non-bypass audit role and cross-tenant read/write behavior. CI evaluates and uploads the report. Live execution remains pending. Next: P248 — core business workflow acceptance and evidence aggregation.
+
+## P248 delivery update — 2026-11-29
+P248 adds persistent P226 business workflow contract evidence and a strict evaluator for all eight core business domains. CI stores the report; static contracts do not prove transactional E2E. Live execution remains pending. Next: P249 — master gap register integrity and release blocker reconciliation.
