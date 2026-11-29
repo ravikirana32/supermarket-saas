@@ -23,3 +23,10 @@
 
 /* P260 customer communication preferences */
 .preferences-section{display:flex;flex-direction:column;gap:12px}.preferences-section>p{color:#687584;margin:0}.preference-row{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid #e3e8ef;border-radius:10px;background:#fff}.preference-row input{width:18px;height:18px;margin-top:2px;accent-color:var(--brand)}.preference-row span{display:flex;flex-direction:column;gap:4px}.preference-row small{color:#71808d}.preferences-section>label:not(.preference-row){display:flex;flex-direction:column;gap:6px;max-width:360px}
+
+/* P268 customer loyalty summary */
+.loyalty-section{background:#fff;border:1px solid #e5eaf0;border-radius:16px;padding:22px;margin-top:28px}
+.loyalty-balance{display:flex;align-items:baseline;gap:12px;padding:16px 18px;background:#f4f8f2;border-radius:12px;width:max-content;max-width:100%}
+.loyalty-balance strong{font-size:34px;color:var(--brand)}.loyalty-balance span{font-weight:650;color:#52645a}
+.loyalty-entry{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #edf0ed}
+.loyalty-entry strong{font-variant-numeric:tabular-nums}.loyalty-section>p{color:#6b786e}

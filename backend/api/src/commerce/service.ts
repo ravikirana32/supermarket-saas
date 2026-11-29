@@ -6,6 +6,7 @@ import {reserveSerialUnitsInTransaction,fulfillSerialUnitsInTransaction,releaseS
 import {quotePrice} from "../pricing/service.js";
 import {evaluatePromotion} from "../pricing/gr03-service.js";
 import {quoteDelivery,reserveDeliveryInTransaction,cancelDeliveryInTransaction} from "../delivery/service.js";
+import {accrueLoyaltyForCompletedOrderInTransaction} from "../loyalty/service.js";
 
 const hash=(v:string)=>createHash("sha256").update(v).digest("hex");
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
@@ -1016,6 +1017,9 @@ export async function transitionStoreOrder(tenantId:string,storeId:string,actorU
   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,actor_user_id)
    VALUES(:tenantId,:orderId,'store_status_changed',:fromStatus,:status,:actor)`,
    {replacements:{tenantId,orderId,fromStatus:o.status,status,actor:actorUserId},transaction:tx});
+  if(status==="completed"){
+   await accrueLoyaltyForCompletedOrderInTransaction(tx,tenantId,storeId,orderId,o.customer_id);
+  }
   await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId:o.customer_user_id,customerId:o.customer_id,orderId,
    orderNumber:o.order_number,status,totalMinor:String(o.total_minor),currencyCode:String(o.currency_code).trim(),eventCode:`store-status-${status}`});
   return {id:orderId,status};

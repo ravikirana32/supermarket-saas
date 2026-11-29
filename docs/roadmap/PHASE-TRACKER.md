@@ -1420,3 +1420,12 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added customer/guest dispute status reads, mobile order detail and storefront dispute status, plus superadmin/store operations panel.
 - Migration 147/rollback, contract tests and CI wiring added. GAP-139/GAP-153 remain PARTIAL; chargeback ledger posting, evidence file upload/retention and provider polling remain.
 - Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P268 — Customer Loyalty and Retention.
+
+
+## P268 — Customer Loyalty and Retention Foundation
+- Added store-scoped loyalty programme configuration, customer points accounts and a forced-RLS append-only ledger with idempotency keys.
+- Completed and paid ecommerce orders accrue points transactionally on the store completion transition. COD points are not awarded until completion marks the order paid; online orders require provider-confirmed payment first.
+- Store managers configure earning rules and make documented point adjustments with recent MFA. Authenticated and verified guest customers can view store-specific balances and ledger history; storefront now displays rewards.
+- Migration 148/rollback, contract tests, CI wiring and verification docs added. GAP-237 is PARTIAL; GAP-238/GAP-239 remain OPEN. Points redemption, expiry, refund reversals, referral campaigns and POS/group wallets remain.
+- Current register inventory: 197 unique IDs — 72 OPEN, 91 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding. GitHub Actions is manually disabled, so CI/build/database/browser acceptance remains pending.
+- Next: P269 — Loyalty Redemption, Referral and Expiry.

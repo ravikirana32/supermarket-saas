@@ -1070,3 +1070,7 @@ P266 adds authenticated and verified-guest cancellation/return requests, store r
 
 ## P267 delivery update — Commerce Chargebacks and Dispute Case Management
 P267 adds signed provider dispute webhook ingestion, commerce payment/order association, tenant-scoped dispute cases, idempotent event history, status regression protection, evidence reference/hash and deadline controls, MFA-protected store workflow, and customer/guest dispute status. Provider alone sets won/lost. Evidence blob storage/retention, provider polling and chargeback ledger posting remain. GAP-139/GAP-153 remain PARTIAL. Current inventory: 180 IDs (63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P268 — Customer Loyalty and Retention.
+
+
+## P268 delivery update — Customer Loyalty and Retention Foundation
+P268 introduces tenant/store-scoped loyalty programmes, customer accounts and an immutable forced-RLS points ledger. Paid completed ecommerce orders earn idempotent points; store managers can configure rules and make MFA-protected adjustments; authenticated and guest customers can inspect balances and recent ledger entries. Redemption, expiry/refund reversals, referral campaigns and POS/group wallets remain. GAP-237 is PARTIAL; GAP-238/GAP-239 remain OPEN. Current register inventory: 197 IDs (72 OPEN, 91 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding). CI is not executed because Actions are manually disabled. Next: P269 — Loyalty Redemption, Referral and Expiry.
