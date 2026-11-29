@@ -1,33 +1,166 @@
-import {useEffect,useMemo,useState} from "react";
-type Store={slug:string;storeCode:string;displayName:string;tagline:string|null;description:string|null;
+import {useEffect,useMemo,useState,type CSSProperties} from "react";
+
+type Store={id:string;slug:string;storeCode:string;displayName:string;tagline:string|null;description:string|null;
  primaryColor:string;accentColor:string;currencyCode:string;locale:string;supportEmail:string|null;supportPhone:string|null;
  deliveryEnabled:boolean;pickupEnabled:boolean;minimumOrderMinor:string;seoTitle:string|null;seoDescription:string|null};
 type Category={id:string;name:string;code:string};
 type Product={productId:string;categoryId:string|null;variantId:string;name:string;description:string|null;sku:string;variantName:string|null;
  unitSymbol:string;availableQuantity:string;availability:"in_stock"|"out_of_stock";price:null|{currencyCode:string;totalMinor:string;sellingPriceMinor:string;taxMinor:string}};
+type Address={recipientName:string;phone:string;line1:string;line2:string;locality:string;city:string;district:string;stateCode:string;postalCode:string;countryCode:string};
+type Profile={displayName:string;email:string|null;phone:string|null};
+type Order={id:string;orderNumber:string;status:string;paymentStatus:string;totalMinor:string;currencyCode?:string;createdAt?:string};
 const api=(import.meta.env.VITE_API_BASE_URL??"http://localhost:8080/api").replace(/\/$/,"");
+
 export function StorefrontApp(){
  const [,tenantSlug,storeSlug,storeCode]=window.location.pathname.split("/");
- const [store,setStore]=useState<Store|null>(null),[products,setProducts]=useState<Product[]>([]),[categories,setCategories]=useState<Category[]>([]),[categoryId,setCategoryId]=useState(""),[search,setSearch]=useState("");
- const [cart,setCart]=useState<Record<string,number>>({}),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ const storageKey="storefront-cart:"+tenantSlug+":"+storeCode;
+ const tokenKey="storefront-token:"+tenantSlug;
+ const [store,setStore]=useState<Store|null>(null),[products,setProducts]=useState<Product[]>([]),[categories,setCategories]=useState<Category[]>([]);
+ const [categoryId,setCategoryId]=useState(""),[search,setSearch]=useState("");
+ const [cart,setCart]=useState<Record<string,number>>({});
+ const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [selected,setSelected]=useState<Product|null>(null);
+ const [accessToken,setAccessToken]=useState(()=>sessionStorage.getItem(tokenKey)||"");
+ const [profile,setProfile]=useState<Profile|null>(null),[authUser,setAuthUser]=useState<any>(null);
+ const [authMode,setAuthMode]=useState<"login"|"mfa">("login");
+ const [authForm,setAuthForm]=useState({identifier:"",password:"",code:""});
+ const [challengeToken,setChallengeToken]=useState("");
+ const [authBusy,setAuthBusy]=useState(false);
+ const [address,setAddress]=useState<Address>({recipientName:"",phone:"",line1:"",line2:"",locality:"",city:"",district:"",stateCode:"KA",postalCode:"",countryCode:"IN"});
+ const [deliverySlots,setDeliverySlots]=useState<any[]>([]),[deliverySlotId,setDeliverySlotId]=useState("");
+ const [deliveryQuote,setDeliveryQuote]=useState<any>(null),[promotionCode,setPromotionCode]=useState("");
+ const [customerNote,setCustomerNote]=useState(""),[checkoutBusy,setCheckoutBusy]=useState(false);
+ const [orders,setOrders]=useState<Order[]>([]),[orderConfirmation,setOrderConfirmation]=useState<any>(null);
  const cartCount=Object.values(cart).reduce((a,b)=>a+b,0);
- const money=(minor:string,currency="INR")=>new Intl.NumberFormat(store?.locale||"en-IN",{style:"currency",currency,maximumFractionDigits:2}).format(Number(minor)/100);
- useEffect(()=>{if(!tenantSlug||!storeSlug||!storeCode){setError("Store URL must include tenant slug, storefront slug and store code.");setLoading(false);return;}
-  Promise.all([fetch(`${api}/public/storefront/${tenantSlug}/${storeSlug}/${storeCode}`).then(r=>{if(!r.ok)throw new Error("Storefront is not available.");return r.json();}),
-   fetch(`${api}/public/storefront/${tenantSlug}/${storeSlug}/${storeCode}/products`).then(r=>{if(!r.ok)throw new Error("Products could not be loaded.");return r.json();}),
-   fetch(`${api}/public/storefront/${tenantSlug}/${storeSlug}/${storeCode}/categories`).then(r=>r.ok?r.json():{data:[]})])
-   .then(([s,p,c])=>{setStore(s.data);setProducts(p.data);setCategories(c.data);document.title=s.data.seoTitle||s.data.displayName;let meta=document.querySelector('meta[name="description"]');if(!meta){meta=document.createElement("meta");meta.setAttribute("name","description");document.head.appendChild(meta);}meta.setAttribute("content",s.data.seoDescription||s.data.tagline||s.data.displayName);})
-   .catch(e=>setError(String(e.message||e))).finally(()=>setLoading(false));
+ const money=(minor:string,currency=store?.currencyCode||"INR")=>new Intl.NumberFormat(store?.locale||"en-IN",{style:"currency",currency,maximumFractionDigits:2}).format(Number(minor)/100);
+ const filtered=useMemo(()=>products.filter(p=>String(p.name+" "+p.sku).toLowerCase().includes(search.toLowerCase())&&(!categoryId||p.categoryId===categoryId)),[products,search,categoryId]);
+ const localTotal=products.reduce((sum,p)=>sum+(Number(p.price?.totalMinor||0)*(cart[p.variantId]||0)),0);
+ async function apiRequest(path:string,options:RequestInit={},token=accessToken){
+  const headers:Record<string,string>={"Content-Type":"application/json","x-tenant-slug":tenantSlug};
+  if(token)headers.Authorization="Bearer "+token;
+  Object.assign(headers,(options.headers||{}) as Record<string,string>);
+  const response=await fetch(api+path,{...options,headers});
+  const body=await response.json().catch(()=>({}));
+  if(!response.ok){const message=typeof body.error==="string"?body.error:body.error?.message||body.message||"Request failed ("+response.status+")";throw new Error(message);}
+  return body.data;
+ }
+ async function loadProfile(token:string){
+  try{
+   const p=await apiRequest("/commerce/customer/profile",{},token);
+   if(p){setProfile({displayName:p.displayName||authUser?.displayName||"Customer",email:p.email??authUser?.email??null,phone:p.phone??authUser?.phone??null});}
+  }catch(e){setNotice("Customer profile could not be loaded: "+String(e));}
+ }
+ async function loadOrders(token=accessToken){
+  if(!token)return;
+  try{const result=await apiRequest("/commerce/orders",{},token);setOrders(Array.isArray(result)?result:result.orders??[]);}
+  catch(e){setNotice("Order history is unavailable: "+String(e));}
+ }
+ async function loadSlots(token=accessToken){
+  if(!store||!token||!store.deliveryEnabled)return;
+  const from=new Date(),to=new Date(Date.now()+7*24*60*60*1000);
+  try{
+   const q=new URLSearchParams({storeId:store.id,from:from.toISOString(),to:to.toISOString()});
+   const result=await apiRequest("/commerce/delivery/slots?"+q.toString(),{},token);
+   const slots=Array.isArray(result)?result:result.slots??[];
+   setDeliverySlots(slots);
+   if(slots.length&&!deliverySlotId)setDeliverySlotId(slots[0].id);
+  }catch(e){setDeliverySlots([]);setNotice("Delivery slots could not be loaded: "+String(e));}
+ }
+ useEffect(()=>{
+  try{const saved=JSON.parse(localStorage.getItem(storageKey)||"{}");if(saved&&typeof saved==="object")setCart(saved);}catch{}
+ },[storageKey]);
+ useEffect(()=>{try{localStorage.setItem(storageKey,JSON.stringify(cart));}catch{}},[cart,storageKey]);
+ useEffect(()=>{
+  if(!tenantSlug||!storeSlug||!storeCode){setError("Store URL must include tenant slug, storefront slug and store code.");setLoading(false);return;}
+  Promise.all([
+   fetch(api+"/public/storefront/"+tenantSlug+"/"+storeSlug+"/"+storeCode).then(r=>{if(!r.ok)throw new Error("Storefront is not available.");return r.json();}),
+   fetch(api+"/public/storefront/"+tenantSlug+"/"+storeSlug+"/"+storeCode+"/products").then(r=>{if(!r.ok)throw new Error("Products could not be loaded.");return r.json();}),
+   fetch(api+"/public/storefront/"+tenantSlug+"/"+storeSlug+"/"+storeCode+"/categories").then(r=>r.ok?r.json():{data:[]})
+  ]).then(([s,p,c])=>{
+   setStore(s.data);setProducts(p.data);setCategories(c.data);document.title=s.data.seoTitle||s.data.displayName;
+   let meta=document.querySelector('meta[name="description"]');
+   if(!meta){meta=document.createElement("meta");meta.setAttribute("name","description");document.head.appendChild(meta);}
+   meta.setAttribute("content",s.data.seoDescription||s.data.tagline||s.data.displayName);
+   let canonical=document.querySelector('link[rel="canonical"]') as HTMLLinkElement|null;
+   if(!canonical){canonical=document.createElement("link");canonical.rel="canonical";document.head.appendChild(canonical);}
+   canonical.href=window.location.href;
+   const schema=document.createElement("script");schema.type="application/ld+json";schema.dataset.storefrontSchema="true";
+   schema.textContent=JSON.stringify({"@context":"https://schema.org","@type":"Store","name":s.data.displayName,"description":s.data.seoDescription||s.data.tagline||"Local store"});
+   document.head.querySelector('script[data-storefront-schema]')?.remove();document.head.appendChild(schema);
+  }).catch(e=>setError(String(e.message||e))).finally(()=>setLoading(false));
  },[tenantSlug,storeSlug,storeCode]);
- const filtered=useMemo(()=>products.filter(p=>`${p.name} ${p.sku}`.toLowerCase().includes(search.toLowerCase())&&(!categoryId||p.categoryId===categoryId)),[products,search]);
- const add=(p:Product)=>setCart(old=>({...old,[p.variantId]:(old[p.variantId]||0)+1}));
- const total=products.reduce((sum,p)=>sum+(Number(p.price?.totalMinor||0)*(cart[p.variantId]||0)),0);
+ useEffect(()=>{if(accessToken){void loadProfile(accessToken);void loadOrders(accessToken);}},[accessToken]);
+ useEffect(()=>{if(store&&accessToken)void loadSlots(accessToken);},[store,accessToken]);
+ function add(p:Product){setCart(old=>({...old,[p.variantId]:Math.min(999,(old[p.variantId]||0)+1)}));setNotice(p.name+" added to your cart.");}
+ function changeQuantity(variantId:string,quantity:number){
+  if(quantity<=0){setCart(old=>{const next={...old};delete next[variantId];return next;});return;}
+  setCart(old=>({...old,[variantId]:Math.min(999,quantity)}));
+ }
+ async function submitLogin(){
+  setAuthBusy(true);setError("");setNotice("");
+  try{
+   const result=await apiRequest("/auth/login",{method:"POST",body:JSON.stringify({identifier:authForm.identifier,password:authForm.password})},"");
+   if(result.mfaRequired){setChallengeToken(result.challengeToken);setAuthMode("mfa");setNotice("Enter your authenticator code to complete sign-in.");}
+   else await completeLogin(result);
+  }catch(e){setError(String(e));}finally{setAuthBusy(false);}
+ }
+ async function submitMfa(){
+  setAuthBusy(true);setError("");
+  try{const result=await apiRequest("/auth/mfa/verify-login",{method:"POST",body:JSON.stringify({challengeToken,code:authForm.code})},"");await completeLogin(result);}
+  catch(e){setError(String(e));}finally{setAuthBusy(false);}
+ }
+ async function completeLogin(result:any){
+  if(!result.accessToken)throw new Error("Login did not return an access token.");
+  sessionStorage.setItem(tokenKey,result.accessToken);setAccessToken(result.accessToken);setAuthUser(result.user??null);
+  setAuthMode("login");setChallengeToken("");setAuthForm({identifier:"",password:"",code:""});
+  setNotice("Signed in. Your saved guest cart is ready for checkout.");
+ }
+ function logout(){
+  sessionStorage.removeItem(tokenKey);setAccessToken("");setProfile(null);setOrders([]);setAuthUser(null);setNotice("Signed out. Your local cart is preserved on this device.");
+ }
+ async function checkout(){
+  if(!accessToken){setNotice("Sign in or create a customer account before checkout.");return;}
+  if(!store||!cartCount||checkoutBusy)return;
+  if(!store.deliveryEnabled){setError("Online checkout is not available because delivery is not enabled for this store.");return;}
+  if(!address.recipientName||!address.phone||!address.line1||!address.city||!address.stateCode||!address.postalCode){setError("Complete the delivery address before checkout.");return;}
+  setCheckoutBusy(true);setError("");setNotice("");setDeliveryQuote(null);
+  try{
+   const customerProfile=profile||{displayName:authUser?.displayName||"Customer",email:authUser?.email??null,phone:authUser?.phone??address.phone};
+   const cartData=await apiRequest("/commerce/carts",{method:"POST",body:JSON.stringify({storeId:store.id,profile:customerProfile})});
+   const cartId=cartData.cart?.id??cartData.id;
+   const serverCart=await apiRequest("/commerce/carts/"+cartId,{},accessToken);
+   const mergedCart={...cart};
+   for(const line of serverCart.lines??[])mergedCart[line.variantId]=(mergedCart[line.variantId]||0)+Number(line.quantity);
+   setCart(mergedCart);
+   for(const [variantId,quantity] of Object.entries(mergedCart)){
+    await apiRequest("/commerce/carts/"+cartId+"/lines",{method:"POST",body:JSON.stringify({variantId,quantity:String(quantity)})});
+   }
+   const deliveryInput={cartId,address,paymentMethod:"cash_on_delivery",deliverySlotId:deliverySlotId||null};
+   const quote=await apiRequest("/commerce/delivery/quote",{method:"POST",body:JSON.stringify(deliveryInput)});
+   setDeliveryQuote(quote);
+   const result=await apiRequest("/commerce/checkout",{method:"POST",body:JSON.stringify({
+    cartId,idempotencyKey:crypto.randomUUID().replace(/-/g,""),
+    paymentMethod:"cash_on_delivery",providerCode:null,fulfilmentMethod:"delivery",address,
+    deliverySlotId:deliverySlotId||null,customerNote:customerNote||null,
+    promotionCode:promotionCode.trim()||null,profile:customerProfile
+   })});
+   setOrderConfirmation(result.order??result);setCart({});setPromotionCode("");setCustomerNote("");
+   await loadOrders(accessToken);
+   setNotice("Order placed successfully. Payment is due on delivery.");
+  }catch(e){setError(String(e));}
+  finally{setCheckoutBusy(false);}
+ }
+ async function cancelOrder(orderId:string){
+  if(!accessToken)return;
+  try{await apiRequest("/commerce/orders/"+orderId+"/cancel",{method:"POST",body:"{}"});await loadOrders();setNotice("Order cancellation requested.");}
+  catch(e){setError(String(e));}
+ }
  if(loading)return <main className="center">Loading store…</main>;
- if(error||!store)return <main className="center error">{error||"Storefront unavailable"}</main>;
- return <div className="app" style={{"--brand":store.primaryColor,"--accent":store.accentColor} as React.CSSProperties}>
+ if(error&&!store)return <main className="center error">{error}</main>;
+ if(!store)return <main className="center error">Storefront unavailable</main>;
+ return <div className="app" style={{"--brand":store.primaryColor,"--accent":store.accentColor} as CSSProperties}>
   <header className="top"><div><strong>{store.displayName}</strong><small>{store.tagline}</small></div>
-   <div className="cart-pill">Cart · {cartCount} items</div></header>
+   <div className="top-actions"><span className="cart-pill">Cart · {cartCount} items</span>{accessToken?<button className="secondary" onClick={logout}>Sign out</button>:<span className="account-label">Customer checkout</span>}</div></header>
   <section className="hero"><div><span className="eyebrow">YOUR LOCAL STORE</span><h1>{store.displayName}</h1>
    <p>{store.description||"Fresh essentials, everyday groceries and more."}</p>
    <div className="fulfil">{store.pickupEnabled&&<span>Store pickup</span>}{store.deliveryEnabled&&<span>Delivery available</span>}</div></div></section>
@@ -43,8 +176,48 @@ export function StorefrontApp(){
     </div></article>)}</div>
    {!filtered.length&&<p className="empty">No matching products found.</p>}
   </main>
-  {cartCount>0&&<aside className="cart-summary"><div><strong>{cartCount} item(s)</strong><small>Estimated total · {money(String(total),store.currencyCode)}</small></div>
-   <button onClick={()=>alert("Checkout is introduced in P21. Your cart remains on this page.")}>Continue</button></aside>}
+  {cartCount>0&&<aside className="cart-summary"><div><strong>{cartCount} item(s)</strong><small>Estimated total · {money(String(localTotal),store.currencyCode)}</small></div><button onClick={()=>document.getElementById("storefront-checkout")?.scrollIntoView({behavior:"smooth"})}>Checkout</button></aside>}
+  {cartCount>0&&<section id="storefront-checkout" className="checkout-section">
+   <div className="checkout-title"><h2>Checkout</h2><p>Cash on delivery is currently supported in this storefront checkout.</p></div>
+   <div className="checkout-columns">
+    <div className="checkout-card"><h3>Your cart</h3>{products.filter(p=>cart[p.variantId]).map(p=><div className="cart-line" key={p.variantId}>
+      <div><strong>{p.name}</strong><small>{money(p.price?.totalMinor||"0",p.price?.currencyCode||store.currencyCode)} each</small></div>
+      <div className="quantity"><button className="secondary" onClick={()=>changeQuantity(p.variantId,(cart[p.variantId]||0)-1)}>−</button><span>{cart[p.variantId]}</span><button className="secondary" onClick={()=>changeQuantity(p.variantId,(cart[p.variantId]||0)+1)}>+</button></div>
+     </div>)}
+     <div className="cart-total"><strong>Estimated items total</strong><strong>{money(String(localTotal),store.currencyCode)}</strong></div>
+    </div>
+    <div className="checkout-card">
+     {!accessToken?<><h3>Customer sign in</h3>{authMode==="login"?<>
+      <label>Email or phone<input value={authForm.identifier} onChange={e=>setAuthForm({...authForm,identifier:e.target.value})} autoComplete="username"/></label>
+      <label>Password<input type="password" value={authForm.password} onChange={e=>setAuthForm({...authForm,password:e.target.value})} autoComplete="current-password"/></label>
+      <button onClick={submitLogin} disabled={authBusy||!authForm.identifier||!authForm.password}>{authBusy?"Signing in…":"Sign in to continue"}</button>
+     </>:<>
+      <label>Authenticator code<input value={authForm.code} onChange={e=>setAuthForm({...authForm,code:e.target.value})} inputMode="numeric" autoComplete="one-time-code"/></label>
+      <button onClick={submitMfa} disabled={authBusy||!authForm.code}>{authBusy?"Verifying…":"Verify and sign in"}</button>
+     </>}</>:<>
+      <h3>Delivery details</h3><p className="signed-in">Signed in as {profile?.displayName||authUser?.displayName||"Customer"}</p>
+      <label>Recipient name<input value={address.recipientName} onChange={e=>setAddress({...address,recipientName:e.target.value})}/></label>
+      <label>Phone<input value={address.phone||profile?.phone||""} onChange={e=>setAddress({...address,phone:e.target.value})}/></label>
+      <label>Address line<input value={address.line1} onChange={e=>setAddress({...address,line1:e.target.value})}/></label>
+      <label>Address line 2<input value={address.line2} onChange={e=>setAddress({...address,line2:e.target.value})}/></label>
+      <div className="address-row"><label>City<input value={address.city} onChange={e=>setAddress({...address,city:e.target.value})}/></label><label>State code<input maxLength={2} value={address.stateCode} onChange={e=>setAddress({...address,stateCode:e.target.value.toUpperCase()})}/></label></div>
+      <div className="address-row"><label>Postal code<input value={address.postalCode} onChange={e=>setAddress({...address,postalCode:e.target.value})}/></label><label>District<input value={address.district} onChange={e=>setAddress({...address,district:e.target.value})}/></label></div>
+      <label>Delivery slot<select value={deliverySlotId} onChange={e=>setDeliverySlotId(e.target.value)}><option value="">First available / store default</option>{deliverySlots.map(slot=><option key={slot.id} value={slot.id}>{slot.label||new Date(slot.startsAt).toLocaleString()}</option>)}</select></label>
+      <label>Promotion code (optional)<input value={promotionCode} onChange={e=>setPromotionCode(e.target.value)} placeholder="Enter coupon code"/></label>
+      <label>Order note (optional)<textarea value={customerNote} onChange={e=>setCustomerNote(e.target.value)}/></label>
+      <div className="payment-note"><strong>Payment: Cash on delivery</strong><small>Online payment redirect is not yet enabled for this storefront.</small></div>
+      {deliveryQuote&&<div className="cart-total"><span>Estimated delivery fee + tax (before promotion)</span><strong>{money(String(BigInt(deliveryQuote.deliveryFeeMinor??"0")+BigInt(deliveryQuote.deliveryTaxMinor??"0")),store.currencyCode)}</strong></div>}
+      <button onClick={checkout} disabled={checkoutBusy||!store.deliveryEnabled}>{checkoutBusy?"Placing order…":"Place order · Cash on delivery"}</button>
+     </>}
+    </div>
+   </div>
+  </section>}
+  {orderConfirmation&&<section className="confirmation"><h2>Order placed</h2><p>Order {orderConfirmation.orderNumber||orderConfirmation.id} · {orderConfirmation.status}</p><p>Payment due on delivery · {money(String(orderConfirmation.totalMinor??orderConfirmation.total_minor??0),store.currencyCode)}</p><button onClick={()=>setOrderConfirmation(null)}>Continue shopping</button></section>}
+  {accessToken&&<section className="orders-section"><h2>Your orders</h2>{orders.length?orders.map(order=><article className="order-card" key={order.id}>
+    <div><strong>{order.orderNumber}</strong><small>{order.status} · {order.paymentStatus}</small></div><strong>{money(order.totalMinor,order.currencyCode||store.currencyCode)}</strong>
+    {["awaiting_payment","confirmed"].includes(order.status)&&<button className="secondary" onClick={()=>cancelOrder(order.id)}>Cancel</button>}
+   </article>):<p className="empty">No orders yet.</p>}</section>}
+  {error&&<p className="inline-error">{error}</p>}{notice&&<p className="inline-notice">{notice}</p>}
   {selected&&<div className="modal-backdrop" onClick={()=>setSelected(null)}><section className="modal" onClick={e=>e.stopPropagation()}>
    <button className="close" onClick={()=>setSelected(null)}>×</button><h2>{selected.name}</h2><p>{selected.description||selected.variantName||selected.sku}</p>
    <p>{selected.price?money(selected.price.totalMinor,selected.price.currencyCode):"Price unavailable"}</p>

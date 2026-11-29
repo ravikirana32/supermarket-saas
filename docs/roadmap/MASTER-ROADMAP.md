@@ -1030,3 +1030,7 @@ P256 adds OS-encrypted, fsync-backed offline journal records with quotas/compact
 
 ## P257 delivery update — Offline Cash Sale Reconciliation and POS Billing Convergence
 P257 revalidates provisional offline cash sales against current server pricing/tax/currency, the original open cashier shift and stock. Matching sales post via the normal billing service with expected-total guards, cash tender, stock issue and idempotent replay. Mismatches create durable conflicts with MFA-audited dismissal. GAP-127 advances to PARTIAL; GAP-122 remains PARTIAL; GAP-128 remains OPEN for runtime acceptance. Current classified counts: 180 IDs (65 OPEN, 81 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P258 — Complete Web Storefront Commerce.
+
+
+## P258 delivery update — Web Storefront Customer Checkout
+P258 adds customer login/MFA, local guest cart persistence and merge into the authenticated server cart, delivery address/slot selection, coupon entry, COD delivery checkout, order history/cancellation, responsive UI and SEO metadata. Guest checkout and online PSP session/redirect remain open. GAP-132/GAP-139/GAP-141/GAP-147/GAP-154 retain PARTIAL status with reduced residual scope; GAP-153 remains OPEN. Gap counts unchanged: 180 IDs (65 OPEN, 81 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P259 — Customer Engagement and Notifications.

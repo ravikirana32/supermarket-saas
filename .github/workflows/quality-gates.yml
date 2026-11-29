@@ -161,6 +161,8 @@ jobs:
         run: node --test scripts/p256-offline-sync-contract.test.mjs
       - name: P257 offline cash reconciliation contract tests
         run: node --test scripts/p257-offline-cash-reconciliation-contract.test.mjs
+      - name: P258 storefront checkout contract tests
+        run: node --test scripts/p258-storefront-checkout-contract.test.mjs
       - name: P249 audit master gap register integrity
         run: node scripts/p249-gap-register-reconciliation.mjs --strict
       - name: P250 generate cumulative release readiness scorecard
