@@ -69,6 +69,11 @@ async function resolvePublicStore(tenantSlug:string,storeSlug:string,storeCode:s
  if(!rows.length)throw Object.assign(new Error("STOREFRONT_NOT_FOUND"),{statusCode:404});
  return {tenantId,store:rows[0]};
 }
+export async function getPublicCheckoutContext(tenantSlug:string,storeSlug:string,storeCode:string){
+ const {tenantId,store}=await resolvePublicStore(tenantSlug,storeSlug,storeCode);
+ return {tenantId,storeId:store.store_id,storeCode:store.store_code,deliveryEnabled:Boolean(store.delivery_enabled),
+  pickupEnabled:Boolean(store.pickup_enabled),currencyCode:store.currency_code,stateCode:store.state_code};
+}
 export async function getPublicStorefront(tenantSlug:string,storeSlug:string,storeCode:string){
  const {store}=await resolvePublicStore(tenantSlug,storeSlug,storeCode);
  return {storeId:store.store_id,slug:store.slug,storeCode:store.store_code,displayName:store.display_name,tagline:store.tagline,

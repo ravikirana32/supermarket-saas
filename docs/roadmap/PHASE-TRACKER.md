@@ -1365,3 +1365,13 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Migration 143/rollback, environment example, contract tests and CI wiring added. Named PSP SDK certification and live provider testing remain pending.
 - GAP-153 advanced OPEN → PARTIAL; GAP-139/GAP-147 remain PARTIAL. Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
 - Next: P262 — Guest Checkout and Identity Linking.
+
+
+## P262 — Guest Checkout and Identity Linking
+- Added public guest email/SMS OTP challenge and verification with HMAC code storage, 10-minute expiry, five-attempt cap, destination rate limit and outbox delivery.
+- Verified contacts reuse existing active customer identities or create a customer identity with a random unshared password. Existing MFA-enabled accounts must sign in. New guest accounts can set a password through their seven-day guest capability session; password setup state is global to the identity and survives guest-session expiry.
+- Guest identity receives tenant membership and customer tenant role. Guest tokens are random and hash-only at rest, tenant/store-scoped, expiring and revocable. Guest order history/detail/cancellation is restricted to the same store and customer identity.
+- Guest checkout uses server-authoritative cart, pricing, tax, stock reservation, delivery and COD posting; delivery-slot lookup and idempotent retry are supported. Verified email/SMS contacts are recorded separately from optional alternate-channel fallback consent.
+- Migration 144/forward-safe rollback, storefront UX, CORS support, contract tests and CI wiring added. Guest online payment and Expo mobile guest parity remain.
+- GAP-139/GAP-147/GAP-153 remain PARTIAL. Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
+- Next: P263 — Mobile Guest Checkout and Payment Return Continuity.

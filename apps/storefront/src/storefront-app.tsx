@@ -15,13 +15,17 @@ export function StorefrontApp(){
  const [,tenantSlug,storeSlug,storeCode]=window.location.pathname.split("/");
  const storageKey="storefront-cart:"+tenantSlug+":"+storeCode;
  const checkoutKeyStorageKey="storefront-checkout:"+tenantSlug+":"+storeCode;
+ const guestTokenKey="storefront-guest-token:"+tenantSlug+":"+storeCode;
+ const guestAccountCreatedKey="storefront-guest-created:"+tenantSlug+":"+storeCode;
+ const guestNameKey="storefront-guest-name:"+tenantSlug+":"+storeCode;
+ const guestDestinationKey="storefront-guest-destination:"+tenantSlug+":"+storeCode;
  const tokenKey="storefront-token:"+tenantSlug;
  const [store,setStore]=useState<Store|null>(null),[products,setProducts]=useState<Product[]>([]),[categories,setCategories]=useState<Category[]>([]);
  const [categoryId,setCategoryId]=useState(""),[search,setSearch]=useState("");
  const [cart,setCart]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [selected,setSelected]=useState<Product|null>(null);
- const [accessToken,setAccessToken]=useState(()=>sessionStorage.getItem(tokenKey)||"");
+ const [accessToken,setAccessToken]=useState(()=>sessionStorage.getItem(tokenKey)||"");\n const [guestToken,setGuestToken]=useState(()=>sessionStorage.getItem(guestTokenKey)||""),[guestMode,setGuestMode]=useState(false),[guestChannel,setGuestChannel]=useState<"email"|"sms">("email"),[guestDestination,setGuestDestination]=useState(()=>sessionStorage.getItem(guestDestinationKey)||""),[guestDisplayName,setGuestDisplayName]=useState(()=>sessionStorage.getItem(guestNameKey)||""),[guestChallengeId,setGuestChallengeId]=useState(""),[guestCode,setGuestCode]=useState(""),[guestBusy,setGuestBusy]=useState(false),[allowTransactionalFallback,setAllowTransactionalFallback]=useState(false),[guestAccountCreated,setGuestAccountCreated]=useState(()=>sessionStorage.getItem(guestAccountCreatedKey)==="true"),[guestPassword,setGuestPassword]=useState(""),[guestPasswordSet,setGuestPasswordSet]=useState(()=>sessionStorage.getItem(guestAccountCreatedKey+":passwordSet")==="true");
  const [profile,setProfile]=useState<Profile|null>(null),[authUser,setAuthUser]=useState<any>(null);
  const [authMode,setAuthMode]=useState<"login"|"mfa">("login");
  const [authForm,setAuthForm]=useState({identifier:"",password:"",code:""});
@@ -36,6 +40,46 @@ export function StorefrontApp(){
  const money=(minor:string,currency=store?.currencyCode||"INR")=>new Intl.NumberFormat(store?.locale||"en-IN",{style:"currency",currency,maximumFractionDigits:2}).format(Number(minor)/100);
  const filtered=useMemo(()=>products.filter(p=>String(p.name+" "+p.sku).toLowerCase().includes(search.toLowerCase())&&(!categoryId||p.categoryId===categoryId)),[products,search,categoryId]);
  const localTotal=products.reduce((sum,p)=>sum+(Number(p.price?.totalMinor||0)*(cart[p.variantId]||0)),0);
+ async function guestApiRequest(path:string,options:RequestInit={},token=guestToken){
+  const headers:Record<string,string>={"Content-Type":"application/json","x-guest-checkout-token":token};
+  Object.assign(headers,(options.headers||{}) as Record<string,string>);
+  const response=await fetch(api+path,{...options,headers});
+  const body=await response.json().catch(()=>({}));
+  if(!response.ok){const message=typeof body.error==="string"?body.error:body.error?.message||body.message||"Guest checkout request failed ("+response.status+")";throw new Error(message);}
+  return body.data;
+ }
+ function guestPath(suffix:string){return "/public/storefront/"+tenantSlug+"/"+storeSlug+"/"+storeCode+"/guest/"+suffix;}
+ async function requestGuestCode(){
+  setGuestBusy(true);setError("");setNotice("");
+  try{const result=await fetch(api+guestPath("challenges"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({channel:guestChannel,destination:guestDestination,displayName:guestDisplayName})});
+   const body=await result.json().catch(()=>({}));if(!result.ok)throw new Error(body.error||"Could not send verification code.");
+   setGuestChallengeId(body.data.challengeId);setNotice("A one-time code was sent to your verified contact channel. It expires in 10 minutes.");
+  }catch(e){setError(String(e));}finally{setGuestBusy(false);}
+ }
+ async function verifyGuestCode(){
+  if(!guestChallengeId)return;
+  setGuestBusy(true);setError("");
+  try{const result=await fetch(api+guestPath("challenges/verify"),{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({challengeId:guestChallengeId,code:guestCode,allowTransactionalFallback})});
+   const body=await result.json().catch(()=>({}));if(!result.ok)throw new Error(body.error||"Guest verification failed.");
+   sessionStorage.setItem(guestTokenKey,body.data.guestToken);sessionStorage.setItem(guestAccountCreatedKey,String(Boolean(body.data.createdAccount)));sessionStorage.setItem(guestNameKey,body.data.customer.displayName||guestDisplayName);sessionStorage.setItem(guestDestinationKey,guestDestination);setGuestAccountCreated(Boolean(body.data.createdAccount));setGuestToken(body.data.guestToken);
+   setGuestDisplayName(body.data.customer.displayName||guestDisplayName);setGuestChallengeId("");setGuestCode("");
+   setNotice(body.data.createdAccount?"Guest profile created. Your verified contact is linked to this customer identity. You can set a password later using account recovery.":"Your verified contact is linked to your existing customer identity.");
+  }catch(e){setError(String(e));}finally{setGuestBusy(false);}
+ }
+ async function claimGuestAccount(){
+  if(!guestToken||!guestPassword)return;
+  setGuestBusy(true);setError("");
+  try{await guestApiRequest(guestPath("claim-account"),{method:"POST",body:JSON.stringify({password:guestPassword})});
+   sessionStorage.setItem(guestAccountCreatedKey+":passwordSet","true");setGuestPasswordSet(true);setGuestPassword("");
+   setNotice("Password created. Your guest orders are now linked to a sign-in-ready customer account.");
+  }catch(e){setError("Password could not be set: "+String(e));}finally{setGuestBusy(false);}
+ }
+ async function loadGuestOrders(token=guestToken){
+  if(!token)return;
+  try{const result=await guestApiRequest(guestPath("orders"),{},token);setOrders(Array.isArray(result)?result:result.orders??[]);}
+  catch(e){setNotice("Guest order history is unavailable: "+String(e));}
+ }
  async function apiRequest(path:string,options:RequestInit={},token=accessToken){
   const headers:Record<string,string>={"Content-Type":"application/json","x-tenant-slug":tenantSlug};
   if(token)headers.Authorization="Bearer "+token;
@@ -94,11 +138,11 @@ export function StorefrontApp(){
   catch(e){setNotice("Order history is unavailable: "+String(e));}
  }
  async function loadSlots(token=accessToken){
-  if(!store||!token||!store.deliveryEnabled)return;
+  if(!store||(!token&&!guestToken)||!store.deliveryEnabled)return;
   const from=new Date(),to=new Date(Date.now()+7*24*60*60*1000);
   try{
-   const q=new URLSearchParams({storeId:store.id,from:from.toISOString(),to:to.toISOString()});
-   const result=await apiRequest("/commerce/delivery/slots?"+q.toString(),{},token);
+   const result=token?await apiRequest("/commerce/delivery/slots?"+new URLSearchParams({storeId:store.id,from:from.toISOString(),to:to.toISOString()}).toString(),{},token)
+    :await guestApiRequest(guestPath("delivery/slots")+"?"+new URLSearchParams({from:from.toISOString(),to:to.toISOString()}).toString(),{},guestToken);
    const slots=Array.isArray(result)?result:result.slots??[];
    setDeliverySlots(slots);
    if(slots.length&&!deliverySlotId)setDeliverySlotId(slots[0].id);
@@ -128,7 +172,8 @@ export function StorefrontApp(){
   }).catch(e=>setError(String(e.message||e))).finally(()=>setLoading(false));
  },[tenantSlug,storeSlug,storeCode]);
  useEffect(()=>{if(accessToken){void loadProfile(accessToken);void loadOrders(accessToken);void loadAddresses(accessToken);void loadPreferences(accessToken);void loadPaymentConfig(accessToken);}},[accessToken]);
- useEffect(()=>{if(store&&accessToken)void loadSlots(accessToken);},[store,accessToken]);
+ useEffect(()=>{if(guestToken&&!accessToken)void loadGuestOrders(guestToken);},[guestToken,accessToken]);
+ useEffect(()=>{if(store&&(accessToken||guestToken))void loadSlots(accessToken||"");},[store,accessToken,guestToken]);
  function add(p:Product){setCart(old=>({...old,[p.variantId]:Math.min(999,(old[p.variantId]||0)+1)}));setCheckoutIdempotencyKey("");sessionStorage.removeItem(checkoutKeyStorageKey);setNotice(p.name+" added to your cart.");}
  function changeQuantity(variantId:string,quantity:number){
   if(quantity<=0){setCart(old=>{const next={...old};delete next[variantId];return next;});setCheckoutIdempotencyKey("");sessionStorage.removeItem(checkoutKeyStorageKey);return;}
@@ -149,20 +194,33 @@ export function StorefrontApp(){
  }
  async function completeLogin(result:any){
   if(!result.accessToken)throw new Error("Login did not return an access token.");
-  sessionStorage.setItem(tokenKey,result.accessToken);setAccessToken(result.accessToken);setAuthUser(result.user??null);
+  sessionStorage.setItem(tokenKey,result.accessToken);sessionStorage.removeItem(guestTokenKey);sessionStorage.removeItem(guestAccountCreatedKey);sessionStorage.removeItem(guestAccountCreatedKey+":passwordSet");sessionStorage.removeItem(guestNameKey);sessionStorage.removeItem(guestDestinationKey);sessionStorage.removeItem(checkoutKeyStorageKey);setCheckoutIdempotencyKey("");setGuestToken("");setGuestAccountCreated(false);setGuestPasswordSet(false);setAccessToken(result.accessToken);setAuthUser(result.user??null);
   setAuthMode("login");setChallengeToken("");setAuthForm({identifier:"",password:"",code:""});
   setNotice("Signed in. Your saved guest cart is ready for checkout.");
  }
- function logout(){
-  sessionStorage.removeItem(tokenKey);sessionStorage.removeItem(checkoutKeyStorageKey);setCheckoutIdempotencyKey("");setAccessToken("");setProfile(null);setOrders([]);setSavedAddresses([]);setSelectedAddressId("");setPreferences({orderUpdates:true,promotions:false,preferredLocale:"en-IN"});setAuthUser(null);setNotice("Signed out. Your local cart is preserved on this device.");
+ async function logout(){
+  if(guestToken){try{await guestApiRequest(guestPath("logout"),{method:"POST",body:"{}"});}catch{}}
+  sessionStorage.removeItem(tokenKey);sessionStorage.removeItem(guestTokenKey);sessionStorage.removeItem(guestAccountCreatedKey);sessionStorage.removeItem(guestAccountCreatedKey+":passwordSet");sessionStorage.removeItem(guestNameKey);sessionStorage.removeItem(guestDestinationKey);sessionStorage.removeItem(checkoutKeyStorageKey);
+  setGuestToken("");setGuestAccountCreated(false);setGuestPasswordSet(false);setGuestPassword("");setCheckoutIdempotencyKey("");setAccessToken("");setPaymentMethod("cash_on_delivery");setProfile(null);setOrders([]);setSavedAddresses([]);setSelectedAddressId("");
+  setPreferences({orderUpdates:true,promotions:false,preferredLocale:"en-IN"});setAuthUser(null);setGuestMode(false);setNotice("Signed out. Your local cart is preserved on this device.");
  }
  async function checkout(){
-  if(!accessToken){setNotice("Sign in or create a customer account before checkout.");return;}
+  if(!accessToken&&!guestToken){setNotice("Sign in or verify your email/mobile to continue as a guest.");return;}
   if(!store||!cartCount||checkoutBusy)return;
   if(!store.deliveryEnabled){setError("Online checkout is not available because delivery is not enabled for this store.");return;}
   if(!address.recipientName||!address.phone||!address.line1||!address.city||!address.stateCode||!address.postalCode){setError("Complete the delivery address before checkout.");return;}
   setCheckoutBusy(true);setError("");setNotice("");setDeliveryQuote(null);
   try{
+   if(guestToken&&!accessToken){
+    const key=checkoutIdempotencyKey||crypto.randomUUID().replace(/-/g,"");
+    sessionStorage.setItem(checkoutKeyStorageKey,key);setCheckoutIdempotencyKey(key);
+    const result=await guestApiRequest(guestPath("checkout"),{method:"POST",body:JSON.stringify({
+     lines:Object.entries(cart).map(([variantId,quantity])=>({variantId,quantity:String(quantity)})),
+     idempotencyKey:key,address,deliverySlotId:deliverySlotId||null,promotionCode:promotionCode.trim()||null,customerNote:customerNote||null
+    })});
+    setOrderConfirmation(result.order??result);setCart({});setPromotionCode("");setCustomerNote("");sessionStorage.removeItem(checkoutKeyStorageKey);setCheckoutIdempotencyKey("");
+    await loadGuestOrders(guestToken);setNotice("Guest order placed successfully. Payment is due on delivery.");return;
+   }
    const customerProfile=profile||{displayName:authUser?.displayName||"Customer",email:authUser?.email??null,phone:authUser?.phone??address.phone};
    const cartData=await apiRequest("/commerce/carts",{method:"POST",body:JSON.stringify({storeId:store.id,profile:customerProfile})});
    const cartId=cartData.cart?.id??cartData.id;
@@ -195,16 +253,18 @@ export function StorefrontApp(){
   finally{setCheckoutBusy(false);}
  }
  async function cancelOrder(orderId:string){
-  if(!accessToken)return;
-  try{await apiRequest("/commerce/orders/"+orderId+"/cancel",{method:"POST",body:"{}"});await loadOrders();setNotice("Order cancellation requested.");}
-  catch(e){setError(String(e));}
+  try{
+   if(guestToken&&!accessToken){await guestApiRequest(guestPath("orders/"+orderId+"/cancel"),{method:"POST",body:"{}"});await loadGuestOrders();setNotice("Guest order cancellation requested.");return;}
+   if(!accessToken)return;
+   await apiRequest("/commerce/orders/"+orderId+"/cancel",{method:"POST",body:"{}"});await loadOrders();setNotice("Order cancellation requested.");
+  }catch(e){setError(String(e));}
  }
  if(loading)return <main className="center">Loading store…</main>;
  if(error&&!store)return <main className="center error">{error}</main>;
  if(!store)return <main className="center error">Storefront unavailable</main>;
  return <div className="app" style={{"--brand":store.primaryColor,"--accent":store.accentColor} as CSSProperties}>
   <header className="top"><div><strong>{store.displayName}</strong><small>{store.tagline}</small></div>
-   <div className="top-actions"><span className="cart-pill">Cart · {cartCount} items</span>{accessToken?<button className="secondary" onClick={logout}>Sign out</button>:<span className="account-label">Customer checkout</span>}</div></header>
+   <div className="top-actions"><span className="cart-pill">Cart · {cartCount} items</span>{accessToken||guestToken?<button className="secondary" onClick={logout}>Sign out</button>:<span className="account-label">Customer checkout</span>}</div></header>
   <section className="hero"><div><span className="eyebrow">YOUR LOCAL STORE</span><h1>{store.displayName}</h1>
    <p>{store.description||"Fresh essentials, everyday groceries and more."}</p>
    <div className="fulfil">{store.pickupEnabled&&<span>Store pickup</span>}{store.deliveryEnabled&&<span>Delivery available</span>}</div></div></section>
@@ -231,28 +291,43 @@ export function StorefrontApp(){
      <div className="cart-total"><strong>Estimated items total</strong><strong>{money(String(localTotal),store.currencyCode)}</strong></div>
     </div>
     <div className="checkout-card">
-     {!accessToken?<><h3>Customer sign in</h3>{authMode==="login"?<>
+     {!accessToken&&!guestToken?(guestMode?<><h3>Continue as guest</h3>
+      <p>Verify your email or mobile number to place an order without creating a password.</p>
+      <label>Verification channel<select value={guestChannel} onChange={e=>setGuestChannel(e.target.value as "email"|"sms")}><option value="email">Email</option><option value="sms">Mobile SMS</option></select></label>
+      <label>Your name<input value={guestDisplayName} onChange={e=>setGuestDisplayName(e.target.value)} autoComplete="name"/></label>
+      <label>{guestChannel==="email"?"Email address":"Mobile number (+country code)"}<input value={guestDestination} onChange={e=>setGuestDestination(e.target.value)} autoComplete={guestChannel==="email"?"email":"tel"}/></label>
+      <button onClick={requestGuestCode} disabled={guestBusy||!guestDisplayName.trim()||!guestDestination.trim()}>{guestBusy?"Sending…":"Send verification code"}</button>
+      {guestChallengeId&&<>
+       <label>Six-digit verification code<input value={guestCode} onChange={e=>setGuestCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6}/></label>
+       <label className="preference-row"><input type="checkbox" checked={allowTransactionalFallback} onChange={e=>setAllowTransactionalFallback(e.target.checked)}/> <span><strong>Allow alternate-channel transactional fallback</strong><small>Optional consent for a verified email/mobile contact to be used for transactional fallback</small></span></label>
+       <button onClick={verifyGuestCode} disabled={guestBusy||guestCode.length!==6}>{guestBusy?"Verifying…":"Verify and continue"}</button>
+      </>}
+      <button className="secondary" onClick={()=>{setGuestMode(false);setGuestChallengeId("");}}>Back to sign in</button>
+     </>:<>
+      <h3>Customer sign in</h3>{authMode==="login"?<>
       <label>Email or phone<input value={authForm.identifier} onChange={e=>setAuthForm({...authForm,identifier:e.target.value})} autoComplete="username"/></label>
       <label>Password<input type="password" value={authForm.password} onChange={e=>setAuthForm({...authForm,password:e.target.value})} autoComplete="current-password"/></label>
       <button onClick={submitLogin} disabled={authBusy||!authForm.identifier||!authForm.password}>{authBusy?"Signing in…":"Sign in to continue"}</button>
      </>:<>
       <label>Authenticator code<input value={authForm.code} onChange={e=>setAuthForm({...authForm,code:e.target.value})} inputMode="numeric" autoComplete="one-time-code"/></label>
       <button onClick={submitMfa} disabled={authBusy||!authForm.code}>{authBusy?"Verifying…":"Verify and sign in"}</button>
-     </>}</>:<>
-      <h3>Delivery details</h3><p className="signed-in">Signed in as {profile?.displayName||authUser?.displayName||"Customer"}</p>
-      {savedAddresses.length>0&&<label>Saved address<select value={selectedAddressId} onChange={e=>{const id=e.target.value;setSelectedAddressId(id);const saved=savedAddresses.find((x:any)=>x.id===id);if(saved)setAddress({recipientName:saved.recipientName,phone:saved.phone,line1:saved.line1,line2:saved.line2||"",locality:saved.locality||"",city:saved.city,district:saved.district||"",stateCode:saved.stateCode,postalCode:saved.postalCode,countryCode:saved.countryCode||"IN"});}}><option value="">Enter a new address</option>{savedAddresses.map((item:any)=><option key={item.id} value={item.id}>{item.label} · {item.line1}, {item.city}{item.isDefault?" (Default)":""}</option>)}</select></label>}
+     </>}
+     <button className="secondary" onClick={()=>setGuestMode(true)}>Continue as guest</button>
+     </>) : <><h3>Delivery details</h3><p className="signed-in">{guestToken?"Guest checkout · "+(guestDisplayName||guestDestination):"Signed in as "+(profile?.displayName||authUser?.displayName||"Customer")}</p>
+      {guestToken&&guestAccountCreated&&!guestPasswordSet&&<div className="payment-note"><strong>Secure your guest customer account</strong><small>Set a password to sign in later and access these orders from any device.</small><label>New password<input type="password" value={guestPassword} onChange={e=>setGuestPassword(e.target.value)} autoComplete="new-password"/></label><button className="secondary" onClick={claimGuestAccount} disabled={guestBusy||guestPassword.length<12}>Set account password</button></div>}
+      {!guestToken&&savedAddresses.length>0&&<label>Saved address<select value={selectedAddressId} onChange={e=>{const id=e.target.value;setSelectedAddressId(id);const saved=savedAddresses.find((x:any)=>x.id===id);if(saved)setAddress({recipientName:saved.recipientName,phone:saved.phone,line1:saved.line1,line2:saved.line2||"",locality:saved.locality||"",city:saved.city,district:saved.district||"",stateCode:saved.stateCode,postalCode:saved.postalCode,countryCode:saved.countryCode||"IN"});}}><option value="">Enter a new address</option>{savedAddresses.map((item:any)=><option key={item.id} value={item.id}>{item.label} · {item.line1}, {item.city}{item.isDefault?" (Default)":""}</option>)}</select></label>}
       <label>Recipient name<input value={address.recipientName} onChange={e=>setAddress({...address,recipientName:e.target.value})}/></label>
       <label>Phone<input value={address.phone||profile?.phone||""} onChange={e=>setAddress({...address,phone:e.target.value})}/></label>
       <label>Address line<input value={address.line1} onChange={e=>setAddress({...address,line1:e.target.value})}/></label>
       <label>Address line 2<input value={address.line2} onChange={e=>setAddress({...address,line2:e.target.value})}/></label>
       <div className="address-row"><label>City<input value={address.city} onChange={e=>setAddress({...address,city:e.target.value})}/></label><label>State code<input maxLength={2} value={address.stateCode} onChange={e=>setAddress({...address,stateCode:e.target.value.toUpperCase()})}/></label></div>
       <div className="address-row"><label>Postal code<input value={address.postalCode} onChange={e=>setAddress({...address,postalCode:e.target.value})}/></label><label>District<input value={address.district} onChange={e=>setAddress({...address,district:e.target.value})}/></label></div>
-      <button className="secondary" type="button" onClick={saveCurrentAddress}>Save delivery address</button>
-      {selectedAddressId&&<div className="address-actions"><button className="secondary" type="button" onClick={setSelectedAddressDefault}>Set as default</button><button className="secondary" type="button" onClick={deleteSelectedAddress}>Delete saved address</button></div>}
+      {!guestToken&&<button className="secondary" type="button" onClick={saveCurrentAddress}>Save delivery address</button>}
+      {!guestToken&&selectedAddressId&&<div className="address-actions"><button className="secondary" type="button" onClick={setSelectedAddressDefault}>Set as default</button><button className="secondary" type="button" onClick={deleteSelectedAddress}>Delete saved address</button></div>}
       <label>Delivery slot<select value={deliverySlotId} onChange={e=>setDeliverySlotId(e.target.value)}><option value="">First available / store default</option>{deliverySlots.map(slot=><option key={slot.id} value={slot.id}>{slot.label||new Date(slot.startsAt).toLocaleString()}</option>)}</select></label>
       <label>Promotion code (optional)<input value={promotionCode} onChange={e=>setPromotionCode(e.target.value)} placeholder="Enter coupon code"/></label>
       <label>Order note (optional)<textarea value={customerNote} onChange={e=>setCustomerNote(e.target.value)}/></label>
-      <label>Payment method<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as "cash_on_delivery"|"online")}><option value="cash_on_delivery">Cash on delivery</option>{paymentConfig.enabled&&<option value="online">Pay online · {paymentConfig.providerCode}</option>}</select></label>
+      <label>Payment method<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as "cash_on_delivery"|"online")}><option value="cash_on_delivery">Cash on delivery</option>{paymentConfig.enabled&&!guestToken&&<option value="online">Pay online · {paymentConfig.providerCode}</option>}</select></label>
       <div className="payment-note"><strong>{paymentMethod==="online"?"Secure online payment":"Payment: Cash on delivery"}</strong><small>{paymentMethod==="online"?"You will be redirected to the configured payment provider. The order is confirmed only after a verified provider callback.":"Payment is due when your delivery arrives."}</small></div>
       {deliveryQuote&&<div className="cart-total"><span>Estimated delivery fee + tax (before promotion)</span><strong>{money(String(BigInt(deliveryQuote.deliveryFeeMinor??"0")+BigInt(deliveryQuote.deliveryTaxMinor??"0")),store.currencyCode)}</strong></div>}
       <button onClick={checkout} disabled={checkoutBusy||!store.deliveryEnabled}>{checkoutBusy?"Placing order…":"Place order · Cash on delivery"}</button>
@@ -268,7 +343,7 @@ export function StorefrontApp(){
    <label>Preferred language<select value={preferences.preferredLocale||""} onChange={e=>setPreferences({...preferences,preferredLocale:e.target.value||null})}><option value="en-IN">English (India)</option><option value="kn-IN">ಕನ್ನಡ</option><option value="hi-IN">हिन्दी</option></select></label>
    <button onClick={savePreferences} disabled={preferencesBusy}>{preferencesBusy?"Saving…":"Save preferences"}</button>
   </section>}
-  {accessToken&&<section className="orders-section"><h2>Your orders</h2>{orders.length?orders.map(order=><article className="order-card" key={order.id}>
+  {(accessToken||guestToken)&&<section className="orders-section"><h2>{guestToken&&!accessToken?"Guest order history":"Your orders"}</h2>{orders.length?orders.map(order=><article className="order-card" key={order.id}>
     <div><strong>{order.orderNumber}</strong><small>{order.status} · {order.paymentStatus}</small></div><strong>{money(order.totalMinor,order.currencyCode||store.currencyCode)}</strong>
     {["awaiting_payment","confirmed"].includes(order.status)&&<button className="secondary" onClick={()=>cancelOrder(order.id)}>Cancel</button>}
    </article>):<p className="empty">No orders yet.</p>}</section>}

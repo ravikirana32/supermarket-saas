@@ -59,7 +59,7 @@ const corsOptions:CorsOptions={
   return callback(new Error("CORS_ORIGIN_NOT_ALLOWED"));
  },
  methods:["GET","POST","PUT","PATCH","DELETE","OPTIONS"],
- allowedHeaders:["Content-Type","Authorization","x-tenant-slug","x-store-id","x-pos-terminal-id","x-pos-terminal-secret","x-payment-signature","x-email-webhook-signature","x-sms-webhook-signature","x-dispute-signature"],
+ allowedHeaders:["Content-Type","Authorization","x-tenant-slug","x-store-id","x-pos-terminal-id","x-pos-terminal-secret","x-payment-signature","x-email-webhook-signature","x-sms-webhook-signature","x-dispute-signature","x-guest-checkout-token"],
  credentials:true
 };
 app.use(cors(corsOptions));

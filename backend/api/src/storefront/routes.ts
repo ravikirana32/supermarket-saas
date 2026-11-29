@@ -5,7 +5,9 @@ import {resolveTenantContext} from "../tenancy/context.js";
 import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
 import {rateLimit} from "../security/rate-limit.js";
-import {upsertStorefront,getStorefrontSettings,setStorefrontStatus,getPublicStorefront,listPublicCategories,listPublicProducts,getPublicProduct} from "./service.js";
+import {listAvailableDeliverySlots} from "../delivery/service.js";
+import {upsertStorefront,getStorefrontSettings,setStorefrontStatus,getPublicStorefront,listPublicCategories,listPublicProducts,getPublicProduct,getPublicCheckoutContext} from "./service.js";
+import {requestGuestCheckoutChallenge,confirmGuestCheckoutChallenge,resolveGuestCheckoutSession,guestCheckout,listGuestOrders,getGuestOrder,cancelGuestOrder,revokeGuestCheckoutSession,claimGuestCheckoutAccount} from "./guest-checkout-service.js";
 
 export const storefrontRouter=Router();
 const configSchema=z.object({
@@ -33,6 +35,92 @@ storefrontRouter.post("/stores/:storeId/storefront/status",requireAuth,resolveTe
  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
  return res.json({data:await setStorefrontStatus(req.tenant!.tenantId,req.store!.id,p.data.status)});}catch(e){return next(e);}
 });
+
+const guestAddress=z.object({recipientName:z.string().trim().min(2).max(180),phone:z.string().trim().min(7).max(32),
+ line1:z.string().trim().min(3).max(180),line2:z.string().max(180).nullable().optional(),
+ locality:z.string().max(120).nullable().optional(),city:z.string().trim().min(2).max(100),
+ district:z.string().max(100).nullable().optional(),stateCode:z.string().length(2).transform(v=>v.toUpperCase()),
+ postalCode:z.string().trim().min(4).max(12),countryCode:z.string().length(2).default("IN").transform(v=>v.toUpperCase())}).strict();
+const guestContext=async(req:any)=>getPublicCheckoutContext(req.params.tenantSlug,req.params.storeSlug,req.params.storeCode);
+const guestSession=async(req:any,ctx:any)=>resolveGuestCheckoutSession(ctx.tenantId,ctx.storeId,String(req.header("x-guest-checkout-token")??""));
+
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/challenges",
+ rateLimit({windowMs:60_000,max:5}),async(req,res,next)=>{
+ try{
+  const p=z.object({channel:z.enum(["email","sms"]),destination:z.string().trim().min(7).max(320),
+   displayName:z.string().trim().min(2).max(180)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const ctx=await guestContext(req);if(!ctx.deliveryEnabled)return res.status(409).json({error:"GUEST_DELIVERY_CHECKOUT_NOT_ENABLED"});
+  return res.status(202).json({data:await requestGuestCheckoutChallenge(ctx.tenantId,ctx.storeId,p.data)});
+ }catch(e){return next(e);}
+});
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/challenges/verify",
+ rateLimit({windowMs:60_000,max:10}),async(req,res,next)=>{
+ try{
+  const p=z.object({challengeId:z.string().uuid(),code:z.string().regex(/^\d{6}$/),
+   allowTransactionalFallback:z.boolean().default(false)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const ctx=await guestContext(req);const result=await confirmGuestCheckoutChallenge(ctx.tenantId,ctx.storeId,p.data);
+  if(!result.verified)return res.status(401).json({error:"GUEST_VERIFICATION_CODE_INVALID",remainingAttempts:result.remainingAttempts});
+  return res.json({data:result});
+ }catch(e){return next(e);}
+});
+storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/delivery/slots",
+ rateLimit({windowMs:60_000,max:30}),async(req,res,next)=>{
+ try{
+  const p=z.object({from:z.string().datetime(),to:z.string().datetime()}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const ctx=await guestContext(req);const session=await guestSession(req,ctx);
+  return res.json({data:await listAvailableDeliverySlots(ctx.tenantId,ctx.storeId,p.data.from,p.data.to)});
+ }catch(e){return next(e);}
+});
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/checkout",
+ rateLimit({windowMs:60_000,max:20}),async(req,res,next)=>{
+ try{
+  const p=z.object({lines:z.array(z.object({variantId:z.string().uuid(),quantity:z.string().regex(/^[1-9][0-9]{0,5}$/)}).strict()).min(1).max(100),
+   idempotencyKey:z.string().regex(/^[A-Za-z0-9._:-]{12,120}$/),address:guestAddress,deliverySlotId:z.string().uuid().nullable().optional(),
+   promotionCode:z.string().trim().min(2).max(60).nullable().optional(),customerNote:z.string().max(500).nullable().optional()}).strict()
+   .superRefine((v,ctx)=>{if(new Set(v.lines.map(x=>x.variantId)).size!==v.lines.length)ctx.addIssue({code:z.ZodIssueCode.custom,path:["lines"],message:"Duplicate product variants are not allowed"});})
+   .safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const ctx=await guestContext(req);if(!ctx.deliveryEnabled)return res.status(409).json({error:"GUEST_DELIVERY_CHECKOUT_NOT_ENABLED"});
+  const session=await guestSession(req,ctx);
+  const result=await guestCheckout(ctx.tenantId,ctx.storeId,session,{...p.data,deliverySlotId:p.data.deliverySlotId??null});
+  return res.status(result.replayed?200:201).json({data:result});
+ }catch(e){return next(e);}
+});
+storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders",
+ rateLimit({windowMs:60_000,max:60}),async(req,res,next)=>{
+ try{const ctx=await guestContext(req);const session=await guestSession(req,ctx);return res.json({data:await listGuestOrders(ctx.tenantId,session)});}
+ catch(e){return next(e);}
+});
+storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId",
+ rateLimit({windowMs:60_000,max:60}),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.orderId);if(!id.success)return res.status(400).json({error:"INVALID_ORDER_ID"});
+ const ctx=await guestContext(req);const session=await guestSession(req,ctx);return res.json({data:await getGuestOrder(ctx.tenantId,session,id.data)});}
+ catch(e){return next(e);}
+});
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/cancel",
+ rateLimit({windowMs:60_000,max:20}),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.orderId);if(!id.success)return res.status(400).json({error:"INVALID_ORDER_ID"});
+ const ctx=await guestContext(req);const session=await guestSession(req,ctx);return res.json({data:await cancelGuestOrder(ctx.tenantId,session,id.data)});}
+ catch(e){return next(e);}
+});
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/claim-account",
+ rateLimit({windowMs:60_000,max:5}),async(req,res,next)=>{
+ try{
+  const p=z.object({password:z.string().min(12).max(128)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const ctx=await guestContext(req);const session=await guestSession(req,ctx);
+  return res.json({data:await claimGuestCheckoutAccount(ctx.tenantId,session,p.data.password)});
+ }catch(e){return next(e);}
+});
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/logout",
+ rateLimit({windowMs:60_000,max:20}),async(req,res,next)=>{
+ try{const ctx=await guestContext(req);const session=await guestSession(req,ctx);return res.json({data:await revokeGuestCheckoutSession(ctx.tenantId,session)});}
+ catch(e){return next(e);}
+});
+
 storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode",rateLimit({windowMs:60_000,max:120}),async(req,res,next)=>{
  try{return res.json({data:await getPublicStorefront(req.params.tenantSlug,req.params.storeSlug,req.params.storeCode)});}catch(e){return next(e);}
 });
