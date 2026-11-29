@@ -1470,3 +1470,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Path traversal, absolute/noncanonical paths, symlinks, duplicate entries, invalid commit identifiers and content tampering fail closed.
 - CI contract tests and manifest create/verify/artifact-upload steps are wired. They have not executed in this environment; this artifact is source provenance only and does not prove build, test, database or production acceptance.
 - No gap is promoted. Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+## P239 implementation update — CI evidence reconciliation (2026-11-29)
+- Added GitHub Actions run collector and deterministic reconciliation contract; latest run must be completed-success to pass, and missing/queued/running/failure states remain explicit.
+- Added contract tests and non-blocking sanitized evidence artifact in quality-gates.
+- Tests/live run evidence not yet executed. No runtime or production gap is promoted.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
