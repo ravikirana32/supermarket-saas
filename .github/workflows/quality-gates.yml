@@ -113,6 +113,8 @@ jobs:
         run: node --test scripts/p239-ci-evidence-reconciliation.test.mjs
       - name: P240 lockfile reproducibility contract tests
         run: node --test scripts/p240-lockfile-reproducibility.test.mjs
+      - name: P241 API health probe contract tests
+        run: node --test scripts/p241-api-health-acceptance.test.mjs
       - name: P239 collect recent main workflow evidence
         if: always()
         continue-on-error: true
@@ -393,6 +395,10 @@ jobs:
           done
           curl --fail --show-error http://127.0.0.1:8080/health/live
           curl --fail --show-error http://127.0.0.1:8080/health/ready
+      - name: P241 strict API liveness and readiness acceptance
+        env:
+          P241_API_URL: http://127.0.0.1:8080
+        run: node scripts/p241-api-health-acceptance.mjs --strict
       - name: P227 bounded loopback load on API liveness
         env:
           P227_LOAD_APPROVED: "true"

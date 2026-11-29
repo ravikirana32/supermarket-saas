@@ -1211,3 +1211,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - CI runs audit after lockfile generation and before frozen install; contract tests are wired.
 - Actual frozen install and reviewed committed lockfile remain pending.
 - Next: P241 — API runtime health and readiness acceptance.
+
+## P241 — API Health Acceptance
+- Added strict HTTP probes for API /health/live and /health/ready, bounded timeouts, response metadata and fail-closed error handling.
+- Contract tests and disposable API CI probe are wired; execution pending.
+- Next: P242 — frontend artifact and HTTP delivery acceptance.

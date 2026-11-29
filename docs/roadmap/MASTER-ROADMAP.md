@@ -972,3 +972,6 @@ P239 adds read-only workflow-run reconciliation and an artifact reporting latest
 
 ## P240 delivery update — 2026-11-29
 P240 adds pnpm lockfile schema, root importer, package manager and checksum validation. CI now validates the generated lockfile candidate before frozen install. Actual CI execution and committed lockfile approval remain pending. Next: P241 — API runtime health and readiness acceptance.
+
+## P241 delivery update — 2026-11-29
+P241 adds a strict HTTP liveness/readiness probe and CI integration against the disposable PostgreSQL-backed API process. Network failures and non-200 responses fail closed. Tests are wired; live workflow execution remains pending. Next: P242 — frontend artifact and HTTP delivery acceptance.

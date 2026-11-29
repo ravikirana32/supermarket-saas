@@ -1481,3 +1481,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added pnpm 10 lockfile schema/root importer validation and SHA-256 fingerprint; CI runs it between generated candidate and frozen install.
 - Tests wired, not executed here. GAP-228 remains OPEN until reviewed lockfile is committed and frozen installation succeeds.
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+## P241 implementation update — API health acceptance (2026-11-29)
+- Added injected-fetch tests and strict liveness/readiness HTTP probe in backend integration workflow.
+- API process runtime success is pending CI execution; production API availability not asserted.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
