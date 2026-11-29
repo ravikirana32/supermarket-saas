@@ -109,7 +109,7 @@ export async function previewLoyaltyCampaignAudience(tenantId:string,storeId:str
   if(!stores.length)throw fail("ACTIVE_STORE_NOT_FOUND",404);
   const rows=await sequelize.query<any>(`WITH customer_activity AS(
    SELECT c.id,COUNT(DISTINCT o.id)::int AS order_count,COALESCE(SUM(ol.total_minor),0)::text AS lifetime_spend,
-    MAX(o.completed_at) AS last_order_at
+    MAX(o.updated_at) AS last_order_at
    FROM commerce.customers c LEFT JOIN commerce.orders o ON o.tenant_id=c.tenant_id
     AND o.customer_id=c.id AND o.store_id=:storeId AND o.status='completed' AND o.payment_status='paid'
    LEFT JOIN commerce.order_lines ol ON ol.tenant_id=o.tenant_id AND ol.order_id=o.id
@@ -657,12 +657,12 @@ async function applyLoyaltyCampaignAwardsInTransaction(tx:Transaction,tenantId:s
  sourceType:"commerce_order"|"pos_bill",sourceId:string,spendMinor:bigint,baseAward:bigint,expireDays:number|null){
  if(spendMinor<=0n)return 0n;
  const activity=await sequelize.query<any>(`WITH activity AS(
-  SELECT o.id,o.completed_at AS event_at,COALESCE(SUM(ol.total_minor),0)::numeric AS spend
+  SELECT o.id,o.updated_at AS event_at,COALESCE(SUM(ol.total_minor),0)::numeric AS spend
   FROM commerce.orders o LEFT JOIN commerce.order_lines ol ON ol.tenant_id=o.tenant_id AND ol.order_id=o.id
   WHERE o.tenant_id=:tenantId AND o.store_id=:storeId AND o.customer_id=:customerId
    AND o.status='completed' AND o.payment_status='paid'
    AND (:sourceType<>'commerce_order' OR o.id<>:sourceId)
-  GROUP BY o.id,o.completed_at
+  GROUP BY o.id,o.updated_at
   UNION ALL
   SELECT b.id,b.created_at AS event_at,b.total_minor::numeric AS spend
   FROM billing.bills b JOIN commerce.customers c ON c.tenant_id=b.tenant_id
