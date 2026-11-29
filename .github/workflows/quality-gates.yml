@@ -193,6 +193,8 @@ jobs:
         run: node --test scripts/p271-customer-mobile-loyalty-contract.test.mjs
       - name: P271 POS customer loyalty contract tests
         run: node --test scripts/p271-pos-customer-loyalty-contract.test.mjs
+      - name: P271 POS loyalty checkout contract tests
+        run: node --test scripts/p271-pos-loyalty-checkout-contract.test.mjs
       - name: P271 partial refund loyalty contract tests
         run: node --test scripts/p271-partial-refund-loyalty-contract.test.mjs
       - name: P249 audit master gap register integrity
