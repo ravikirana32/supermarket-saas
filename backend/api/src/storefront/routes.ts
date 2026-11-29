@@ -40,7 +40,9 @@ const guestAddress=z.object({recipientName:z.string().trim().min(2).max(180),pho
  line1:z.string().trim().min(3).max(180),line2:z.string().max(180).nullable().optional(),
  locality:z.string().max(120).nullable().optional(),city:z.string().trim().min(2).max(100),
  district:z.string().max(100).nullable().optional(),stateCode:z.string().length(2).transform(v=>v.toUpperCase()),
- postalCode:z.string().trim().min(4).max(12),countryCode:z.string().length(2).default("IN").transform(v=>v.toUpperCase())}).strict();
+ postalCode:z.string().trim().min(4).max(12),countryCode:z.string().length(2).default("IN").transform(v=>v.toUpperCase()),
+ latitude:z.number().min(-90).max(90).nullable().optional(),longitude:z.number().min(-180).max(180).nullable().optional()
+}).strict().refine(v=>(v.latitude==null)===(v.longitude==null),{message:"Latitude and longitude must be supplied together"});
 const guestContext=async(req:any)=>getPublicCheckoutContext(req.params.tenantSlug,req.params.storeSlug,req.params.storeCode);
 const guestSession=async(req:any,ctx:any)=>resolveGuestCheckoutSession(ctx.tenantId,ctx.storeId,String(req.header("x-guest-checkout-token")??""));
 

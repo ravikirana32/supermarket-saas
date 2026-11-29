@@ -14,3 +14,17 @@ export function parseStoreDeepLink(input: string): StoreDeepLink | null {
     return { tenantSlug, storeSlug, ...(storeCode ? { storeCode } : {}) };
   } catch { return null; }
 }
+
+export type PaymentReturnLink = { paymentId: string; orderId: string };
+
+/** Parses only a payment return carrying both server-issued UUID identifiers. */
+export function parsePaymentReturnLink(input: string): PaymentReturnLink | null {
+  try {
+    const url = new URL(input);
+    const paymentId = url.searchParams.get('payment_id') ?? '';
+    const orderId = url.searchParams.get('order_id') ?? '';
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuid.test(paymentId) || !uuid.test(orderId)) return null;
+    return { paymentId, orderId };
+  } catch { return null; }
+}

@@ -599,9 +599,12 @@ export async function createCommercePaymentSession(tenantId:string,userId:string
     checkoutUrl:payment.checkout_url,expiresAt:payment.session_expires_at,replayed:true};
   throw fail("PAYMENT_SESSION_EXPIRED_CREATE_NEW_ORDER",409);
  }
+ const returnUrl=new URL(config.returnUrl);
+ returnUrl.searchParams.set("payment_id",paymentId);
+ returnUrl.searchParams.set("order_id",payment.order_id);
  const payload={tenantId,paymentId,orderId:payment.order_id,orderNumber:payment.order_number,
   providerCode:payment.provider_code,amountMinor:String(payment.amount_minor),currencyCode:String(payment.currency_code).trim(),
-  customer:{email:payment.email??null,phone:payment.phone??null},returnUrl:config.returnUrl,callbackUrl:config.callbackUrl};
+  customer:{email:payment.email??null,phone:payment.phone??null},returnUrl:returnUrl.toString(),callbackUrl:config.callbackUrl};
  const raw=JSON.stringify(payload),signature=createHmac("sha256",config.secret).update(raw).digest("hex");
  let response:Response;
  try{
@@ -635,6 +638,19 @@ export async function createCommercePaymentSession(tenantId:string,userId:string
   return {providerSessionId:sessionId,checkoutUrl,expiresAt,replayed:false};
  });
  return {paymentId,providerCode:payment.provider_code,...saved};
+}
+export async function getCommercePaymentStatus(tenantId:string,userId:string,paymentId:string){
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT p.id AS "paymentId",p.provider_code AS "providerCode",
+  p.status AS "paymentStatus",p.amount_minor AS "amountMinor",p.currency_code AS "currencyCode",
+  p.provider_session_id AS "providerSessionId",p.session_expires_at AS "sessionExpiresAt",
+  o.id AS "orderId",o.order_number AS "orderNumber",o.status AS "orderStatus",o.payment_status AS "orderPaymentStatus",
+  o.total_minor AS "orderTotalMinor"
+  FROM commerce.order_payments p JOIN commerce.orders o ON o.id=p.order_id AND o.tenant_id=p.tenant_id
+  JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
+  WHERE p.tenant_id=:tenantId AND p.id=:paymentId AND c.user_id=:userId LIMIT 1`,
+  {replacements:{tenantId,paymentId,userId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)throw fail("ORDER_PAYMENT_NOT_FOUND",404);
+ return rows[0];
 }
 export async function confirmOrderPayment(tenantId:string,input:{
  paymentId:string;providerCode:string;providerEventId:string;providerReference:string;amountMinor:string;currencyCode:string;payloadHash:string;success:boolean;

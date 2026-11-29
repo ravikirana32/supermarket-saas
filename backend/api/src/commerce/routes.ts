@@ -80,6 +80,13 @@ commerceRouter.put("/commerce/customer/preferences",requireTenantPermission("com
  return res.json({data:await updateCustomerPreferences(req.tenant!.tenantId,req.auth!.userId,{orderUpdates:p.data.orderUpdates,
   promotions:p.data.promotions,preferredLocale:p.data.preferredLocale??null})});}catch(e){return next(e);}
 });
+commerceRouter.get("/commerce/payments/:paymentId/status",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{
+  const p=z.string().uuid().safeParse(req.params.paymentId);
+  if(!p.success)return res.status(400).json({error:"INVALID_PAYMENT_ID"});
+  return res.json({data:await getCommercePaymentStatus(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
 commerceRouter.get("/commerce/payment/session-config",requireTenantPermission("commerce.cart.manage"),(req,res)=>{
  const enabled=Boolean(env.PAYMENT_ADAPTER_SESSION_URL&&env.PAYMENT_ADAPTER_PROVIDER_CODE&&env.PAYMENT_ADAPTER_SECRET&&
   env.PAYMENT_ADAPTER_RETURN_URL&&env.PAYMENT_ADAPTER_CALLBACK_URL&&env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS);
