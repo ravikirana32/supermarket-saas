@@ -338,10 +338,46 @@ export async function reverseLoyaltyRedemptionInTransaction(tx:Transaction,tenan
   lifetime_redeemed=GREATEST(0,lifetime_redeemed-:points),updated_at=now()
   WHERE tenant_id=:tenantId AND id=:accountId`,
   {replacements:{tenantId,accountId:redemption.account_id,points},transaction:tx});
- await sequelize.query(`UPDATE commerce.loyalty_redemptions SET status='reversed',reversed_at=now(),reversal_reason=:reason
-  WHERE tenant_id=:tenantId AND id=:id AND status='applied'`,
+ await sequelize.query(`UPDATE commerce.loyalty_redemptions SET status='reversed',points_reversed=points_redeemed,discount_minor_reversed=discount_minor,reversed_at=now(),reversal_reason=:reason WHERE tenant_id=:tenantId AND id=:id AND status IN ('applied','partially_reversed')`,
   {replacements:{tenantId,id:redemption.id,reason:reason.trim().slice(0,240)},transaction:tx});
  return {reversed:true,points};
+}
+
+export async function reverseLoyaltyRedemptionForConfirmedRefundInTransaction(tx:Transaction,tenantId:string,orderId:string,refundId:string,orderTotalMinor:string,reason:string){
+ const rows=await sequelize.query<any>(`SELECT id,store_id,account_id,customer_id,points_redeemed::text AS points_redeemed,points_reversed::text AS points_reversed,discount_minor::text AS discount_minor,discount_minor_reversed::text AS discount_minor_reversed FROM commerce.loyalty_redemptions WHERE tenant_id=:tenantId AND order_id=:orderId FOR UPDATE`,{replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
+ if(!rows.length)return {reversed:false,points:"0"};
+ const redemption=rows[0];
+ const duplicate=await sequelize.query<any>(`SELECT points_reversed::text AS points FROM commerce.loyalty_redemption_refund_reversals WHERE tenant_id=:tenantId AND refund_id=:refundId`,{replacements:{tenantId,refundId},type:QueryTypes.SELECT,transaction:tx});
+ if(duplicate.length)return {reversed:false,replayed:true,points:duplicate[0].points};
+ const sums=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS amount FROM commerce.order_refunds WHERE tenant_id=:tenantId AND order_id=:orderId AND status='confirmed'`,{replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
+ const orderTotal=BigInt(orderTotalMinor),confirmed=BigInt(sums[0]?.amount??"0");
+ if(orderTotal<=0n||confirmed<=0n||confirmed>orderTotal)throw fail("CONFIRMED_REFUNDS_EXCEED_ORDER_TOTAL");
+ const total=BigInt(redemption.points_redeemed),previous=BigInt(redemption.points_reversed??"0"),target=confirmed===orderTotal?total:(total*confirmed)/orderTotal,delta=target-previous;
+ if(delta<0n||target>total)throw fail("LOYALTY_REFUND_REVERSAL_OUT_OF_RANGE");
+ const refunds=await sequelize.query<any>(`SELECT amount_minor::text AS amount FROM commerce.order_refunds WHERE tenant_id=:tenantId AND order_id=:orderId AND id=:refundId AND status='confirmed'`,{replacements:{tenantId,orderId,refundId},type:QueryTypes.SELECT,transaction:tx});
+ if(!refunds.length)throw fail("LOYALTY_REVERSAL_REQUIRES_CONFIRMED_REFUND");
+ const discountTotal=BigInt(redemption.discount_minor),discountTarget=confirmed===orderTotal?discountTotal:(discountTotal*confirmed)/orderTotal,discountDelta=discountTarget-BigInt(redemption.discount_minor_reversed??"0");
+ const event=await sequelize.query<any>(`INSERT INTO commerce.loyalty_redemption_refund_reversals(tenant_id,redemption_id,refund_id,refund_amount_minor,cumulative_refund_minor,points_reversed,discount_minor_reversed) VALUES(:tenantId,:redemptionId,:refundId,:amount,:cumulative,:points,:discount) ON CONFLICT(tenant_id,refund_id) DO NOTHING RETURNING id`,{replacements:{tenantId,redemptionId:redemption.id,refundId,amount:refunds[0].amount,cumulative:confirmed.toString(),points:delta.toString(),discount:discountDelta.toString()},type:QueryTypes.SELECT,transaction:tx});
+ if(!event.length)return {reversed:false,replayed:true,points:"0"};
+ if(delta>0n){
+  const account=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts WHERE tenant_id=:tenantId AND id=:id FOR UPDATE`,{replacements:{tenantId,id:redemption.account_id},type:QueryTypes.SELECT,transaction:tx});
+  if(!account.length)throw fail("LOYALTY_ACCOUNT_NOT_FOUND");
+  const allocations=await sequelize.query<any>(`SELECT a.points_allocated::text AS points,l.id AS lot_id,l.expires_at FROM commerce.loyalty_redemption_allocations a JOIN commerce.loyalty_point_lots l ON l.id=a.point_lot_id AND l.tenant_id=a.tenant_id WHERE a.tenant_id=:tenantId AND a.redemption_id=:redemptionId ORDER BY l.expires_at ASC NULLS LAST,l.created_at,l.id FOR UPDATE OF l`,{replacements:{tenantId,redemptionId:redemption.id},type:QueryTypes.SELECT,transaction:tx});
+  let offset=0n,remaining=delta,expired=0n;
+  for(const a of allocations){const count=BigInt(a.points),end=offset+count,startAt=offset>previous?offset:previous,endAt=end<target?end:target,restore=endAt>startAt?endAt-startAt:0n;
+   if(restore>0n){if(!a.expires_at||new Date(a.expires_at).getTime()>Date.now()){
+    const changed=await sequelize.query<any>(`UPDATE commerce.loyalty_point_lots SET remaining_points=remaining_points+:points WHERE tenant_id=:tenantId AND id=:id AND remaining_points+:points<=original_points RETURNING id`,{replacements:{tenantId,id:a.lot_id,points:restore.toString()},type:QueryTypes.SELECT,transaction:tx});
+    if(!changed.length)throw fail("LOYALTY_POINT_LOT_RESTORE_CONFLICT");
+   }else expired+=restore;remaining-=restore;}offset=end;}
+  if(remaining!==0n)throw fail("LOYALTY_REDEMPTION_ALLOCATION_UNDERFLOW");
+  const ledger=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger(tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note) VALUES(:tenantId,:storeId,:accountId,:customerId,'adjustment',:points,'commerce_order',:orderId,:key,:note) ON CONFLICT(tenant_id,store_id,idempotency_key) DO NOTHING RETURNING id`,{replacements:{tenantId,storeId:redemption.store_id,accountId:redemption.account_id,customerId:redemption.customer_id,points:delta.toString(),orderId,key:"redemption-refund-reversal:"+refundId,note:reason.trim().slice(0,500)},type:QueryTypes.SELECT,transaction:tx});
+  if(!ledger.length)throw fail("LOYALTY_REFUND_REVERSAL_LEDGER_CONFLICT");
+  if(expired>0n)await createLoyaltyPointLotInTransaction(tx,tenantId,redemption.store_id,redemption.account_id,redemption.customer_id,ledger[0].id,expired.toString(),30);
+  await sequelize.query(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance+:points,lifetime_redeemed=GREATEST(0,lifetime_redeemed-:points),updated_at=now() WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,id:redemption.account_id,points:delta.toString()},transaction:tx});
+ }
+ const status=target===total?"reversed":"partially_reversed";
+ await sequelize.query(`UPDATE commerce.loyalty_redemptions SET points_reversed=:target,status=:status,reversed_at=CASE WHEN :status='reversed' THEN now() ELSE reversed_at END,reversal_reason=:reason,discount_minor_reversed=:discount WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,id:redemption.id,target:target.toString(),status,reason:reason.trim().slice(0,240),discount:discountTarget.toString()},transaction:tx});
+ return {reversed:delta>0n,points:delta.toString(),cumulativePoints:target.toString(),status};
 }
 
 export async function expireLoyaltyPointsBatch(batchSize=100){
