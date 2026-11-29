@@ -25,7 +25,8 @@ export function StorefrontApp(){
  const [cart,setCart]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [selected,setSelected]=useState<Product|null>(null);
- const [accessToken,setAccessToken]=useState(()=>sessionStorage.getItem(tokenKey)||"");\n const [guestToken,setGuestToken]=useState(()=>sessionStorage.getItem(guestTokenKey)||""),[guestMode,setGuestMode]=useState(false),[guestChannel,setGuestChannel]=useState<"email"|"sms">("email"),[guestDestination,setGuestDestination]=useState(()=>sessionStorage.getItem(guestDestinationKey)||""),[guestDisplayName,setGuestDisplayName]=useState(()=>sessionStorage.getItem(guestNameKey)||""),[guestChallengeId,setGuestChallengeId]=useState(""),[guestCode,setGuestCode]=useState(""),[guestBusy,setGuestBusy]=useState(false),[allowTransactionalFallback,setAllowTransactionalFallback]=useState(false),[guestAccountCreated,setGuestAccountCreated]=useState(()=>sessionStorage.getItem(guestAccountCreatedKey)==="true"),[guestPassword,setGuestPassword]=useState(""),[guestPasswordSet,setGuestPasswordSet]=useState(()=>sessionStorage.getItem(guestAccountCreatedKey+":passwordSet")==="true");
+ const [accessToken,setAccessToken]=useState(()=>sessionStorage.getItem(tokenKey)||"");
+ const [guestToken,setGuestToken]=useState(()=>sessionStorage.getItem(guestTokenKey)||""),[guestMode,setGuestMode]=useState(false),[guestChannel,setGuestChannel]=useState<"email"|"sms">("email"),[guestDestination,setGuestDestination]=useState(()=>sessionStorage.getItem(guestDestinationKey)||""),[guestDisplayName,setGuestDisplayName]=useState(()=>sessionStorage.getItem(guestNameKey)||""),[guestChallengeId,setGuestChallengeId]=useState(""),[guestCode,setGuestCode]=useState(""),[guestBusy,setGuestBusy]=useState(false),[allowTransactionalFallback,setAllowTransactionalFallback]=useState(false),[guestAccountCreated,setGuestAccountCreated]=useState(()=>sessionStorage.getItem(guestAccountCreatedKey)==="true"),[guestPassword,setGuestPassword]=useState(""),[guestPasswordSet,setGuestPasswordSet]=useState(()=>sessionStorage.getItem(guestAccountCreatedKey+":passwordSet")==="true");
  const [profile,setProfile]=useState<Profile|null>(null),[authUser,setAuthUser]=useState<any>(null);
  const [authMode,setAuthMode]=useState<"login"|"mfa">("login");
  const [authForm,setAuthForm]=useState({identifier:"",password:"",code:""});
@@ -64,7 +65,7 @@ export function StorefrontApp(){
    const body=await result.json().catch(()=>({}));if(!result.ok)throw new Error(body.error||"Guest verification failed.");
    sessionStorage.setItem(guestTokenKey,body.data.guestToken);sessionStorage.setItem(guestAccountCreatedKey,String(Boolean(body.data.createdAccount)));sessionStorage.setItem(guestNameKey,body.data.customer.displayName||guestDisplayName);sessionStorage.setItem(guestDestinationKey,guestDestination);setGuestAccountCreated(Boolean(body.data.createdAccount));setGuestToken(body.data.guestToken);
    setGuestDisplayName(body.data.customer.displayName||guestDisplayName);setGuestChallengeId("");setGuestCode("");
-   setNotice(body.data.createdAccount?"Guest profile created. Your verified contact is linked to this customer identity. You can set a password later using account recovery.":"Your verified contact is linked to your existing customer identity.");
+   setNotice(body.data.createdAccount?"Guest profile created. Your verified contact is linked to this customer identity. Set a password below to sign in later.":"Your verified contact is linked to your existing customer identity.");
   }catch(e){setError(String(e));}finally{setGuestBusy(false);}
  }
  async function claimGuestAccount(){
