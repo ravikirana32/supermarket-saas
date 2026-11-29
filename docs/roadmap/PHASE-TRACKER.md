@@ -1287,3 +1287,11 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - External supplier account invitation/provisioning, verified-email enrollment, document binary storage/expiry automation, supplier quote submission and supplier portal UI remain open; this phase does not claim those capabilities.
 - Database migration, RLS, MFA and API runtime tests are authored/wired but not executed here. No supplier gap is promoted to RESOLVED.
 - Next: P253 — Inventory Intelligence and Advanced Stocktake.
+
+
+## P253 — Inventory Intelligence and Advanced Stocktake
+- Stocktake creation can include zero-stock active variant/location combinations, supports blind-count quantity masking and optional database-enforced movement freeze.
+- Added explicit cancellation to release a frozen count, batch-level count lines, batch-to-variant quantity reconciliation and idempotent batch-specific variance posting through the inventory movement service.
+- Posting checks batch and aggregate snapshot consistency; added migration 139/rollback, API routes, contract tests and CI wiring.
+- GAP-083 moved OPEN → RESOLVED at source level. GAP-086 remains OPEN pending PostgreSQL migration/RLS/trigger/concurrency/API runtime execution. Global classified counts: 180 IDs — 71 OPEN, 75 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only identifiers still require classification.
+- Next: P254 — POS Security and Terminal Lifecycle.
