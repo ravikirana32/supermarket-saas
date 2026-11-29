@@ -1262,3 +1262,10 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Corrected current table-derived inventory to 180 classified gaps: 72 OPEN, 75 PARTIAL, 31 RESOLVED, 2 DEFERRED; 149 outstanding. Identified 19 narrative-only references requiring classification; some are historical references.
 - Tests and strict CI audit are wired; no gap is automatically marked resolved.
 - Next: P250 — final release readiness evidence and cumulative acceptance scorecard.
+
+## P250 — Final Release Readiness Scorecard
+- Added cumulative scorecard combining P230 release decision, dependency lockfile, migration inventory, security configuration, frontend build artifacts and P249 gap inventory.
+- Emits PASS/FAIL/NOT_RUN with fail-closed blockers and keeps production disabled. CI generates and uploads the scorecard non-blockingly.
+- Current table baseline: 180 classified gaps (72 OPEN, 75 PARTIAL, 31 RESOLVED, 2 DEFERRED); 149 outstanding; 19 narrative-only references require classification.
+- P230 release remains BLOCKED until actual runtime evidence, committed/approved lockfile, full gap review, independent security and staging/rollback approval.
+- Next: P251 — remediate outstanding gaps using P250 scorecard evidence.
