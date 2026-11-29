@@ -1385,3 +1385,11 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - No provider sandbox, Expo build/device E2E, OTP delivery, database/RLS or production validation is executed here.
 - GAP-147/GAP-153 remain PARTIAL; GAP-139 remains PARTIAL. Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
 - Next: P264 — Guest Online Payments and Customer Payment Recovery.
+
+
+## P264 — Guest Online Payments and Customer Payment Recovery
+- Guest checkout now accepts COD or online payment through the existing server-authoritative pricing/tax/promotion/stock/delivery/order service. Corrected the P262 guest checkout handoff to pass the validated delivery address and chosen delivery slot.
+- Added public, rate-limited payment-adapter capability discovery and guest-token-protected payment-session creation/status APIs. Session creation verifies tenant/store/customer ownership and delegates to P261's signed, HTTPS-origin-allowlisted adapter.
+- Web and Expo guest checkout can open hosted online payment and verify return status from the server. Client return does not settle payment; only the signed provider callback can do so.
+- Guest cart is retained during pending/failed online attempts; clients can prepare a new idempotency key for a new order after a failed attempt. Same-order expired session renewal, provider SDK certification, refunds/chargebacks and automated reconciliation remain.
+- GAP-139/GAP-147/GAP-153 remain PARTIAL with guest online initiation and status continuity added. Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P265 — Payment Expiry, Retry and Reconciliation Recovery.

@@ -173,6 +173,8 @@ jobs:
         run: node --test scripts/p262-guest-checkout-contract.test.mjs
       - name: P263 mobile guest checkout and payment return contract tests
         run: node --test scripts/p263-mobile-guest-payment-return-contract.test.mjs
+      - name: P264 guest online payment and recovery contract tests
+        run: node --test scripts/p264-guest-online-payment-recovery-contract.test.mjs
       - name: P249 audit master gap register integrity
         run: node scripts/p249-gap-register-reconciliation.mjs --strict
       - name: P250 generate cumulative release readiness scorecard

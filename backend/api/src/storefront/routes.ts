@@ -6,8 +6,9 @@ import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
 import {rateLimit} from "../security/rate-limit.js";
 import {listAvailableDeliverySlots} from "../delivery/service.js";
+import {env} from "../config/env.js";
 import {upsertStorefront,getStorefrontSettings,setStorefrontStatus,getPublicStorefront,listPublicCategories,listPublicProducts,getPublicProduct,getPublicCheckoutContext} from "./service.js";
-import {requestGuestCheckoutChallenge,confirmGuestCheckoutChallenge,resolveGuestCheckoutSession,guestCheckout,listGuestOrders,getGuestOrder,cancelGuestOrder,revokeGuestCheckoutSession,claimGuestCheckoutAccount} from "./guest-checkout-service.js";
+import {requestGuestCheckoutChallenge,confirmGuestCheckoutChallenge,resolveGuestCheckoutSession,guestCheckout,listGuestOrders,getGuestOrder,cancelGuestOrder,revokeGuestCheckoutSession,claimGuestCheckoutAccount,createGuestCommercePaymentSession,getGuestCommercePaymentStatus} from "./guest-checkout-service.js";
 
 export const storefrontRouter=Router();
 const configSchema=z.object({
@@ -76,17 +77,41 @@ storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest
   return res.json({data:await listAvailableDeliverySlots(ctx.tenantId,ctx.storeId,p.data.from,p.data.to)});
  }catch(e){return next(e);}
 });
+storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/payment/session-config",rateLimit({windowMs:60_000,max:60}),async(req,res,next)=>{
+ try{const ctx=await guestContext(req);return res.json({data:{enabled:Boolean(ctx.deliveryEnabled&&env.PAYMENT_ADAPTER_SESSION_URL&&env.PAYMENT_ADAPTER_PROVIDER_CODE&&env.PAYMENT_ADAPTER_SECRET&&env.PAYMENT_ADAPTER_RETURN_URL&&env.PAYMENT_ADAPTER_CALLBACK_URL&&env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS),providerCode:env.PAYMENT_ADAPTER_PROVIDER_CODE??null}});}
+ catch(e){return next(e);}
+});
+
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/payments/:paymentId/session",rateLimit({windowMs:60_000,max:10}),async(req,res,next)=>{
+ try{
+  const id=z.string().uuid().safeParse(req.params.paymentId);if(!id.success)return res.status(400).json({error:"INVALID_PAYMENT_ID"});
+  const ctx=await guestContext(req);const session=await guestSession(req,ctx);
+  if(!env.PAYMENT_ADAPTER_SESSION_URL||!env.PAYMENT_ADAPTER_PROVIDER_CODE||!env.PAYMENT_ADAPTER_SECRET||!env.PAYMENT_ADAPTER_RETURN_URL||!env.PAYMENT_ADAPTER_CALLBACK_URL||!env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS)return res.status(503).json({error:"PAYMENT_SESSION_ADAPTER_NOT_CONFIGURED"});
+  const result=await createGuestCommercePaymentSession(ctx.tenantId,session,id.data,{adapterUrl:env.PAYMENT_ADAPTER_SESSION_URL,providerCode:env.PAYMENT_ADAPTER_PROVIDER_CODE,secret:env.PAYMENT_ADAPTER_SECRET,returnUrl:env.PAYMENT_ADAPTER_RETURN_URL,callbackUrl:env.PAYMENT_ADAPTER_CALLBACK_URL,allowedCheckoutOrigins:env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS.split(",").map(x=>x.trim()).filter(Boolean)});
+  return res.json({data:result});
+ }catch(e){return next(e);}
+});
+
+storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/payments/:paymentId/status",rateLimit({windowMs:60_000,max:60}),async(req,res,next)=>{
+ try{
+  const id=z.string().uuid().safeParse(req.params.paymentId);if(!id.success)return res.status(400).json({error:"INVALID_PAYMENT_ID"});
+  const ctx=await guestContext(req);const session=await guestSession(req,ctx);
+  return res.json({data:await getGuestCommercePaymentStatus(ctx.tenantId,session,id.data)});
+ }catch(e){return next(e);}
+});
 storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/checkout",
  rateLimit({windowMs:60_000,max:20}),async(req,res,next)=>{
  try{
   const p=z.object({lines:z.array(z.object({variantId:z.string().uuid(),quantity:z.string().regex(/^[1-9][0-9]{0,5}$/)}).strict()).min(1).max(100),
    idempotencyKey:z.string().regex(/^[A-Za-z0-9._:-]{12,120}$/),address:guestAddress,deliverySlotId:z.string().uuid().nullable().optional(),
-   promotionCode:z.string().trim().min(2).max(60).nullable().optional(),customerNote:z.string().max(500).nullable().optional()}).strict()
+   promotionCode:z.string().trim().min(2).max(60).nullable().optional(),customerNote:z.string().max(500).nullable().optional(),paymentMethod:z.enum(["cash_on_delivery","online"]).default("cash_on_delivery"),providerCode:z.string().trim().min(2).max(60).nullable().optional()}).strict()
    .superRefine((v,ctx)=>{if(new Set(v.lines.map(x=>x.variantId)).size!==v.lines.length)ctx.addIssue({code:z.ZodIssueCode.custom,path:["lines"],message:"Duplicate product variants are not allowed"});})
    .safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   const ctx=await guestContext(req);if(!ctx.deliveryEnabled)return res.status(409).json({error:"GUEST_DELIVERY_CHECKOUT_NOT_ENABLED"});
   const session=await guestSession(req,ctx);
+  if(p.data.paymentMethod==="online"&&(!env.PAYMENT_ADAPTER_SESSION_URL||!env.PAYMENT_ADAPTER_PROVIDER_CODE||!env.PAYMENT_ADAPTER_SECRET||!env.PAYMENT_ADAPTER_RETURN_URL||!env.PAYMENT_ADAPTER_CALLBACK_URL||!env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS))return res.status(503).json({error:"PAYMENT_SESSION_ADAPTER_NOT_CONFIGURED"});
+  if(p.data.paymentMethod==="online"&&p.data.providerCode!==env.PAYMENT_ADAPTER_PROVIDER_CODE)return res.status(400).json({error:"PAYMENT_PROVIDER_NOT_ALLOWED"});
   const result=await guestCheckout(ctx.tenantId,ctx.storeId,session,{...p.data,deliverySlotId:p.data.deliverySlotId??null});
   return res.status(result.replayed?200:201).json({data:result});
  }catch(e){return next(e);}

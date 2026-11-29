@@ -3,7 +3,7 @@ import {createHash,createHmac,randomBytes,randomInt,randomUUID,timingSafeEqual} 
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
-import {getOrCreateCart,addCartLine,updateCartLine,getCart,checkoutCart,getCustomerOrder,cancelOrder} from "../commerce/service.js";
+import {getOrCreateCart,addCartLine,updateCartLine,getCart,checkoutCart,getCustomerOrder,cancelOrder,createCommercePaymentSession} from "../commerce/service.js";
 
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
 const pepper=()=>{const value=process.env.CONTACT_VERIFICATION_PEPPER;if(!value||value.length<32)throw fail("GUEST_CHECKOUT_VERIFICATION_NOT_CONFIGURED",503);return value;};
@@ -169,7 +169,11 @@ export async function resolveGuestCheckoutSession(tenantId:string,storeId:string
 
 export async function guestCheckout(tenantId:string,storeId:string,session:GuestSession,input:{
  lines:{variantId:string;quantity:string}[];idempotencyKey:string;address:any;deliverySlotId?:string|null;promotionCode?:string|null;customerNote?:string|null;
+ paymentMethod?:"cash_on_delivery"|"online";providerCode?:string|null;
 }){
+ const paymentMethod=input.paymentMethod??"cash_on_delivery";
+ const providerCode=paymentMethod==="online"?(input.providerCode??null):null;
+ if(paymentMethod==="online"&&!providerCode)throw fail("PAYMENT_PROVIDER_REQUIRED",400);
  let cart:any=null;
  if(session.cartId){
   try{
@@ -177,7 +181,7 @@ export async function guestCheckout(tenantId:string,storeId:string,session:Guest
    if(cart.status!=="active"){
     try{
      const replay=await checkoutCart(tenantId,session.userId,{cartId:session.cartId,idempotencyKey:input.idempotencyKey,
-      paymentMethod:"cash_on_delivery",providerCode:null,fulfilmentMethod:"delivery",address:input.address,
+      paymentMethod,providerCode,fulfilmentMethod:"delivery",address:input.address,
       deliverySlotId:input.deliverySlotId??null,customerNote:input.customerNote??null,promotionCode:input.promotionCode??null,profile:session.profile});
      if(replay.replayed)return replay;
     }catch(error:any){if(error?.message!=="ACTIVE_NONEMPTY_CART_REQUIRED")throw error;}
@@ -193,9 +197,34 @@ export async function guestCheckout(tenantId:string,storeId:string,session:Guest
   WHERE tenant_id=:tenantId AND id=:sessionId AND revoked_at IS NULL`,
   {replacements:{tenantId,sessionId:session.id,cartId:cart.id},transaction:tx}));
  return checkoutCart(tenantId,session.userId,{cartId:cart.id,idempotencyKey:input.idempotencyKey,
-  paymentMethod:"cash_on_delivery",providerCode:null,fulfilmentMethod:"delivery",address,
-  deliverySlotId:null,customerNote:input.customerNote??null,promotionCode:input.promotionCode??null,
+  paymentMethod,providerCode,fulfilmentMethod:"delivery",address:input.address,
+  deliverySlotId:input.deliverySlotId??null,customerNote:input.customerNote??null,promotionCode:input.promotionCode??null,
   profile:session.profile});
+}
+
+export async function createGuestCommercePaymentSession(tenantId:string,session:GuestSession,paymentId:string,config:{
+ adapterUrl:string;providerCode:string;secret:string;returnUrl:string;callbackUrl:string;allowedCheckoutOrigins:string[];
+}){
+ const owned=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
+  SELECT p.id FROM commerce.order_payments p JOIN commerce.orders o ON o.id=p.order_id AND o.tenant_id=p.tenant_id
+  WHERE p.tenant_id=:tenantId AND p.id=:paymentId AND o.store_id=:storeId AND o.customer_id=:customerId LIMIT 1`,
+  {replacements:{tenantId,paymentId,storeId:session.storeId,customerId:session.customerId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!owned.length)throw fail("ORDER_PAYMENT_NOT_FOUND",404);
+ return createCommercePaymentSession(tenantId,session.userId,paymentId,config);
+}
+
+export async function getGuestCommercePaymentStatus(tenantId:string,session:GuestSession,paymentId:string){
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
+  SELECT p.id AS "paymentId",p.provider_code AS "providerCode",p.status AS "paymentStatus",
+   p.amount_minor AS "amountMinor",p.currency_code AS "currencyCode",
+   p.provider_session_id AS "providerSessionId",p.session_expires_at AS "sessionExpiresAt",
+   o.id AS "orderId",o.order_number AS "orderNumber",o.status AS "orderStatus",
+   o.payment_status AS "orderPaymentStatus",o.total_minor AS "orderTotalMinor"
+  FROM commerce.order_payments p JOIN commerce.orders o ON o.id=p.order_id AND o.tenant_id=p.tenant_id
+  WHERE p.tenant_id=:tenantId AND p.id=:paymentId AND o.store_id=:storeId AND o.customer_id=:customerId LIMIT 1`,
+  {replacements:{tenantId,paymentId,storeId:session.storeId,customerId:session.customerId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)throw fail("ORDER_PAYMENT_NOT_FOUND",404);
+ return rows[0];
 }
 
 export async function listGuestOrders(tenantId:string,session:GuestSession){
