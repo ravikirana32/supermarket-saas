@@ -28,9 +28,9 @@ export function App(){
  const [drawerId,setDrawerId]=useState(""),[openingFloat,setOpeningFloat]=useState("0"),[cashShiftId,setCashShiftId]=useState("");
  const [cashAmount,setCashAmount]=useState(""),[cashReason,setCashReason]=useState(""),[cashMovementType,setCashMovementType]=useState<"cash_in"|"cash_out"|"safe_drop">("cash_in");
  const [countedCash,setCountedCash]=useState(""),[approvalReason,setApprovalReason]=useState(""),[shiftReport,setShiftReport]=useState<any|null>(null);
- const [syncSummary,setSyncSummary]=useState({pending:0,lastSequence:0}),[syncBusy,setSyncBusy]=useState(false),[hardware,setHardware]=useState<HardwareDevice[]>([]),[hardwareDiscovery,setHardwareDiscovery]=useState(""),[barcode,setBarcode]=useState(""),[scaleWeight,setScaleWeight]=useState(""),[hardwareBusy,setHardwareBusy]=useState(false);
+ const [syncSummary,setSyncSummary]=useState({pending:0,lastSequence:0,journalBytes:0,encrypted:false}),[syncBusy,setSyncBusy]=useState(false),[offlineSnapshot,setOfflineSnapshot]=useState<any|null>(null),[offlineSnapshotBusy,setOfflineSnapshotBusy]=useState(false),[offlineSaleBusy,setOfflineSaleBusy]=useState(false),[hardware,setHardware]=useState<HardwareDevice[]>([]),[hardwareDiscovery,setHardwareDiscovery]=useState(""),[barcode,setBarcode]=useState(""),[scaleWeight,setScaleWeight]=useState(""),[hardwareBusy,setHardwareBusy]=useState(false);
  const headers=useMemo(()=>({"Content-Type":"application/json","Authorization":`Bearer ${token}`,"x-tenant-slug":tenant}),[token,tenant]);
- useEffect(()=>{void window.posBridge.runtimeInfo().then(setRuntime);void refreshSyncSummary();},[]);
+ useEffect(()=>{void window.posBridge.runtimeInfo().then(setRuntime);void refreshSyncSummary();void window.posBridge.readOfflineSnapshot().then(setOfflineSnapshot).catch(err=>setStatus(`Offline snapshot unavailable: ${String(err)}`));},[]);
  async function request(path:string,init:RequestInit={},extra:Record<string,string>={}){
   const response=await fetch(`${api}${path}`,{...init,headers:{...headers,...extra,...(init.headers as any??{})}});
   const body=response.status===204?null:await response.json();
@@ -60,6 +60,25 @@ export function App(){
 
  async function refreshSyncSummary(){
   try{setSyncSummary(await window.posBridge.syncSummary());}catch(err){setStatus(`Offline queue unavailable: ${String(err)}`);}
+ }
+ async function refreshOfflineSnapshot(){
+  if(!credential||!token||!warehouseId||!stockLocationId)return;
+  setOfflineSnapshotBusy(true);
+  try{
+   const query=new URLSearchParams({warehouseId,stockLocationId,limit:"100"});
+   const snapshot=await request(`/sync/offline-snapshot?${query.toString()}`,{},{"x-pos-terminal-id":credential.terminalId,"x-pos-terminal-secret":credential.terminalSecret,"x-store-id":credential.storeId});
+   await window.posBridge.saveOfflineSnapshot(snapshot);setOfflineSnapshot(snapshot);
+   setStatus(`Encrypted offline catalogue snapshot saved: ${snapshot.items.length} variants, expires ${new Date(snapshot.expiresAt).toLocaleString()}.`);
+  }catch(err){setStatus(`Offline snapshot refresh failed: ${String(err)}`);}
+  finally{setOfflineSnapshotBusy(false);}
+ }
+ async function loadOfflineSnapshot(){
+  try{const snapshot=await window.posBridge.readOfflineSnapshot();setOfflineSnapshot(snapshot);setStatus(snapshot?`Loaded encrypted offline snapshot with ${snapshot.items.length} variants.`:"No unexpired offline snapshot is available.");}
+  catch(err){setStatus(String(err));}
+ }
+ async function compactOfflineJournal(){
+  try{const result=await window.posBridge.compactSyncJournal();await refreshSyncSummary();setStatus(`Offline journal compacted. ${result.pending} pending events retained.`);}
+  catch(err){setStatus(String(err));}
  }
  async function queueSyncDiagnostic(){
   try{
@@ -172,8 +191,15 @@ export function App(){
  }
  async function search(){
   if(!credential)return;try{const data=await request(`/pos/catalogue/search?q=${encodeURIComponent(q)}&limit=50`,{},{"x-pos-terminal-id":credential.terminalId,"x-pos-terminal-secret":credential.terminalSecret,"x-store-id":credential.storeId});
-   setItems(data);setStatus(`${data.length} product variants found.`);
-  }catch(err){setStatus(String(err));}
+   const snapshot=offlineSnapshot??await window.posBridge.readOfflineSnapshot();
+   const enriched=data.map((item:any)=>({...item,offlineQuote:snapshot?.items.find((cached:any)=>cached.variantId===item.variantId)?.offlineQuote}));
+   setItems(enriched);setStatus(`${enriched.length} product variants found.`);
+  }catch(err){
+   const snapshot=offlineSnapshot??await window.posBridge.readOfflineSnapshot();
+   if(!snapshot||Date.parse(snapshot.expiresAt)<=Date.now()){setStatus(`Online catalogue unavailable and no valid offline snapshot: ${String(err)}`);return;}
+   const term=q.trim().toLowerCase();const data=snapshot.items.filter((item:any)=>!term||[item.name,item.sku,item.barcode,item.variantName].some((v:any)=>String(v??"").toLowerCase().includes(term)));
+   setItems(data);setStatus(`Offline catalogue: ${data.length} cached variants. Snapshot expires ${new Date(snapshot.expiresAt).toLocaleString()}.`);
+  }
  }
  async function addToCart(item:any){
   if(!credential)return;try{
@@ -181,14 +207,26 @@ export function App(){
     {"x-pos-terminal-id":credential.terminalId,"x-pos-terminal-secret":credential.terminalSecret,"x-store-id":credential.storeId});
    setCart(current=>current.some(x=>x.variantId===item.variantId)?current.map(x=>x.variantId===item.variantId?{...x,quantity:String(Number(x.quantity)+1),quote:data}:x):[...current,{...item,quote:data,quantity:"1"}]);
    setStatus(`${item.name} added to cart.`);
-  }catch(err){setStatus(String(err));}
+  }catch(err){
+   const snapshot=offlineSnapshot??await window.posBridge.readOfflineSnapshot();
+   if(!snapshot||Date.parse(snapshot.expiresAt)<=Date.now()||!item.offlineQuote){setStatus(`Cannot add item offline without a valid cached price: ${String(err)}`);return;}
+   const quote={total_minor:String(item.offlineQuote.totalMinor),currency_code:item.offlineQuote.currencyCode,offline:true};
+   setCart(current=>current.some(x=>x.variantId===item.variantId)?current.map(x=>x.variantId===item.variantId?{...x,quantity:String(Number(x.quantity)+1),quote:{...quote,total_minor:(BigInt(quote.total_minor)+BigInt(x.quote.total_minor)).toString()}}:x):[...current,{...item,quote,quantity:"1",offlineOnly:true}]);
+   setStatus(`${item.name} added using cached offline price. Sale remains provisional until server reconciliation.`);
+  }
  }
  async function updateCartQuantity(variantId:string,quantity:string){
   if(!credential)return;if(!/^\d{1,9}(\.\d{1,3})?$/.test(quantity)||Number(quantity)<=0){setStatus("Quantity must be greater than zero.");return;}
   const line=cart.find(x=>x.variantId===variantId);if(!line)return;
   try{const quote=await request("/pos/pricing/quote",{method:"POST",body:JSON.stringify({variantId,quantity})},{"x-pos-terminal-id":credential.terminalId,"x-pos-terminal-secret":credential.terminalSecret,"x-store-id":credential.storeId});
    setCart(current=>current.map(x=>x.variantId===variantId?{...x,quantity,quote}:x));setQuotePreview(null);
-  }catch(err){setStatus(String(err));}
+  }catch(err){
+   const line=cart.find(x=>x.variantId===variantId),snapshot=offlineSnapshot??await window.posBridge.readOfflineSnapshot();
+   if(!snapshot||Date.parse(snapshot.expiresAt)<=Date.now()||!line?.offlineQuote||!/^\\d+$/.test(quantity)){setStatus(`Offline quantity edit requires an unexpired snapshot and whole-unit quantity: ${String(err)}`);return;}
+   const total=(BigInt(line.offlineQuote.totalMinor)*BigInt(quantity)).toString();
+   setCart(current=>current.map(x=>x.variantId===variantId?{...x,quantity,offlineOnly:true,quote:{total_minor:total,currency_code:line.offlineQuote.currencyCode,offline:true}}:x));
+   setQuotePreview(null);setStatus("Quantity updated using cached unit price. Server will revalidate before posting.");
+  }
  }
  async function holdCurrentSale(){
   if(!credential||!cart.length||!warehouseId||!stockLocationId)return;
@@ -276,6 +314,35 @@ export function App(){
    if(customerReference.trim())void loadCustomerCreditNotes();
   }catch(err){setStatus(`Credit note not confirmed. Retry will reuse the same idempotency key. ${String(err)}`);}
  }
+ async function offlineCashCheckout(){
+  if(!credential||!cart.length||!warehouseId||!stockLocationId||!cashShiftId||offlineSaleBusy)return;
+  const snapshot=offlineSnapshot??await window.posBridge.readOfflineSnapshot();
+  if(!snapshot||Date.parse(snapshot.expiresAt)<=Date.now()){setStatus("Offline checkout blocked: refresh the offline catalogue snapshot while online.");return;}
+  if(promotionCode.trim()||tenderRows.some(row=>row.method!=="cash")){setStatus("Offline checkout supports cash only and no promotions. Remove external tenders/promotions.");return;}
+  if(cart.some(line=>!/^\\d+$/.test(String(line.quantity))||!snapshot.items.some((item:any)=>item.variantId===line.variantId))){setStatus("Offline checkout requires whole-unit quantities and every item in the saved snapshot.");return;}
+  const pricedLines=cart.map(line=>{
+   const cached=snapshot.items.find((item:any)=>item.variantId===line.variantId);
+   const unit=BigInt(String(cached.offlineQuote.totalMinor)),quantity=BigInt(String(line.quantity));
+   return {line,unitTotalMinor:unit.toString(),lineTotalMinor:(unit*quantity).toString()};
+  });
+  const total=pricedLines.reduce((sum,item)=>sum+BigInt(item.lineTotalMinor),0n).toString();
+  if(BigInt(total)<=0n){setStatus("Offline sale total must be positive.");return;}
+  setOfflineSaleBusy(true);
+  try{
+   const event=await window.posBridge.enqueueSyncEvent({eventType:"pos.offline_cash_sale",payload:{
+    storeId:credential.storeId,warehouseId,stockLocationId,snapshotVersion:snapshot.snapshotVersion,
+    snapshotGeneratedAt:snapshot.generatedAt,snapshotExpiresAt:snapshot.expiresAt,currencyCode:snapshot.currencyCode,cashShiftId,
+    lines:pricedLines.map(item=>({variantId:item.line.variantId,quantity:String(item.line.quantity),
+      snapshotUnitTotalMinor:item.unitTotalMinor,snapshotLineTotalMinor:item.lineTotalMinor})),
+    snapshotTotalMinor:total,cashTenderMinor:total,customerReference:customerReference.trim()||null
+   }});
+   try{await window.posBridge.printReceipt({title:"OFFLINE PROVISIONAL SALE",lines:pricedLines.map(item=>({name:item.line.name,quantity:String(item.line.quantity),amount:(Number(item.lineTotalMinor)/100).toFixed(2)})),footer:`NOT A TAX INVOICE · PENDING SYNC · ${event.eventId.slice(0,12)}`});}
+   catch(printError){setStatus(`Offline sale queued but provisional receipt printing failed: ${String(printError)}`);}
+   setCart([]);setQuotePreview(null);setPromotionCode("");setCheckoutKey(crypto.randomUUID());
+   await refreshSyncSummary();setStatus(`Offline cash sale queued as provisional event ${event.eventId}. It is not yet a posted bill; sync and server reconciliation are required.`);
+  }catch(err){setStatus(`Offline sale was not queued: ${String(err)}`);}
+  finally{setOfflineSaleBusy(false);}
+ }
  async function checkout(){
   if(!credential||!cart.length||!warehouseId||!stockLocationId||checkoutBusy)return;
   setCheckoutBusy(true);
@@ -314,6 +381,13 @@ export function App(){
   }catch(err){setStatus(`Checkout not confirmed. Retry will reuse the same idempotency key. ${String(err)}`);}
   finally{setCheckoutBusy(false);}
  }
+ useEffect(()=>{
+  if(!credential||!token)return;
+  const retry=()=>{if(navigator.onLine)void syncPendingEvents();};
+  window.addEventListener("online",retry);
+  const timer=window.setInterval(retry,30000);
+  return ()=>{window.removeEventListener("online",retry);window.clearInterval(timer);};
+ },[credential,token,syncBusy]);
  return <main>
   <header><div><small>SUPERMARKET SAAS</small><h1>Point of Sale</h1></div><span>{runtime?.platform??"Desktop"} · v{runtime?.appVersion??"—"}</span></header>
   <section className="panel">
@@ -336,13 +410,15 @@ export function App(){
   </section>
   <section className="panel">
    <h2>Offline synchronization</h2>
-   <p>Local journal: <strong>{syncSummary.pending}</strong> pending event(s) · Last local sequence: {syncSummary.lastSequence}</p>
+   <p>Local journal: <strong>{syncSummary.pending}</strong> pending event(s) · Last sequence: {syncSummary.lastSequence} · {syncSummary.encrypted?"Encrypted at rest":"Secure storage unavailable"} · {Math.round((syncSummary.journalBytes??0)/1024)} KB</p>
+   <p>Offline snapshot: {offlineSnapshot?`${offlineSnapshot.items.length} variants · expires ${new Date(offlineSnapshot.expiresAt).toLocaleString()}`:"Not saved"}</p>
+   <div className="actions"><button className="secondary" onClick={refreshOfflineSnapshot} disabled={!credential||!token||!warehouseId||!stockLocationId||offlineSnapshotBusy}>{offlineSnapshotBusy?"Refreshing…":"Refresh encrypted catalogue snapshot"}</button><button className="secondary" onClick={loadOfflineSnapshot}>Load saved snapshot</button><button className="secondary" onClick={compactOfflineJournal}>Compact local queue</button></div>
    <div className="actions">
     <button className="secondary" onClick={queueSyncDiagnostic}>Queue offline diagnostic event</button>
     <button onClick={syncPendingEvents} disabled={!credential||!token||syncBusy}>{syncBusy?"Syncing…":"Sync pending events"}</button>
     <button className="secondary" onClick={refreshSyncSummary}>Refresh queue</button>
    </div>
-   <p>Local events are append-only JSONL records in the Electron user-data directory. P19 does not yet convert offline cart checkout into a posted cash bill, download live catalogue/price/tax/stock deltas, or resolve domain conflicts. Card/UPI success must never be inferred while offline.</p>
+   <p>Offline events are encrypted using operating-system secure storage and fsync-backed before acknowledgement. The cached catalogue/price snapshot expires after four hours. Offline cash checkout creates a provisional local sale event only; it is not an official bill until server reconciliation. Card/UPI success is never inferred offline.</p>
   </section>
   <section className="panel">
    <h2>Hardware devices</h2>
@@ -498,7 +574,8 @@ export function App(){
    </div>
    <p><strong>Estimated cart total: {cartTotal.toString()} minor units</strong></p>
    {quotePreview&&<p className="success">Server quote · Discount {quotePreview.discountMinor} · Tax {quotePreview.taxMinor} · Pay {quotePreview.totalMinor} {quotePreview.currencyCode}</p>}
-   <button onClick={checkout} disabled={!credential||!cart.length||!warehouseId||!stockLocationId||checkoutBusy}>{checkoutBusy?"Processing…":"Complete sale"}</button>
+   <button onClick={checkout} disabled={!credential||!cart.length||!warehouseId||!stockLocationId||checkoutBusy}>{checkoutBusy?"Processing…":"Complete sale online"}</button>
+   <button className="secondary" onClick={offlineCashCheckout} disabled={!credential||!cart.length||!warehouseId||!stockLocationId||!cashShiftId||offlineSaleBusy||!offlineSnapshot}>{offlineSaleBusy?"Queueing…":"Queue provisional offline cash sale"}</button>
    {receipt&&<p className="success">Receipt: {receipt.bill.bill_number} · {receipt.receiptState}</p>}
   </section>
   <footer role="status">{status}</footer>

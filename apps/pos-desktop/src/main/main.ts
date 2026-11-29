@@ -1,6 +1,6 @@
 import { app,BrowserWindow,ipcMain,safeStorage } from "electron";
 import { randomUUID } from "node:crypto";
-import { readFile,writeFile,mkdir,appendFile,open } from "node:fs/promises";
+import { readFile,writeFile,mkdir,open,rename,stat } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { createConnection,isIP } from "node:net";
 import { promisify } from "node:util";
@@ -10,6 +10,10 @@ const execFileAsync=promisify(execFile);
 const credentialFile=()=>path.join(app.getPath("userData"),"terminal-credential.bin");
 const hardwareConfigFile=()=>path.join(app.getPath("userData"),"hardware-devices.json");
 const syncJournalFile=()=>path.join(app.getPath("userData"),"offline-sync-events.jsonl");
+const offlineSnapshotFile=()=>path.join(app.getPath("userData"),"offline-catalogue-snapshot.bin");
+const MAX_SYNC_JOURNAL_BYTES=25*1024*1024;
+const MAX_PENDING_SYNC_EVENTS=10000;
+const MAX_OFFLINE_SNAPSHOT_BYTES=4*1024*1024;
 const allowedDeviceTypes=new Set(["barcode_scanner","receipt_printer","cash_drawer","weighing_scale","payment_terminal"]);
 type HardwareDevice={id:string;type:string;name:string;connection:"usb"|"serial"|"network"|"keyboard_wedge"|"os_printer";enabled:boolean;provider?:string;config?:Record<string,string>};
 async function readHardwareConfig():Promise<HardwareDevice[]>{
@@ -247,32 +251,109 @@ app.on("activate",()=>{if(BrowserWindow.getAllWindows().length===0)void createWi
 
 type OfflineEvent={eventId:string;sequence:number;eventType:string;schemaVersion:number;occurredAt:string;payload:Record<string,unknown>};
 let syncJournalTail:Promise<unknown>=Promise.resolve();
+let legacyPlaintextJournalDetected=false;
 function serializeSyncJournal<T>(work:()=>Promise<T>):Promise<T>{
  const next=syncJournalTail.then(work,work);
  syncJournalTail=next.then(()=>undefined,()=>undefined);
  return next;
 }
-async function readSyncJournal(){
- try{return (await readFile(syncJournalFile(),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));}
- catch(error:any){if(error?.code==="ENOENT")return [];throw new Error("OFFLINE_SYNC_JOURNAL_CORRUPT_OR_UNREADABLE");}
+function encryptJournalRecord(record:unknown){
+ if(!safeStorage.isEncryptionAvailable())throw new Error("OFFLINE_SECURE_STORAGE_UNAVAILABLE");
+ const data=safeStorage.encryptString(JSON.stringify(record)).toString("base64");
+ return JSON.stringify({version:1,encrypted:true,data});
 }
+async function appendSyncRecord(record:unknown){
+ const file=syncJournalFile();await mkdir(path.dirname(file),{recursive:true});
+ const handle=await open(file,"a",0o600);
+ try{await handle.writeFile(encryptJournalRecord(record)+"\n");await handle.sync();}
+ finally{await handle.close();}
+}
+async function readSyncJournal(){
+ try{
+  const source=await readFile(syncJournalFile(),"utf8");
+  const rows=[];
+  for(const line of source.split("\n").filter(Boolean)){
+   try{
+    const envelope=JSON.parse(line);
+    if(envelope?.encrypted===true&&typeof envelope.data==="string"){
+     if(!safeStorage.isEncryptionAvailable())throw new Error("OFFLINE_SECURE_STORAGE_UNAVAILABLE");
+     rows.push(JSON.parse(safeStorage.decryptString(Buffer.from(envelope.data,"base64"))));
+    }else {rows.push(envelope);legacyPlaintextJournalDetected=true;} // one-time compatibility with the original plaintext journal
+   }catch(error){throw new Error("OFFLINE_SYNC_JOURNAL_CORRUPT_OR_UNREADABLE: "+String(error));}
+  }
+  return rows;
+ }catch(error:any){if(error?.code==="ENOENT")return [];throw error;}
+}
+function journalLastSequence(rows:any[]){
+ return rows.reduce((max:number,row:any)=>Math.max(max,Number(row?.event?.sequence??row?.lastSequence??0)||0),0);
+}
+async function compactSyncJournal(){
+ if(!safeStorage.isEncryptionAvailable())throw new Error("OFFLINE_SECURE_STORAGE_UNAVAILABLE");
+ const rows=await readSyncJournal();
+ const acked=new Set(rows.filter((r:any)=>r.kind==="ack").map((r:any)=>r.eventId));
+ const events=rows.filter((r:any)=>r.kind==="event"&&!acked.has(r.event.eventId));
+ const records=[{kind:"meta",lastSequence:journalLastSequence(rows)},...events];
+ const contents=records.map(encryptJournalRecord).join("\n")+"\n";
+ const file=syncJournalFile(),temporary=file+".tmp";
+ await mkdir(path.dirname(file),{recursive:true});
+ await writeFile(temporary,contents,{mode:0o600});
+ const handle=await open(temporary,"r");try{await handle.sync();}finally{await handle.close();}
+ await rename(temporary,file);
+ legacyPlaintextJournalDetected=false;
+ return {pending:events.length,lastSequence:journalLastSequence(rows)};
+}
+async function saveOfflineSnapshot(snapshot:unknown){
+ if(!safeStorage.isEncryptionAvailable())throw new Error("OFFLINE_SECURE_STORAGE_UNAVAILABLE");
+ const source=JSON.stringify(snapshot);
+ if(source.length>MAX_OFFLINE_SNAPSHOT_BYTES)throw new Error("OFFLINE_SNAPSHOT_TOO_LARGE");
+ if(!snapshot||typeof snapshot!=="object")throw new Error("INVALID_OFFLINE_SNAPSHOT");
+ const value=snapshot as any;
+ if(typeof value.expiresAt!=="string"||Date.parse(value.expiresAt)<=Date.now()||!Array.isArray(value.items)||value.items.length>100)
+  throw new Error("INVALID_OR_EXPIRED_OFFLINE_SNAPSHOT");
+ const file=offlineSnapshotFile(),temporary=file+".tmp";
+ await mkdir(path.dirname(file),{recursive:true});
+ await writeFile(temporary,safeStorage.encryptString(source),{mode:0o600});
+ const handle=await open(temporary,"r");try{await handle.sync();}finally{await handle.close();}
+ await rename(temporary,file);
+ return {saved:true,itemCount:value.items.length,expiresAt:value.expiresAt,encrypted:true};
+}
+async function readOfflineSnapshot(){
+ if(!safeStorage.isEncryptionAvailable())return null;
+ try{
+  const value=JSON.parse(safeStorage.decryptString(await readFile(offlineSnapshotFile())));
+  if(Date.parse(value.expiresAt)<=Date.now())return null;
+  return value;
+ }catch(error:any){if(error?.code==="ENOENT")return null;throw new Error("OFFLINE_SNAPSHOT_CORRUPT_OR_UNREADABLE");}
+}
+async function clearOfflineSnapshot(){
+ try{const {unlink}=await import("node:fs/promises");await unlink(offlineSnapshotFile());}catch{}
+ return {cleared:true};
+}
+ipcMain.handle("offline-snapshot:save",async(event,input:unknown)=>{assertTrustedSender(event);return saveOfflineSnapshot(input);});
+ipcMain.handle("offline-snapshot:read",async(event)=>{assertTrustedSender(event);return readOfflineSnapshot();});
+ipcMain.handle("offline-snapshot:clear",async(event)=>{assertTrustedSender(event);return clearOfflineSnapshot();});
 ipcMain.handle("sync:enqueue",async(event,input:unknown)=>serializeSyncJournal(async()=>{
  assertTrustedSender(event);
+ if(!safeStorage.isEncryptionAvailable())throw new Error("OFFLINE_SECURE_STORAGE_UNAVAILABLE");
  if(!input||typeof input!=="object")throw new Error("INVALID_SYNC_EVENT");
  const x=input as Record<string,unknown>;
  if(typeof x.eventType!=="string"||x.eventType.length<3||x.eventType.length>80||
     !x.payload||typeof x.payload!=="object"||Array.isArray(x.payload))throw new Error("INVALID_SYNC_EVENT");
- const journal=await readSyncJournal();
- const sequence=journal.filter((r:any)=>r.kind==="event").reduce((m:number,r:any)=>Math.max(m,Number(r.event.sequence)||0),0)+1;
+ let journal=await readSyncJournal();
+ const acked=new Set(journal.filter((r:any)=>r.kind==="ack").map((r:any)=>r.eventId));
+ const pending=journal.filter((r:any)=>r.kind==="event"&&!acked.has(r.event.eventId));
+ if(pending.length>=MAX_PENDING_SYNC_EVENTS)throw new Error("OFFLINE_SYNC_QUEUE_LIMIT_REACHED");
+ let size=0;try{size=(await stat(syncJournalFile())).size;}catch{}
+ if(size>MAX_SYNC_JOURNAL_BYTES){await compactSyncJournal();journal=await readSyncJournal();size=(await stat(syncJournalFile())).size;}
+ if(size>MAX_SYNC_JOURNAL_BYTES)throw new Error("OFFLINE_SYNC_JOURNAL_QUOTA_EXCEEDED");
+ const sequence=journalLastSequence(journal)+1;
  const record:OfflineEvent={eventId:randomUUID(),sequence,eventType:x.eventType,schemaVersion:1,
   occurredAt:new Date().toISOString(),payload:x.payload as Record<string,unknown>};
- await mkdir(path.dirname(syncJournalFile()),{recursive:true});
- await appendFile(syncJournalFile(),JSON.stringify({kind:"event",event:record})+"\n",{mode:0o600});
+ await appendSyncRecord({kind:"event",event:record});
  return record;
 }));
 ipcMain.handle("sync:list-pending",async(event)=>{
- assertTrustedSender(event);
- await syncJournalTail;
+ assertTrustedSender(event);await syncJournalTail;
  const rows=await readSyncJournal();
  const acked=new Set(rows.filter((r:any)=>r.kind==="ack").map((r:any)=>r.eventId));
  return rows.filter((r:any)=>r.kind==="event"&&!acked.has(r.event.eventId)).map((r:any)=>r.event);
@@ -280,14 +361,21 @@ ipcMain.handle("sync:list-pending",async(event)=>{
 ipcMain.handle("sync:ack",async(event,input:unknown)=>serializeSyncJournal(async()=>{
  assertTrustedSender(event);
  if(!Array.isArray(input)||input.length>100||input.some(x=>typeof x!=="string"||x.length>64))throw new Error("INVALID_SYNC_ACK");
- await mkdir(path.dirname(syncJournalFile()),{recursive:true});
- for(const eventId of input as string[])await appendFile(syncJournalFile(),JSON.stringify({kind:"ack",eventId,at:new Date().toISOString()})+"\n",{mode:0o600});
+ for(const eventId of input as string[])await appendSyncRecord({kind:"ack",eventId,at:new Date().toISOString()});
+ let size=0;try{size=(await stat(syncJournalFile())).size;}catch{}
+ if(size>5*1024*1024)await compactSyncJournal();
  return {acknowledged:(input as string[]).length};
 }));
-ipcMain.handle("sync:summary",async(event)=>{
+ipcMain.handle("sync:compact",async(event)=>serializeSyncJournal(async()=>{assertTrustedSender(event);return compactSyncJournal();}));
+ipcMain.handle("sync:summary",async(event)=>serializeSyncJournal(async()=>{
  assertTrustedSender(event);
- await syncJournalTail;
- const rows=await readSyncJournal(),acked=new Set(rows.filter((r:any)=>r.kind==="ack").map((r:any)=>r.eventId));
+ let rows=await readSyncJournal();
+ if(legacyPlaintextJournalDetected&&safeStorage.isEncryptionAvailable()){
+  await compactSyncJournal();
+  rows=await readSyncJournal();
+ }
+ const acked=new Set(rows.filter((r:any)=>r.kind==="ack").map((r:any)=>r.eventId));
  const pending=rows.filter((r:any)=>r.kind==="event"&&!acked.has(r.event.eventId));
- return {pending:pending.length,lastSequence:rows.filter((r:any)=>r.kind==="event").reduce((m:number,r:any)=>Math.max(m,Number(r.event.sequence)||0),0)};
-});
+ let bytes=0;try{bytes=(await stat(syncJournalFile())).size;}catch{}
+ return {pending:pending.length,lastSequence:journalLastSequence(rows),journalBytes:bytes,encrypted:safeStorage.isEncryptionAvailable()&&!legacyPlaintextJournalDetected};
+}));

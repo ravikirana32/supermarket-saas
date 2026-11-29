@@ -157,6 +157,8 @@ jobs:
         run: node --test scripts/p254-pos-terminal-security-contract.test.mjs
       - name: P255 POS hardware runtime adapter contract tests
         run: node --test scripts/p255-pos-hardware-contract.test.mjs
+      - name: P256 offline POS synchronization contract tests
+        run: node --test scripts/p256-offline-sync-contract.test.mjs
       - name: P249 audit master gap register integrity
         run: node scripts/p249-gap-register-reconciliation.mjs --strict
       - name: P250 generate cumulative release readiness scorecard

@@ -7,6 +7,7 @@ import { resolveTenantContext, withTenantTransaction } from "../tenancy/context.
 import { resolvePosTerminal } from "../pos/middleware.js";
 import { requireTenantPermission } from "../tenancy/authorization.js";
 import { sequelize } from "../db/index.js";
+import { quotePrice } from "../pricing/service.js";
 
 export const syncRouter = Router();
 const envelopeSchema = z.object({
@@ -21,6 +22,49 @@ const envelopeSchema = z.object({
 syncRouter.use(requireAuth, resolveTenantContext, resolvePosTerminal,
   requireTenantPermission("pos.terminal.use"));
 
+syncRouter.get("/sync/offline-snapshot",requireTenantPermission("pos.catalogue.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({warehouseId:z.string().uuid(),stockLocationId:z.string().uuid(),limit:z.coerce.number().int().min(1).max(100).default(100)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const terminal=req.posTerminal!;
+  const context=await withTenantTransaction(req.tenant!.tenantId,tx=>sequelize.query<any>(`
+   SELECT s.id AS "storeId",s.currency_code AS "currencyCode",a.state_code AS "stateCode"
+   FROM store.stores s
+   JOIN store.store_addresses a ON a.store_id=s.id AND a.tenant_id=s.tenant_id AND a.address_type='registered'
+   JOIN store.warehouses w ON w.store_id=s.id AND w.tenant_id=s.tenant_id
+   JOIN inventory.stock_locations l ON l.warehouse_id=w.id AND l.tenant_id=w.tenant_id
+   WHERE s.tenant_id=:tenantId AND s.id=:storeId AND w.id=:warehouseId AND l.id=:stockLocationId
+    AND s.status='active' AND w.status='active' AND l.status='active' LIMIT 1`,
+   {replacements:{tenantId:req.tenant!.tenantId,storeId:terminal.storeId,warehouseId:p.data.warehouseId,stockLocationId:p.data.stockLocationId},type:QueryTypes.SELECT,transaction:tx}));
+  if(!context.length)return res.status(409).json({error:"OFFLINE_SNAPSHOT_LOCATION_NOT_IN_TERMINAL_STORE"});
+  const rows=await withTenantTransaction(req.tenant!.tenantId,tx=>sequelize.query<any>(`
+   SELECT p.id AS "productId",p.name,v.id AS "variantId",v.sku,v.barcode,v.variant_name AS "variantName",
+    GREATEST(0,COALESCE(sb.on_hand-sb.reserved-sb.damaged-sb.quarantined,0))::text AS "availableQuantity"
+   FROM catalogue.products p
+   JOIN catalogue.product_variants v ON v.product_id=p.id AND v.tenant_id=p.tenant_id AND v.status='active'
+   JOIN catalogue.tenant_assortments ta ON ta.tenant_id=p.tenant_id AND ta.product_id=p.id AND ta.is_enabled=true
+   LEFT JOIN catalogue.store_assortments sa ON sa.tenant_id=p.tenant_id AND sa.product_id=p.id AND sa.store_id=:storeId
+   LEFT JOIN inventory.stock_balances sb ON sb.tenant_id=p.tenant_id AND sb.warehouse_id=:warehouseId
+    AND sb.location_id=:stockLocationId AND sb.variant_id=v.id
+   WHERE p.tenant_id=:tenantId AND p.status='active' AND COALESCE(sa.is_enabled,true)=true
+    AND COALESCE(sb.on_hand-sb.reserved-sb.damaged-sb.quarantined,0)>0
+   ORDER BY p.name,v.sku LIMIT :limit`,
+   {replacements:{tenantId:req.tenant!.tenantId,storeId:terminal.storeId,warehouseId:p.data.warehouseId,stockLocationId:p.data.stockLocationId,limit:p.data.limit},type:QueryTypes.SELECT,transaction:tx}));
+  const items:any[]=[];let unpricedCount=0;
+  for(const row of rows){
+   try{
+    const quote=await quotePrice(req.tenant!.tenantId,{variantId:row.variantId,quantity:"1",channel:"pos",storeId:terminal.storeId,stateCode:String(context[0].stateCode),supplyInterstate:false});
+    items.push({...row,offlineQuote:{quantity:"1",totalMinor:String(quote.total_minor),taxableMinor:String(quote.taxable_minor),
+     currencyCode:String(quote.currency_code).trim(),isTaxInclusive:Boolean(quote.is_tax_inclusive),taxCode:quote.tax_code??null}});
+   }catch{unpricedCount++;}
+  }
+  const generatedAt=new Date().toISOString(),expiresAt=new Date(Date.now()+4*60*60*1000).toISOString();
+  const body={storeId:terminal.storeId,warehouseId:p.data.warehouseId,stockLocationId:p.data.stockLocationId,
+   currencyCode:String(context[0].currencyCode).trim(),generatedAt,expiresAt,items,unpricedCount};
+  const snapshotVersion=createHash("sha256").update(JSON.stringify(body)).digest("hex");
+  return res.json({data:{...body,snapshotVersion}});
+ }catch(e){return next(e);}
+});
 syncRouter.get("/sync/status", requireTenantPermission("pos.catalogue.read"), async (req,res,next) => {
  try {
   const rows = await withTenantTransaction(req.tenant!.tenantId, tx => sequelize.query<any>(`

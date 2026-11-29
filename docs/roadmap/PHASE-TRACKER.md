@@ -1314,3 +1314,12 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added source contract tests and CI wiring. Physical hardware and Electron OS builds remain pending; TCP byte delivery is not proof of physical print output.
 - GAP-091 and GAP-117 advanced OPEN → PARTIAL. GAP-116 remains PARTIAL; GAP-118 and GAP-120 remain OPEN. Current counts: 180 IDs — 68 OPEN, 78 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
 - Next: P256 — Offline POS and Synchronization Engine.
+
+
+## P256 — Offline POS and Synchronization Foundation
+- Local event and acknowledgement journal now encrypts each record with OS secure storage, fsyncs writes, enforces pending-event/byte quotas, compacts atomically while preserving sequence, and migrates legacy plaintext journal records when secure storage is available.
+- Added encrypted atomic catalogue/price snapshot storage with four-hour expiry and a tenant/store/warehouse/location-bound API snapshot of up to 100 stocked variants with one-unit server quotes and version digest.
+- POS can search cached items offline, queue a provisional cash-only offline sale event, print a receipt marked NOT A TAX INVOICE / PENDING SYNC, and retry sync on network restoration and every 30 seconds.
+- Important: provisional offline sale is not a posted bill, stock issue or GL journal. P257 will implement server-side re-quote, stock validation, cash-sale posting and operator conflict resolution. Offline card/UPI remains unsupported.
+- GAP-122 and GAP-126 advanced OPEN → PARTIAL; GAP-124/GAP-125 remain PARTIAL; GAP-123/GAP-127/GAP-128/GAP-129 remain OPEN. Current counts: 180 IDs — 66 OPEN, 80 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
+- Next: P257 — Complete POS Billing, Payment and Cash Management.

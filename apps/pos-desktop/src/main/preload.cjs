@@ -14,5 +14,9 @@ contextBridge.exposeInMainWorld("posBridge",{
  enqueueSyncEvent:(event)=>ipcRenderer.invoke("sync:enqueue",event),
  listPendingSyncEvents:()=>ipcRenderer.invoke("sync:list-pending"),
  acknowledgeSyncEvents:(ids)=>ipcRenderer.invoke("sync:ack",ids),
- syncSummary:()=>ipcRenderer.invoke("sync:summary")
+ syncSummary:()=>ipcRenderer.invoke("sync:summary"),
+ compactSyncJournal:()=>ipcRenderer.invoke("sync:compact"),
+ saveOfflineSnapshot:(snapshot)=>ipcRenderer.invoke("offline-snapshot:save",snapshot),
+ readOfflineSnapshot:()=>ipcRenderer.invoke("offline-snapshot:read"),
+ clearOfflineSnapshot:()=>ipcRenderer.invoke("offline-snapshot:clear")
 });
