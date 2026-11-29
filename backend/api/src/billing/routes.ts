@@ -89,13 +89,14 @@ billingRouter.post("/billing/promotions/:promotionId/activate",requireRecentMfa,
  try{return res.json({data:await activatePromotion(req.tenant!.tenantId,req.params.promotionId)});}
  catch(e){return next(e);}
 });
-billingRouter.post("/billing/quote",resolvePosTerminal,requireTenantPermission("pos.terminal.use"),requireTenantPermission("billing.checkout.create"),async(req,res,next)=>{try{const p=z.object({lines:z.array(z.object({variantId:z.string().uuid(),quantity:z.string().regex(/^\d{1,9}(\.\d{1,3})?$/)})).min(1).max(100),promotionCode:z.string().trim().max(60).nullable().optional(),promotionCodes:z.array(z.string().trim().min(2).max(60)).max(3).optional(),customerReference:z.string().max(120).nullable().optional()}).safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await quoteCheckout(req.tenant!.tenantId,{...p.data,storeId:req.posTerminal!.storeId})});}catch(e){return next(e);}});
+billingRouter.post("/billing/quote",resolvePosTerminal,requireTenantPermission("pos.terminal.use"),requireTenantPermission("billing.checkout.create"),async(req,res,next)=>{try{const p=z.object({lines:z.array(z.object({variantId:z.string().uuid(),quantity:z.string().regex(/^\d{1,9}(\.\d{1,3})?$/)})).min(1).max(100),promotionCode:z.string().trim().max(60).nullable().optional(),promotionCodes:z.array(z.string().trim().min(2).max(60)).max(3).optional(),customerReference:z.string().max(120).nullable().optional(),loyaltyPointsToRedeem:z.string().regex(/^[1-9][0-9]{0,11}$/).nullable().optional()}).safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await quoteCheckout(req.tenant!.tenantId,{...p.data,storeId:req.posTerminal!.storeId})});}catch(e){return next(e);}});
 billingRouter.post("/billing/checkout",resolvePosTerminal,
  requireTenantPermission("pos.terminal.use"),requireTenantPermission("billing.checkout.create"),async(req,res,next)=>{
  try{
   const parsed=z.object({warehouseId:z.string().uuid(),stockLocationId:z.string().uuid(),
    idempotencyKey:z.string().min(12).max(120),customerReference:z.string().max(120).nullable().optional(),
    promotionCode:z.string().trim().max(60).nullable().optional(),promotionCodes:z.array(z.string().trim().min(2).max(60)).max(3).optional(),
+   loyaltyPointsToRedeem:z.string().regex(/^[1-9][0-9]{0,11}$/).nullable().optional(),
    lines:z.array(z.object({variantId:z.string().uuid(),quantity:z.string().regex(/^\d{1,9}(\.\d{1,3})?$/)})).min(1).max(100),
    tenders:z.array(z.object({method:z.enum(["cash","upi","card","external","store_credit"]),amountMinor:z.string().regex(/^\d{1,14}$/),
     providerCode:z.string().trim().min(2).max(60).nullable().optional(),storeCreditNoteId:z.string().uuid().nullable().optional(),
