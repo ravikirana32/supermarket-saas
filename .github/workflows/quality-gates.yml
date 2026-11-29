@@ -119,6 +119,10 @@ jobs:
         run: node --test scripts/p241-api-health-acceptance.test.mjs
       - name: P242 frontend HTTP delivery contract tests
         run: node --test scripts/p242-frontend-delivery-acceptance.test.mjs
+      - name: P243 security posture audit contract tests
+        run: node --test scripts/p243-security-posture-audit.test.mjs
+      - name: P243 strict security configuration posture audit
+        run: node scripts/p243-security-posture-audit.mjs --strict
       - name: P239 collect recent main workflow evidence
         if: always()
         continue-on-error: true

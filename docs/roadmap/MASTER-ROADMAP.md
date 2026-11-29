@@ -978,3 +978,6 @@ P241 adds a strict HTTP liveness/readiness probe and CI integration against the 
 
 ## P242 delivery update — 2026-11-29
 P242 adds independent HTTP delivery checks for all three web application previews, validating status and HTML content. Tests and live checks are wired into CI; execution pending. Browser E2E and mobile-device acceptance remain open. Next: P243 — security configuration and secret hygiene acceptance.
+
+## P243 delivery update — 2026-11-29
+P243 adds a targeted security configuration audit and fixture tests, wired into CI. It checks workflow permission breadth, private-key/inline-secret exposure, container privilege, host networking and mutable image tags. It is not a substitute for independent penetration testing. Next: P244 — encrypted backup and restore evidence hardening.
