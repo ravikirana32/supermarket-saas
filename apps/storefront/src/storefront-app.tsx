@@ -30,7 +30,7 @@ export function StorefrontApp(){
  const [deliverySlots,setDeliverySlots]=useState<any[]>([]),[deliverySlotId,setDeliverySlotId]=useState("");
  const [deliveryQuote,setDeliveryQuote]=useState<any>(null),[promotionCode,setPromotionCode]=useState("");
  const [customerNote,setCustomerNote]=useState(""),[checkoutBusy,setCheckoutBusy]=useState(false);
- const [orders,setOrders]=useState<Order[]>([]),[orderConfirmation,setOrderConfirmation]=useState<any>(null);
+ const [orders,setOrders]=useState<Order[]>([]),[savedAddresses,setSavedAddresses]=useState<any[]>([]),[selectedAddressId,setSelectedAddressId]=useState(""),[orderConfirmation,setOrderConfirmation]=useState<any>(null);
  const cartCount=Object.values(cart).reduce((a,b)=>a+b,0);
  const money=(minor:string,currency=store?.currencyCode||"INR")=>new Intl.NumberFormat(store?.locale||"en-IN",{style:"currency",currency,maximumFractionDigits:2}).format(Number(minor)/100);
  const filtered=useMemo(()=>products.filter(p=>String(p.name+" "+p.sku).toLowerCase().includes(search.toLowerCase())&&(!categoryId||p.categoryId===categoryId)),[products,search,categoryId]);
@@ -49,6 +49,26 @@ export function StorefrontApp(){
    const p=await apiRequest("/commerce/customer/profile",{},token);
    if(p){setProfile({displayName:p.displayName||authUser?.displayName||"Customer",email:p.email??authUser?.email??null,phone:p.phone??authUser?.phone??null});}
   }catch(e){setNotice("Customer profile could not be loaded: "+String(e));}
+ }
+ async function loadAddresses(token=accessToken){
+  if(!token)return;
+  try{const rows=await apiRequest("/commerce/customer/addresses",{},token);const list=Array.isArray(rows)?rows:[];setSavedAddresses(list);const preferred=list.find((x:any)=>x.isDefault)||list[0];if(preferred&&!selectedAddressId){setSelectedAddressId(preferred.id);setAddress({recipientName:preferred.recipientName,phone:preferred.phone,line1:preferred.line1,line2:preferred.line2||"",locality:preferred.locality||"",city:preferred.city,district:preferred.district||"",stateCode:preferred.stateCode,postalCode:preferred.postalCode,countryCode:preferred.countryCode||"IN"});}}catch(e){setNotice("Saved addresses are unavailable: "+String(e));}
+ }
+ async function setSelectedAddressDefault(){
+  if(!accessToken||!selectedAddressId)return;
+  try{await apiRequest("/commerce/customer/addresses/"+selectedAddressId+"/default",{method:"POST",body:"{}"});await loadAddresses();setNotice("Default delivery address updated.");}
+  catch(e){setError("Default address could not be updated: "+String(e));}
+ }
+ async function deleteSelectedAddress(){
+  if(!accessToken||!selectedAddressId)return;
+  if(!window.confirm("Delete this saved delivery address?"))return;
+  try{await apiRequest("/commerce/customer/addresses/"+selectedAddressId,{method:"DELETE",body:"{}"});setSelectedAddressId("");await loadAddresses();setNotice("Saved delivery address deleted.");}
+  catch(e){setError("Address could not be deleted: "+String(e));}
+ }
+ async function saveCurrentAddress(){
+  if(!accessToken)return;
+  try{const result=await apiRequest("/commerce/customer/addresses"+(selectedAddressId?"/"+selectedAddressId:""),{method:selectedAddressId?"PUT":"POST",body:JSON.stringify({...address,label:"Home",isDefault:savedAddresses.length===0})});await loadAddresses();setSelectedAddressId(result.id);setNotice("Delivery address saved to your customer account.");}
+  catch(e){setError("Address could not be saved: "+String(e));}
  }
  async function loadOrders(token=accessToken){
   if(!token)return;
@@ -89,7 +109,7 @@ export function StorefrontApp(){
    document.head.querySelector('script[data-storefront-schema]')?.remove();document.head.appendChild(schema);
   }).catch(e=>setError(String(e.message||e))).finally(()=>setLoading(false));
  },[tenantSlug,storeSlug,storeCode]);
- useEffect(()=>{if(accessToken){void loadProfile(accessToken);void loadOrders(accessToken);}},[accessToken]);
+ useEffect(()=>{if(accessToken){void loadProfile(accessToken);void loadOrders(accessToken);void loadAddresses(accessToken);}},[accessToken]);
  useEffect(()=>{if(store&&accessToken)void loadSlots(accessToken);},[store,accessToken]);
  function add(p:Product){setCart(old=>({...old,[p.variantId]:Math.min(999,(old[p.variantId]||0)+1)}));setNotice(p.name+" added to your cart.");}
  function changeQuantity(variantId:string,quantity:number){
@@ -116,7 +136,7 @@ export function StorefrontApp(){
   setNotice("Signed in. Your saved guest cart is ready for checkout.");
  }
  function logout(){
-  sessionStorage.removeItem(tokenKey);setAccessToken("");setProfile(null);setOrders([]);setAuthUser(null);setNotice("Signed out. Your local cart is preserved on this device.");
+  sessionStorage.removeItem(tokenKey);setAccessToken("");setProfile(null);setOrders([]);setSavedAddresses([]);setSelectedAddressId("");setAuthUser(null);setNotice("Signed out. Your local cart is preserved on this device.");
  }
  async function checkout(){
   if(!accessToken){setNotice("Sign in or create a customer account before checkout.");return;}
@@ -196,12 +216,15 @@ export function StorefrontApp(){
       <button onClick={submitMfa} disabled={authBusy||!authForm.code}>{authBusy?"Verifying…":"Verify and sign in"}</button>
      </>}</>:<>
       <h3>Delivery details</h3><p className="signed-in">Signed in as {profile?.displayName||authUser?.displayName||"Customer"}</p>
+      {savedAddresses.length>0&&<label>Saved address<select value={selectedAddressId} onChange={e=>{const id=e.target.value;setSelectedAddressId(id);const saved=savedAddresses.find((x:any)=>x.id===id);if(saved)setAddress({recipientName:saved.recipientName,phone:saved.phone,line1:saved.line1,line2:saved.line2||"",locality:saved.locality||"",city:saved.city,district:saved.district||"",stateCode:saved.stateCode,postalCode:saved.postalCode,countryCode:saved.countryCode||"IN"});}}><option value="">Enter a new address</option>{savedAddresses.map((item:any)=><option key={item.id} value={item.id}>{item.label} · {item.line1}, {item.city}{item.isDefault?" (Default)":""}</option>)}</select></label>}
       <label>Recipient name<input value={address.recipientName} onChange={e=>setAddress({...address,recipientName:e.target.value})}/></label>
       <label>Phone<input value={address.phone||profile?.phone||""} onChange={e=>setAddress({...address,phone:e.target.value})}/></label>
       <label>Address line<input value={address.line1} onChange={e=>setAddress({...address,line1:e.target.value})}/></label>
       <label>Address line 2<input value={address.line2} onChange={e=>setAddress({...address,line2:e.target.value})}/></label>
       <div className="address-row"><label>City<input value={address.city} onChange={e=>setAddress({...address,city:e.target.value})}/></label><label>State code<input maxLength={2} value={address.stateCode} onChange={e=>setAddress({...address,stateCode:e.target.value.toUpperCase()})}/></label></div>
       <div className="address-row"><label>Postal code<input value={address.postalCode} onChange={e=>setAddress({...address,postalCode:e.target.value})}/></label><label>District<input value={address.district} onChange={e=>setAddress({...address,district:e.target.value})}/></label></div>
+      <button className="secondary" type="button" onClick={saveCurrentAddress}>Save delivery address</button>
+      {selectedAddressId&&<div className="address-actions"><button className="secondary" type="button" onClick={setSelectedAddressDefault}>Set as default</button><button className="secondary" type="button" onClick={deleteSelectedAddress}>Delete saved address</button></div>}
       <label>Delivery slot<select value={deliverySlotId} onChange={e=>setDeliverySlotId(e.target.value)}><option value="">First available / store default</option>{deliverySlots.map(slot=><option key={slot.id} value={slot.id}>{slot.label||new Date(slot.startsAt).toLocaleString()}</option>)}</select></label>
       <label>Promotion code (optional)<input value={promotionCode} onChange={e=>setPromotionCode(e.target.value)} placeholder="Enter coupon code"/></label>
       <label>Order note (optional)<textarea value={customerNote} onChange={e=>setCustomerNote(e.target.value)}/></label>

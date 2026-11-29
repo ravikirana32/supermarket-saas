@@ -32,6 +32,99 @@ export async function getCustomerProfile(tenantId:string,userId:string,profile?:
   return rows[0]??null;
  });
 }
+export async function listCustomerAddresses(tenantId:string,userId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const customer=await sequelize.query<any>(`SELECT id FROM commerce.customers
+   WHERE tenant_id=:tenantId AND user_id=:userId AND status='active'`,
+   {replacements:{tenantId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!customer.length)return [];
+  return sequelize.query<any>(`SELECT id,label,recipient_name AS "recipientName",phone,line1,line2,locality,city,district,
+   state_code AS "stateCode",postal_code AS "postalCode",country_code AS "countryCode",is_default AS "isDefault",
+   created_at AS "createdAt",updated_at AS "updatedAt"
+   FROM commerce.customer_addresses WHERE tenant_id=:tenantId AND customer_id=:customerId
+   ORDER BY is_default DESC,updated_at DESC,id`,
+   {replacements:{tenantId,customerId:customer[0].id},type:QueryTypes.SELECT,transaction:tx});
+ });
+}
+export async function saveCustomerAddress(tenantId:string,userId:string,input:{
+ id?:string|null;label:string;recipientName:string;phone:string;line1:string;line2?:string|null;locality?:string|null;
+ city:string;district?:string|null;stateCode:string;postalCode:string;countryCode:string;isDefault?:boolean;
+}){
+ return withTenantTransaction(tenantId,async tx=>{
+  const customers=await sequelize.query<any>(`SELECT id FROM commerce.customers
+   WHERE tenant_id=:tenantId AND user_id=:userId AND status='active' FOR UPDATE`,
+   {replacements:{tenantId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!customers.length)throw fail("ACTIVE_CUSTOMER_PROFILE_REQUIRED",404);
+  const customerId=customers[0].id;
+  const count=await sequelize.query<any>(`SELECT count(*)::int AS count FROM commerce.customer_addresses
+   WHERE tenant_id=:tenantId AND customer_id=:customerId`,
+   {replacements:{tenantId,customerId},type:QueryTypes.SELECT,transaction:tx});
+  if(!input.id&&Number(count[0].count)>=20)throw fail("CUSTOMER_ADDRESS_LIMIT_REACHED",409);
+  if(input.id){
+   const existing=await sequelize.query<any>(`SELECT id,is_default FROM commerce.customer_addresses
+    WHERE tenant_id=:tenantId AND customer_id=:customerId AND id=:id FOR UPDATE`,
+    {replacements:{tenantId,customerId,id:input.id},type:QueryTypes.SELECT,transaction:tx});
+   if(!existing.length)throw fail("CUSTOMER_ADDRESS_NOT_FOUND",404);
+  }
+  const shouldBeDefault=Boolean(input.isDefault)||Number(count[0].count)===0||(Boolean(input.id)&&Boolean((await sequelize.query<any>(`SELECT is_default FROM commerce.customer_addresses WHERE tenant_id=:tenantId AND customer_id=:customerId AND id=:id`,{replacements:{tenantId,customerId,id:input.id},type:QueryTypes.SELECT,transaction:tx}))[0]?.is_default);
+  if(shouldBeDefault){
+   await sequelize.query(`UPDATE commerce.customer_addresses SET is_default=false,updated_at=now()
+    WHERE tenant_id=:tenantId AND customer_id=:customerId AND (:id IS NULL OR id<>:id)`,
+    {replacements:{tenantId,customerId,id:input.id??null},transaction:tx});
+  }
+  const values={tenantId,customerId,id:input.id??randomUUID(),label:input.label.trim(),recipientName:input.recipientName.trim(),
+   phone:input.phone.trim(),line1:input.line1.trim(),line2:input.line2?.trim()||null,locality:input.locality?.trim()||null,
+   city:input.city.trim(),district:input.district?.trim()||null,stateCode:input.stateCode.toUpperCase(),
+   postalCode:input.postalCode.trim(),countryCode:input.countryCode.toUpperCase(),isDefault:shouldBeDefault};
+  const rows=await sequelize.query<any>(`INSERT INTO commerce.customer_addresses
+   (id,tenant_id,customer_id,label,recipient_name,phone,line1,line2,locality,city,district,state_code,postal_code,country_code,is_default)
+   VALUES(:id,:tenantId,:customerId,:label,:recipientName,:phone,:line1,:line2,:locality,:city,:district,:stateCode,:postalCode,:countryCode,:isDefault)
+   ON CONFLICT(id,tenant_id) DO UPDATE SET label=EXCLUDED.label,recipient_name=EXCLUDED.recipient_name,
+    phone=EXCLUDED.phone,line1=EXCLUDED.line1,line2=EXCLUDED.line2,locality=EXCLUDED.locality,city=EXCLUDED.city,
+    district=EXCLUDED.district,state_code=EXCLUDED.state_code,postal_code=EXCLUDED.postal_code,
+    country_code=EXCLUDED.country_code,is_default=EXCLUDED.is_default,updated_at=now()
+   RETURNING id,label,recipient_name AS "recipientName",phone,line1,line2,locality,city,district,
+    state_code AS "stateCode",postal_code AS "postalCode",country_code AS "countryCode",is_default AS "isDefault"`,
+   {replacements:values,type:QueryTypes.SELECT,transaction:tx});
+  return rows[0];
+ });
+}
+export async function setDefaultCustomerAddress(tenantId:string,userId:string,addressId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const customer=await sequelize.query<any>(`SELECT id FROM commerce.customers
+   WHERE tenant_id=:tenantId AND user_id=:userId AND status='active' FOR UPDATE`,
+   {replacements:{tenantId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!customer.length)throw fail("ACTIVE_CUSTOMER_PROFILE_REQUIRED",404);
+  const address=await sequelize.query<any>(`SELECT id FROM commerce.customer_addresses
+   WHERE tenant_id=:tenantId AND customer_id=:customerId AND id=:addressId FOR UPDATE`,
+   {replacements:{tenantId,customerId:customer[0].id,addressId},type:QueryTypes.SELECT,transaction:tx});
+  if(!address.length)throw fail("CUSTOMER_ADDRESS_NOT_FOUND",404);
+  await sequelize.query(`UPDATE commerce.customer_addresses SET is_default=(id=:addressId),updated_at=now()
+   WHERE tenant_id=:tenantId AND customer_id=:customerId`,
+   {replacements:{tenantId,customerId:customer[0].id,addressId},transaction:tx});
+  return {id:addressId,isDefault:true};
+ });
+}
+export async function deleteCustomerAddress(tenantId:string,userId:string,addressId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const customer=await sequelize.query<any>(`SELECT id FROM commerce.customers
+   WHERE tenant_id=:tenantId AND user_id=:userId AND status='active' FOR UPDATE`,
+   {replacements:{tenantId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!customer.length)throw fail("ACTIVE_CUSTOMER_PROFILE_REQUIRED",404);
+  const rows=await sequelize.query<any>(`DELETE FROM commerce.customer_addresses
+   WHERE tenant_id=:tenantId AND customer_id=:customerId AND id=:addressId
+   RETURNING id,is_default AS "wasDefault"`,
+   {replacements:{tenantId,customerId:customer[0].id,addressId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("CUSTOMER_ADDRESS_NOT_FOUND",404);
+  if(rows[0].wasDefault){
+   await sequelize.query(`UPDATE commerce.customer_addresses SET is_default=true,updated_at=now()
+    WHERE id=(SELECT id FROM commerce.customer_addresses WHERE tenant_id=:tenantId AND customer_id=:customerId
+     ORDER BY updated_at DESC,id LIMIT 1)`,
+    {replacements:{tenantId,customerId:customer[0].id},transaction:tx});
+  }
+  return {id:addressId,deleted:true};
+ });
+}
 async function getStore(tenantId:string,storeId:string){
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`SELECT s.id,s.code,s.currency_code,s.timezone,a.state_code,

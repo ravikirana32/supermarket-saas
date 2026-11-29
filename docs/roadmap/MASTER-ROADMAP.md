@@ -1034,3 +1034,7 @@ P257 revalidates provisional offline cash sales against current server pricing/t
 
 ## P258 delivery update — Web Storefront Customer Checkout
 P258 adds customer login/MFA, local guest cart persistence and merge into the authenticated server cart, delivery address/slot selection, coupon entry, COD delivery checkout, order history/cancellation, responsive UI and SEO metadata. Guest checkout and online PSP session/redirect remain open. GAP-132/GAP-139/GAP-141/GAP-147/GAP-154 retain PARTIAL status with reduced residual scope; GAP-153 remains OPEN. Gap counts unchanged: 180 IDs (65 OPEN, 81 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P259 — Customer Engagement and Notifications.
+
+
+## P259 delivery update — Customer Address Book and Checkout Integration
+P259 completes the authenticated customer address-book CRUD/default lifecycle and integrates saved-address selection into storefront checkout. API operations are tenant/customer scoped, validated and serialized for default-address consistency. Address verification/geocoding, notification preferences, order messaging and privacy lifecycle remain open. GAP-146 advances to PARTIAL. Current counts: 180 IDs (64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P260 — Customer Engagement and Notifications.
