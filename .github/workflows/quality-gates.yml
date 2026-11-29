@@ -143,6 +143,10 @@ jobs:
         run: node --test scripts/p247-tenant-isolation-evidence.test.mjs
       - name: P248 business workflow evidence contract tests
         run: node --test scripts/p248-business-workflow-evidence.test.mjs
+      - name: P249 gap register reconciliation contract tests
+        run: node --test scripts/p249-gap-register-reconciliation.test.mjs
+      - name: P249 audit master gap register integrity
+        run: node scripts/p249-gap-register-reconciliation.mjs --strict
       - name: P243 strict security configuration posture audit
         run: node scripts/p243-security-posture-audit.mjs --strict
       - name: P239 collect recent main workflow evidence

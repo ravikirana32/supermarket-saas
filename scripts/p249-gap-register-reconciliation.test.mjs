@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";import {reconcileGapRegister} from "./p249-gap-register-reconciliation.mjs";
+const row=(id,status)=>"| "+id+" | High | "+status+" | example | GR-01 |";
+test("P249 computes unique status counts and outstanding total",()=>{const r=reconcileGapRegister([row("GAP-001","OPEN"),row("GAP-002","PARTIAL"),row("GAP-003","RESOLVED"),row("GAP-004","DEFERRED")].join("\n"));assert.equal(r.uniqueClassifiedGaps,4);assert.equal(r.outstanding,3);assert.deepEqual(r.counts,{OPEN:1,PARTIAL:1,RESOLVED:1,DEFERRED:1});});
+test("P249 detects duplicate status rows and narrative-only gap references",()=>{const r=reconcileGapRegister([row("GAP-001","OPEN"),row("GAP-001","RESOLVED"),"Narrative GAP-002 without a classified table row"].join("\n"));assert.equal(r.duplicateRows.length,1);assert.deepEqual(r.unclassifiedReferences,["GAP-002"]);});
+test("P249 detects stale declared summary without changing status",()=>{const r=reconcileGapRegister("194 unique gap IDs — 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED\n"+row("GAP-001","OPEN"));assert.ok(r.summaryDrift.includes("total"));assert.ok(r.summaryDrift.includes("OPEN"));});
+test("P249 accepts an empty valid register but reports no classified gaps",()=>{const r=reconcileGapRegister("# register");assert.equal(r.uniqueClassifiedGaps,0);assert.equal(r.valid,true);});

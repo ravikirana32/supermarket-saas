@@ -1256,3 +1256,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Contract tests and evidence artifact upload are wired; execution pending.
 - Static route contracts are not substitutes for real business transaction E2E.
 - Next: P249 — master gap register integrity and release blocker reconciliation.
+
+## P249 — Master Gap Register Integrity
+- Added a deterministic parser for status-table rows, unique IDs, status counts, duplicates, narrative-only references and stale declared summaries.
+- Corrected current table-derived inventory to 180 classified gaps: 72 OPEN, 75 PARTIAL, 31 RESOLVED, 2 DEFERRED; 149 outstanding. Identified 19 narrative-only references requiring classification; some are historical references.
+- Tests and strict CI audit are wired; no gap is automatically marked resolved.
+- Next: P250 — final release readiness evidence and cumulative acceptance scorecard.
