@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import {probeFrontendDelivery} from "./p242-frontend-delivery-acceptance.mjs";
+const ok=()=>({status:200,headers:{get:()=>"text/html; charset=utf-8"},text:async()=>"<html><head></head><body>ok</body></html>"});
+test("P242 accepts all HTML app delivery targets",async()=>{const r=await probeFrontendDelivery([{name:"a",url:"http://a.test"},{name:"b",url:"http://b.test"}],async()=>ok());assert.equal(r.valid,true);assert.equal(r.passed,2);});
+test("P242 rejects non-200 and non-HTML responses",async()=>{let n=0;const r=await probeFrontendDelivery([{name:"a",url:"http://a.test"},{name:"b",url:"http://b.test"}],async()=>++n===1?({...ok(),status:404}):({status:200,headers:{get:()=>"application/json"},text:async()=>"{}"}));assert.equal(r.valid,false);});
+test("P242 records connection failures and validates URL protocols",async()=>{const r=await probeFrontendDelivery([{name:"a",url:"http://a.test"}],async()=>{throw Error("refused")});assert.equal(r.failed,1);await assert.rejects(()=>probeFrontendDelivery([{name:"bad",url:"file:///etc/passwd"}]),/URL_PROTOCOL_INVALID/);});
