@@ -1476,3 +1476,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added contract tests and non-blocking sanitized evidence artifact in quality-gates.
 - Tests/live run evidence not yet executed. No runtime or production gap is promoted.
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+## P240 implementation update — lockfile reproducibility (2026-11-29)
+- Added pnpm 10 lockfile schema/root importer validation and SHA-256 fingerprint; CI runs it between generated candidate and frozen install.
+- Tests wired, not executed here. GAP-228 remains OPEN until reviewed lockfile is committed and frozen installation succeeds.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
