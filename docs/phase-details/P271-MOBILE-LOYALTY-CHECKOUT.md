@@ -10,7 +10,7 @@
 
 ## Boundaries and remaining P271 scope
 - Guest redemption requires a verified guest checkout capability. Unverified visitors cannot query or redeem customer points.
-- Customer-facing mobile refund/reversal history and POS bill refund reversal remain open.
+- Customer-facing mobile refund/reversal history remains open; POS bill refund reversal is implemented at the confirmed cash/provider refund lifecycle.
 - Campaign configuration/segmentation and full cross-channel acceptance remain open.
 - Mobile contract tests are authored and wired but not executed. Expo typecheck/build, API integration, migrations, PostgreSQL/RLS/concurrency and device runtime validation remain pending.
 - GitHub Actions remain manually disabled and were not enabled or awaited.
