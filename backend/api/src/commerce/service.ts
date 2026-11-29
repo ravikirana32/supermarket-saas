@@ -583,12 +583,12 @@ export async function createCommercePaymentSession(tenantId:string,userId:string
  adapterUrl:string;providerCode:string;secret:string;returnUrl:string;callbackUrl:string;allowedCheckoutOrigins:string[];
 }){
  const claim=await withTenantTransaction(tenantId,async tx=>{
-  const rows=await sequelize.query<any>(\`SELECT p.id,p.provider_code,p.amount_minor,p.currency_code,p.status,
+  const rows=await sequelize.query<any>(`SELECT p.id,p.provider_code,p.amount_minor,p.currency_code,p.status,
    p.provider_session_id,p.checkout_url,p.session_expires_at,p.session_attempt,p.session_request_started_at,
    p.session_retry_after,o.id AS order_id,o.order_number,o.status AS order_status,o.expires_at AS order_expires_at,c.email,c.phone
    FROM commerce.order_payments p JOIN commerce.orders o ON o.id=p.order_id AND o.tenant_id=p.tenant_id
    JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
-   WHERE p.tenant_id=:tenantId AND p.id=:paymentId AND c.user_id=:userId FOR UPDATE OF p,o\`,
+   WHERE p.tenant_id=:tenantId AND p.id=:paymentId AND c.user_id=:userId FOR UPDATE OF p,o`,
    {replacements:{tenantId,paymentId,userId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("ORDER_PAYMENT_NOT_FOUND",404);
   const payment=rows[0];
@@ -607,18 +607,18 @@ export async function createCommercePaymentSession(tenantId:string,userId:string
   }
   if(payment.session_retry_after&&new Date(payment.session_retry_after).getTime()>Date.now())
    throw fail("PAYMENT_SESSION_RETRY_COOLDOWN",429);
-  if(payment.provider_session_id)await sequelize.query(\`UPDATE commerce.order_payment_session_attempts SET status='expired',updated_at=now()
-   WHERE tenant_id=:tenantId AND payment_id=:paymentId AND attempt_number=:attempt AND status='ready'\`,
+  if(payment.provider_session_id)await sequelize.query(`UPDATE commerce.order_payment_session_attempts SET status='expired',updated_at=now()
+   WHERE tenant_id=:tenantId AND payment_id=:paymentId AND attempt_number=:attempt AND status='ready'`,
    {replacements:{tenantId,paymentId,attempt:Number(payment.session_attempt??1)},transaction:tx});
   const attempt=Number(payment.session_attempt??0)+1;
   const idempotencyKey="commerce-payment-session:"+paymentId+":"+attempt;
-  await sequelize.query(\`UPDATE commerce.order_payments SET session_attempt=:attempt,provider_session_id=NULL,
+  await sequelize.query(`UPDATE commerce.order_payments SET session_attempt=:attempt,provider_session_id=NULL,
    checkout_url=NULL,session_expires_at=NULL,session_request_started_at=now(),session_retry_after=NULL,
-   session_last_error_code=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:paymentId\`,
+   session_last_error_code=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:paymentId`,
    {replacements:{tenantId,paymentId,attempt},transaction:tx});
-  await sequelize.query(\`INSERT INTO commerce.order_payment_session_attempts
+  await sequelize.query(`INSERT INTO commerce.order_payment_session_attempts
    (tenant_id,payment_id,attempt_number,status,idempotency_key,started_at)
-   VALUES(:tenantId,:paymentId,:attempt,'requesting',:idempotencyKey,now())\`,
+   VALUES(:tenantId,:paymentId,:attempt,'requesting',:idempotencyKey,now())`,
    {replacements:{tenantId,paymentId,attempt,idempotencyKey},transaction:tx});
   return {replayed:false,payment,attempt};
  });
@@ -628,13 +628,13 @@ export async function createCommercePaymentSession(tenantId:string,userId:string
  const payment=claim.payment,attempt=claim.attempt,idempotencyKey="commerce-payment-session:"+paymentId+":"+attempt;
  const failAttempt=async(code:string,statusCode=502):Promise<never>=>{
   await withTenantTransaction(tenantId,async tx=>{
-   await sequelize.query(\`UPDATE commerce.order_payments SET session_request_started_at=NULL,
+   await sequelize.query(`UPDATE commerce.order_payments SET session_request_started_at=NULL,
     session_retry_after=now()+interval '15 seconds',session_last_error_code=:code,updated_at=now()
-    WHERE tenant_id=:tenantId AND id=:paymentId AND session_attempt=:attempt AND status='pending'\`,
+    WHERE tenant_id=:tenantId AND id=:paymentId AND session_attempt=:attempt AND status='pending'`,
     {replacements:{tenantId,paymentId,attempt,code},transaction:tx});
-   await sequelize.query(\`UPDATE commerce.order_payment_session_attempts SET status='failed',error_code=:code,
+   await sequelize.query(`UPDATE commerce.order_payment_session_attempts SET status='failed',error_code=:code,
     completed_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND payment_id=:paymentId
-    AND attempt_number=:attempt AND status='requesting'\`,
+    AND attempt_number=:attempt AND status='requesting'`,
     {replacements:{tenantId,paymentId,attempt,code},transaction:tx});
   });
   throw fail(code,statusCode);
@@ -660,23 +660,23 @@ export async function createCommercePaymentSession(tenantId:string,userId:string
   !config.allowedCheckoutOrigins.includes(parsedUrl.origin)||!Number.isFinite(expiry)||expiry<=Date.now()+15000||
   expiry>Date.now()+60*60*1000)return failAttempt("PAYMENT_SESSION_ADAPTER_INVALID_RESPONSE",502);
  const saved=await withTenantTransaction(tenantId,async tx=>{
-  const locked=await sequelize.query<any>(\`SELECT p.status,o.status AS order_status,o.expires_at AS order_expires_at,p.session_attempt
+  const locked=await sequelize.query<any>(`SELECT p.status,o.status AS order_status,o.expires_at AS order_expires_at,p.session_attempt
    FROM commerce.order_payments p JOIN commerce.orders o ON o.id=p.order_id AND o.tenant_id=p.tenant_id
    JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
-   WHERE p.tenant_id=:tenantId AND p.id=:paymentId AND c.user_id=:userId FOR UPDATE OF p,o\`,
+   WHERE p.tenant_id=:tenantId AND p.id=:paymentId AND c.user_id=:userId FOR UPDATE OF p,o`,
    {replacements:{tenantId,paymentId,userId},type:QueryTypes.SELECT,transaction:tx});
   if(!locked.length)throw fail("ORDER_PAYMENT_NOT_FOUND",404);
   if(locked[0].status!=="pending"||locked[0].order_status!=="awaiting_payment")throw fail("ORDER_PAYMENT_NOT_PENDING",409);
   if(locked[0].order_expires_at&&new Date(locked[0].order_expires_at).getTime()<=Date.now())throw fail("ORDER_PAYMENT_DEADLINE_EXCEEDED",409);
   if(Number(locked[0].session_attempt)!==attempt)throw fail("PAYMENT_SESSION_ATTEMPT_SUPERSEDED",409);
-  await sequelize.query(\`UPDATE commerce.order_payments SET provider_session_id=:sessionId,checkout_url=:checkoutUrl,
+  await sequelize.query(`UPDATE commerce.order_payments SET provider_session_id=:sessionId,checkout_url=:checkoutUrl,
    session_expires_at=:expiresAt,session_created_at=now(),session_request_started_at=NULL,session_retry_after=NULL,
    session_last_error_code=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:paymentId
-    AND session_attempt=:attempt AND status='pending'\`,
+    AND session_attempt=:attempt AND status='pending'`,
    {replacements:{tenantId,paymentId,attempt,sessionId,checkoutUrl,expiresAt},transaction:tx});
-  await sequelize.query(\`UPDATE commerce.order_payment_session_attempts SET status='ready',
+  await sequelize.query(`UPDATE commerce.order_payment_session_attempts SET status='ready',
    provider_session_id=:sessionId,checkout_url=:checkoutUrl,expires_at=:expiresAt,completed_at=now(),updated_at=now()
-   WHERE tenant_id=:tenantId AND payment_id=:paymentId AND attempt_number=:attempt AND status='requesting'\`,
+   WHERE tenant_id=:tenantId AND payment_id=:paymentId AND attempt_number=:attempt AND status='requesting'`,
    {replacements:{tenantId,paymentId,attempt,sessionId,checkoutUrl,expiresAt},transaction:tx});
   return {providerSessionId:sessionId,checkoutUrl,expiresAt,attempt,replayed:false};
  });
