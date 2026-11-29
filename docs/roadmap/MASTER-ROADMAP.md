@@ -969,3 +969,6 @@ P238 adds a versioned evidence manifest generator/verifier that binds exact sour
 
 ## P239 delivery update — 2026-11-29
 P239 adds read-only workflow-run reconciliation and an artifact reporting latest main quality-gate state, failures, in-progress jobs and per-commit run history. Missing or running evidence is never treated as success. Tests are wired but not executed; live workflow success remains pending. Next: P240 — dependency lockfile reproducibility and provenance enforcement.
+
+## P240 delivery update — 2026-11-29
+P240 adds pnpm lockfile schema, root importer, package manager and checksum validation. CI now validates the generated lockfile candidate before frozen install. Actual CI execution and committed lockfile approval remain pending. Next: P241 — API runtime health and readiness acceptance.
