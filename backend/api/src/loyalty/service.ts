@@ -771,7 +771,7 @@ export async function accrueLoyaltyForCompletedOrderInTransaction(tx:Transaction
    {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
   for(const referral of referrals){
    const bonus=BigInt(programs[0].referral_bonus_points);
-   for(const recipient of [customerId,String(referral.referrerCustomerId)]){
+   for(const recipient of [customerId,String(referral.referrerCustomerId)].sort()){
     const recipientAccount=await ensureLoyaltyAccountInTransaction(tx,tenantId,storeId,recipient);
     const key="referral-reward:"+referral.id+":"+recipient;
     const reward=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger
