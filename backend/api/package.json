@@ -220,7 +220,8 @@
     "test:p212-provider-runtime": "node --test src/platform/audit-integrity-p212-repository.test.mjs ../../scripts/p212-provider-gate-runtime.test.mjs",
     "test:refund-dispute-evidence-provider-p212": "vitest run src/billing/refund-dispute-evidence-provider-client.test.ts",
     "test:p271-partial-refund-loyalty": "node --test ../../scripts/p271-partial-refund-loyalty-contract.test.mjs",
-    "test:p271-pos-loyalty": "node --test ../../scripts/p271-pos-loyalty-checkout-contract.test.mjs"
+    "test:p271-pos-loyalty": "node --test ../../scripts/p271-pos-loyalty-checkout-contract.test.mjs",
+    "test:p271-mobile-loyalty": "node --test ../../scripts/p271-mobile-loyalty-checkout-contract.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
