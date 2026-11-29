@@ -9,7 +9,7 @@ import {listAvailableDeliverySlots} from "../delivery/service.js";
 import {createOrderCancellationRequest,listCustomerCancellationRequests} from "../commerce/cancellation-service.js";
 import {listCustomerOrderDisputes} from "../commerce/dispute-service.js";
 import {env} from "../config/env.js";
-import {getCustomerLoyalty} from "../loyalty/service.js";
+import {applyCustomerReferralCode,getCustomerLoyalty,getOrCreateCustomerReferralCode} from "../loyalty/service.js";
 import {upsertStorefront,getStorefrontSettings,setStorefrontStatus,getPublicStorefront,listPublicCategories,listPublicProducts,getPublicProduct,getPublicCheckoutContext} from "./service.js";
 import {requestGuestCheckoutChallenge,confirmGuestCheckoutChallenge,resolveGuestCheckoutSession,guestCheckout,listGuestOrders,getGuestOrder,cancelGuestOrder,revokeGuestCheckoutSession,claimGuestCheckoutAccount,createGuestCommercePaymentSession,getGuestCommercePaymentStatus} from "./guest-checkout-service.js";
 
@@ -117,6 +117,18 @@ storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/gues
   if(p.data.paymentMethod==="online"&&p.data.providerCode!==env.PAYMENT_ADAPTER_PROVIDER_CODE)return res.status(400).json({error:"PAYMENT_PROVIDER_NOT_ALLOWED"});
   const result=await guestCheckout(ctx.tenantId,ctx.storeId,session,{...p.data,deliverySlotId:p.data.deliverySlotId??null});
   return res.status(result.replayed?200:201).json({data:result});
+ }catch(e){return next(e);}
+});
+storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/loyalty/referral",rateLimit({windowMs:60_000,max:30}),async(req,res,next)=>{
+ try{const ctx=await guestContext(req);const session=await guestSession(req,ctx);
+  return res.json({data:await getOrCreateCustomerReferralCode(ctx.tenantId,session.userId,ctx.storeId)});
+ }catch(e){return next(e);}
+});
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/loyalty/referral",rateLimit({windowMs:60_000,max:10}),async(req,res,next)=>{
+ try{const p=z.object({code:z.string().trim().min(5).max(24)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const ctx=await guestContext(req);const session=await guestSession(req,ctx);
+  return res.status(201).json({data:await applyCustomerReferralCode(ctx.tenantId,session.userId,ctx.storeId,p.data.code)});
  }catch(e){return next(e);}
 });
 storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/loyalty",rateLimit({windowMs:60_000,max:60}),async(req,res,next)=>{

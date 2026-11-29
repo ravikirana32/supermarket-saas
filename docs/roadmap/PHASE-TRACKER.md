@@ -1429,3 +1429,12 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Migration 148/rollback, contract tests, CI wiring and verification docs added. GAP-237 is PARTIAL; GAP-238/GAP-239 remain OPEN. Points redemption, expiry, refund reversals, referral campaigns and POS/group wallets remain.
 - Current register inventory: 197 unique IDs — 72 OPEN, 91 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding. GitHub Actions is manually disabled, so CI/build/database/browser acceptance remains pending.
 - Next: P269 — Loyalty Redemption, Referral and Expiry.
+
+
+## P269 — Loyalty Referrals and Reward Qualification
+- Added cryptographically random store-specific referral codes, authenticated and verified-guest referral application, and pending referral attribution. Self-referrals, repeat applications and existing store customers are rejected.
+- Referral rewards are not issued at code entry. On the referred customer's first eligible paid-and-completed order, the same transaction awards both parties using append-only idempotent ledger entries and marks the referral rewarded. Account locks use deterministic customer ordering.
+- Referral programme activation and bonus points are configurable at store level; storefront shows referral code/invite counts and supports applying a code.
+- Migration 149/rollback, contract tests and CI wiring added. GAP-238 advanced OPEN → PARTIAL; GAP-237 remains PARTIAL; GAP-239 remains OPEN.
+- Current register inventory: 197 unique IDs — 71 OPEN, 92 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding. GitHub Actions remains manually disabled, so CI/build/database/browser acceptance is pending.
+- Next: P270 — Loyalty Redemption, Expiry and Lifecycle Completion.

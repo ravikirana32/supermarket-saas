@@ -30,3 +30,9 @@
 .loyalty-balance strong{font-size:34px;color:var(--brand)}.loyalty-balance span{font-weight:650;color:#52645a}
 .loyalty-entry{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #edf0ed}
 .loyalty-entry strong{font-variant-numeric:tabular-nums}.loyalty-section>p{color:#6b786e}
+
+.referral-panel{margin-top:22px;padding:16px;border:1px solid #e1e9df;border-radius:12px;background:#fbfdf9}
+.referral-panel h3{margin:0 0 10px}.referral-panel label{display:flex;flex-direction:column;gap:6px;margin:12px 0;font-size:13px;font-weight:650}
+.referral-panel input{max-width:360px;padding:10px 12px;border:1px solid #d7e0d6;border-radius:8px;font:inherit}
+.referral-panel button{margin:4px 0 10px}.referral-panel small{display:block;color:#738078}
+.referral-code{display:inline-block;padding:9px 14px;border:1px dashed var(--brand);border-radius:9px;letter-spacing:2px;font-size:20px;color:var(--brand);background:#fff}

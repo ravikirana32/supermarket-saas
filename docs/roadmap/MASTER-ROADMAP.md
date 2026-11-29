@@ -1074,3 +1074,7 @@ P267 adds signed provider dispute webhook ingestion, commerce payment/order asso
 
 ## P268 delivery update — Customer Loyalty and Retention Foundation
 P268 introduces tenant/store-scoped loyalty programmes, customer accounts and an immutable forced-RLS points ledger. Paid completed ecommerce orders earn idempotent points; store managers can configure rules and make MFA-protected adjustments; authenticated and guest customers can inspect balances and recent ledger entries. Redemption, expiry/refund reversals, referral campaigns and POS/group wallets remain. GAP-237 is PARTIAL; GAP-238/GAP-239 remain OPEN. Current register inventory: 197 IDs (72 OPEN, 91 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding). CI is not executed because Actions are manually disabled. Next: P269 — Loyalty Redemption, Referral and Expiry.
+
+
+## P269 delivery update — Loyalty Referrals and Reward Qualification
+P269 adds cryptographically random per-store referral codes, authenticated/guest code application, anti-self-referral and existing-customer guards, and deferred rewards. Both referrer and referred customer receive idempotent ledger awards only after the referred customer's first eligible order is paid and completed. The storefront supports inviting/applying codes. GAP-238 advances to PARTIAL; GAP-237 remains PARTIAL and GAP-239 OPEN. Current inventory: 197 IDs (71 OPEN, 92 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding). Actions remain disabled. Next: P270 — Loyalty Redemption, Expiry and Lifecycle Completion.
