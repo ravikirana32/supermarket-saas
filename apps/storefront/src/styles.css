@@ -17,3 +17,6 @@
 .modal-backdrop{position:fixed;inset:0;background:rgba(12,22,34,.48);display:grid;place-items:center;padding:20px;z-index:20}.modal{background:#fff;border-radius:16px;padding:26px;max-width:520px;width:100%;position:relative}.close{position:absolute;right:14px;top:12px;border:0;background:none;font-size:26px;color:#455}
 .link{border:0;background:none;color:var(--brand);padding:8px 0;text-decoration:underline;cursor:pointer}
 @media(max-width:760px){.checkout-columns{grid-template-columns:1fr}.checkout-section,.orders-section{padding:0 14px}.address-row{grid-template-columns:1fr}.filters{width:100%}.filters input{flex:1}.cart-summary{left:12px;right:12px;bottom:12px}}
+
+/* P259 saved customer address controls */
+.address-actions{display:flex;gap:10px;flex-wrap:wrap}.address-actions button{flex:1;min-width:140px}

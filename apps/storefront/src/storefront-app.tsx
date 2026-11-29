@@ -67,7 +67,7 @@ export function StorefrontApp(){
  }
  async function saveCurrentAddress(){
   if(!accessToken)return;
-  try{const result=await apiRequest("/commerce/customer/addresses"+(selectedAddressId?"/"+selectedAddressId:""),{method:selectedAddressId?"PUT":"POST",body:JSON.stringify({...address,label:"Home",isDefault:savedAddresses.length===0})});await loadAddresses();setSelectedAddressId(result.id);setNotice("Delivery address saved to your customer account.");}
+  try{const result=await apiRequest("/commerce/customer/addresses"+(selectedAddressId?"/"+selectedAddressId:""),{method:selectedAddressId?"PUT":"POST",body:JSON.stringify({...address,label:"Home",isDefault:savedAddresses.length===0})});await loadAddresses();setSelectedAddressId(result.id);setAddress({...address});setNotice("Delivery address saved to your customer account.");}
   catch(e){setError("Address could not be saved: "+String(e));}
  }
  async function loadOrders(token=accessToken){
