@@ -1506,3 +1506,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added persisted P227 load-test JSON and P245 evaluator for failures, error rate, p95 and p99 against checked-in budgets; wired CI evidence artifact.
 - CI measurements not yet executed. Health endpoint load does not prove full business workflow capacity; no performance gap promoted.
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+## P246 implementation update — deployment rollback readiness (2026-11-29)
+- Added strict rollback-plan schema validation and tests for image immutability, database restore evidence, health-trigger, observation window and independent approver.
+- Actual staging promotion/rollback and RTO/RPO acceptance remain pending; no deployment gap promoted.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
