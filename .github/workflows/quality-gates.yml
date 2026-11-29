@@ -109,6 +109,24 @@ jobs:
         run: node --test scripts/p237-migration-integrity.test.mjs
       - name: P238 release evidence manifest contract tests
         run: node --test scripts/p238-release-evidence-manifest.test.mjs
+      - name: P239 CI evidence reconciliation contract tests
+        run: node --test scripts/p239-ci-evidence-reconciliation.test.mjs
+      - name: P239 collect recent main workflow evidence
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          P239_BRANCH: main
+        run: node scripts/p239-ci-evidence-reconciliation.mjs --output "$RUNNER_TEMP/p239-ci-evidence.json"
+      - name: Upload P239 CI evidence reconciliation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p239-ci-evidence-${{ github.run_id }}
+          path: ${{ runner.temp }}/p239-ci-evidence.json
+          if-no-files-found: ignore
+          retention-days: 30
       - name: P238 create source and CI contract provenance manifest
         run: >-
           node scripts/p238-release-evidence-manifest.mjs --create
