@@ -19,6 +19,7 @@ test("P265 serializes payment session claims and reuses active sessions",()=>{
  assert.ok(commerce.includes("ORDER_PAYMENT_DEADLINE_EXCEEDED"));
  assert.ok(commerce.includes("commerce-payment-session:"));
  assert.ok(commerce.includes("config.allowedCheckoutOrigins.includes(parsedUrl.origin)"));
+ assert.ok(!commerce.includes(String.fromCharCode(92)+"`"));
 });
 test("P265 renews expired sessions with monotonic attempt identity and audit history",()=>{
  assert.ok(commerce.includes("session_attempt=:attempt"));
