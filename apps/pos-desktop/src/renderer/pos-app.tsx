@@ -369,7 +369,7 @@ export function App(){
   setCheckoutBusy(true);
   try{
    const lines=cart.map(line=>({variantId:line.variantId,quantity:line.quantity}));
-   const quote=await request("/billing/quote",{method:"POST",body:JSON.stringify({lines,promotionCode:promotionCode.trim()||null,customerReference:customerReference.trim()||null})},{"x-pos-terminal-id":credential.terminalId,"x-pos-terminal-secret":credential.terminalSecret,"x-store-id":credential.storeId});
+   const quote=await request("/billing/quote",{method:"POST",body:JSON.stringify({lines,promotionCode:promotionCode.trim()||null,customerReference:customerReference.trim()||null,loyaltyPointsToRedeem:loyaltyRedeemPoints.trim()||null})},{"x-pos-terminal-id":credential.terminalId,"x-pos-terminal-secret":credential.terminalSecret,"x-store-id":credential.storeId});
    setQuotePreview(quote);
    const submittedTenders=tenderRows.map(row=>({
     method:row.method,
@@ -389,9 +389,9 @@ export function App(){
     throw new Error("Tender amounts must exactly equal the server-quoted bill total.");
    const result=await request("/billing/checkout",{method:"POST",body:JSON.stringify({
     warehouseId,stockLocationId,idempotencyKey:checkoutKey,promotionCode:promotionCode.trim()||null,customerReference:customerReference.trim()||null,
-    lines,tenders:submittedTenders
+    loyaltyPointsToRedeem:loyaltyRedeemPoints.trim()||null,lines,tenders:submittedTenders
    })},{"x-pos-terminal-id":credential.terminalId,"x-pos-terminal-secret":credential.terminalSecret,"x-store-id":credential.storeId});
-   setCart([]);setPromotionCode("");setQuotePreview(null);setCheckoutKey(crypto.randomUUID());
+   setCart([]);setPromotionCode("");setQuotePreview(null);setLoyaltyRedeemPoints("");setCustomerLoyalty(null);setCheckoutKey(crypto.randomUUID());
    setTenderRows([{id:crypto.randomUUID(),method:"cash",amountMinor:"",providerCode:"",creditNoteId:""}]);
    if(customerReference.trim())void loadCustomerCreditNotes();
    setStatus(`Bill ${result.bill.bill_number} ${result.bill.status}. Total ${result.bill.total_minor} minor units; paid ${result.bill.paid_minor}, balance ${result.bill.balance_minor}.`);
