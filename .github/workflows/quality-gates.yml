@@ -107,6 +107,30 @@ jobs:
         run: node --test scripts/p236-workspace-manifest-integrity.test.mjs
       - name: P237 ordered migration integrity contract tests
         run: node --test scripts/p237-migration-integrity.test.mjs
+      - name: P238 release evidence manifest contract tests
+        run: node --test scripts/p238-release-evidence-manifest.test.mjs
+      - name: P238 create source and CI contract provenance manifest
+        run: >-
+          node scripts/p238-release-evidence-manifest.mjs --create
+          --output "$RUNNER_TEMP/p238-release-evidence.json"
+          --file package.json
+          --file .github/workflows/quality-gates.yml
+          --file scripts/p236-workspace-manifest-integrity.mjs
+          --file scripts/p236-workspace-manifest-integrity.test.mjs
+          --file scripts/p237-migration-integrity.mjs
+          --file scripts/p237-migration-integrity.test.mjs
+          --file scripts/p238-release-evidence-manifest.mjs
+          --file scripts/p238-release-evidence-manifest.test.mjs
+      - name: P238 verify source and CI contract provenance manifest
+        run: node scripts/p238-release-evidence-manifest.mjs --verify "$RUNNER_TEMP/p238-release-evidence.json"
+      - name: Upload P238 source and CI contract provenance
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p238-source-ci-provenance-${{ github.run_id }}
+          path: ${{ runner.temp }}/p238-release-evidence.json
+          if-no-files-found: ignore
+          retention-days: 30
       - name: P233 PostgreSQL round-trip orchestration tests
         run: node --test scripts/p233-postgres-roundtrip-acceptance.test.mjs
       - name: P230 final release gate unit tests
