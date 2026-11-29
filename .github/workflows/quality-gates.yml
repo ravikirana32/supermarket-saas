@@ -100,7 +100,19 @@ jobs:
       - name: P226 core business workflow contracts
         run: node --test scripts/p226-business-workflow-contract.test.mjs
       - name: P226 strict workflow contract inventory
+        env:
+          P226_REPORT_PATH: ${{ runner.temp }}/p248-business-workflows.json
         run: node scripts/p226-business-workflow-contract.mjs --strict
+      - name: P248 evaluate all core business workflow contracts
+        run: node scripts/p248-business-workflow-evidence.mjs "$RUNNER_TEMP/p248-business-workflows.json"
+      - name: Upload P248 business workflow evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p248-business-workflows-${{ github.run_id }}
+          path: ${{ runner.temp }}/p248-business-workflows.json
+          if-no-files-found: ignore
+          retention-days: 30
       - name: P231 encrypted backup and restore lifecycle tests
         run: node --test scripts/postgres-backup.test.mjs
       - name: P235 Actions runner recovery diagnostics contract tests
@@ -129,6 +141,8 @@ jobs:
         run: node --test scripts/p246-deployment-rollback.test.mjs
       - name: P247 tenant isolation evidence contract tests
         run: node --test scripts/p247-tenant-isolation-evidence.test.mjs
+      - name: P248 business workflow evidence contract tests
+        run: node --test scripts/p248-business-workflow-evidence.test.mjs
       - name: P243 strict security configuration posture audit
         run: node scripts/p243-security-posture-audit.mjs --strict
       - name: P239 collect recent main workflow evidence
