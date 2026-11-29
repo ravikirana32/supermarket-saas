@@ -1,6 +1,6 @@
 # Supermarket SaaS — Cumulative Development
 
-Current delivered cumulative source phase: **P240 — Lockfile Reproducibility**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
+Current delivered cumulative source phase: **P241 — API Health Acceptance**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
 
 See:
 - `P29-DELIVERY-REPORT.md`
@@ -11,7 +11,7 @@ See:
 
 Cumulative archives preserve previous phases. Source delivery does not imply runtime or production verification; consult each phase report.
 
-Next activity: **P241 — API runtime health and readiness acceptance**. P01–P30 and all cumulative gap-remediation source deliveries are preserved. Runtime, dependency installation, database execution and E2E remain separate validation gates.
+Next activity: **P242 — frontend artifact and HTTP delivery acceptance**. P01–P30 and all cumulative gap-remediation source deliveries are preserved. Runtime, dependency installation, database execution and E2E remain separate validation gates.
 
 
 ## P19 — Offline synchronization
