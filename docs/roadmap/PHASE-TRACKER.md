@@ -1185,3 +1185,10 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Tests and CI contract are authored/wired; execution pending an available runner.
 - GAP-228 remains OPEN because pnpm-lock.yaml is absent; no dependency lock is fabricated.
 - Next: P237 — ordered migration inventory and schema integrity hardening.
+
+## P237 — Ordered Migration Integrity
+
+- Added deterministic migration inventory, filename/sequence validation, transaction-boundary checks, per-file and aggregate SHA-256 checksums, and rollback-reference reconciliation.
+- Contract tests and strict CI audit are wired but not executed in this environment.
+- PostgreSQL migration execution, rollback rehearsal, RLS and concurrency acceptance remain pending.
+- Next: P238 — release evidence manifest and verifiable CI evidence chain.
