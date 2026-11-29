@@ -358,7 +358,7 @@ export function App(){
    <div className="actions">
     <button className="secondary" onClick={()=>addHardware("barcode_scanner","keyboard_wedge")}>Add barcode scanner</button>
     <button className="secondary" onClick={()=>addHardware("receipt_printer","os_printer")}>Add receipt printer</button>
-    <button className="secondary" onClick={()=>addHardware("cash_drawer","serial")}>Add cash drawer</button>
+    <button className="secondary" onClick={()=>addHardware("cash_drawer","os_printer")}>Add cash drawer</button>
     <button className="secondary" onClick={()=>addHardware("weighing_scale","serial")}>Add weighing scale</button>
     <button className="secondary" onClick={()=>addHardware("payment_terminal","network")}>Add payment terminal</button>
    </div>
@@ -368,10 +368,10 @@ export function App(){
      <option value="barcode_scanner">Barcode scanner</option><option value="receipt_printer">Receipt printer</option><option value="cash_drawer">Cash drawer</option><option value="weighing_scale">Weighing scale</option><option value="payment_terminal">Payment terminal</option></select></label>
     <label>Connection<select value={device.connection} onChange={e=>setHardware(current=>current.map(x=>x.id===device.id?{...x,connection:e.target.value as HardwareDevice["connection"]}:x))}>
      <option value="usb">USB</option><option value="serial">Serial</option><option value="network">Network</option><option value="keyboard_wedge">Keyboard wedge</option><option value="os_printer">OS printer</option></select></label>
-    {device.connection==="network"&&<label>Private network host<input value={device.config?.host??""} onChange={e=>updateHardwareConfig(device.id,"host",e.target.value)} placeholder="192.168.1.50"/></label>}
-    {device.connection==="network"&&<label>TCP port<input value={device.config?.port??"9100"} onChange={e=>updateHardwareConfig(device.id,"port",e.target.value)}/></label>}
-    {device.connection==="serial"&&<label>Serial device path<input value={device.config?.devicePath??""} onChange={e=>updateHardwareConfig(device.id,"devicePath",e.target.value)} placeholder="/dev/ttyUSB0 or /dev/cu.usbserial"/></label>}
-    {device.connection==="serial"&&<label>Baud rate<input value={device.config?.baudRate??"9600"} onChange={e=>updateHardwareConfig(device.id,"baudRate",e.target.value)}/></label>}
+    {device.type==="receipt_printer"&&device.connection==="network"&&<label>Private network host<input value={device.config?.host??""} onChange={e=>updateHardwareConfig(device.id,"host",e.target.value)} placeholder="192.168.1.50"/></label>}
+    {device.type==="receipt_printer"&&device.connection==="network"&&<label>TCP port<input value={device.config?.port??"9100"} onChange={e=>updateHardwareConfig(device.id,"port",e.target.value)}/></label>}
+    {(device.type==="receipt_printer"||device.type==="weighing_scale")&&device.connection==="serial"&&<label>Serial device path<input value={device.config?.devicePath??""} onChange={e=>updateHardwareConfig(device.id,"devicePath",e.target.value)} placeholder="/dev/ttyUSB0 or /dev/cu.usbserial"/></label>}
+    {(device.type==="receipt_printer"||device.type==="weighing_scale")&&device.connection==="serial"&&<label>Baud rate<input value={device.config?.baudRate??"9600"} onChange={e=>updateHardwareConfig(device.id,"baudRate",e.target.value)}/></label>}
     {device.type==="receipt_printer"&&<label>Receipt columns<select value={device.config?.columns??"32"} onChange={e=>updateHardwareConfig(device.id,"columns",e.target.value)}><option value="32">32 columns</option><option value="42">42 columns</option></select></label>}
     {device.type==="weighing_scale"&&<><label>Scale unit<select value={device.config?.unit??"kg"} onChange={e=>updateHardwareConfig(device.id,"unit",e.target.value)}><option value="kg">Kilograms</option><option value="g">Grams</option></select></label>
      <label>Scale protocol<select value={device.config?.protocol??"line_decimal"} onChange={e=>updateHardwareConfig(device.id,"protocol",e.target.value)}><option value="line_decimal">Line decimal</option></select></label>

@@ -1,8 +1,7 @@
 import { app,BrowserWindow,ipcMain,safeStorage } from "electron";
 import { randomUUID } from "node:crypto";
-import { readFile,writeFile,mkdir,appendFile } from "node:fs/promises";
+import { readFile,writeFile,mkdir,appendFile,open } from "node:fs/promises";
 import { execFile } from "node:child_process";
-import { open } from "node:fs/promises";
 import { createConnection,isIP } from "node:net";
 import { promisify } from "node:util";
 import path from "node:path";
@@ -104,8 +103,7 @@ async function sendSerialBytes(device:HardwareDevice,payload:Buffer){
  finally{await handle.close();}
 }
 function safePrinterText(value:unknown,max:number){
- return String(value??"").replace(/[^\x20-\x7e]/g,"?").replace(/[\r
-]/g," ").slice(0,max);
+ return String(value??"").replace(/[^\x20-\x7e]/g,"?").split(String.fromCharCode(13)).join(" ").split(String.fromCharCode(10)).join(" ").slice(0,max);
 }
 function escPosReceipt(input:unknown,columns:number){
  if(!input||typeof input!=="object")throw new Error("INVALID_PRINT_JOB");
@@ -113,22 +111,17 @@ function escPosReceipt(input:unknown,columns:number){
  if(typeof data.title!=="string"||data.title.length>120||!Array.isArray(data.lines)||data.lines.length>100)throw new Error("INVALID_PRINT_JOB");
  if(columns!==32&&columns!==42)throw new Error("INVALID_ESCPOS_COLUMNS");
  const ESC=0x1b,GS=0x1d;
- const chunks:Buffer[]=[Buffer.from([ESC,0x40]),Buffer.from([ESC,0x61,0x01]),Buffer.from(safePrinterText(data.title,columns)+"
-","ascii"),Buffer.from([ESC,0x61,0x00])];
+ const chunks:Buffer[]=[Buffer.from([ESC,0x40]),Buffer.from([ESC,0x61,0x01]),Buffer.from(safePrinterText(data.title,columns)+"\n","ascii"),Buffer.from([ESC,0x61,0x00])];
  const nameWidth=columns-14;
  for(const raw of data.lines as any[]){
   const name=safePrinterText(raw?.name,nameWidth).padEnd(nameWidth," ");
   const qty=safePrinterText(raw?.quantity,5).padStart(5," ");
   const amount=safePrinterText(raw?.amount,9).padStart(9," ");
-  chunks.push(Buffer.from(name+qty+amount+"
-","ascii"));
+  chunks.push(Buffer.from(name+qty+amount+"\n","ascii"));
  }
- chunks.push(Buffer.from("------------------------------------------".slice(0,columns)+"
-","ascii"));
+ chunks.push(Buffer.from("------------------------------------------".slice(0,columns)+"\n","ascii"));
  chunks.push(Buffer.from([ESC,0x61,0x01]));
- chunks.push(Buffer.from(safePrinterText(data.footer??"Thank you",columns)+"
-
-","ascii"));
+ chunks.push(Buffer.from(safePrinterText(data.footer??"Thank you",columns)+"\n\n","ascii"));
  chunks.push(Buffer.from([GS,0x56,0x00]));
  return Buffer.concat(chunks);
 }
@@ -260,8 +253,7 @@ function serializeSyncJournal<T>(work:()=>Promise<T>):Promise<T>{
  return next;
 }
 async function readSyncJournal(){
- try{return (await readFile(syncJournalFile(),"utf8")).split("
-").filter(Boolean).map(line=>JSON.parse(line));}
+ try{return (await readFile(syncJournalFile(),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));}
  catch(error:any){if(error?.code==="ENOENT")return [];throw new Error("OFFLINE_SYNC_JOURNAL_CORRUPT_OR_UNREADABLE");}
 }
 ipcMain.handle("sync:enqueue",async(event,input:unknown)=>serializeSyncJournal(async()=>{
@@ -275,8 +267,7 @@ ipcMain.handle("sync:enqueue",async(event,input:unknown)=>serializeSyncJournal(a
  const record:OfflineEvent={eventId:randomUUID(),sequence,eventType:x.eventType,schemaVersion:1,
   occurredAt:new Date().toISOString(),payload:x.payload as Record<string,unknown>};
  await mkdir(path.dirname(syncJournalFile()),{recursive:true});
- await appendFile(syncJournalFile(),JSON.stringify({kind:"event",event:record})+"
-",{mode:0o600});
+ await appendFile(syncJournalFile(),JSON.stringify({kind:"event",event:record})+"\n",{mode:0o600});
  return record;
 }));
 ipcMain.handle("sync:list-pending",async(event)=>{
@@ -290,8 +281,7 @@ ipcMain.handle("sync:ack",async(event,input:unknown)=>serializeSyncJournal(async
  assertTrustedSender(event);
  if(!Array.isArray(input)||input.length>100||input.some(x=>typeof x!=="string"||x.length>64))throw new Error("INVALID_SYNC_ACK");
  await mkdir(path.dirname(syncJournalFile()),{recursive:true});
- for(const eventId of input as string[])await appendFile(syncJournalFile(),JSON.stringify({kind:"ack",eventId,at:new Date().toISOString()})+"
-",{mode:0o600});
+ for(const eventId of input as string[])await appendFile(syncJournalFile(),JSON.stringify({kind:"ack",eventId,at:new Date().toISOString()})+"\n",{mode:0o600});
  return {acknowledged:(input as string[]).length};
 }));
 ipcMain.handle("sync:summary",async(event)=>{
