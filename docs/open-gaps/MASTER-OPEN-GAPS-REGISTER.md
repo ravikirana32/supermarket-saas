@@ -1696,3 +1696,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - The report validates a positive date range of no more than 366 days, requires the existing store management permission and verifies the active store in a tenant transaction. No customer-level identifiers or contact data are returned.
 - This is an incremental P271 delivery only. POS/mobile redemption and partial refund allocation remain open; no product gap status or global counts are promoted.
 - TypeScript, PostgreSQL/RLS and API runtime checks have not been executed. GitHub Actions remain manually disabled.
+
+
+## P271 implementation update — customer mobile loyalty surface
+- Customer mobile now reads the selected store's authenticated loyalty balance, lifetime totals and recent ledger, and displays an active referral code where available.
+- Redemption estimate is requested from the server; no local point balance calculation or redemption mutation is performed.
+- POS and mobile checkout redemption, partial refund allocation/reversal, and campaign configuration/segmentation remain open. No gap status or global count is promoted.
+- A contract test is wired into quality gates but has not been executed; GitHub Actions remain manually disabled.

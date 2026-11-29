@@ -1,22 +1,22 @@
 # P271 — POS/Mobile Loyalty, Partial Refund Allocation and Campaign Analytics
 
 ## Delivery status
-IN PROGRESS — first source increment committed. This is not a completed P271.
+IN PROGRESS — incremental implementation. This is not a completed P271.
 
-## Delivered in this increment
-- Store-scoped campaign analytics API at `GET /api/stores/:storeId/loyalty/analytics?from=...&to=...`.
-- Requires authentication, tenant/store context and the existing `storefront.manage` store permission.
-- Rejects invalid, non-positive or greater-than-366-day ranges.
-- Verifies the active store inside a tenant transaction.
-- Returns aggregate ledger activity, redemption totals/discounts/reversals, referral qualification counts and expired-point totals. No customer PII is returned.
-- Added source contract tests.
+## Delivered
+- Store-scoped campaign analytics API with permission checks, bounded date ranges and aggregate-only metrics.
+- Customer mobile profile now displays the selected store's loyalty balance, lifetime earned/redeemed totals and recent points ledger.
+- Customer mobile displays the store referral code when referral rewards are enabled.
+- Customer mobile requests a server-calculated redemption estimate; it does not calculate balances or mutate loyalty points locally.
+- Mobile access is authenticated and scoped to the currently selected store. A customer with no active loyalty program receives a safe empty-state message.
+- Added a source contract test and quality-gate wiring.
 
 ## Remaining P271 scope
-- POS customer loyalty lookup, redemption quote and atomic redemption during bill checkout.
-- Customer mobile loyalty balance, ledger history and redemption at checkout.
-- Partial refund allocation against original redemption lots, with idempotent proportional reversal and exact residual handling.
-- Campaign configuration/segmentation and useful analytics filters/exports.
+- POS customer lookup and loyalty redemption at the register, including transaction-safe association to the POS sale.
+- Apply loyalty redemption to customer mobile checkout (quote is available, but redemption is not yet attached to checkout).
+- Proportional partial-refund allocation and idempotent points reversal, preserving confirmed-refund-only semantics.
+- Campaign configuration/segmentation and analytics filters/exports.
 - Cross-channel contract, regression, database and E2E acceptance.
 
 ## Validation
-The source contract test is authored but not executed in this environment. TypeScript, migrations, PostgreSQL/RLS/concurrency, POS Electron, Expo device and refund E2E are not claimed. GitHub Actions remain manually disabled.
+Contract tests are authored and wired into quality gates. GitHub Actions are manually disabled; no workflow, TypeScript build, database migration, emulator or runtime test is claimed as executed.
