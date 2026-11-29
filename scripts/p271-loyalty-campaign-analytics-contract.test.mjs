@@ -18,5 +18,9 @@ test("P271 analytics is tenant/store scoped and returns aggregate loyalty lifecy
   assert.ok(service.includes(token),token);
  assert.ok(service.includes("ledgerByType"));
  assert.ok(service.includes("pointsRedeemed"));
+ assert.ok(service.includes("pointsReversed"));
+ assert.ok(service.includes("discountMinorReversed"));
+ assert.ok(service.includes("partiallyReversed"));
+ assert.ok(service.includes("fullyReversed"));
  assert.ok(service.includes("expiredPoints"));
 });
