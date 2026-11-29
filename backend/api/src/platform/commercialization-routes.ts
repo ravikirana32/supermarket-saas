@@ -7,8 +7,9 @@ import { resolveTenantContext } from "../tenancy/context.js";
 import { requireTenantPermission } from "../tenancy/authorization.js";
 import { env } from "../config/env.js";
 import { configurePlatformFinance, getPlatformFinanceConfiguration, upsertTenantBillingProfile, platformFinanceLedgerReport, listPlatformSubscriptionInvoices, createPlatformEInvoiceSubmission, listPlatformEInvoiceQueue, confirmPlatformEInvoiceSubmission, failPlatformEInvoiceSubmission } from "./finance-ledger-service.js";
+import { getSubscriptionBillingPreferences, setSubscriptionBillingPreferences, runSubscriptionBillingAutomation, getPlatformSubscriptionBillingOperations } from "./subscription-billing-service.js";
 import {
- listPlans,savePlan,getSubscription,recordUsage,usageSummary,createSubscriptionInvoice,platformCommercializationOverview,runSubscriptionLifecycle,createCreditNote,
+ listPlans,savePlan,getSubscription,recordUsage,usageSummary,createSubscriptionInvoice,platformCommercializationOverview,createCreditNote,
  createPaymentAttempt,confirmSubscriptionPayment,confirmSubscriptionRefund,createSubscriptionRefundAttempt,verifyProviderSignature,addTenantDomain,
  verifyTenantDomain,setTenantFlag,tenantUsageLimits
 } from "./commercialization-service.js";
@@ -31,7 +32,7 @@ commercializationRouter.put("/platform/finance/config",requirePlatformPermission
 });
 commercializationRouter.put("/platform/tenants/:tenantId/billing-profile",requirePlatformPermission("platform.finance.manage"),async(req,res,next)=>{
  try{
-  const p=z.object({legalName:z.string().min(2).max(200),gstin:z.string().length(15).nullable(),stateCode:z.string().regex(/^[A-Z]{2}$/),billingAddress:z.record(z.unknown()).default({})}).safeParse(req.body);
+  const p=z.object({legalName:z.string().min(2).max(200),gstin:z.string().length(15).nullable(),stateCode:z.string().regex(/^[0-9]{2}$/),billingAddress:z.record(z.unknown()).default({})}).safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await upsertTenantBillingProfile({tenantId:req.params.tenantId,...p.data,actorUserId:req.auth!.userId})});
  }catch(e){return next(e);}
@@ -138,8 +139,18 @@ subscriptionWebhookRouter.post("/platform/subscription-refunds/confirm",async(re
 commercializationRouter.get("/platform/commercialization/overview",requirePlatformPermission("platform.tenants.read"),async(_req,res,next)=>{
  try{return res.json({data:(await platformCommercializationOverview())[0]});}catch(e){return next(e);}
 });
-commercializationRouter.post("/platform/commercialization/run-lifecycle",requirePlatformPermission("platform.subscriptions.manage"),async(req,res,next)=>{
- try{return res.json({data:await runSubscriptionLifecycle(req.auth!.userId)});}catch(e){return next(e);}
+commercializationRouter.get("/platform/commercialization/billing-operations",requirePlatformPermission("platform.subscriptions.billing.read"),async(_req,res,next)=>{
+ try{return res.json({data:await getPlatformSubscriptionBillingOperations()});}catch(e){return next(e);}
+});
+commercializationRouter.post("/platform/commercialization/run-lifecycle",requirePlatformPermission("platform.subscriptions.billing.manage"),async(req,res,next)=>{
+ try{return res.json({data:await runSubscriptionBillingAutomation(req.auth!.userId)});}catch(e){return next(e);}
+});
+commercializationRouter.post("/platform/commercialization/run-billing-automation",requirePlatformPermission("platform.subscriptions.billing.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({batchSize:z.number().int().min(1).max(200).optional()}).safeParse(req.body??{});
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await runSubscriptionBillingAutomation(req.auth!.userId,p.data.batchSize??50)});
+ }catch(e){return next(e);}
 });
 commercializationRouter.post("/platform/invoices/:invoiceId/credit-notes",requirePlatformPermission("platform.subscriptions.manage"),async(req,res,next)=>{
  try{
@@ -153,6 +164,16 @@ const tenantRouter=Router({mergeParams:true});
 tenantRouter.use(requireAuth,resolveTenantContext);
 tenantRouter.get("/subscription",requireTenantPermission("subscription.read"),async(req,res,next)=>{
  try{return res.json({data:await getSubscription(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+tenantRouter.get("/subscription/billing-preferences",requireTenantPermission("subscription.read"),async(req,res,next)=>{
+ try{return res.json({data:await getSubscriptionBillingPreferences(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+tenantRouter.put("/subscription/billing-preferences",requireTenantPermission("subscription.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({autoRenew:z.boolean(),renewalNoticeDays:z.number().int().min(1).max(30).default(7),gracePeriodDays:z.number().int().min(1).max(30).default(7)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await setSubscriptionBillingPreferences({tenantId:req.tenant!.tenantId,actorUserId:req.auth!.userId,...p.data})});
+ }catch(e){return next(e);}
 });
 tenantRouter.get("/subscription/usage",requireTenantPermission("subscription.read"),async(req,res,next)=>{
  try{

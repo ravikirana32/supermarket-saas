@@ -2,6 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { QueryTypes } from "sequelize";
 import { sequelize } from "../db/index.js";
 import { calculatePlatformInvoiceTaxInTransaction, postPlatformInvoiceLedgerInTransaction, postPlatformPaymentLedgerInTransaction, postPlatformCreditNoteLedgerInTransaction, postPlatformRefundSettlementLedgerInTransaction } from "./finance-ledger-service.js";
+import { enqueueSubscriptionBillingNoticeInTransaction } from "./subscription-billing-service.js";
 
 function fail(code:string,statusCode=409):never{throw Object.assign(new Error(code),{statusCode});}
 const safeCode=/^[a-z][a-z0-9_.-]{1,99}$/;
@@ -63,7 +64,7 @@ export async function usageSummary(tenantId:string,from:Date,to:Date){
  WHERE tenant_id=:tenantId AND occurred_at>=:from AND occurred_at<:to GROUP BY metric_code ORDER BY metric_code`,
  {replacements:{tenantId,from,to},type:QueryTypes.SELECT});
 }
-export async function createSubscriptionInvoice(input:{tenantId:string;actorUserId:string;from:Date;to:Date;taxMinor?:string;dueAt?:Date|null}){
+export async function createSubscriptionInvoice(input:{tenantId:string;actorUserId:string|null;from:Date;to:Date;taxMinor?:string;dueAt?:Date|null}){
  return sequelize.transaction(async tx=>{
   const sub=await sequelize.query<any>(`SELECT s.id,s.plan_id,s.current_period_start,s.current_period_end,p.name,p.price_minor::text,p.currency_code,p.billing_interval
    FROM platform.tenant_subscriptions s JOIN platform.subscription_plans p ON p.id=s.plan_id
@@ -122,8 +123,8 @@ export async function createPaymentAttempt(input:{tenantId:string;invoiceId:stri
 }
 export async function confirmSubscriptionPayment(input:{providerCode:string;eventId:string;attemptId:string;providerReference:string;amountMinor:string;currencyCode:string;payloadHash:string}){
  return sequelize.transaction(async tx=>{
-  const attempt=await sequelize.query<any>(`SELECT a.*,i.id invoice_id,i.tenant_id,i.status invoice_status FROM platform.subscription_payment_attempts a
-   JOIN platform.subscription_invoices i ON i.id=a.invoice_id WHERE a.id=:id FOR UPDATE OF a,i`,
+  const attempt=await sequelize.query<any>(`SELECT a.*,i.id invoice_id,i.tenant_id,i.subscription_id,i.period_end,i.status invoice_status,s.status subscription_status FROM platform.subscription_payment_attempts a
+   JOIN platform.subscription_invoices i ON i.id=a.invoice_id JOIN platform.tenant_subscriptions s ON s.id=i.subscription_id WHERE a.id=:id FOR UPDATE OF a,i,s`,
    {replacements:{id:input.attemptId},type:QueryTypes.SELECT,transaction:tx});
   const a=attempt[0];if(!a||a.provider_code!==input.providerCode)fail("PAYMENT_ATTEMPT_NOT_FOUND",404);
   if(a.status==="succeeded")return {status:"succeeded",replayed:true};
@@ -142,11 +143,18 @@ export async function confirmSubscriptionPayment(input:{providerCode:string;even
   await sequelize.query(`UPDATE platform.subscription_invoices SET status='paid',paid_at=now() WHERE id=:id`,
    {replacements:{id:a.invoice_id},transaction:tx});
   await postPlatformPaymentLedgerInTransaction(tx,{paymentAttemptId:a.id,invoiceId:a.invoice_id,tenantId:a.tenant_id,amountMinor:String(a.amount_minor),currencyCode:String(a.currency_code)});
-  await sequelize.query(`UPDATE platform.tenant_subscriptions SET status='active',grace_ends_at=NULL,updated_at=now()
-   WHERE tenant_id=:tenantId AND status IN ('past_due','trialing','suspended')`,
-   {replacements:{tenantId:a.tenant_id},transaction:tx});
+  if(["cancelled","expired"].includes(String(a.subscription_status)))fail("PAYMENT_SUBSCRIPTION_NOT_REACTIVATABLE",409);
+  await sequelize.query(`UPDATE platform.tenant_subscriptions SET status='active',grace_ends_at=NULL,
+   current_period_end=GREATEST(current_period_end,:periodEnd),updated_at=now()
+   WHERE id=:subscriptionId`,
+   {replacements:{periodEnd:a.period_end,subscriptionId:a.subscription_id},transaction:tx});
   await sequelize.query(`UPDATE tenant.tenants SET status='active',updated_at=now() WHERE id=:tenantId AND status='suspended'`,
    {replacements:{tenantId:a.tenant_id},transaction:tx});
+  if(["past_due","suspended"].includes(String(a.subscription_status))){
+   await enqueueSubscriptionBillingNoticeInTransaction(tx,{tenantId:a.tenant_id,subscriptionId:a.subscription_id,
+    invoiceId:a.invoice_id,stage:"subscription_reactivated",templateCode:"SAAS_SUBSCRIPTION_REACTIVATED",
+    payload:{invoiceId:a.invoice_id,periodEnd:a.period_end}});
+  }
   return {status:"succeeded",replayed:false};
  });
 }
@@ -219,6 +227,13 @@ export async function runSubscriptionLifecycle(actorUserId:string){
 export async function createCreditNote(input:{invoiceId:string;amountMinor:string;reason:string;idempotencyKey:string;actorUserId:string}){
  if(!/^\d{1,14}$/.test(input.amountMinor)||BigInt(input.amountMinor)<=0n||input.reason.trim().length<5||input.idempotencyKey.trim().length<8)fail("INVALID_CREDIT_NOTE",400);
  return sequelize.transaction(async tx=>{
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtext(:key))",{replacements:{key:input.idempotencyKey},transaction:tx});
+  const priorNote=await sequelize.query<any>(`SELECT id,invoice_id,amount_minor::text FROM platform.subscription_credit_notes WHERE idempotency_key=:key`,
+   {replacements:{key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  if(priorNote.length){
+   if(priorNote[0].invoice_id!==input.invoiceId||String(priorNote[0].amount_minor)!==input.amountMinor)fail("IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_CREDIT",409);
+   return {...priorNote[0],replayed:true};
+  }
   const rows=await sequelize.query<any>(`SELECT id,tenant_id,total_minor::text,status FROM platform.subscription_invoices WHERE id=:id FOR UPDATE`,
    {replacements:{id:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)fail("INVOICE_NOT_FOUND",404);
@@ -237,8 +252,9 @@ export async function createCreditNote(input:{invoiceId:string;amountMinor:strin
 }
 
 export async function createSubscriptionRefundAttempt(input:{creditNoteId:string;providerCode:string;amountMinor:string;idempotencyKey:string}) {
- if(!/^\d{1,14}$/.test(input.amountMinor)||BigInt(input.amountMinor)<=0n)fail("INVALID_REFUND_AMOUNT",400);
+ if(!/^\d{1,14}$/.test(input.amountMinor)||BigInt(input.amountMinor)<=0n||input.idempotencyKey.trim().length<8)fail("INVALID_REFUND_AMOUNT",400);
  return sequelize.transaction(async tx=>{
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtext(:key))",{replacements:{key:input.idempotencyKey},transaction:tx});
   const notes=await sequelize.query<any>(`SELECT c.id,c.amount_minor::text,i.tenant_id,i.currency_code,i.status
    FROM platform.subscription_credit_notes c JOIN platform.subscription_invoices i ON i.id=c.invoice_id
    WHERE c.id=:id FOR UPDATE OF c,i`,{replacements:{id:input.creditNoteId},type:QueryTypes.SELECT,transaction:tx});

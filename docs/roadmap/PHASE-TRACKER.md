@@ -1488,3 +1488,12 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added cumulative proportional tax allocation for credit notes, refund-payable and refund settlement accounting, provider-signed callbacks, platform finance reports, GSTR-1 invoice/credit-note detail data, invoice administration and IRP/GSP submission queue/callback lifecycle.
 - GAP-225 advances OPEN → PARTIAL. Live IRP/GSP network integration, statutory filing, cancellation and professional tax/legal review remain outstanding. GAP-226 remains OPEN for runtime and acceptance testing. Typecheck/build, migrations/rollback, RLS/security, concurrency and browser/provider acceptance were not run; GitHub Actions remain manually disabled.
 - Current register: 197 IDs — 66 OPEN, 97 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding. Next: P275 — subscription renewal, dunning and recovery communications (GAP-221/222/227).
+
+
+## P275 — Subscription renewal, dunning and lifecycle automation (source implementation delivered; validation pending)
+- Tenant billing preferences cover auto-renew, renewal notice days and grace days. Disabling auto-renew schedules period-end cancellation; already-issued invoices remain payable.
+- Added monthly/yearly renewal invoice scheduler through P274 GST/ledger posting, idempotent renewal/dunning email queueing, overdue/grace/suspension transitions, trial expiry, cancellation, tenant suspension and payment-triggered reactivation.
+- Added immutable billing event history, operations reporting/dashboard, tenant billing preferences UI, scheduler worker and contract coverage for month-end periods and dunning stage selection.
+- P274 carryover fixes: numeric GST state code validation and credit-note idempotency replay/conflict protection.
+- GAP-227 advances OPEN → PARTIAL. GAP-221/222 remain PARTIAL due to proration and provider/runtime acceptance. Current register: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding. No local validation or provider delivery was run; GitHub Actions remain disabled.
+- Next: P276 — mid-cycle subscription plan proration and adjustment accounting (GAP-221).

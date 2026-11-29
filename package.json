@@ -25,6 +25,7 @@
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:verify": "node scripts/db-verify.mjs",
     "notifications:worker": "pnpm --dir backend/api exec node scripts/notification-outbox-worker.mjs",
+    "platform:subscription-billing:worker": "pnpm --dir backend/api platform:subscription-billing-worker",
     "inventory:reservation-expiry-worker": "pnpm --dir backend/api inventory:reservation-expiry-worker",
     "inventory:batch-expiry-alert-worker": "pnpm --dir backend/api inventory:batch-expiry-alert-worker",
     "replenishment:scheduler-worker": "pnpm --dir backend/api replenishment:scheduler-worker",

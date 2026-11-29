@@ -135,7 +135,7 @@ export async function calculatePlatformInvoiceTaxInTransaction(transaction: Tran
 
 export async function postPlatformInvoiceLedgerInTransaction(transaction: Transaction, input: {
   invoiceId: string; tenantId: string; subtotalMinor: string; taxMinor: string;
-  totalMinor: string; currencyCode: string; invoiceDate: Date; actorUserId: string; taxSnapshot?: any;
+  totalMinor: string; currencyCode: string; invoiceDate: Date; actorUserId: string | null; taxSnapshot?: any;
 }) {
   const subtotal = amount(input.subtotalMinor);
   const snapshot = input.taxSnapshot ?? await buildTaxSnapshot(input.tenantId, subtotal, input.invoiceDate, transaction);

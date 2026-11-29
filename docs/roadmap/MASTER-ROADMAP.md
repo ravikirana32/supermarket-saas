@@ -1117,3 +1117,13 @@ P273 captures purchase-order unit cost at GRN receipt into FIFO layers, consumes
 - Added cumulative tax allocation for credit notes, refund payable and provider-confirmed settlement, ledger/trial-balance reporting, GSTR-1 outward invoice/credit-note detail, invoice and credit-note administration, and an IRP/GSP submission queue with signed provider success/failure callbacks.
 - GAP-225 advances OPEN → PARTIAL. Remaining external acceptance includes live IRP/GSP connectivity and credentials, statutory return filing, e-invoice cancellation, and tax/legal sign-off. Runtime/build/database/provider/browser validation remains pending; Actions are manually disabled.
 - Current register: 197 IDs — 66 OPEN, 97 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding. Next: P275 — SaaS subscription renewal, dunning and customer recovery communications (GAP-221, GAP-222, GAP-227).
+
+
+## P275 — Subscription renewal, dunning and lifecycle automation (source implementation delivered; validation pending)
+- Added tenant auto-renew, renewal-notice and grace-period preferences. Auto-renew off schedules cancellation at the paid-period end; invoices already issued remain payable.
+- Added an idempotent scheduler worker that creates the next monthly/yearly renewal invoice through the P274 GST/ledger path, queues renewal and dunning emails to tenant owners, advances overdue/grace/suspension/trial-expiry/cancellation lifecycle states, and suspends tenant access only when no recoverable subscription remains.
+- Successful payment now advances the exact subscription period end and queues reactivation communications while preserving explicit period-end cancellation intent.
+- Added immutable billing event history, operations API/dashboard, tenant billing settings UI, worker scripts and contract tests.
+- P274 carryover fixes: numeric Indian GST state-code validation and credit-note idempotency replay/conflict handling.
+- GAP-227 advances OPEN → PARTIAL. GAP-221/222 remain PARTIAL: mid-cycle plan proration and provider/runtime acceptance remain. Current register: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding.
+- Validation pending (typecheck/build, migrations/rollback, scheduler, email-provider, payment recovery, browser). Next: P276 — mid-cycle plan upgrade/downgrade proration and adjustment accounting (GAP-221).
