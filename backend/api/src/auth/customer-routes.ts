@@ -170,7 +170,12 @@ customerRegistrationRouter.get("/commerce/customer/refunds",requireAuth,resolveT
       r.created_at AS "requestedAt",r.confirmed_at AS "confirmedAt",r.failed_at AS "failedAt",
       b.bill_number AS "billNumber",s.name AS "storeName",a.reason AS "returnReason",
       NULL::text AS "providerCode",NULL::text AS "providerReference",NULL::int AS "dispatchAttempts",
-      '[]'::json AS timeline
+      '[]'::json AS timeline,
+      COALESCE((SELECT SUM(br.points_reversed) FROM commerce.loyalty_bill_redemption_refund_reversals br WHERE br.tenant_id=r.tenant_id AND br.refund_intent_id=r.id),0)::text AS "loyaltyPointsRestored",
+      COALESCE((SELECT SUM(cr.points_reversed) FROM commerce.loyalty_campaign_award_refund_reversals cr WHERE cr.tenant_id=r.tenant_id AND cr.refund_source_type='pos_refund_intent' AND cr.refund_source_id=r.id),0)::text AS "campaignPointsReversed",
+      COALESCE((SELECT SUM(cr.points_debt_created) FROM commerce.loyalty_campaign_award_refund_reversals cr WHERE cr.tenant_id=r.tenant_id AND cr.refund_source_type='pos_refund_intent' AND cr.refund_source_id=r.id),0)::text AS "campaignClawbackDebtPoints",
+      COALESCE((SELECT SUM(cr.points_recovered) FROM commerce.loyalty_campaign_award_refund_reversals cr WHERE cr.tenant_id=r.tenant_id AND cr.refund_source_type='pos_refund_intent' AND cr.refund_source_id=r.id),0)::text AS "campaignPointsRecovered",
+      COALESCE((SELECT SUM(cr.points_expired_waived) FROM commerce.loyalty_campaign_award_refund_reversals cr WHERE cr.tenant_id=r.tenant_id AND cr.refund_source_type='pos_refund_intent' AND cr.refund_source_id=r.id),0)::text AS "campaignPointsExpiredWaived"
      FROM billing.refund_intents r
      JOIN billing.bill_adjustments a ON a.id=r.adjustment_id AND a.tenant_id=r.tenant_id
      JOIN billing.bills b ON b.id=a.original_bill_id AND b.tenant_id=a.tenant_id
@@ -192,12 +197,29 @@ customerRegistrationRouter.get("/commerce/customer/refunds",requireAuth,resolveT
         UNION ALL
         SELECT rr.id,rr.requested_at,json_build_object('eventType','operator_retry_requested','occurredAt',rr.requested_at,'detail',rr.reason,'providerReference',rr.previous_provider_reference)
          FROM billing.late_capture_refund_retry_requests rr WHERE rr.tenant_id=o.tenant_id AND rr.dispatch_id=d.id
-       ) events),'[]'::json) AS timeline
+       ) events),'[]'::json) AS timeline,
+      '0'::text AS "loyaltyPointsRestored",'0'::text AS "campaignPointsReversed",'0'::text AS "campaignClawbackDebtPoints",'0'::text AS "campaignPointsRecovered",'0'::text AS "campaignPointsExpiredWaived"
      FROM billing.payment_capture_recovery_obligations o
      JOIN billing.bills b ON b.id=o.bill_id AND b.tenant_id=o.tenant_id
      JOIN store.stores s ON s.id=b.store_id AND s.tenant_id=b.tenant_id
      LEFT JOIN billing.late_capture_refund_dispatches d ON d.obligation_id=o.id AND d.tenant_id=o.tenant_id
      WHERE o.tenant_id=:tenantId AND b.customer_reference=:customerId
+     UNION ALL
+     SELECT f.id AS "refundId",'commerce_order'::text AS "refundType",f.status,f.method,
+      f.amount_minor::text AS "amountMinor",f.currency_code AS "currencyCode",
+      f.created_at AS "requestedAt",f.confirmed_at AS "confirmedAt",NULL::timestamptz AS "failedAt",
+      o.order_number AS "billNumber",s.name AS "storeName",'Online order refund'::text AS "returnReason",
+      f.provider_code AS "providerCode",f.provider_refund_reference AS "providerReference",NULL::int AS "dispatchAttempts",
+      COALESCE((SELECT json_agg(json_build_object('eventType',e.event_type,'occurredAt',e.occurred_at,'detail',e.provider_reference) ORDER BY e.occurred_at)
+       FROM commerce.order_refund_events e WHERE e.tenant_id=f.tenant_id AND e.refund_id=f.id),'[]'::json) AS timeline,
+      COALESCE((SELECT SUM(rr.points_reversed) FROM commerce.loyalty_redemption_refund_reversals rr WHERE rr.tenant_id=f.tenant_id AND rr.refund_id=f.id),0)::text AS "loyaltyPointsRestored",
+      COALESCE((SELECT SUM(cr.points_reversed) FROM commerce.loyalty_campaign_award_refund_reversals cr WHERE cr.tenant_id=f.tenant_id AND cr.refund_source_type='commerce_order_refund' AND cr.refund_source_id=f.id),0)::text AS "campaignPointsReversed",
+      COALESCE((SELECT SUM(cr.points_debt_created) FROM commerce.loyalty_campaign_award_refund_reversals cr WHERE cr.tenant_id=f.tenant_id AND cr.refund_source_type='commerce_order_refund' AND cr.refund_source_id=f.id),0)::text AS "campaignClawbackDebtPoints",
+      COALESCE((SELECT SUM(cr.points_recovered) FROM commerce.loyalty_campaign_award_refund_reversals cr WHERE cr.tenant_id=f.tenant_id AND cr.refund_source_type='commerce_order_refund' AND cr.refund_source_id=f.id),0)::text AS "campaignPointsRecovered",
+      COALESCE((SELECT SUM(cr.points_expired_waived) FROM commerce.loyalty_campaign_award_refund_reversals cr WHERE cr.tenant_id=f.tenant_id AND cr.refund_source_type='commerce_order_refund' AND cr.refund_source_id=f.id),0)::text AS "campaignPointsExpiredWaived"
+     FROM commerce.order_refunds f JOIN commerce.orders o ON o.id=f.order_id AND o.tenant_id=f.tenant_id
+     JOIN store.stores s ON s.id=o.store_id AND s.tenant_id=o.tenant_id
+     WHERE f.tenant_id=:tenantId AND o.customer_id=:customerId
     ) refunds
     ORDER BY "requestedAt" DESC,"refundId" DESC LIMIT :limit OFFSET :offset`,
     {replacements:{tenantId:req.tenant!.tenantId,customerId:customers[0].id,limit:p.data.limit,offset:p.data.offset},type:QueryTypes.SELECT,transaction:tx});
@@ -209,7 +231,9 @@ customerRegistrationRouter.get("/commerce/customer/refunds",requireAuth,resolveT
       WHERE r.tenant_id=:tenantId AND b.customer_reference=:customerId) +
      (SELECT count(*) FROM billing.payment_capture_recovery_obligations o
       JOIN billing.bills b ON b.id=o.bill_id AND b.tenant_id=o.tenant_id
-      WHERE o.tenant_id=:tenantId AND b.customer_reference=:customerId)
+      WHERE o.tenant_id=:tenantId AND b.customer_reference=:customerId) +
+     (SELECT count(*) FROM commerce.order_refunds f JOIN commerce.orders o ON o.id=f.order_id AND o.tenant_id=f.tenant_id
+      WHERE f.tenant_id=:tenantId AND o.customer_id=:customerId)
     )::int AS total`,
     {replacements:{tenantId:req.tenant!.tenantId,customerId:customers[0].id},type:QueryTypes.SELECT,transaction:tx});
    return {items:rows,total:totals[0]?.total??0};

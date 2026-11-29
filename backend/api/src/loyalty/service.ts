@@ -55,7 +55,9 @@ export async function listLoyaltyCampaigns(tenantId:string,storeId:string){
    c.minimum_lifetime_spend_minor::text AS "minimumLifetimeSpendMinor",c.inactivity_days AS "inactivityDays",
    c.points_multiplier_bps AS "pointsMultiplierBps",c.bonus_points::text AS "bonusPoints",c.priority,
    c.max_total_awards::text AS "maxTotalAwards",c.max_awards_per_customer AS "maxAwardsPerCustomer",
-   count(a.id)::int AS "awardsIssued",COALESCE(sum(a.points_awarded),0)::text AS "pointsIssued"
+   count(a.id)::int AS "awardsIssued",COALESCE(sum(a.points_awarded),0)::text AS "pointsIssued",
+   COALESCE(sum(a.points_reversed),0)::text AS "pointsReversed",
+   COALESCE(sum(a.points_awarded-a.points_reversed),0)::text AS "netPointsIssued"
    FROM commerce.loyalty_campaigns c LEFT JOIN commerce.loyalty_campaign_awards a
     ON a.tenant_id=c.tenant_id AND a.campaign_id=c.id
    WHERE c.tenant_id=:tenantId AND c.store_id=:storeId
@@ -143,7 +145,7 @@ export async function getCustomerLoyalty(tenantId:string,userId:string,storeId:s
    {replacements:{tenantId,userId},type:QueryTypes.SELECT,transaction:tx});
   if(!customers.length)return {account:null,balancePoints:0,ledger:[]};
   const customerId=customers[0].id;
-  const accounts=await sequelize.query<any>(`SELECT id,points_balance AS "balancePoints",lifetime_earned AS "lifetimeEarned",
+  const accounts=await sequelize.query<any>(`SELECT id,points_balance AS "balancePoints",campaign_clawback_debt_points AS "campaignClawbackDebtPoints",lifetime_earned AS "lifetimeEarned",
    lifetime_redeemed AS "lifetimeRedeemed",updated_at AS "updatedAt"
    FROM commerce.loyalty_accounts WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId`,
    {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
@@ -159,11 +161,33 @@ export async function getCustomerLoyalty(tenantId:string,userId:string,storeId:s
 }
 async function createLoyaltyPointLotInTransaction(tx:Transaction,tenantId:string,storeId:string,accountId:string,customerId:string,ledgerId:string,points:string,expireDays:number|null){
  const expiresAt=expireDays===null?null:new Date(Date.now()+expireDays*86400000);
- await sequelize.query(`INSERT INTO commerce.loyalty_point_lots
+ const inserted=await sequelize.query<any>(`INSERT INTO commerce.loyalty_point_lots
   (tenant_id,store_id,account_id,customer_id,source_ledger_id,original_points,remaining_points,expires_at)
   VALUES(:tenantId,:storeId,:accountId,:customerId,:ledgerId,:points,:points,:expiresAt)
-  ON CONFLICT(tenant_id,source_ledger_id) DO NOTHING`,
-  {replacements:{tenantId,storeId,accountId,customerId,ledgerId,points,expiresAt},transaction:tx});
+  ON CONFLICT(tenant_id,source_ledger_id) DO NOTHING RETURNING id`,
+  {replacements:{tenantId,storeId,accountId,customerId,ledgerId,points,expiresAt},type:QueryTypes.SELECT,transaction:tx});
+ if(!inserted.length)return;
+ const rows=await sequelize.query<any>(`SELECT campaign_clawback_debt_points::text AS debt FROM commerce.loyalty_accounts
+  WHERE tenant_id=:tenantId AND id=:accountId FOR UPDATE`,
+  {replacements:{tenantId,accountId},type:QueryTypes.SELECT,transaction:tx});
+ const debt=BigInt(rows[0]?.debt??"0"),earned=BigInt(points),offset=debt<earned?debt:earned;
+ if(offset<=0n)return;
+ await sequelize.query(`UPDATE commerce.loyalty_point_lots SET remaining_points=remaining_points-:offset
+  WHERE tenant_id=:tenantId AND id=:lotId`,
+  {replacements:{tenantId,lotId:inserted[0].id,offset:offset.toString()},transaction:tx});
+ const ledger=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger
+  (tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note)
+  VALUES(:tenantId,:storeId,:accountId,:customerId,'adjustment',:delta,'loyalty_clawback',:ledgerId,:key,
+   'Future loyalty earnings offset outstanding campaign award clawback')
+  ON CONFLICT(tenant_id,store_id,idempotency_key) DO NOTHING RETURNING id`,
+  {replacements:{tenantId,storeId,accountId,customerId,delta:(-offset).toString(),ledgerId,key:"campaign-clawback-offset:"+ledgerId},type:QueryTypes.SELECT,transaction:tx});
+ if(!ledger.length)throw fail("LOYALTY_CLAWBACK_OFFSET_LEDGER_CONFLICT");
+ const updated=await sequelize.query<any>(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance-:offset,
+  campaign_clawback_debt_points=campaign_clawback_debt_points-:offset,updated_at=now()
+  WHERE tenant_id=:tenantId AND id=:accountId AND campaign_clawback_debt_points>=:offset
+   AND points_balance>=:offset RETURNING id`,
+  {replacements:{tenantId,accountId,offset:offset.toString()},type:QueryTypes.SELECT,transaction:tx});
+ if(!updated.length)throw fail("LOYALTY_CLAWBACK_DEBT_OFFSET_CONFLICT");
 }
 async function consumeLoyaltyPointLotsInTransaction(tx:Transaction,tenantId:string,accountId:string,points:string,redemptionId?:string){
  let remaining=BigInt(points);
@@ -230,7 +254,7 @@ async function ensureLoyaltyAccountInTransaction(tx:Transaction,tenantId:string,
  await sequelize.query(`INSERT INTO commerce.loyalty_accounts(tenant_id,store_id,customer_id)
   VALUES(:tenantId,:storeId,:customerId) ON CONFLICT(tenant_id,store_id,customer_id) DO NOTHING`,
   {replacements:{tenantId,storeId,customerId},transaction:tx});
- const rows=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts
+ const rows=await sequelize.query<any>(`SELECT id,campaign_clawback_debt_points FROM commerce.loyalty_accounts
   WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId FOR UPDATE`,
   {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
  return rows[0].id as string;
@@ -305,10 +329,11 @@ export async function getLoyaltyRedemptionQuote(tenantId:string,storeId:string,c
    FROM commerce.loyalty_programs WHERE tenant_id=:tenantId AND store_id=:storeId AND active FOR SHARE`,
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   if(!programs.length)throw fail("LOYALTY_PROGRAM_NOT_ACTIVE",409);
-  const accounts=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts
+  const accounts=await sequelize.query<any>(`SELECT id,campaign_clawback_debt_points FROM commerce.loyalty_accounts
    WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId`,
    {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
   if(!accounts.length)throw fail("LOYALTY_ACCOUNT_NOT_FOUND",409);
+  if(BigInt(accounts[0].campaign_clawback_debt_points??"0")>0n)throw fail("LOYALTY_CAMPAIGN_CLAWBACK_DEBT_OUTSTANDING",409);
   const available=await sequelize.query<any>(`SELECT COALESCE(SUM(remaining_points),0)::text AS points
    FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND account_id=:accountId
     AND remaining_points>0 AND (expires_at IS NULL OR expires_at>now())`,
@@ -328,15 +353,16 @@ export async function getPosCustomerLoyalty(tenantId:string,storeId:string,custo
   if(!customers.length)throw fail("ACTIVE_CUSTOMER_NOT_FOUND",404);
   const programs=await sequelize.query<any>("SELECT minimum_redemption_points AS \"minimumRedemptionPoints\",maximum_redemption_points AS \"maximumRedemptionPoints\",redemption_value_minor_per_point::text AS \"valuePerPoint\" FROM commerce.loyalty_programs WHERE tenant_id=:tenantId AND store_id=:storeId AND active",{replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   if(!programs.length)return {active:false,customerId,availablePoints:"0",ledger:[]};
-  const accounts=await sequelize.query<any>("SELECT id,lifetime_earned::text AS \"lifetimeEarned\",lifetime_redeemed::text AS \"lifetimeRedeemed\" FROM commerce.loyalty_accounts WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId",{replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
-  if(!accounts.length)return {active:true,customerId,availablePoints:"0",ledger:[],...programs[0]};
+  const accounts=await sequelize.query<any>("SELECT id,campaign_clawback_debt_points::text AS \"campaignClawbackDebtPoints\",lifetime_earned::text AS \"lifetimeEarned\",lifetime_redeemed::text AS \"lifetimeRedeemed\" FROM commerce.loyalty_accounts WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId",{replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
+  if(!accounts.length)return {active:true,customerId,availablePoints:"0",campaignClawbackDebtPoints:"0",ledger:[],...programs[0]};
+  if(BigInt(accounts[0].campaignClawbackDebtPoints??"0")>0n&&points!==undefined)throw fail("LOYALTY_CAMPAIGN_CLAWBACK_DEBT_OUTSTANDING",409);
   const accountId=accounts[0].id;
   const [available,ledger]=await Promise.all([
    sequelize.query<any>("SELECT COALESCE(SUM(remaining_points),0)::text AS points FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND store_id=:storeId AND account_id=:accountId AND remaining_points>0 AND (expires_at IS NULL OR expires_at>now())",{replacements:{tenantId,storeId,accountId},type:QueryTypes.SELECT,transaction:tx}),
    sequelize.query<any>("SELECT entry_type AS \"entryType\",points_delta::text AS \"pointsDelta\",note,created_at AS \"createdAt\" FROM commerce.loyalty_ledger WHERE tenant_id=:tenantId AND store_id=:storeId AND account_id=:accountId ORDER BY created_at DESC,id DESC LIMIT 10",{replacements:{tenantId,storeId,accountId},type:QueryTypes.SELECT,transaction:tx})
   ]);
   const balance=BigInt(available[0]?.points??"0");
-  const result:any={active:true,customerId,availablePoints:balance.toString(),lifetimeEarned:accounts[0].lifetimeEarned,lifetimeRedeemed:accounts[0].lifetimeRedeemed,ledger,...programs[0]};
+  const result:any={active:true,customerId,availablePoints:balance.toString(),campaignClawbackDebtPoints:accounts[0].campaignClawbackDebtPoints??"0",lifetimeEarned:accounts[0].lifetimeEarned,lifetimeRedeemed:accounts[0].lifetimeRedeemed,ledger,...programs[0]};
   if(points!==undefined){const count=BigInt(points),program=programs[0];if(count<BigInt(program.minimumRedemptionPoints)||count>BigInt(program.maximumRedemptionPoints))throw fail("LOYALTY_REDEMPTION_LIMIT_INVALID",400);if(count>balance)throw fail("LOYALTY_INSUFFICIENT_UNEXPIRED_POINTS",409);result.quote={points,discountMinor:(count*BigInt(program.valuePerPoint)).toString(),valuePerPoint:program.valuePerPoint};}
   return result;
  });
@@ -353,10 +379,11 @@ export async function getCustomerLoyaltyRedemptionQuote(tenantId:string,userId:s
    WHERE tenant_id=:tenantId AND store_id=:storeId AND active FOR SHARE`,
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   if(!programs.length)throw fail("LOYALTY_PROGRAM_NOT_ACTIVE",409);
-  const accounts=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts
+  const accounts=await sequelize.query<any>(`SELECT id,campaign_clawback_debt_points FROM commerce.loyalty_accounts
    WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId`,
    {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
   if(!accounts.length)throw fail("LOYALTY_ACCOUNT_NOT_FOUND",409);
+  if(BigInt(accounts[0].campaign_clawback_debt_points??"0")>0n)throw fail("LOYALTY_CAMPAIGN_CLAWBACK_DEBT_OUTSTANDING",409);
   const available=await sequelize.query<any>(`SELECT COALESCE(SUM(remaining_points),0)::text AS points
    FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND account_id=:accountId
     AND remaining_points>0 AND (expires_at IS NULL OR expires_at>now())`,
@@ -378,10 +405,11 @@ export async function consumeLoyaltyPointsForOrderInTransaction(tx:Transaction,t
  const count=BigInt(points),value=BigInt(programs[0].value_per_point);
  if(count<BigInt(programs[0].minimum_redemption_points)||count>BigInt(programs[0].maximum_redemption_points)||count*value!==BigInt(discountMinor))
   throw fail("LOYALTY_REDEMPTION_RULE_CHANGED",409);
- const accountRows=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts
+ const accountRows=await sequelize.query<any>(`SELECT id,campaign_clawback_debt_points FROM commerce.loyalty_accounts
   WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId FOR UPDATE`,
   {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
  if(!accountRows.length)throw fail("LOYALTY_ACCOUNT_NOT_FOUND",409);
+ if(BigInt(accountRows[0].campaign_clawback_debt_points??"0")>0n)throw fail("LOYALTY_CAMPAIGN_CLAWBACK_DEBT_OUTSTANDING",409);
  const redemption=await sequelize.query<any>(`INSERT INTO commerce.loyalty_redemptions
   (tenant_id,store_id,account_id,customer_id,order_id,points_redeemed,discount_minor,idempotency_key)
   VALUES(:tenantId,:storeId,:accountId,:customerId,:orderId,:points,:discount,:key)
@@ -417,10 +445,11 @@ export async function consumeLoyaltyPointsForBillInTransaction(tx:Transaction,te
  const count=BigInt(points),value=BigInt(programs[0].value_per_point);
  if(count<BigInt(programs[0].minimum_redemption_points)||count>BigInt(programs[0].maximum_redemption_points)||count*value!==BigInt(discountMinor))
   throw fail("LOYALTY_REDEMPTION_RULE_CHANGED",409);
- const accountRows=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts
+ const accountRows=await sequelize.query<any>(`SELECT id,campaign_clawback_debt_points FROM commerce.loyalty_accounts
   WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId FOR UPDATE`,
   {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
  if(!accountRows.length)throw fail("LOYALTY_ACCOUNT_NOT_FOUND",409);
+ if(BigInt(accountRows[0].campaign_clawback_debt_points??"0")>0n)throw fail("LOYALTY_CAMPAIGN_CLAWBACK_DEBT_OUTSTANDING",409);
  const redemption=await sequelize.query<any>(`INSERT INTO commerce.loyalty_redemptions
   (tenant_id,store_id,account_id,customer_id,order_id,bill_id,points_redeemed,discount_minor,idempotency_key)
   VALUES(:tenantId,:storeId,:accountId,:customerId,NULL,:billId,:points,:discount,:key)
@@ -611,6 +640,142 @@ export async function reverseLoyaltyRedemptionForConfirmedBillRefundInTransactio
   {replacements:{tenantId,id:redemption.id,target:target.toString(),status,
    reason:reason.trim().slice(0,240),discount:discountTarget.toString()},transaction:tx});
  return {reversed:delta>0n,points:delta.toString(),cumulativePoints:target.toString(),status};
+}
+
+
+
+export async function reverseLoyaltyCampaignAwardsForConfirmedRefundInTransaction(
+ tx:Transaction,tenantId:string,storeId:string,sourceType:"commerce_order"|"pos_bill",
+ sourceId:string,refundSourceType:"commerce_order_refund"|"pos_refund_intent",refundSourceId:string,
+ sourceTotalMinor:string,cumulativeRefundMinor:string
+){
+ let total=BigInt(sourceTotalMinor),cumulative=BigInt(cumulativeRefundMinor);
+ if(sourceType==="commerce_order"){
+  const source=await sequelize.query<any>(`SELECT total_minor::text AS total FROM commerce.orders
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:sourceId FOR UPDATE`,
+   {replacements:{tenantId,storeId,sourceId},type:QueryTypes.SELECT,transaction:tx});
+  if(!source.length)throw fail("LOYALTY_CAMPAIGN_ORDER_NOT_FOUND");
+  const confirmed=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS total FROM commerce.order_refunds
+   WHERE tenant_id=:tenantId AND order_id=:sourceId AND status='confirmed'`,
+   {replacements:{tenantId,sourceId},type:QueryTypes.SELECT,transaction:tx});
+  const refund=await sequelize.query<any>(`SELECT id FROM commerce.order_refunds
+   WHERE tenant_id=:tenantId AND order_id=:sourceId AND id=:refundSourceId AND status='confirmed'`,
+   {replacements:{tenantId,sourceId,refundSourceId},type:QueryTypes.SELECT,transaction:tx});
+  if(!refund.length)throw fail("LOYALTY_CAMPAIGN_REFUND_NOT_CONFIRMED");
+  total=BigInt(source[0].total);cumulative=BigInt(confirmed[0]?.total??"0");
+ }else{
+  const source=await sequelize.query<any>(`SELECT total_minor::text AS total FROM billing.bills
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:sourceId FOR UPDATE`,
+   {replacements:{tenantId,storeId,sourceId},type:QueryTypes.SELECT,transaction:tx});
+  if(!source.length)throw fail("LOYALTY_CAMPAIGN_BILL_NOT_FOUND");
+  const confirmed=await sequelize.query<any>(`SELECT COALESCE(SUM(r.amount_minor),0)::text AS total
+   FROM billing.refund_intents r JOIN billing.bill_adjustments a
+    ON a.id=r.adjustment_id AND a.tenant_id=r.tenant_id
+   WHERE r.tenant_id=:tenantId AND a.original_bill_id=:sourceId AND r.status='confirmed'`,
+   {replacements:{tenantId,sourceId},type:QueryTypes.SELECT,transaction:tx});
+  const refund=await sequelize.query<any>(`SELECT r.id FROM billing.refund_intents r
+   JOIN billing.bill_adjustments a ON a.id=r.adjustment_id AND a.tenant_id=r.tenant_id
+   WHERE r.tenant_id=:tenantId AND a.original_bill_id=:sourceId AND r.id=:refundSourceId AND r.status='confirmed'`,
+   {replacements:{tenantId,sourceId,refundSourceId},type:QueryTypes.SELECT,transaction:tx});
+  if(!refund.length)throw fail("LOYALTY_CAMPAIGN_REFUND_NOT_CONFIRMED");
+  total=BigInt(source[0].total);cumulative=BigInt(confirmed[0]?.total??"0");
+ }
+ if(total<=0n||cumulative<=0n||cumulative>total)throw fail("LOYALTY_CAMPAIGN_REFUND_AMOUNT_INVALID");
+ const awards=await sequelize.query<any>(`SELECT a.id,a.customer_id,a.ledger_id,a.points_awarded::text AS awarded,
+  a.points_reversed::text AS reversed,l.id AS lot_id,l.original_points::text AS lot_original,
+  l.remaining_points::text AS lot_remaining,l.expires_at AS lot_expires_at
+  FROM commerce.loyalty_campaign_awards a
+  LEFT JOIN commerce.loyalty_point_lots l ON l.tenant_id=a.tenant_id AND l.source_ledger_id=a.ledger_id
+  WHERE a.tenant_id=:tenantId AND a.store_id=:storeId AND a.source_type=:sourceType AND a.source_id=:sourceId
+  ORDER BY a.id FOR UPDATE OF a`,
+  {replacements:{tenantId,storeId,sourceType,sourceId},type:QueryTypes.SELECT,transaction:tx});
+ let reversedTotal=0n,recoveredTotal=0n,debtTotal=0n;
+ for(const award of awards){
+  const awarded=BigInt(award.awarded),previous=BigInt(award.reversed??"0");
+  const target=cumulative===total?awarded:(awarded*cumulative)/total,delta=target-previous;
+  if(delta<0n||target>awarded)throw fail("LOYALTY_CAMPAIGN_CLAWBACK_OUT_OF_RANGE");
+  const duplicate=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_campaign_award_refund_reversals
+   WHERE tenant_id=:tenantId AND refund_source_type=:refundSourceType AND refund_source_id=:refundSourceId AND campaign_award_id=:awardId`,
+   {replacements:{tenantId,refundSourceType,refundSourceId,awardId:award.id},type:QueryTypes.SELECT,transaction:tx});
+  if(duplicate.length)continue;
+  const accounts=await sequelize.query<any>(`SELECT id,campaign_clawback_debt_points FROM commerce.loyalty_accounts
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId FOR UPDATE`,
+   {replacements:{tenantId,storeId,customerId:award.customer_id},type:QueryTypes.SELECT,transaction:tx});
+  if(!accounts.length)throw fail("LOYALTY_CAMPAIGN_ACCOUNT_NOT_FOUND");
+  if(!award.lot_id)throw fail("LOYALTY_CAMPAIGN_AWARD_LOT_NOT_FOUND");
+  const currentLot=await sequelize.query<any>(`SELECT original_points::text AS original,remaining_points::text AS remaining,expires_at
+   FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND id=:lotId FOR UPDATE`,
+   {replacements:{tenantId,lotId:award.lot_id},type:QueryTypes.SELECT,transaction:tx});
+  if(!currentLot.length)throw fail("LOYALTY_CAMPAIGN_AWARD_LOT_NOT_FOUND");
+  const [expiredRows,offsetRows]=await Promise.all([
+   sequelize.query<any>(`SELECT COALESCE(SUM(-points_delta),0)::text AS points FROM commerce.loyalty_ledger
+    WHERE tenant_id=:tenantId AND entry_type='expire' AND reference_type='loyalty_point_lot' AND reference_id=:lotId`,
+    {replacements:{tenantId,lotId:award.lot_id},type:QueryTypes.SELECT,transaction:tx}),
+   sequelize.query<any>(`SELECT COALESCE(SUM(-points_delta),0)::text AS points FROM commerce.loyalty_ledger
+    WHERE tenant_id=:tenantId AND entry_type='adjustment' AND reference_type='loyalty_clawback' AND reference_id=:ledgerId`,
+    {replacements:{tenantId,ledgerId:award.ledger_id},type:QueryTypes.SELECT,transaction:tx})
+  ]);
+  const original=BigInt(currentLot[0].original),remaining=BigInt(currentLot[0].remaining);
+  const expiredLedger=BigInt(expiredRows[0]?.points??"0"),previouslyOffset=BigInt(offsetRows[0]?.points??"0");
+  const priorReversals=await sequelize.query<any>(`SELECT
+   COALESCE(SUM(points_offset_applied),0)::text AS offset_applied,
+   COALESCE(SUM(points_recovered_from_lot),0)::text AS recovered_from_lot,
+   COALESCE(SUM(points_debt_created),0)::text AS debt_created,
+   COALESCE(SUM(points_expired_waived),0)::text AS expired_waived
+   FROM commerce.loyalty_campaign_award_refund_reversals
+   WHERE tenant_id=:tenantId AND campaign_award_id=:awardId`,
+   {replacements:{tenantId,awardId:award.id},type:QueryTypes.SELECT,transaction:tx});
+  const priorOffsetApplied=BigInt(priorReversals[0]?.offset_applied??"0");
+  const priorRecoveredFromLot=BigInt(priorReversals[0]?.recovered_from_lot??"0");
+  const priorDebt=BigInt(priorReversals[0]?.debt_created??"0");
+  const priorExpiredWaived=BigInt(priorReversals[0]?.expired_waived??"0");
+  const lotExpired=Boolean(currentLot[0].expires_at&&new Date(currentLot[0].expires_at).getTime()<=Date.now());
+  const expired=expiredLedger+(lotExpired?remaining:0n),available=lotExpired?0n:remaining;
+  const spentTotal=original-available-expired-previouslyOffset;
+  const spent=spentTotal-priorRecoveredFromLot-priorDebt;
+  const expiredRemaining=expired-priorExpiredWaived,offsetRemaining=previouslyOffset-priorOffsetApplied;
+  if(spent<0n||expiredRemaining<0n||offsetRemaining<0n||expired<0n||previouslyOffset<0n)
+   throw fail("LOYALTY_CAMPAIGN_AWARD_LOT_ACCOUNTING_INVALID");
+  const alreadyOffset=offsetRemaining<delta?offsetRemaining:delta;
+  const toRecover=delta-alreadyOffset,recoveredNow=available<toRecover?available:toRecover;
+  const unrecovered=toRecover-recoveredNow,debt=spent<unrecovered?spent:unrecovered;
+  const expiredWaived=unrecovered-debt;
+  if(expiredWaived>expiredRemaining)throw fail("LOYALTY_CAMPAIGN_AWARD_EXPIRY_ACCOUNTING_INVALID");
+  const recovered=alreadyOffset+recoveredNow;
+  if(recoveredNow>0n){
+   const lot=await sequelize.query<any>(`UPDATE commerce.loyalty_point_lots SET remaining_points=remaining_points-:points
+    WHERE tenant_id=:tenantId AND id=:lotId AND remaining_points>=:points RETURNING id`,
+    {replacements:{tenantId,lotId:award.lot_id,points:recoveredNow.toString()},type:QueryTypes.SELECT,transaction:tx});
+   if(!lot.length)throw fail("LOYALTY_CAMPAIGN_LOT_CLAWBACK_CONFLICT");
+   const entry=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger
+    (tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note)
+    VALUES(:tenantId,:storeId,:accountId,:customerId,'adjustment',:delta,'loyalty_campaign_refund',:sourceId,:key,
+     'Campaign award clawback after confirmed refund')
+    ON CONFLICT(tenant_id,store_id,idempotency_key) DO NOTHING RETURNING id`,
+    {replacements:{tenantId,storeId,accountId:accounts[0].id,customerId:award.customer_id,delta:(-recoveredNow).toString(),
+     sourceId,key:"campaign-award-clawback:"+award.id+":"+refundSourceType+":"+refundSourceId},
+     type:QueryTypes.SELECT,transaction:tx});
+   if(!entry.length)throw fail("LOYALTY_CAMPAIGN_CLAWBACK_LEDGER_CONFLICT");
+  }
+  const updated=await sequelize.query<any>(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance-:recoveredNow,
+   campaign_clawback_debt_points=campaign_clawback_debt_points+:debt,updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:accountId AND points_balance>=:recoveredNow RETURNING id`,
+   {replacements:{tenantId,accountId:accounts[0].id,recoveredNow:recoveredNow.toString(),debt:debt.toString()},
+    type:QueryTypes.SELECT,transaction:tx});
+  if(!updated.length)throw fail("LOYALTY_CAMPAIGN_ACCOUNT_BALANCE_CONFLICT");
+  await sequelize.query(`UPDATE commerce.loyalty_campaign_awards SET points_reversed=:target WHERE tenant_id=:tenantId AND id=:awardId`,
+   {replacements:{tenantId,awardId:award.id,target:target.toString()},transaction:tx});
+  await sequelize.query(`INSERT INTO commerce.loyalty_campaign_award_refund_reversals
+   (tenant_id,store_id,campaign_award_id,refund_source_type,refund_source_id,source_total_minor,cumulative_refund_minor,
+    points_reversed,points_recovered,points_offset_applied,points_recovered_from_lot,points_debt_created,points_expired_waived)
+   VALUES(:tenantId,:storeId,:awardId,:refundSourceType,:refundSourceId,:total,:cumulative,:delta,:recovered,:offsetApplied,:recoveredFromLot,:debt,:expiredWaived)`,
+   {replacements:{tenantId,storeId,awardId:award.id,refundSourceType,refundSourceId,total:total.toString(),
+    cumulative:cumulative.toString(),delta:delta.toString(),recovered:recovered.toString(),
+    offsetApplied:alreadyOffset.toString(),recoveredFromLot:recoveredNow.toString(),
+    debt:debt.toString(),expiredWaived:expiredWaived.toString()},transaction:tx});
+  reversedTotal+=delta;recoveredTotal+=recovered;debtTotal+=debt;
+ }
+ return {awardsReversed:awards.length,pointsReversed:reversedTotal.toString(),pointsRecovered:recoveredTotal.toString(),pointsDebtCreated:debtTotal.toString()};
 }
 
 export async function expireLoyaltyPointsBatch(batchSize=100){
@@ -882,7 +1047,21 @@ export async function getLoyaltyCampaignAnalytics(tenantId:string,storeId:string
     {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}),
    sequelize.query<any>(`SELECT count(*)::int AS awards,
     COALESCE(SUM(points_awarded),0)::text AS "pointsIssued",
-    count(DISTINCT customer_id)::int AS "customersReached"
+    COALESCE(SUM(points_reversed),0)::text AS "pointsReversed",
+    COALESCE(SUM(points_awarded-points_reversed),0)::text AS "netPointsIssued",
+    count(DISTINCT customer_id)::int AS "customersReached",
+    (SELECT count(*)::int FROM commerce.loyalty_campaign_award_refund_reversals r
+     WHERE r.tenant_id=:tenantId AND r.store_id=:storeId
+      AND r.created_at>=CAST(:from AS timestamptz) AND r.created_at<CAST(:to AS timestamptz)) AS "refundReversals",
+    (SELECT COALESCE(SUM(points_recovered),0)::text FROM commerce.loyalty_campaign_award_refund_reversals r
+     WHERE r.tenant_id=:tenantId AND r.store_id=:storeId
+      AND r.created_at>=CAST(:from AS timestamptz) AND r.created_at<CAST(:to AS timestamptz)) AS "pointsRecovered",
+    (SELECT COALESCE(SUM(points_debt_created),0)::text FROM commerce.loyalty_campaign_award_refund_reversals r
+     WHERE r.tenant_id=:tenantId AND r.store_id=:storeId
+      AND r.created_at>=CAST(:from AS timestamptz) AND r.created_at<CAST(:to AS timestamptz)) AS "clawbackDebtCreated",
+    (SELECT COALESCE(SUM(points_expired_waived),0)::text FROM commerce.loyalty_campaign_award_refund_reversals r
+     WHERE r.tenant_id=:tenantId AND r.store_id=:storeId
+      AND r.created_at>=CAST(:from AS timestamptz) AND r.created_at<CAST(:to AS timestamptz)) AS "pointsExpiredWaived"
     FROM commerce.loyalty_campaign_awards WHERE tenant_id=:tenantId AND store_id=:storeId
      AND created_at>=CAST(:from AS timestamptz) AND created_at<CAST(:to AS timestamptz)`,
     {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx})

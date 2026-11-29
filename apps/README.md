@@ -12,3 +12,7 @@ Reserved for implementation in the relevant roadmap phase. This directory is int
 
 
 - `superadmin/`: P30 React/Vite SaaS platform control-plane dashboard.
+
+
+## Store admin (P271)
+`store-admin/` is the store-scoped campaign management workspace for campaign authoring, segment audience previews and aggregate operations analytics. It is separate from the platform Superadmin control plane.

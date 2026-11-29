@@ -9,7 +9,7 @@ import { resolveProviderEventDisposition } from "./provider-event-contract.js";
 import { refundRetryStatusAfterProviderCallback, hasRefundProviderReferenceConflict } from "./refund-recovery-contract.js";
 import { assertExchangeCreditLinkage, deriveExchangeSettlementStatus } from "./exchange-settlement-contract.js";
 import { refundCustomerNotificationKey } from "./refund-customer-notification-contract.js";
-import { reverseLoyaltyRedemptionForConfirmedBillRefundInTransaction } from "../loyalty/service.js";
+import { reverseLoyaltyRedemptionForConfirmedBillRefundInTransaction,reverseLoyaltyCampaignAwardsForConfirmedRefundInTransaction } from "../loyalty/service.js";
 
 
 /** Queue a transactional customer notification in the same transaction as the refund outcome. */
@@ -497,7 +497,10 @@ export async function confirmRefundFromAdapter(tenantId:string,input:{refundInte
    {replacements:{tenantId,id:r.id,provider:input.providerCode,event:input.providerEventId,reference:input.providerReference,hash:input.payloadHash},transaction:tx});
   await sequelize.query(`UPDATE billing.refund_intents SET status='confirmed',provider_reference=COALESCE(provider_reference,:reference),confirmed_at=now() WHERE tenant_id=:tenantId AND id=:id`,
    {replacements:{tenantId,id:r.id,reference:input.providerReference},transaction:tx});
-  const loyaltyRefund=await sequelize.query<any>(`SELECT a.original_bill_id AS bill_id,b.total_minor::text AS bill_total_minor
+  const loyaltyRefund=await sequelize.query<any>(`SELECT a.original_bill_id AS bill_id,b.total_minor::text AS bill_total_minor,b.store_id,
+    (SELECT COALESCE(SUM(r2.amount_minor),0)::text FROM billing.refund_intents r2
+     JOIN billing.bill_adjustments a2 ON a2.id=r2.adjustment_id AND a2.tenant_id=r2.tenant_id
+     WHERE r2.tenant_id=ri.tenant_id AND a2.original_bill_id=a.original_bill_id AND r2.status='confirmed') AS confirmed_total_minor
    FROM billing.refund_intents ri JOIN billing.bill_adjustments a
     ON a.id=ri.adjustment_id AND a.tenant_id=ri.tenant_id
    JOIN billing.bills b ON b.id=a.original_bill_id AND b.tenant_id=a.tenant_id
@@ -505,6 +508,9 @@ export async function confirmRefundFromAdapter(tenantId:string,input:{refundInte
    {replacements:{tenantId,refundId:r.id},type:QueryTypes.SELECT,transaction:tx});
   if(loyaltyRefund.length)await reverseLoyaltyRedemptionForConfirmedBillRefundInTransaction(tx,tenantId,
    loyaltyRefund[0].bill_id,r.id,loyaltyRefund[0].bill_total_minor,"Confirmed POS provider refund");
+  if(loyaltyRefund.length)await reverseLoyaltyCampaignAwardsForConfirmedRefundInTransaction(tx,tenantId,
+   loyaltyRefund[0].store_id,"pos_bill",loyaltyRefund[0].bill_id,"pos_refund_intent",r.id,
+   loyaltyRefund[0].bill_total_minor,loyaltyRefund[0].confirmed_total_minor);
   await postRefundJournalInTransaction(tx,tenantId,null,r.id);
   await syncRefundRetryJobFromCallback(tx, tenantId, { refundIntentId: r.id, providerEventId: input.providerEventId,
    providerReference: input.providerReference, outcome: "confirmed" });
@@ -564,7 +570,10 @@ export async function confirmCashRefund(tenantId:string,actorId:string,refundInt
    {replacements:{tenantId,shiftId:refund[0].cash_shift_id,amount:refund[0].amount_minor,negative:`-${refund[0].amount_minor}`,key:`cash-refund:${refundIntentId}`,refundId:refundIntentId,actorId},transaction:tx});
   await sequelize.query(`UPDATE billing.refund_intents SET status='confirmed',confirmed_at=now() WHERE tenant_id=:tenantId AND id=:id`,
    {replacements:{tenantId,id:refundIntentId},transaction:tx});
-  const loyaltyRefund=await sequelize.query<any>(`SELECT a.original_bill_id AS bill_id,b.total_minor::text AS bill_total_minor
+  const loyaltyRefund=await sequelize.query<any>(`SELECT a.original_bill_id AS bill_id,b.total_minor::text AS bill_total_minor,b.store_id,
+    (SELECT COALESCE(SUM(r2.amount_minor),0)::text FROM billing.refund_intents r2
+     JOIN billing.bill_adjustments a2 ON a2.id=r2.adjustment_id AND a2.tenant_id=r2.tenant_id
+     WHERE r2.tenant_id=ri.tenant_id AND a2.original_bill_id=a.original_bill_id AND r2.status='confirmed') AS confirmed_total_minor
    FROM billing.refund_intents ri JOIN billing.bill_adjustments a
     ON a.id=ri.adjustment_id AND a.tenant_id=ri.tenant_id
    JOIN billing.bills b ON b.id=a.original_bill_id AND b.tenant_id=a.tenant_id
@@ -572,6 +581,9 @@ export async function confirmCashRefund(tenantId:string,actorId:string,refundInt
    {replacements:{tenantId,refundId:refundIntentId},type:QueryTypes.SELECT,transaction:tx});
   if(loyaltyRefund.length)await reverseLoyaltyRedemptionForConfirmedBillRefundInTransaction(tx,tenantId,
    loyaltyRefund[0].bill_id,refundIntentId,loyaltyRefund[0].bill_total_minor,"Confirmed POS cash refund");
+  if(loyaltyRefund.length)await reverseLoyaltyCampaignAwardsForConfirmedRefundInTransaction(tx,tenantId,
+   loyaltyRefund[0].store_id,"pos_bill",loyaltyRefund[0].bill_id,"pos_refund_intent",refundIntentId,
+   loyaltyRefund[0].bill_total_minor,loyaltyRefund[0].confirmed_total_minor);
   await postRefundJournalInTransaction(tx,tenantId,actorId,refundIntentId);
   await enqueueRefundCustomerStatusNotificationInTransaction(tx,tenantId,refundIntentId,"confirmed");
   return {id:r.id,status:"confirmed",confirmedBy:actorId};

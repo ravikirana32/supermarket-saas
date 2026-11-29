@@ -1,28 +1,24 @@
 # P271 — POS/Mobile Loyalty, Partial Refund Allocation and Campaign Analytics
 
 ## Delivery status
-IN PROGRESS — incremental implementation. This is not a completed P271.
+SOURCE IMPLEMENTATION DELIVERED — local runtime, database and provider validation pending. P271 is not production-validated.
 
 ## Delivered
 - Store-scoped campaign analytics API with permission checks, bounded date ranges and aggregate-only metrics.
-- Customer mobile profile now displays the selected store's loyalty balance, lifetime earned/redeemed totals and recent points ledger.
-- Customer mobile displays the store referral code when referral rewards are enabled.
-- Customer mobile requests a server-calculated redemption estimate; it does not calculate balances or mutate loyalty points locally.
-- Mobile access is authenticated and scoped to the currently selected store. A customer with no active loyalty program receives a safe empty-state message.
-- Added a source contract test and quality-gate wiring.
+- Customer mobile loyalty balance, ledger, referral code and single-store checkout redemption using server-authoritative quotes and consumption.
+- POS customer loyalty lookup, quote, tax-aware bill redemption, FIFO point consumption and idempotent accrual on fully paid posted bills.
+- Ecommerce and POS partial-refund point restoration with cumulative proportional calculations and per-refund idempotency.
+- Campaign CRUD, audience preview, five segments, award accrual, campaign caps and aggregate campaign analytics.
+- Campaign-award clawback on confirmed ecommerce provider/manual and POS provider/cash refunds. Unspent points are recovered from original campaign lots; spent points become an account liability, while already-expired points are waived. Previously offset earnings are recognized to prevent duplicate clawback. Redemption is blocked while debt remains and future eligible earnings offset it.
+- Store Admin campaign authoring/editing, audience preview and aggregate operations reporting.
+- Customer refund history unifies POS, late-capture and ecommerce refunds and exposes loyalty restoration/campaign clawback details in the mobile app.
 
-## Delivered — partial refund foundation
-- Return approval accepts a partial amount, validates against order total and outstanding/confirmed refunds, and keeps cancellation refunds full-only.
-- Confirmed provider/manual refunds calculate cumulative proportional point restoration with integer arithmetic and unique per-refund reversal records. Unexpired lots are restored; expired allocations receive a fresh 30-day lot.
-- Order/payment status remains paid until cumulative confirmed refunds reach the order total.
+## Remaining acceptance work
+- Run source contract tests, TypeScript checks and app builds locally.
+- Apply migration and rollback against PostgreSQL with forced-RLS tenant isolation, concurrent refund, replay, multi-refund rounding and debt-offset tests.
+- Verify provider callback and cash-refund paths, customer ownership filtering and MFA enforcement in a running environment.
+- Complete cross-channel POS/ecommerce/mobile browser/device acceptance and reconcile campaign analytics against transaction fixtures.
+- Multi-store wallet consolidation remains out of scope.
 
-## Remaining P271 scope
-- POS customer lookup and loyalty redemption at the register, including transaction-safe association to the POS sale.
-- Apply loyalty redemption to customer mobile checkout (quote is available, but redemption is not yet attached to checkout).
-- Apply loyalty redemption to POS billing checkout (POS lookup and quote are available, but redemption is not yet attached to the bill).
-- Multi-refund edge-case regression, customer-facing partial refund status display and runtime validation.
-- Campaign configuration/segmentation and analytics filters/exports.
-- Cross-channel contract, regression, database and E2E acceptance.
-
-## Validation
-Contract tests are authored and wired into quality gates. GitHub Actions are manually disabled; no workflow, TypeScript build, database migration, emulator or runtime test is claimed as executed.
+## Validation boundary
+GitHub Actions remain manually disabled. No tests, builds, migrations, runtime, provider certification or production validation are claimed as executed.

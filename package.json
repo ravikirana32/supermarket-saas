@@ -284,7 +284,10 @@
     "verify:p195-workspace-review": "node scripts/verify-p195-workspace-review.mjs",
     "p196:decision-ledger-audit": "node scripts/p196-decision-ledger-audit.mjs",
     "p196:test-contract": "node scripts/p196-contract.test.mjs",
-    "verify:p196-decision-ledger": "node scripts/verify-p196-decision-ledger.mjs"
+    "verify:p196-decision-ledger": "node scripts/verify-p196-decision-ledger.mjs",
+    "store-admin:dev": "pnpm --dir apps/store-admin dev",
+    "store-admin:build": "pnpm --dir apps/store-admin build",
+    "test:p271-campaign-clawback-contract": "node scripts/p271-campaign-clawback-contract.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.0",
