@@ -8,6 +8,7 @@ import {rateLimit} from "../security/rate-limit.js";
 import {listAvailableDeliverySlots} from "../delivery/service.js";
 import {createOrderCancellationRequest,listCustomerCancellationRequests} from "../commerce/cancellation-service.js";
 import {listCustomerOrderDisputes} from "../commerce/dispute-service.js";
+import {getCustomerLoyaltyAccount} from "../commerce/loyalty-service.js";
 import {env} from "../config/env.js";
 import {upsertStorefront,getStorefrontSettings,setStorefrontStatus,getPublicStorefront,listPublicCategories,listPublicProducts,getPublicProduct,getPublicCheckoutContext} from "./service.js";
 import {requestGuestCheckoutChallenge,confirmGuestCheckoutChallenge,resolveGuestCheckoutSession,guestCheckout,listGuestOrders,getGuestOrder,cancelGuestOrder,revokeGuestCheckoutSession,claimGuestCheckoutAccount,createGuestCommercePaymentSession,getGuestCommercePaymentStatus} from "./guest-checkout-service.js";
@@ -106,7 +107,7 @@ storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/gues
  try{
   const p=z.object({lines:z.array(z.object({variantId:z.string().uuid(),quantity:z.string().regex(/^[1-9][0-9]{0,5}$/)}).strict()).min(1).max(100),
    idempotencyKey:z.string().regex(/^[A-Za-z0-9._:-]{12,120}$/),address:guestAddress,deliverySlotId:z.string().uuid().nullable().optional(),
-   promotionCode:z.string().trim().min(2).max(60).nullable().optional(),customerNote:z.string().max(500).nullable().optional(),paymentMethod:z.enum(["cash_on_delivery","online"]).default("cash_on_delivery"),providerCode:z.string().trim().min(2).max(60).nullable().optional()}).strict()
+   promotionCode:z.string().trim().min(2).max(60).nullable().optional(),customerNote:z.string().max(500).nullable().optional(),loyaltyPointsToRedeem:z.number().int().min(0).max(1000000).optional(),paymentMethod:z.enum(["cash_on_delivery","online"]).default("cash_on_delivery"),providerCode:z.string().trim().min(2).max(60).nullable().optional()}).strict()
    .superRefine((v,ctx)=>{if(new Set(v.lines.map(x=>x.variantId)).size!==v.lines.length)ctx.addIssue({code:z.ZodIssueCode.custom,path:["lines"],message:"Duplicate product variants are not allowed"});})
    .safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
@@ -134,6 +135,12 @@ storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/gues
  try{const id=z.string().uuid().safeParse(req.params.orderId);if(!id.success)return res.status(400).json({error:"INVALID_ORDER_ID"});
  const ctx=await guestContext(req);const session=await guestSession(req,ctx);return res.json({data:await cancelGuestOrder(ctx.tenantId,session,id.data)});}
  catch(e){return next(e);}
+});
+storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/loyalty/account",
+ rateLimit({windowMs:60_000,max:30}),async(req,res,next)=>{
+ try{const ctx=await guestContext(req);const session=await guestSession(req,ctx);
+  return res.json({data:await getCustomerLoyaltyAccount(ctx.tenantId,session.userId,session.storeId)});
+ }catch(e){return next(e);}
 });
 storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/disputes",
  rateLimit({windowMs:60_000,max:30}),async(req,res,next)=>{

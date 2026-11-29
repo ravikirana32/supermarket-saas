@@ -10,6 +10,7 @@ import {env} from "../config/env.js";
 import {rateLimit} from "../security/rate-limit.js";
 import {verifyRefundDisputeWebhookSignature} from "../billing/refund-dispute-webhook-contract.js";
 import {syncCommerceOrderDisputeWebhook,listStoreOrderDisputes,getStoreOrderDispute,addOrderDisputeEvidence,transitionOrderDispute,listCustomerOrderDisputes} from "./dispute-service.js";
+import {getStoreLoyaltyProgram,upsertStoreLoyaltyProgram,getCustomerLoyaltyAccount} from "./loyalty-service.js";
 import {listAvailableDeliverySlots} from "../delivery/service.js";
 import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,quoteCartDelivery,checkoutCart,
  confirmOrderPayment,cancelOrder,listCustomerOrders,getCustomerOrder,listStoreOrders,transitionStoreOrder,
@@ -192,7 +193,7 @@ commerceRouter.post("/commerce/checkout",requireTenantPermission("commerce.cart.
   const p=z.object({cartId:z.string().uuid(),idempotencyKey:z.string().min(12).max(120),
    paymentMethod:z.enum(["online","cash_on_delivery"]),providerCode:z.string().trim().min(2).max(60).nullable().optional(),
    fulfilmentMethod:z.enum(["pickup","delivery"]),address:address.nullable().optional(),deliverySlotId:z.string().uuid().nullable().optional(),
-   customerNote:z.string().max(500).nullable().optional(),promotionCode:z.string().trim().min(2).max(60).nullable().optional(),promotionCodes:z.array(z.string().trim().min(2).max(60)).max(3).optional(),profile}).superRefine((v,ctx)=>{
+   customerNote:z.string().max(500).nullable().optional(),promotionCode:z.string().trim().min(2).max(60).nullable().optional(),promotionCodes:z.array(z.string().trim().min(2).max(60)).max(3).optional(),loyaltyPointsToRedeem:z.number().int().min(0).max(1000000).optional(),profile}).superRefine((v,ctx)=>{
     if(v.paymentMethod==="online"&&!v.providerCode)ctx.addIssue({code:z.ZodIssueCode.custom,path:["providerCode"],message:"Payment provider is required"});
     if(v.fulfilmentMethod==="delivery"&&!v.address)ctx.addIssue({code:z.ZodIssueCode.custom,path:["address"],message:"Delivery address is required"});
    }).safeParse(req.body);
@@ -215,6 +216,11 @@ commerceRouter.get("/commerce/orders",requireTenantPermission("commerce.order.re
 });
 commerceRouter.get("/commerce/orders/:orderId",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
  try{return res.json({data:await getCustomerOrder(req.tenant!.tenantId,req.auth!.userId,req.params.orderId)});}catch(e){return next(e);}
+});
+commerceRouter.get("/commerce/loyalty/account",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{const p=z.object({storeId:z.string().uuid()}).safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await getCustomerLoyaltyAccount(req.tenant!.tenantId,req.auth!.userId,p.data.storeId)});
+ }catch(e){return next(e);}
 });
 commerceRouter.get("/commerce/orders/:orderId/disputes",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
  try{return res.json({data:await listCustomerOrderDisputes(req.tenant!.tenantId,req.auth!.userId,req.params.orderId)});}
@@ -243,6 +249,20 @@ commerceRouter.get("/commerce/stores/:storeId/orders",resolveStoreContext,
   const p=z.object({status:z.enum(["awaiting_payment","confirmed","processing","ready_for_pickup","out_for_delivery","completed","cancelled","payment_failed"]).optional()}).safeParse(req.query);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await listStoreOrders(req.tenant!.tenantId,req.store!.id,p.data.status)});
+ }catch(e){return next(e);}
+});
+commerceRouter.get("/commerce/stores/:storeId/loyalty-program",resolveStoreContext,
+ requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
+ try{return res.json({data:await getStoreLoyaltyProgram(req.tenant!.tenantId,req.store!.id)});}
+ catch(e){return next(e);}
+});
+commerceRouter.put("/commerce/stores/:storeId/loyalty-program",resolveStoreContext,
+ requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({enabled:z.boolean(),earnPointsPer10000Minor:z.number().int().min(0).max(1000),
+  pointValueMinor:z.number().int().min(1).max(10000),minRedeemPoints:z.number().int().min(1).max(1000000),
+  maxRedemptionBps:z.number().int().min(1).max(10000),expiryDays:z.number().int().min(1).max(3650)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await upsertStoreLoyaltyProgram(req.tenant!.tenantId,req.store!.id,req.auth!.userId,p.data)});
  }catch(e){return next(e);}
 });
 commerceRouter.get("/commerce/stores/:storeId/order-disputes",resolveStoreContext,
