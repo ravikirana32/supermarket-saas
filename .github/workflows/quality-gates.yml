@@ -187,6 +187,8 @@ jobs:
         run: node --test scripts/p269-loyalty-referrals-contract.test.mjs
       - name: P270 loyalty redemption and expiry contract tests
         run: node --test scripts/p270-loyalty-lifecycle-contract.test.mjs
+      - name: P271 loyalty campaign analytics contract tests
+        run: node --test scripts/p271-loyalty-campaign-analytics-contract.test.mjs
       - name: P249 audit master gap register integrity
         run: node scripts/p249-gap-register-reconciliation.mjs --strict
       - name: P250 generate cumulative release readiness scorecard
