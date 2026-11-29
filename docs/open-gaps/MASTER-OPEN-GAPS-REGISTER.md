@@ -1716,4 +1716,4 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Return approval accepts an optional partial refund amount, validates against order total and existing reserved/confirmed refunds, and keeps cancellation refunds full-only.
 - Confirmed provider/manual refunds restore loyalty points cumulatively in proportion to confirmed refund amount. Per-refund records prevent duplicate restoration; unexpired source lots are restored, expired allocations receive a fresh 30-day lot.
 - Order/payment state becomes fully refunded only after cumulative confirmed refunds reach the order total.
-- POS/mobile checkout redemption and campaign configuration remain open. Contract test wired but not executed; no gap status/counts promoted.
+- POS checkout now supports server-quoted, tax-aware loyalty discounts and atomic bill-linked FIFO point consumption for fully confirmed cash/store-credit tenders. POS bill refund reversal, customer mobile checkout redemption and campaign configuration/segmentation remain open. Contract tests are wired but not executed; no gap status/counts promoted.
