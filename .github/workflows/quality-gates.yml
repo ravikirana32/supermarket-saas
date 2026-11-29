@@ -91,6 +91,8 @@ jobs:
             done
             curl --fail --show-error http://127.0.0.1:$port/ | grep -qi '<html'
           done
+      - name: P242 strict frontend HTTP delivery acceptance
+        run: node scripts/p242-frontend-delivery-acceptance.mjs --strict
       - name: P220 provider governance structural gate
         run: node --test scripts/p220-provider-governance-release-gate.test.mjs
       - name: P221 CI safety contract
@@ -115,6 +117,8 @@ jobs:
         run: node --test scripts/p240-lockfile-reproducibility.test.mjs
       - name: P241 API health probe contract tests
         run: node --test scripts/p241-api-health-acceptance.test.mjs
+      - name: P242 frontend HTTP delivery contract tests
+        run: node --test scripts/p242-frontend-delivery-acceptance.test.mjs
       - name: P239 collect recent main workflow evidence
         if: always()
         continue-on-error: true
