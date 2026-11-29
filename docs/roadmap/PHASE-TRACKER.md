@@ -1178,3 +1178,10 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P235 | GitHub Actions runner allocation recovery diagnostics | Source/tests/workflow/runbook delivered; execution and live diagnosis pending | P236 — restore deterministic dependency provenance and use actual runner evidence to resume runtime acceptance |
 
 **Latest phase:** P235. Source delivery complete; runtime validation remains pending.
+
+## P236 — Workspace Dependency Manifest Integrity
+
+- Added stable SHA-256 fingerprinting of all workspace package manifests, pinned package-manager validation, duplicate package-name detection, workspace dependency resolution checks and lockfile presence/checksum reporting.
+- Tests and CI contract are authored/wired; execution pending an available runner.
+- GAP-228 remains OPEN because pnpm-lock.yaml is absent; no dependency lock is fabricated.
+- Next: P237 — ordered migration inventory and schema integrity hardening.
