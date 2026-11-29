@@ -9,7 +9,7 @@ export function reconcileGapRegister(markdown){
  const unclassified=referenced.filter(id=>!byId.has(id));
  const total=byId.size,outstanding=counts.OPEN+counts.PARTIAL+counts.DEFERRED;
  const summaries=[...markdown.matchAll(/(\d+)\s+unique gap IDs?\s*[—:-]\s*(\d+)\s+OPEN,\s*(\d+)\s+PARTIAL,\s*(\d+)\s+RESOLVED,\s*(\d+)\s+DEFERRED/gi)].map(m=>({total:+m[1],OPEN:+m[2],PARTIAL:+m[3],RESOLVED:+m[4],DEFERRED:+m[5]}));
- const latestSummary=summaries[0]??null;
+ const latestSummary=summaries.at(-1)??null;
  const summaryDrift=latestSummary?Object.keys(counts).filter(k=>latestSummary[k]!==counts[k]).concat(latestSummary.total!==total?["total"]:[]):[];
  return {phase:"P249",classifiedRows:rows.length,uniqueClassifiedGaps:total,counts,outstanding,duplicateRows:duplicates,unclassifiedReferenceCount:unclassified.length,unclassifiedReferences:unclassified,latestDeclaredSummary:latestSummary,summaryDrift,valid:duplicates.length===0&&rows.length===total};
 }
