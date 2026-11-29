@@ -277,7 +277,7 @@ P20 storefront stock is informational and not reserved. The browser cart is tran
 | GAP-143 | High | OPEN | Reservation expiry worker, payment timeout reconciliation and automatic order cancellation/release are not implemented. | P21 |
 | GAP-144 | High | PARTIAL | Checkout selects one fulfilment location able to satisfy all lines; split-location allocation, partial fulfilment and substitutions remain. | P21/P27 |
 | GAP-145 | High | OPEN | Commerce orders/payment ledger are separate from POS billing bills and general ledger; unified invoice, tax reporting and accounting postings remain. | P29 |
-| GAP-146 | Medium | PARTIAL | Tenant-scoped authenticated customer address CRUD, selection, default management and storefront checkout integration are implemented. Address geocoding/verification, notification preferences, order SMS/email/push and privacy lifecycle remain. | P259 |
+| GAP-146 | Medium | PARTIAL | Tenant-scoped authenticated customer address CRUD, selection, default management and storefront checkout integration are implemented. P260 adds customer order-update preferences and transactional outbox notifications to verified email/SMS contacts. Address geocoding/verification, push messaging and privacy lifecycle remain. | P259/P260 |
 | GAP-147 | High | PARTIAL | Common Expo customer app and web storefront now support authenticated cart/checkout continuity, COD delivery orders and order history. Online PSP redirect/deep-link return, guest checkout and cross-client runtime validation remain. | P258 |
 | GAP-148 | High | OPEN | PostgreSQL migration, cart/order ownership, tenant RLS, advisory-lock idempotency, reservation concurrency, payment callback and order transition tests have not been executed. | CI/release gate |
 
@@ -292,7 +292,7 @@ P21 orders reserve inventory at checkout. Stock is issued only when the store ma
 | GAP-152 | High | PARTIAL | Persistent cart and checkout are integrated in mobile source; runtime concurrency, stock-race and server checkout integration tests remain | P24 |
 | GAP-153 | High | OPEN | Online PSP session creation, SDK/redirect, payment status polling, refund and chargeback flows remain unavailable | P26 / P29 |
 | GAP-154 | Medium | PARTIAL | Customer profile and saved-address CRUD APIs/UI exist; web checkout now accepts delivery address and slot. Address verification/geocoding, saved-address selection, authoritative serviceability UX and address validation remain. | P258 |
-| GAP-155 | Medium | PARTIAL | Order-update/promotional preferences and a notification outbox foundation are implemented; push token registration, worker, provider configuration and actual delivery remain | P24 |
+| GAP-155 | Medium | PARTIAL | P260 exposes tenant-scoped customer preferences for order updates, promotional email consent and locale; consent changes append to customer_consents. Order placed/payment success/failure/customer cancellation/store fulfilment changes queue deterministic idempotent email/SMS outbox messages to verified, active customer contacts only when order updates are enabled. Existing generic outbox worker/provider configuration remains deployment-dependent; push token registration, Expo push, delivery UX and live provider delivery acceptance remain. | P24/P260 |
 | GAP-156 | Medium | PARTIAL | Shared Expo source now supports tenant build profiles, dynamic app IDs, build-time themes and deep-link route handling; production tenant assets, signing and platform qualification remain | P23 / CI |
 
 
@@ -1595,3 +1595,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Address payloads are strictly validated and bounded; maximum 20 addresses per customer. Customer row locking serializes default-address changes; deleting the default promotes the most recently updated remaining address.
 - Web storefront now loads saved addresses, selects an address for checkout, saves new/edited addresses, sets defaults and deletes addresses. Address remains a server-validated delivery input; geocoding and serviceability verification are not claimed.
 - GAP-146 advanced OPEN → PARTIAL. Current table-derived counts: 180 classified IDs — 64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references still require classification.
+
+
+## P260 implementation update — customer engagement and order notifications
+- Added authenticated customer preference GET/PUT API over existing tenant-isolated customer_preferences. Preferences include order updates, promotional email opt-in and preferred locale; promotional consent changes append a versioned customer_consents event.
+- Added a transactional outbox enqueue helper. Order placed, payment confirmed/failed, customer cancellation and store fulfilment status changes queue deterministic idempotent CUSTOMER_ORDER_UPDATE messages only to verified, non-revoked email/SMS contacts when order updates are enabled. No provider calls occur in checkout transactions.
+- Storefront now loads and manages communication preferences. The existing notification worker handles delivery/retry when the deployment configures provider credentials; no live delivery is claimed.
+- GAP-155 remains PARTIAL with a narrower residual scope; GAP-167 remains OPEN for push tokens/provider delivery. No gap status is promoted to RESOLVED.
+- Current table-derived counts: 180 unique classified IDs — 64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.

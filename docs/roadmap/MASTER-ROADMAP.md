@@ -1038,3 +1038,7 @@ P258 adds customer login/MFA, local guest cart persistence and merge into the au
 
 ## P259 delivery update — Customer Address Book and Checkout Integration
 P259 completes the authenticated customer address-book CRUD/default lifecycle and integrates saved-address selection into storefront checkout. API operations are tenant/customer scoped, validated and serialized for default-address consistency. Address verification/geocoding, notification preferences, order messaging and privacy lifecycle remain open. GAP-146 advances to PARTIAL. Current counts: 180 IDs (64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P260 — Customer Engagement and Notifications.
+
+
+## P260 delivery update — Customer Engagement and Notifications
+P260 adds customer preference APIs and storefront controls for order updates, promotional email consent and locale. Consent changes are appended to customer_consents. Order placement, payment outcomes, customer cancellation and store fulfilment transitions transactionally queue idempotent email/SMS outbox messages to verified active contacts, respecting order-update opt-out. The existing worker/provider integration remains deployment-configured; push notification registration and live delivery are not claimed. GAP-155 remains PARTIAL; GAP-167 remains OPEN. Current counts: 180 IDs (64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P261 — Guest Checkout and Online Payment Initiation Foundation.

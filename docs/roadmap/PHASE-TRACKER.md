@@ -1348,3 +1348,11 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Storefront loads and selects saved addresses, supports save/update, set default and delete actions, and uses selected values for server-priced checkout.
 - GAP-146 advanced OPEN → PARTIAL. Address geocoding/verification, notification preferences, SMS/email/push and privacy lifecycle remain open.
 - Current counts: 180 IDs — 64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P260 — Customer Engagement and Notifications.
+
+
+## P260 — Customer Engagement and Notifications
+- Added authenticated tenant-scoped customer preference read/update API for order updates, promotional email consent and preferred locale. Marketing email preference changes append versioned consent history.
+- Added transactional idempotent email/SMS outbox enqueue for order placement, payment confirmation/failure, customer cancellation and store fulfilment status transitions. Delivery is queued only to verified, active customer contacts and respects order-update opt-out.
+- Storefront exposes communication preference controls. Existing generic notification worker/provider integration performs delivery only when deployed/configured; this phase does not claim provider delivery or push notifications.
+- GAP-155 remains PARTIAL; GAP-167 remains OPEN for push token/provider support and runtime acceptance. Counts remain 180 IDs — 64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
+- Next: P261 — Guest Checkout and Online Payment Initiation Foundation.
