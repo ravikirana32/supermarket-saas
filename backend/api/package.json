@@ -216,7 +216,8 @@
     "test:p211-provider-operation-guard": "node --test ../../scripts/p211-provider-operation-guard.test.mjs",
     "verify:p212-provider-runtime": "node scripts/verify-p212-provider-runtime.mjs",
     "test:p212-provider-runtime": "node --test src/platform/audit-integrity-p212-repository.test.mjs ../../scripts/p212-provider-gate-runtime.test.mjs",
-    "test:refund-dispute-evidence-provider-p212": "vitest run src/billing/refund-dispute-evidence-provider-client.test.ts"
+    "test:refund-dispute-evidence-provider-p212": "vitest run src/billing/refund-dispute-evidence-provider-client.test.ts",
+    "loyalty:expiry-worker": "tsx scripts/loyalty-points-expiry-worker.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

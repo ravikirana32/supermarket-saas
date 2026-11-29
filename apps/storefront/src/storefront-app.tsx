@@ -36,7 +36,7 @@ export function StorefrontApp(){
  const [deliverySlots,setDeliverySlots]=useState<any[]>([]),[deliverySlotId,setDeliverySlotId]=useState("");
  const [deliveryQuote,setDeliveryQuote]=useState<any>(null),[promotionCode,setPromotionCode]=useState("");
  const [customerNote,setCustomerNote]=useState(""),[checkoutBusy,setCheckoutBusy]=useState(false),[paymentMethod,setPaymentMethod]=useState<"cash_on_delivery"|"online">("cash_on_delivery"),[paymentConfig,setPaymentConfig]=useState({enabled:false,providerCode:null as string|null}),[checkoutIdempotencyKey,setCheckoutIdempotencyKey]=useState(()=>sessionStorage.getItem(checkoutKeyStorageKey)||"");
- const [paymentReturn,setPaymentReturn]=useState<{paymentId:string;orderId:string}|null>(null),[paymentStatus,setPaymentStatus]=useState<any>(null),[orderDisputes,setOrderDisputes]=useState<any[]>([]),[selectedDisputeOrder,setSelectedDisputeOrder]=useState<string>(""),[orders,setOrders]=useState<Order[]>([]),[savedAddresses,setSavedAddresses]=useState<any[]>([]),[selectedAddressId,setSelectedAddressId]=useState(""),[preferences,setPreferences]=useState({orderUpdates:true,promotions:false,preferredLocale:"en-IN" as string|null}),[preferencesBusy,setPreferencesBusy]=useState(false),[orderConfirmation,setOrderConfirmation]=useState<any>(null);
+ const [paymentReturn,setPaymentReturn]=useState<{paymentId:string;orderId:string}|null>(null),[paymentStatus,setPaymentStatus]=useState<any>(null),[orderDisputes,setOrderDisputes]=useState<any[]>([]),[selectedDisputeOrder,setSelectedDisputeOrder]=useState<string>(""),[loyaltyAccount,setLoyaltyAccount]=useState<any>(null),[loyaltyPointsToRedeem,setLoyaltyPointsToRedeem]=useState("0"),[orders,setOrders]=useState<Order[]>([]),[savedAddresses,setSavedAddresses]=useState<any[]>([]),[selectedAddressId,setSelectedAddressId]=useState(""),[preferences,setPreferences]=useState({orderUpdates:true,promotions:false,preferredLocale:"en-IN" as string|null}),[preferencesBusy,setPreferencesBusy]=useState(false),[orderConfirmation,setOrderConfirmation]=useState<any>(null);
  const cartCount=Object.values(cart).reduce((a,b)=>a+b,0);
  const money=(minor:string,currency=store?.currencyCode||"INR")=>new Intl.NumberFormat(store?.locale||"en-IN",{style:"currency",currency,maximumFractionDigits:2}).format(Number(minor)/100);
  const filtered=useMemo(()=>products.filter(p=>String(p.name+" "+p.sku).toLowerCase().includes(search.toLowerCase())&&(!categoryId||p.categoryId===categoryId)),[products,search,categoryId]);
@@ -137,6 +137,12 @@ export function StorefrontApp(){
   if(!accessToken)return;
   try{const result=await apiRequest("/commerce/customer/addresses"+(selectedAddressId?"/"+selectedAddressId:""),{method:selectedAddressId?"PUT":"POST",body:JSON.stringify({...address,label:"Home",isDefault:savedAddresses.length===0})});await loadAddresses();setSelectedAddressId(result.id);setAddress({...address});setNotice("Delivery address saved to your customer account.");}
   catch(e){setError("Address could not be saved: "+String(e));}
+ }
+ async function loadLoyaltyAccount(){
+  if(!store)return;
+  try{const data=guestToken&&!accessToken?await guestApiRequest(guestPath("loyalty/account")):accessToken?await apiRequest("/commerce/loyalty/account?storeId="+encodeURIComponent(store.id)):null;
+   setLoyaltyAccount(data);
+  }catch{setLoyaltyAccount(null);}
  }
  async function loadOrders(token=accessToken){
   if(!token)return;
@@ -240,7 +246,7 @@ export function StorefrontApp(){
     if(paymentMethod==="online"&&(!paymentConfig.enabled||!paymentConfig.providerCode))throw new Error("Guest online payment is not configured.");
     const result=await guestApiRequest(guestPath("checkout"),{method:"POST",body:JSON.stringify({
      lines:Object.entries(cart).map(([variantId,quantity])=>({variantId,quantity:String(quantity)})),
-     idempotencyKey:key,address,deliverySlotId:deliverySlotId||null,promotionCode:promotionCode.trim()||null,customerNote:customerNote||null,
+     idempotencyKey:key,address,deliverySlotId:deliverySlotId||null,promotionCode:promotionCode.trim()||null,customerNote:customerNote||null,loyaltyPointsToRedeem:Number(loyaltyPointsToRedeem)||0,
      paymentMethod,providerCode:paymentMethod==="online"?paymentConfig.providerCode:null
     })});
     if(paymentMethod==="online"){
@@ -248,7 +254,7 @@ export function StorefrontApp(){
      const session=await guestApiRequest(guestPath("payments/"+payment.id+"/session"),{method:"POST",body:"{}"});
      setNotice("Redirecting to secure guest payment provider…");window.location.assign(session.checkoutUrl);return;
     }
-    setOrderConfirmation(result.order??result);setCart({});setPromotionCode("");setCustomerNote("");sessionStorage.removeItem(checkoutKeyStorageKey);setCheckoutIdempotencyKey("");
+    setOrderConfirmation(result.order??result);setCart({});setPromotionCode("");setCustomerNote("");setLoyaltyPointsToRedeem("0");void loadLoyaltyAccount();sessionStorage.removeItem(checkoutKeyStorageKey);setCheckoutIdempotencyKey("");
     await loadGuestOrders(guestToken);setNotice("Guest order placed successfully. Payment is due on delivery.");return;
    }
    const customerProfile=profile||{displayName:authUser?.displayName||"Customer",email:authUser?.email??null,phone:authUser?.phone??address.phone};
@@ -269,7 +275,7 @@ export function StorefrontApp(){
     cartId,idempotencyKey:(()=>{const key=checkoutIdempotencyKey||crypto.randomUUID().replace(/-/g,"");sessionStorage.setItem(checkoutKeyStorageKey,key);setCheckoutIdempotencyKey(key);return key;})(),
     paymentMethod,providerCode:paymentMethod==="online"?paymentConfig.providerCode:null,fulfilmentMethod:"delivery",address,
     deliverySlotId:deliverySlotId||null,customerNote:customerNote||null,
-    promotionCode:promotionCode.trim()||null,profile:customerProfile
+    promotionCode:promotionCode.trim()||null,loyaltyPointsToRedeem:Number(loyaltyPointsToRedeem)||0,profile:customerProfile
    })});
    if(paymentMethod==="online"){
     const payment=result.payment;if(!payment?.id)throw new Error("Checkout did not return a pending payment record.");
@@ -374,6 +380,7 @@ export function StorefrontApp(){
       <label>Promotion code (optional)<input value={promotionCode} onChange={e=>setPromotionCode(e.target.value)} placeholder="Enter coupon code"/></label>
       <label>Order note (optional)<textarea value={customerNote} onChange={e=>setCustomerNote(e.target.value)}/></label>
       <label>Payment method<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as "cash_on_delivery"|"online")}><option value="cash_on_delivery">Cash on delivery</option>{paymentConfig.enabled&&<option value="online">Pay online · {paymentConfig.providerCode}</option>}</select></label>
+      {loyaltyAccount?.program?.enabled&&<div className="payment-note"><strong>Loyalty · {loyaltyAccount.account?.tierCode||"bronze"}</strong><small>Available points: {loyaltyAccount.account?.balancePoints||"0"} · 1 point = {money(String(loyaltyAccount.program.pointValueMinor||1),store.currencyCode)}</small><label>Redeem points<input type="number" min="0" max={Number(loyaltyAccount.account?.balancePoints||0)} value={loyaltyPointsToRedeem} onChange={e=>setLoyaltyPointsToRedeem(e.target.value)}/></label><small>Minimum redemption: {loyaltyAccount.program.minRedeemPoints} points · Store limit applies</small></div>}
       <div className="payment-note"><strong>{paymentMethod==="online"?"Secure online payment":"Payment: Cash on delivery"}</strong><small>{paymentMethod==="online"?"You will be redirected to the configured payment provider. The order is confirmed only after a verified provider callback.":"Payment is due when your delivery arrives."}</small></div>
       {deliveryQuote&&<div className="cart-total"><span>Estimated delivery fee + tax (before promotion)</span><strong>{money(String(BigInt(deliveryQuote.deliveryFeeMinor??"0")+BigInt(deliveryQuote.deliveryTaxMinor??"0")),store.currencyCode)}</strong></div>}
       <button onClick={checkout} disabled={checkoutBusy||!store.deliveryEnabled}>{checkoutBusy?"Processing…":paymentMethod==="online"?"Continue to secure payment":"Place order · Cash on delivery"}</button>
