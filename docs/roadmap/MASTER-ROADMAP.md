@@ -966,3 +966,6 @@ P237 adds strict ordered migration inventory validation, filename/sequence check
 ## P238 delivery update — 2026-11-29
 
 P238 adds a versioned evidence manifest generator/verifier that binds exact source and CI contract files to commit/workflow metadata with per-file and aggregate SHA-256 integrity. CI creates, verifies and uploads the provenance artifact. It does not claim runtime test or production acceptance. Tests are wired but not executed here. Next: P239 — reconcile executed CI evidence and remaining release blockers against the master gap register.
+
+## P239 delivery update — 2026-11-29
+P239 adds read-only workflow-run reconciliation and an artifact reporting latest main quality-gate state, failures, in-progress jobs and per-commit run history. Missing or running evidence is never treated as success. Tests are wired but not executed; live workflow success remains pending. Next: P240 — dependency lockfile reproducibility and provenance enforcement.

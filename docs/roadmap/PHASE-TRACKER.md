@@ -1199,3 +1199,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - CI contract tests and provenance artifact generation/verification/upload are wired; execution pending an available runner.
 - The artifact is source/CI-contract provenance only, not runtime acceptance evidence. P230 release gates remain blocked.
 - Next: P239 — reconcile executed CI evidence and remaining release blockers against the master gap register.
+
+## P239 — CI Evidence Reconciliation
+- Added read-only GitHub Actions API collection, latest-main workflow decision, per-commit evidence summaries and fail-closed handling of missing/queued/failed runs.
+- Added tests and non-blocking CI evidence artifact collection.
+- Test execution and actual successful main workflow evidence remain pending; no release gap promoted.
+- Next: P240 — dependency lockfile reproducibility and provenance enforcement.
