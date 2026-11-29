@@ -1375,3 +1375,13 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Migration 144/forward-safe rollback, storefront UX, CORS support, contract tests and CI wiring added. Guest online payment and Expo mobile guest parity remain.
 - GAP-139/GAP-147/GAP-153 remain PARTIAL. Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
 - Next: P263 — Mobile Guest Checkout and Payment Return Continuity.
+
+
+## P263 — Mobile Guest Checkout and Payment Return Continuity
+- Expo customer app now supports guest store discovery, local guest cart, email/SMS OTP verification, verified contact consent, COD guest checkout, delivery-slot lookup, GPS address coordinates, same-store guest order tracking/cancellation, password claim and secure guest logout.
+- Guest capability is stored in Expo SecureStore and is store-scoped; changing stores revokes/clears the old guest capability and cart. Guest online payment remains disabled.
+- Authenticated mobile checkout now requests the configured P261 hosted payment session and opens it via Linking. Session return URL carries payment_id/order_id; Expo universal/custom-link parser stores the return, and after sign-in the app calls a tenant/customer-scoped read-only payment status endpoint.
+- App-link host is configured with BRAND_APP_LINK_DOMAIN and must match PAYMENT_ADAPTER_RETURN_URL. Added contract tests and CI wiring.
+- No provider sandbox, Expo build/device E2E, OTP delivery, database/RLS or production validation is executed here.
+- GAP-147/GAP-153 remain PARTIAL; GAP-139 remains PARTIAL. Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
+- Next: P264 — Guest Online Payments and Customer Payment Recovery.
