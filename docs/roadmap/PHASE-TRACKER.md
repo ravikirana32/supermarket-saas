@@ -1269,3 +1269,12 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Current table baseline: 180 classified gaps (72 OPEN, 75 PARTIAL, 31 RESOLVED, 2 DEFERRED); 149 outstanding; 19 narrative-only references require classification.
 - P230 release remains BLOCKED until actual runtime evidence, committed/approved lockfile, full gap review, independent security and staging/rollback approval.
 - Next: P251 — remediate outstanding gaps using P250 scorecard evidence.
+
+
+## P251 — Dependency, CI and Migration Foundation
+- Added a strict workspace preflight covering Node 22+, pinned pnpm 10.0.0, workspace globs, discovered package manifests, lockfile v9 importer coverage and ordered migration integrity.
+- Added contract tests for valid workspace/lockfile/migrations and missing lockfile, wrong package-manager pin, missing importer/manifest and invalid migration SQL.
+- Wired P251 contract tests into application quality CI; strict evidence generation and artifact upload run after CI generates the lockfile candidate and before frozen install.
+- The source baseline still has no committed pnpm-lock.yaml. CI candidate generation and frozen install have not been executed in this turn; GAP-228 remains OPEN and GAP-229/GAP-230 remain PARTIAL pending evidence.
+- PostgreSQL migration apply/verify/rollback, RLS and concurrency execution remain acceptance gates. No runtime or production pass is claimed.
+- Next: P252 — supplier portal and advanced procurement.

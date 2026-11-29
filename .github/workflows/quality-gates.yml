@@ -147,6 +147,8 @@ jobs:
         run: node --test scripts/p249-gap-register-reconciliation.test.mjs
       - name: P250 release readiness scorecard contract tests
         run: node --test scripts/p250-release-readiness-scorecard.test.mjs
+      - name: P251 workspace and migration foundation contract tests
+        run: node --test scripts/p251-foundation-preflight.test.mjs
       - name: P249 audit master gap register integrity
         run: node scripts/p249-gap-register-reconciliation.mjs --strict
       - name: P250 generate cumulative release readiness scorecard
@@ -301,6 +303,15 @@ jobs:
         run: pnpm install --lockfile-only --no-frozen-lockfile
       - name: P240 verify generated pnpm lockfile integrity
         run: node scripts/p240-lockfile-reproducibility.mjs --strict
+      - name: P251 strict workspace and migration foundation audit
+        run: node scripts/p251-foundation-preflight.mjs --strict --output "$RUNNER_TEMP/p251-foundation.json"
+      - name: Upload P251 foundation evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: p251-foundation-evidence-${{ github.run_id }}
+          path: ${{ runner.temp }}/p251-foundation.json
+          if-no-files-found: error
+          retention-days: 90
       - name: Verify frozen workspace install
         run: pnpm install --frozen-lockfile
       - name: Upload reviewed lockfile candidate
