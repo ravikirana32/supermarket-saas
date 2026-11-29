@@ -511,6 +511,50 @@ export async function accrueLoyaltyForCompletedOrderInTransaction(tx:Transaction
 }
 
 
+
+/**
+ * POS loyalty accrual is awarded only after the bill is fully paid and posted.
+ * The bill, customer account, ledger entry and expiry lot share the posting
+ * transaction, making callback retries harmless.
+ */
+export async function accrueLoyaltyForPostedPosBillInTransaction(tx:Transaction,tenantId:string,storeId:string,billId:string,customerReference?:string|null){
+ if(!customerReference?.trim())return {awarded:"0"};
+ const bills=await sequelize.query<any>(`SELECT status,paid_minor::text AS paid_minor,total_minor::text AS total_minor
+  FROM billing.bills WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:billId FOR UPDATE`,
+  {replacements:{tenantId,storeId,billId},type:QueryTypes.SELECT,transaction:tx});
+ if(!bills.length||bills[0].status!=="posted"||BigInt(bills[0].paid_minor)<BigInt(bills[0].total_minor))return {awarded:"0"};
+ const customers=await sequelize.query<any>(`SELECT id FROM commerce.customers
+  WHERE tenant_id=:tenantId AND status='active'
+   AND (id::text=:reference OR user_id::text=:reference OR lower(email)=lower(:reference) OR phone=:reference)
+  ORDER BY CASE WHEN id::text=:reference THEN 0 ELSE 1 END LIMIT 1 FOR SHARE`,
+  {replacements:{tenantId,reference:customerReference.trim()},type:QueryTypes.SELECT,transaction:tx});
+ if(!customers.length)return {awarded:"0"};
+ const customerId=String(customers[0].id);
+ const programs=await sequelize.query<any>(`SELECT points_per_unit,spend_unit_minor::text AS spend_unit_minor,points_expire_days
+  FROM commerce.loyalty_programs WHERE tenant_id=:tenantId AND store_id=:storeId AND active FOR SHARE`,
+  {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+ if(!programs.length)return {awarded:"0"};
+ const totals=await sequelize.query<any>(`SELECT COALESCE(SUM(total_minor),0)::text AS total_minor
+  FROM billing.bill_lines WHERE tenant_id=:tenantId AND bill_id=:billId`,
+  {replacements:{tenantId,billId},type:QueryTypes.SELECT,transaction:tx});
+ const spend=BigInt(totals[0]?.total_minor??"0"),unit=BigInt(programs[0].spend_unit_minor);
+ if(unit<=0n||spend<unit)return {awarded:"0"};
+ const computed=(spend/unit)*BigInt(programs[0].points_per_unit),award=computed>1000000000000n?1000000000000n:computed;
+ if(award<=0n)return {awarded:"0"};
+ const accountId=await ensureLoyaltyAccountInTransaction(tx,tenantId,storeId,customerId);
+ const inserted=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger
+  (tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note)
+  VALUES(:tenantId,:storeId,:accountId,:customerId,'earn',:points,'pos_bill',:billId,:key,'Paid POS bill reward')
+  ON CONFLICT(tenant_id,store_id,idempotency_key) DO NOTHING RETURNING id`,
+  {replacements:{tenantId,storeId,accountId,customerId,points:award.toString(),billId,key:"pos-bill-completed:"+billId},type:QueryTypes.SELECT,transaction:tx});
+ if(!inserted.length)return {awarded:"0",replayed:true};
+ await sequelize.query(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance+:points,
+  lifetime_earned=lifetime_earned+:points,updated_at=now() WHERE tenant_id=:tenantId AND id=:accountId`,
+  {replacements:{tenantId,accountId,points:award.toString()},transaction:tx});
+ await createLoyaltyPointLotInTransaction(tx,tenantId,storeId,accountId,customerId,inserted[0].id,award.toString(),programs[0].points_expire_days);
+ return {awarded:award.toString(),customerId};
+}
+
 /**
  * Store-scoped loyalty campaign analytics. This is an operational read model:
  * all totals are derived from the immutable ledger and redemption/referral records.
