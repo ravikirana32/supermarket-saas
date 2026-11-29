@@ -11,7 +11,7 @@ import { quotePrice } from "../pricing/service.js";
 import { postPosBillSalesJournalInTransaction, createJournalInTransaction } from "../finance/service.js";
 import { allocateProportionalDiscount,calculateTaxBreakdown } from "./calculations.js";
 import { reserveSerialUnitsInTransaction,fulfillSerialUnitsInTransaction,issueSerialUnitsInTransaction,releaseSerialUnitsInTransaction } from "../inventory/batch-operations-service.js";
-import { getPosCustomerLoyalty,consumeLoyaltyPointsForBillInTransaction } from "../loyalty/service.js";
+import { getPosCustomerLoyalty,consumeLoyaltyPointsForBillInTransaction,accrueLoyaltyForPostedPosBillInTransaction } from "../loyalty/service.js";
 
 type TenderInput={method:"cash"|"upi"|"card"|"external"|"store_credit";amountMinor:string;providerCode?:string|null;storeCreditNoteId?:string|null;idempotencyKey:string};
 type CheckoutInput={
@@ -485,6 +485,7 @@ export async function createCheckout(tenantId:string,actorUserId:string,input:Ch
      RETURNING id,bill_number,status,total_minor,paid_minor,balance_minor`,
     {replacements:{tenantId,billId:bill.id},type:QueryTypes.SELECT,transaction});
    bill=posted[0];
+   await accrueLoyaltyForPostedPosBillInTransaction(transaction,tenantId,input.storeId,bill.id,input.customerReference);
   }else await reserveBillStock(tenantId,transaction,stockBill,stockLines,actorUserId);
   return {replayed:false,bill};
  };
@@ -538,7 +539,7 @@ export async function confirmPaymentFromAdapter(tenantId:string,input:{
    {replacements:{tenantId,tenderId:input.tenderId},type:QueryTypes.SELECT,transaction});
   if(!owner.length)throw Object.assign(new Error("TENDER_NOT_FOUND"),{statusCode:404});
   const billRows=await sequelize.query<any>(
-   `SELECT id,bill_number,status AS bill_status,total_minor,paid_minor,balance_minor,store_id,warehouse_id,stock_location_id
+   `SELECT id,bill_number,status AS bill_status,total_minor,paid_minor,balance_minor,store_id,warehouse_id,stock_location_id,customer_reference
     FROM billing.bills WHERE tenant_id=:tenantId AND id=:billId FOR UPDATE`,
    {replacements:{tenantId,billId:owner[0].bill_id},type:QueryTypes.SELECT,transaction});
   if(!billRows.length)throw Object.assign(new Error("BILL_NOT_FOUND"),{statusCode:404});
@@ -686,6 +687,7 @@ export async function confirmPaymentFromAdapter(tenantId:string,input:{
     WHERE tenant_id=:tenantId AND id=:billId AND status='pending_payment' RETURNING id`,
     {replacements:{tenantId,billId:t.bill_id,paid:paid.toString()},type:QueryTypes.SELECT,transaction});
    if(!posted.length)throw Object.assign(new Error("POS_BILL_POSTING_STATE_CHANGED"),{statusCode:409});
+   await accrueLoyaltyForPostedPosBillInTransaction(transaction,tenantId,t.store_id,t.bill_id,t.customer_reference);
    // When finance is initialized, create the balanced POS sales journal in
    // the same transaction as final tender confirmation and stock issue.
    // If finance is not initialized, the normal source-posting endpoint can
