@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const migration=fs.readFileSync(path.join(root,"database/migrations/202611290150-loyalty-redemption-expiry.sql"),"utf8");
+const loyalty=fs.readFileSync(path.join(root,"backend/api/src/loyalty/service.ts"),"utf8");
+const commerce=fs.readFileSync(path.join(root,"backend/api/src/commerce/service.ts"),"utf8");
+const cancel=fs.readFileSync(path.join(root,"backend/api/src/commerce/cancellation-service.ts"),"utf8");
+const commerceRoutes=fs.readFileSync(path.join(root,"backend/api/src/commerce/routes.ts"),"utf8");
+const guestRoutes=fs.readFileSync(path.join(root,"backend/api/src/storefront/routes.ts"),"utf8");
+const guestService=fs.readFileSync(path.join(root,"backend/api/src/storefront/guest-checkout-service.ts"),"utf8");
+const storefront=fs.readFileSync(path.join(root,"apps/storefront/src/storefront-app.tsx"),"utf8");
+const worker=fs.readFileSync(path.join(root,"backend/api/scripts/loyalty-points-expiry-worker.ts"),"utf8");
+const pkg=JSON.parse(fs.readFileSync(path.join(root,"backend/api/package.json"),"utf8"));
+test("P270 adds point lots, redemption allocations and tenant-isolated redemption records with backfill",()=>{
+ for(const table of ["loyalty_point_lots","loyalty_redemptions","loyalty_redemption_allocations"])assert.ok(migration.includes("CREATE TABLE commerce."+table));
+ assert.equal((migration.match(/FORCE ROW LEVEL SECURITY/g)||[]).length,3);
+ assert.ok(migration.includes("INSERT INTO commerce.loyalty_point_lots"));
+ assert.ok(migration.includes("redemption_value_minor_per_point"));
+ assert.ok(migration.includes("points_expire_days"));
+ assert.ok(migration.includes("LOYALTY_POINT_LOT_BACKFILL_UNDERFLOW"));
+});
+test("P270 checkout quotes and consumes only unexpired points FIFO inside the order transaction",()=>{
+ assert.ok(loyalty.includes("getCustomerLoyaltyRedemptionQuote"));
+ assert.ok(loyalty.includes("LOYALTY_INSUFFICIENT_UNEXPIRED_POINTS"));
+ assert.ok(loyalty.includes("ORDER BY expires_at ASC NULLS LAST,created_at,id FOR UPDATE"));
+ assert.ok(loyalty.includes("consumeLoyaltyPointsForOrderInTransaction"));
+ assert.ok(loyalty.includes("'redeem',-:points"));
+ assert.ok(loyalty.includes("loyalty_redemption_allocations"));
+ assert.ok(commerce.includes("loyaltyPointsToRedeem?:string|null"));
+ assert.ok(commerce.includes("LOYALTY_REDEMPTION_EXCEEDS_CART_SUBTOTAL"));
+ assert.ok(commerce.includes("consumeLoyaltyPointsForOrderInTransaction(tx"));
+ assert.ok(commerceRoutes.includes("loyaltyPointsToRedeem:z.string()"));
+ assert.ok(guestRoutes.includes("guest/loyalty/redemption-quote"));
+ assert.ok(guestService.includes("loyaltyPointsToRedeem:input.loyaltyPointsToRedeem??null"));
+});
+test("P270 restores redeemed points after unpaid cancellation or confirmed full refund",()=>{
+ assert.ok(loyalty.includes("reverseLoyaltyRedemptionInTransaction"));
+ assert.ok(loyalty.includes('key:"redemption-reversal:"+redemption.id'));
+ assert.ok(commerce.includes("Customer cancelled unpaid order"));
+ assert.ok(commerce.includes("Store cancelled unpaid order"));
+ assert.ok(commerce.includes("Online payment expired before settlement"));
+ assert.ok(cancel.includes("Approved unpaid order cancellation"));
+ assert.ok(cancel.includes("Confirmed full provider refund"));
+ assert.ok(cancel.includes("Confirmed full manual refund"));
+});
+test("P270 expires remaining points through an account-first SKIP LOCKED batch worker",()=>{
+ assert.ok(loyalty.includes("expireLoyaltyPointsBatch"));
+ assert.ok(loyalty.includes("SELECT DISTINCT account_id AS id"));
+ assert.ok(loyalty.includes("FOR UPDATE SKIP LOCKED"));
+ assert.ok(worker.includes("expireLoyaltyPointsBatch"));
+ assert.equal(pkg.scripts["commerce:loyalty-points-expiry-worker"],"tsx scripts/loyalty-points-expiry-worker.ts");
+});
+test("P270 storefront lets authenticated and verified guest customers quote and redeem points at checkout",()=>{
+ assert.ok(storefront.includes("quoteLoyaltyRedemption"));
+ assert.ok(storefront.includes("redemptionQuote?.points"));
+ assert.ok(storefront.includes("Redeem points"));
+ assert.ok(storefront.includes("loyalty/redemption-quote"));
+});

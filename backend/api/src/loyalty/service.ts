@@ -7,13 +7,14 @@ const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{st
 export type LoyaltyProgramInput={
  name:string;pointsPerUnit:number;spendUnitMinor:string;minimumRedemptionPoints:number;
  maximumRedemptionPoints:number;active:boolean;referralActive:boolean;referralBonusPoints:number;
+ redemptionValueMinorPerPoint:string;pointsExpireDays:number|null;
 };
 
 export async function getLoyaltyProgram(tenantId:string,storeId:string){
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`SELECT id,store_id AS "storeId",name,points_per_unit AS "pointsPerUnit",
    spend_unit_minor::text AS "spendUnitMinor",minimum_redemption_points AS "minimumRedemptionPoints",
-   maximum_redemption_points AS "maximumRedemptionPoints",active,referral_active AS "referralActive",referral_bonus_points AS "referralBonusPoints",created_at AS "createdAt",updated_at AS "updatedAt"
+   maximum_redemption_points AS "maximumRedemptionPoints",active,referral_active AS "referralActive",referral_bonus_points AS "referralBonusPoints",redemption_value_minor_per_point::text AS "redemptionValueMinorPerPoint",points_expire_days AS "pointsExpireDays",created_at AS "createdAt",updated_at AS "updatedAt"
    FROM commerce.loyalty_programs WHERE tenant_id=:tenantId AND store_id=:storeId`,
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   return rows[0]??null;
@@ -25,13 +26,13 @@ export async function upsertLoyaltyProgram(tenantId:string,storeId:string,input:
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   if(!stores.length)throw fail("ACTIVE_STORE_NOT_FOUND",404);
   const rows=await sequelize.query<any>(`INSERT INTO commerce.loyalty_programs
-   (tenant_id,store_id,name,points_per_unit,spend_unit_minor,minimum_redemption_points,maximum_redemption_points,active,referral_active,referral_bonus_points)
-   VALUES(:tenantId,:storeId,:name,:pointsPerUnit,:spendUnitMinor,:minimumRedemptionPoints,:maximumRedemptionPoints,:active,:referralActive,:referralBonusPoints)
+   (tenant_id,store_id,name,points_per_unit,spend_unit_minor,minimum_redemption_points,maximum_redemption_points,active,referral_active,referral_bonus_points,redemption_value_minor_per_point,points_expire_days)
+   VALUES(:tenantId,:storeId,:name,:pointsPerUnit,:spendUnitMinor,:minimumRedemptionPoints,:maximumRedemptionPoints,:active,:referralActive,:referralBonusPoints,:redemptionValueMinorPerPoint,:pointsExpireDays)
    ON CONFLICT(tenant_id,store_id) DO UPDATE SET name=EXCLUDED.name,points_per_unit=EXCLUDED.points_per_unit,
     spend_unit_minor=EXCLUDED.spend_unit_minor,minimum_redemption_points=EXCLUDED.minimum_redemption_points,
-    maximum_redemption_points=EXCLUDED.maximum_redemption_points,active=EXCLUDED.active,referral_active=EXCLUDED.referral_active,referral_bonus_points=EXCLUDED.referral_bonus_points,updated_at=now()
+    maximum_redemption_points=EXCLUDED.maximum_redemption_points,active=EXCLUDED.active,referral_active=EXCLUDED.referral_active,referral_bonus_points=EXCLUDED.referral_bonus_points,redemption_value_minor_per_point=EXCLUDED.redemption_value_minor_per_point,points_expire_days=EXCLUDED.points_expire_days,updated_at=now()
    RETURNING id,store_id AS "storeId",name,points_per_unit AS "pointsPerUnit",spend_unit_minor::text AS "spendUnitMinor",
-    minimum_redemption_points AS "minimumRedemptionPoints",maximum_redemption_points AS "maximumRedemptionPoints",active,referral_active AS "referralActive",referral_bonus_points AS "referralBonusPoints",updated_at AS "updatedAt"`,
+    minimum_redemption_points AS "minimumRedemptionPoints",maximum_redemption_points AS "maximumRedemptionPoints",active,referral_active AS "referralActive",referral_bonus_points AS "referralBonusPoints",redemption_value_minor_per_point::text AS "redemptionValueMinorPerPoint",points_expire_days AS "pointsExpireDays",updated_at AS "updatedAt"`,
    {replacements:{tenantId,storeId,...input},type:QueryTypes.SELECT,transaction:tx});
   return rows[0];
  });
@@ -51,16 +52,53 @@ export async function getCustomerLoyalty(tenantId:string,userId:string,storeId:s
    FROM commerce.loyalty_ledger WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId
    ORDER BY created_at DESC,id DESC LIMIT 50`,
    {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
-  return {account:accounts[0]??null,balancePoints:String(accounts[0]?.balancePoints??"0"),
+  const available=await sequelize.query<any>(`SELECT COALESCE(SUM(remaining_points),0)::text AS points FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId AND remaining_points>0 AND (expires_at IS NULL OR expires_at>now())`,{replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
+  return {account:accounts[0]??null,balancePoints:String(available[0]?.points??"0"),
    lifetimeEarned:String(accounts[0]?.lifetimeEarned??"0"),lifetimeRedeemed:String(accounts[0]?.lifetimeRedeemed??"0"),ledger};
  });
 }
+async function createLoyaltyPointLotInTransaction(tx:Transaction,tenantId:string,storeId:string,accountId:string,customerId:string,ledgerId:string,points:string,expireDays:number|null){
+ const expiresAt=expireDays===null?null:new Date(Date.now()+expireDays*86400000);
+ await sequelize.query(`INSERT INTO commerce.loyalty_point_lots
+  (tenant_id,store_id,account_id,customer_id,source_ledger_id,original_points,remaining_points,expires_at)
+  VALUES(:tenantId,:storeId,:accountId,:customerId,:ledgerId,:points,:points,:expiresAt)
+  ON CONFLICT(tenant_id,source_ledger_id) DO NOTHING`,
+  {replacements:{tenantId,storeId,accountId,customerId,ledgerId,points,expiresAt},transaction:tx});
+}
+async function consumeLoyaltyPointLotsInTransaction(tx:Transaction,tenantId:string,accountId:string,points:string,redemptionId?:string){
+ let remaining=BigInt(points);
+ const lots=await sequelize.query<any>(`SELECT id,remaining_points::text AS remaining_points
+  FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND account_id=:accountId
+   AND remaining_points>0 AND (expires_at IS NULL OR expires_at>now())
+  ORDER BY expires_at ASC NULLS LAST,created_at,id FOR UPDATE`,
+  {replacements:{tenantId,accountId},type:QueryTypes.SELECT,transaction:tx});
+ const available=lots.reduce((sum:any,lot:any)=>sum+BigInt(lot.remaining_points),0n);
+ if(available<remaining)throw fail("LOYALTY_INSUFFICIENT_UNEXPIRED_POINTS",409);
+ const allocations:Array<{pointLotId:string;points:string}>=[];
+ for(const lot of lots){
+  if(remaining<=0n)break;
+  const take=BigInt(lot.remaining_points)<remaining?BigInt(lot.remaining_points):remaining;
+  await sequelize.query(`UPDATE commerce.loyalty_point_lots SET remaining_points=remaining_points-:take
+   WHERE tenant_id=:tenantId AND id=:id`,
+   {replacements:{tenantId,id:lot.id,take:take.toString()},transaction:tx});
+  if(redemptionId)await sequelize.query(`INSERT INTO commerce.loyalty_redemption_allocations
+   (tenant_id,redemption_id,point_lot_id,points_allocated)
+   VALUES(:tenantId,:redemptionId,:lotId,:points)
+   ON CONFLICT(tenant_id,redemption_id,point_lot_id) DO NOTHING`,
+   {replacements:{tenantId,redemptionId,lotId:lot.id,points:take.toString()},transaction:tx});
+  allocations.push({pointLotId:lot.id,points:take.toString()});
+  remaining-=take;
+ }
+ if(remaining>0n)throw fail("LOYALTY_POINT_ALLOCATION_INCOMPLETE",409);
+ return allocations;
+}
+
 export async function adjustCustomerLoyalty(tenantId:string,storeId:string,customerId:string,actorUserId:string,input:{pointsDelta:number;note:string}){
  return withTenantTransaction(tenantId,async tx=>{
   const customer=await sequelize.query<any>(`SELECT id FROM commerce.customers WHERE tenant_id=:tenantId AND id=:customerId AND status='active' FOR UPDATE`,
    {replacements:{tenantId,customerId},type:QueryTypes.SELECT,transaction:tx});
   if(!customer.length)throw fail("CUSTOMER_NOT_FOUND",404);
-  const program=await sequelize.query<any>(`SELECT active FROM commerce.loyalty_programs WHERE tenant_id=:tenantId AND store_id=:storeId FOR UPDATE`,
+  const program=await sequelize.query<any>(`SELECT active,points_expire_days FROM commerce.loyalty_programs WHERE tenant_id=:tenantId AND store_id=:storeId FOR UPDATE`,
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   if(!program.length||!program[0].active)throw fail("LOYALTY_PROGRAM_NOT_ACTIVE",409);
   await sequelize.query(`INSERT INTO commerce.loyalty_accounts(tenant_id,store_id,customer_id)
@@ -69,8 +107,9 @@ export async function adjustCustomerLoyalty(tenantId:string,storeId:string,custo
   const accounts=await sequelize.query<any>(`SELECT id,points_balance FROM commerce.loyalty_accounts
    WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId FOR UPDATE`,
    {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
-  const next=BigInt(String(accounts[0].points_balance))+BigInt(input.pointsDelta);
+  const current=BigInt(String(accounts[0].points_balance)),delta=BigInt(input.pointsDelta);const next=current+delta;
   if(next<0n||next>9223372036854775807n)throw fail("LOYALTY_BALANCE_OUT_OF_RANGE",409);
+  if(delta<0n)await consumeLoyaltyPointLotsInTransaction(tx,tenantId,accounts[0].id,(-delta).toString());
   const idempotencyKey="operator-adjustment:"+randomUUID();
   const ledger=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger
    (tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note,actor_user_id)
@@ -78,10 +117,10 @@ export async function adjustCustomerLoyalty(tenantId:string,storeId:string,custo
    RETURNING id,points_delta AS "pointsDelta",created_at AS "createdAt"`,
    {replacements:{tenantId,storeId,accountId:accounts[0].id,customerId,delta:input.pointsDelta,key:idempotencyKey,note:input.note.trim(),actor:actorUserId},type:QueryTypes.SELECT,transaction:tx});
   await sequelize.query(`UPDATE commerce.loyalty_accounts SET points_balance=:balance,
-   lifetime_earned=lifetime_earned+CASE WHEN :delta>0 THEN :delta ELSE 0 END,
-   lifetime_redeemed=lifetime_redeemed+CASE WHEN :delta<0 THEN -:delta ELSE 0 END,updated_at=now()
+   lifetime_earned=lifetime_earned+CASE WHEN :delta>0 THEN :delta ELSE 0 END,updated_at=now()
    WHERE tenant_id=:tenantId AND id=:accountId`,
    {replacements:{tenantId,accountId:accounts[0].id,balance:next.toString(),delta:input.pointsDelta},transaction:tx});
+  if(delta>0n)await createLoyaltyPointLotInTransaction(tx,tenantId,storeId,accounts[0].id,customerId,ledger[0].id,delta.toString(),program[0].points_expire_days);
   return {ledger:ledger[0],balancePoints:next.toString()};
  });
 }
@@ -158,13 +197,188 @@ export async function applyCustomerReferralCode(tenantId:string,userId:string,st
   return {referralId:inserted[0].id,status:inserted[0].status,referrerCode:rows[0].code};
  });
 }
+export async function getLoyaltyRedemptionQuote(tenantId:string,storeId:string,customerId:string,points:string){
+ if(!/^[1-9][0-9]{0,11}$/.test(points))throw fail("INVALID_LOYALTY_REDEMPTION_POINTS",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const programs=await sequelize.query<any>(`SELECT minimum_redemption_points,maximum_redemption_points,
+   redemption_value_minor_per_point::text AS value_per_point
+   FROM commerce.loyalty_programs WHERE tenant_id=:tenantId AND store_id=:storeId AND active FOR SHARE`,
+   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!programs.length)throw fail("LOYALTY_PROGRAM_NOT_ACTIVE",409);
+  const accounts=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId`,
+   {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
+  if(!accounts.length)throw fail("LOYALTY_ACCOUNT_NOT_FOUND",409);
+  const available=await sequelize.query<any>(`SELECT COALESCE(SUM(remaining_points),0)::text AS points
+   FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND account_id=:accountId
+    AND remaining_points>0 AND (expires_at IS NULL OR expires_at>now())`,
+   {replacements:{tenantId,accountId:accounts[0].id},type:QueryTypes.SELECT,transaction:tx});
+  const count=BigInt(points),balance=BigInt(available[0].points),program=programs[0];
+  if(count<BigInt(program.minimum_redemption_points)||count>BigInt(program.maximum_redemption_points))throw fail("LOYALTY_REDEMPTION_LIMIT_INVALID",400);
+  if(count>balance)throw fail("LOYALTY_INSUFFICIENT_UNEXPIRED_POINTS",409);
+  return {points,availablePoints:balance.toString(),discountMinor:(count*BigInt(program.value_per_point)).toString(),
+   redemptionValueMinorPerPoint:String(program.value_per_point)};
+ });
+}
+
+export async function getCustomerLoyaltyRedemptionQuote(tenantId:string,userId:string,storeId:string,points:string){
+ if(!/^[1-9][0-9]{0,11}$/.test(points))throw fail("INVALID_LOYALTY_REDEMPTION_POINTS",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const customers=await sequelize.query<any>(`SELECT id FROM commerce.customers WHERE tenant_id=:tenantId AND user_id=:userId AND status='active'`,
+   {replacements:{tenantId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!customers.length)throw fail("ACTIVE_CUSTOMER_PROFILE_REQUIRED",404);
+  const customerId=customers[0].id;
+  const programs=await sequelize.query<any>(`SELECT minimum_redemption_points,maximum_redemption_points,
+   redemption_value_minor_per_point::text AS value_per_point FROM commerce.loyalty_programs
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND active FOR SHARE`,
+   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!programs.length)throw fail("LOYALTY_PROGRAM_NOT_ACTIVE",409);
+  const accounts=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId`,
+   {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
+  if(!accounts.length)throw fail("LOYALTY_ACCOUNT_NOT_FOUND",409);
+  const available=await sequelize.query<any>(`SELECT COALESCE(SUM(remaining_points),0)::text AS points
+   FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND account_id=:accountId
+    AND remaining_points>0 AND (expires_at IS NULL OR expires_at>now())`,
+   {replacements:{tenantId,accountId:accounts[0].id},type:QueryTypes.SELECT,transaction:tx});
+  const count=BigInt(points),balance=BigInt(available[0].points),program=programs[0];
+  if(count<BigInt(program.minimum_redemption_points)||count>BigInt(program.maximum_redemption_points))throw fail("LOYALTY_REDEMPTION_LIMIT_INVALID",400);
+  if(count>balance)throw fail("LOYALTY_INSUFFICIENT_UNEXPIRED_POINTS",409);
+  return {points,availablePoints:balance.toString(),discountMinor:(count*BigInt(program.value_per_point)).toString(),
+   redemptionValueMinorPerPoint:String(program.value_per_point)};
+ });
+}
+
+export async function consumeLoyaltyPointsForOrderInTransaction(tx:Transaction,tenantId:string,storeId:string,customerId:string,orderId:string,points:string,discountMinor:string){
+ const programs=await sequelize.query<any>(`SELECT minimum_redemption_points,maximum_redemption_points,
+  redemption_value_minor_per_point::text AS value_per_point
+  FROM commerce.loyalty_programs WHERE tenant_id=:tenantId AND store_id=:storeId AND active FOR UPDATE`,
+  {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+ if(!programs.length)throw fail("LOYALTY_PROGRAM_NOT_ACTIVE",409);
+ const count=BigInt(points),value=BigInt(programs[0].value_per_point);
+ if(count<BigInt(programs[0].minimum_redemption_points)||count>BigInt(programs[0].maximum_redemption_points)||count*value!==BigInt(discountMinor))
+  throw fail("LOYALTY_REDEMPTION_RULE_CHANGED",409);
+ const accountRows=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts
+  WHERE tenant_id=:tenantId AND store_id=:storeId AND customer_id=:customerId FOR UPDATE`,
+  {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
+ if(!accountRows.length)throw fail("LOYALTY_ACCOUNT_NOT_FOUND",409);
+ const redemption=await sequelize.query<any>(`INSERT INTO commerce.loyalty_redemptions
+  (tenant_id,store_id,account_id,customer_id,order_id,points_redeemed,discount_minor,idempotency_key)
+  VALUES(:tenantId,:storeId,:accountId,:customerId,:orderId,:points,:discount,:key)
+  RETURNING id`,
+  {replacements:{tenantId,storeId,accountId:accountRows[0].id,customerId,orderId,points,discount:discountMinor,key:"order-redemption:"+orderId},type:QueryTypes.SELECT,transaction:tx});
+ const redemptionId=redemption[0].id;
+ await consumeLoyaltyPointLotsInTransaction(tx,tenantId,accountRows[0].id,points,redemptionId);
+ const ledger=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger
+  (tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note)
+  VALUES(:tenantId,:storeId,:accountId,:customerId,'redeem',-:points,'commerce_order',:orderId,:key,'Checkout loyalty points redemption')
+  RETURNING id`,
+  {replacements:{tenantId,storeId,accountId:accountRows[0].id,customerId,points,orderId,key:"order-redemption-ledger:"+orderId},type:QueryTypes.SELECT,transaction:tx});
+ await sequelize.query(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance-:points,
+  lifetime_redeemed=lifetime_redeemed+:points,updated_at=now()
+  WHERE tenant_id=:tenantId AND id=:accountId AND points_balance>=:points RETURNING id`,
+  {replacements:{tenantId,accountId:accountRows[0].id,points},type:QueryTypes.SELECT,transaction:tx});
+ if(!debited.length)throw fail("LOYALTY_ACCOUNT_BALANCE_CHANGED",409);
+ return {redemptionId,ledgerId:ledger[0].id,points,discountMinor};
+}
+
+export async function reverseLoyaltyRedemptionInTransaction(tx:Transaction,tenantId:string,orderId:string,reason:string){
+ const rows=await sequelize.query<any>(`SELECT id,store_id,account_id,customer_id,points_redeemed::text AS points_redeemed,status
+  FROM commerce.loyalty_redemptions WHERE tenant_id=:tenantId AND order_id=:orderId FOR UPDATE`,
+  {replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
+ if(!rows.length||rows[0].status==="reversed")return {reversed:false};
+ const redemption=rows[0],points=String(redemption.points_redeemed);
+ const accounts=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts
+  WHERE tenant_id=:tenantId AND id=:accountId FOR UPDATE`,
+  {replacements:{tenantId,accountId:redemption.account_id},type:QueryTypes.SELECT,transaction:tx});
+ const ledger=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger
+  (tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note)
+  VALUES(:tenantId,:storeId,:accountId,:customerId,'adjustment',:points,'commerce_order',:orderId,:key,:note)
+  ON CONFLICT(tenant_id,store_id,idempotency_key) DO NOTHING RETURNING id`,
+  {replacements:{tenantId,storeId:redemption.store_id,accountId:redemption.account_id,customerId:redemption.customer_id,
+   points,orderId,key:"redemption-reversal:"+redemption.id,note:reason.trim().slice(0,500)},type:QueryTypes.SELECT,transaction:tx});
+ if(!ledger.length)return {reversed:false};
+ const allocations=await sequelize.query<any>(`SELECT a.points_allocated::text AS points,l.id AS lot_id,l.expires_at
+  FROM commerce.loyalty_redemption_allocations a JOIN commerce.loyalty_point_lots l
+   ON l.id=a.point_lot_id AND l.tenant_id=a.tenant_id
+  WHERE a.tenant_id=:tenantId AND a.redemption_id=:redemptionId ORDER BY l.id FOR UPDATE OF l`,
+  {replacements:{tenantId,redemptionId:redemption.id},type:QueryTypes.SELECT,transaction:tx});
+ let expiredRestore=0n;
+ for(const allocation of allocations){
+  const amount=BigInt(allocation.points);
+  if(!allocation.expires_at||new Date(allocation.expires_at).getTime()>Date.now()){
+   await sequelize.query(`UPDATE commerce.loyalty_point_lots SET remaining_points=remaining_points+:points
+    WHERE tenant_id=:tenantId AND id=:lotId AND remaining_points+:points<=original_points`,
+    {replacements:{tenantId,lotId:allocation.lot_id,points:amount.toString()},transaction:tx});
+  }else expiredRestore+=amount;
+ }
+ if(expiredRestore>0n)await createLoyaltyPointLotInTransaction(tx,tenantId,redemption.store_id,redemption.account_id,
+  redemption.customer_id,ledger[0].id,expiredRestore.toString(),30);
+ await sequelize.query(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance+:points,
+  lifetime_redeemed=GREATEST(0,lifetime_redeemed-:points),updated_at=now()
+  WHERE tenant_id=:tenantId AND id=:accountId`,
+  {replacements:{tenantId,accountId:redemption.account_id,points},transaction:tx});
+ await sequelize.query(`UPDATE commerce.loyalty_redemptions SET status='reversed',reversed_at=now(),reversal_reason=:reason
+  WHERE tenant_id=:tenantId AND id=:id AND status='applied'`,
+  {replacements:{tenantId,id:redemption.id,reason:reason.trim().slice(0,240)},transaction:tx});
+ return {reversed:true,points};
+}
+
+export async function expireLoyaltyPointsBatch(batchSize=100){
+ const limit=Math.min(Math.max(Math.trunc(batchSize)||100,1),500);
+ const tenants=await sequelize.query<any>(`SELECT id FROM tenant.tenants WHERE status='active' ORDER BY id`,
+  {type:QueryTypes.SELECT});
+ let expired=0;
+ for(const tenant of tenants){
+  expired+=await withTenantTransaction(tenant.id,async tx=>{
+   const accounts=await sequelize.query<any>(`SELECT DISTINCT account_id AS id
+    FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND remaining_points>0 AND expires_at<=now()
+    ORDER BY account_id LIMIT :limit`,
+    {replacements:{tenantId:tenant.id,limit},type:QueryTypes.SELECT,transaction:tx});
+   let count=0,remainingBudget=limit;
+   for(const account of accounts){
+    if(remainingBudget<=0)break;
+    const locked=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts
+     WHERE tenant_id=:tenantId AND id=:accountId FOR UPDATE SKIP LOCKED`,
+     {replacements:{tenantId:tenant.id,accountId:account.id},type:QueryTypes.SELECT,transaction:tx});
+    if(!locked.length)continue;
+    const lots=await sequelize.query<any>(`SELECT id,store_id,account_id,customer_id,remaining_points::text AS points
+     FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND account_id=:accountId
+      AND remaining_points>0 AND expires_at<=now()
+     ORDER BY expires_at,id LIMIT :limit FOR UPDATE SKIP LOCKED`,
+     {replacements:{tenantId:tenant.id,accountId:account.id,limit:remainingBudget},type:QueryTypes.SELECT,transaction:tx});
+    for(const lot of lots){
+     const inserted=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger
+      (tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note)
+      VALUES(:tenantId,:storeId,:accountId,:customerId,'expire',-:points,'loyalty_point_lot',:lotId,:key,'Expired unused loyalty points')
+      ON CONFLICT(tenant_id,store_id,idempotency_key) DO NOTHING RETURNING id`,
+      {replacements:{tenantId:tenant.id,storeId:lot.store_id,accountId:lot.account_id,customerId:lot.customer_id,
+       points:lot.points,lotId:lot.id,key:"expire-point-lot:"+lot.id},type:QueryTypes.SELECT,transaction:tx});
+     if(inserted.length){
+      await sequelize.query(`UPDATE commerce.loyalty_accounts SET points_balance=GREATEST(0,points_balance-:points),updated_at=now()
+       WHERE tenant_id=:tenantId AND id=:accountId`,
+       {replacements:{tenantId:tenant.id,accountId:lot.account_id,points:lot.points},transaction:tx});
+      count++;
+     }
+     await sequelize.query(`UPDATE commerce.loyalty_point_lots SET remaining_points=0
+      WHERE tenant_id=:tenantId AND id=:id`,
+      {replacements:{tenantId:tenant.id,id:lot.id},transaction:tx});
+     remainingBudget--;
+    }
+   }
+   return count;
+  });
+ }
+ return {expired};
+}
+
 export async function accrueLoyaltyForCompletedOrderInTransaction(tx:Transaction,tenantId:string,storeId:string,orderId:string,customerId:string){
  const orders=await sequelize.query<any>(`SELECT status,payment_status FROM commerce.orders
   WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:orderId AND customer_id=:customerId FOR UPDATE`,
   {replacements:{tenantId,storeId,orderId,customerId},type:QueryTypes.SELECT,transaction:tx});
  if(!orders.length||orders[0].status!=="completed"||orders[0].payment_status!=="paid")return {awarded:"0",referralBonus:"0"};
  const programs=await sequelize.query<any>(`SELECT points_per_unit,spend_unit_minor::text AS spend_unit_minor,
-  referral_active,referral_bonus_points FROM commerce.loyalty_programs
+  referral_active,referral_bonus_points,points_expire_days FROM commerce.loyalty_programs
   WHERE tenant_id=:tenantId AND store_id=:storeId AND active FOR SHARE`,
   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
  if(!programs.length)return {awarded:"0",referralBonus:"0"};
@@ -184,32 +398,11 @@ export async function accrueLoyaltyForCompletedOrderInTransaction(tx:Transaction
    VALUES(:tenantId,:storeId,:accountId,:customerId,'earn',:points,'commerce_order',:orderId,:key,'Completed paid order reward')
    ON CONFLICT(tenant_id,store_id,idempotency_key) DO NOTHING RETURNING id`,
    {replacements:{tenantId,storeId,accountId,customerId,points:award.toString(),orderId,key:"order-completed:"+orderId},type:QueryTypes.SELECT,transaction:tx});
-  if(inserted.length)await sequelize.query(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance+:points,
-   lifetime_earned=lifetime_earned+:points,updated_at=now() WHERE tenant_id=:tenantId AND id=:accountId`,
-   {replacements:{tenantId,accountId,points:award.toString()},transaction:tx});
-  else award=0n;
- }
- let referralBonus=0n;
- if(programs[0].referral_active&&Number(programs[0].referral_bonus_points)>0){
-  const referrals=await sequelize.query<any>(`SELECT id,referrer_customer_id AS "referrerCustomerId"
-   FROM commerce.loyalty_referrals WHERE tenant_id=:tenantId AND store_id=:storeId
-    AND referred_customer_id=:customerId AND status='pending' FOR UPDATE`,
-   {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
-  for(const referral of referrals){
-   const bonus=BigInt(programs[0].referral_bonus_points);
-   const recipients=[{recipient:referral.referrerCustomerId,role:"referrer"},{recipient:customerId,role:"referred"}].sort((a,b)=>a.recipient.localeCompare(b.recipient));
-   for(const {recipient,role} of recipients){
-    const accountId=await ensureLoyaltyAccountInTransaction(tx,tenantId,storeId,recipient);
-    const inserted=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger
-     (tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note)
-     VALUES(:tenantId,:storeId,:accountId,:customerId,'referral',:points,'loyalty_referral',:referralId,:key,:note)
-     ON CONFLICT(tenant_id,store_id,idempotency_key) DO NOTHING RETURNING id`,
-     {replacements:{tenantId,storeId,accountId,customerId:recipient,points:bonus.toString(),referralId:referral.id,
-      key:"referral:"+referral.id+":"+role,note:"Qualified customer referral reward"},type:QueryTypes.SELECT,transaction:tx});
-    if(inserted.length){
+  if(inserted.length){
      await sequelize.query(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance+:points,
       lifetime_earned=lifetime_earned+:points,updated_at=now() WHERE tenant_id=:tenantId AND id=:accountId`,
       {replacements:{tenantId,accountId,points:bonus.toString()},transaction:tx});
+     await createLoyaltyPointLotInTransaction(tx,tenantId,storeId,accountId,recipient,inserted[0].id,bonus.toString(),programs[0].points_expire_days);
      referralBonus+=bonus;
     }
    }

@@ -192,7 +192,7 @@ commerceRouter.post("/commerce/checkout",requireTenantPermission("commerce.cart.
   const p=z.object({cartId:z.string().uuid(),idempotencyKey:z.string().min(12).max(120),
    paymentMethod:z.enum(["online","cash_on_delivery"]),providerCode:z.string().trim().min(2).max(60).nullable().optional(),
    fulfilmentMethod:z.enum(["pickup","delivery"]),address:address.nullable().optional(),deliverySlotId:z.string().uuid().nullable().optional(),
-   customerNote:z.string().max(500).nullable().optional(),promotionCode:z.string().trim().min(2).max(60).nullable().optional(),promotionCodes:z.array(z.string().trim().min(2).max(60)).max(3).optional(),profile}).superRefine((v,ctx)=>{
+   customerNote:z.string().max(500).nullable().optional(),promotionCode:z.string().trim().min(2).max(60).nullable().optional(),promotionCodes:z.array(z.string().trim().min(2).max(60)).max(3).optional(),loyaltyPointsToRedeem:z.string().regex(/^[1-9][0-9]{0,11}$/).nullable().optional(),profile}).superRefine((v,ctx)=>{
     if(v.paymentMethod==="online"&&!v.providerCode)ctx.addIssue({code:z.ZodIssueCode.custom,path:["providerCode"],message:"Payment provider is required"});
     if(v.fulfilmentMethod==="delivery"&&!v.address)ctx.addIssue({code:z.ZodIssueCode.custom,path:["address"],message:"Delivery address is required"});
    }).safeParse(req.body);

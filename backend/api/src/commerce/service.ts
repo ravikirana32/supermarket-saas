@@ -6,7 +6,7 @@ import {reserveSerialUnitsInTransaction,fulfillSerialUnitsInTransaction,releaseS
 import {quotePrice} from "../pricing/service.js";
 import {evaluatePromotion} from "../pricing/gr03-service.js";
 import {quoteDelivery,reserveDeliveryInTransaction,cancelDeliveryInTransaction} from "../delivery/service.js";
-import {accrueLoyaltyForCompletedOrderInTransaction} from "../loyalty/service.js";
+import {accrueLoyaltyForCompletedOrderInTransaction,consumeLoyaltyPointsForOrderInTransaction,getLoyaltyRedemptionQuote,reverseLoyaltyRedemptionInTransaction} from "../loyalty/service.js";
 
 const hash=(v:string)=>createHash("sha256").update(v).digest("hex");
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
@@ -343,7 +343,7 @@ export async function quoteCartDelivery(tenantId:string,userId:string,input:{
 
 export async function checkoutCart(tenantId:string,userId:string,input:{
  cartId:string;idempotencyKey:string;paymentMethod:"online"|"cash_on_delivery";providerCode?:string|null;
- fulfilmentMethod:"pickup"|"delivery";address?:Address|null;customerNote?:string|null;channel?:"ecommerce"|"marketplace";deliverySlotId?:string|null;promotionCode?:string|null;promotionCodes?:string[];
+ fulfilmentMethod:"pickup"|"delivery";address?:Address|null;customerNote?:string|null;channel?:"ecommerce"|"marketplace";deliverySlotId?:string|null;promotionCode?:string|null;promotionCodes?:string[];loyaltyPointsToRedeem?:string|null;
  profile:{displayName:string;email?:string|null;phone?:string|null};
 }){
  if(!/^[A-Za-z0-9._:-]{12,120}$/.test(input.idempotencyKey))throw fail("INVALID_IDEMPOTENCY_KEY",400);
@@ -413,6 +413,24 @@ export async function checkoutCart(tenantId:string,userId:string,input:{
   let remaining=BigInt(promotion.discountMinor),allocated=0n;
   eligibleIndexes.forEach((index,position)=>{const share=position===eligibleIndexes.length-1?remaining-allocated:(BigInt(promotion.discountMinor)*bases[position]/eligibleBase);allocated+=share;lineDiscounts[index]+=share;});
   promotionsApplied.push({promotion,discount:BigInt(promotion.discountMinor)});
+ }
+ let loyaltyRedemption:{points:string;discountMinor:string}|null=null;
+ if(input.loyaltyPointsToRedeem){
+  const quote=await getLoyaltyRedemptionQuote(tenantId,cart.storeId,customer.id,input.loyaltyPointsToRedeem);
+  const requested=BigInt(quote.discountMinor);
+  const bases=priced.map((item,index)=>{
+   const base=BigInt(item.quote.is_tax_inclusive?item.quote.total_minor:item.quote.taxable_minor)-lineDiscounts[index];
+   return base>0n?base:0n;
+  });
+  const eligibleBase=bases.reduce((sum,value)=>sum+value,0n);
+  if(requested<=0n||requested>eligibleBase)throw fail("LOYALTY_REDEMPTION_EXCEEDS_CART_SUBTOTAL",409);
+  let allocated=0n;
+  const eligible=bases.map((base,index)=>base>0n?index:-1).filter(index=>index>=0);
+  eligible.forEach((index,position)=>{
+   const share=position===eligible.length-1?requested-allocated:requested*bases[index]/eligibleBase;
+   lineDiscounts[index]+=share;allocated+=share;
+  });
+  loyaltyRedemption={points:quote.points,discountMinor:quote.discountMinor};
  }
  for(let index=0;index<priced.length;index++){
   const item=priced[index],q=item.quote,share=lineDiscounts[index];if(share===0n)continue;
@@ -489,7 +507,8 @@ export async function checkoutCart(tenantId:string,userId:string,input:{
     note:input.customerNote??null,address:input.address?JSON.stringify(input.address):null,key:orderIdempotency},
     type:QueryTypes.SELECT,transaction:tx});
   const created=sequence[0];
-  for(const applied of promotionsApplied) await sequelize.query(`INSERT INTO pricing.promotion_customer_redemptions(tenant_id,promotion_id,customer_id,order_id,discount_minor) VALUES(:tenantId,:promotionId,:customerId,:orderId,:discount)`,{replacements:{tenantId,promotionId:applied.promotion.promotionId,customerId:customer.id,orderId:created.id,discount:applied.discount.toString()},transaction:tx});
+  if(loyaltyRedemption)await consumeLoyaltyPointsForOrderInTransaction(tx,tenantId,cart.storeId,customer.id,created.id,loyaltyRedemption.points,loyaltyRedemption.discountMinor);
+  for(const applied of promotionsApplied await sequelize.query(`INSERT INTO pricing.promotion_customer_redemptions(tenant_id,promotion_id,customer_id,order_id,discount_minor) VALUES(:tenantId,:promotionId,:customerId,:orderId,:discount)`,{replacements:{tenantId,promotionId:applied.promotion.promotionId,customerId:customer.id,orderId:created.id,discount:applied.discount.toString()},transaction:tx});
   for(let i=0;i<priced.length;i++){
    const {line,quote}=priced[i];
    await sequelize.query(`INSERT INTO commerce.order_lines(tenant_id,order_id,line_number,variant_id,sku,product_name,
@@ -723,6 +742,7 @@ export async function expirePendingCommercePayments(batchSize=50){
     await sequelize.query(`UPDATE commerce.orders SET status='payment_failed',payment_status='failed',updated_at=now()
      WHERE tenant_id=:tenantId AND id=:orderId AND status='awaiting_payment'`,
      {replacements:{tenantId:tenant.id,orderId:row.orderId},transaction:tx});
+    await reverseLoyaltyRedemptionInTransaction(tx,tenant.id,row.orderId,"Online payment expired before settlement");
     await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,metadata)
      VALUES(:tenantId,:orderId,'payment_expired','awaiting_payment','payment_failed',:metadata)`,
      {replacements:{tenantId:tenant.id,orderId:row.orderId,metadata:JSON.stringify({paymentId:row.paymentId,reason:'ORDER_PAYMENT_DEADLINE_EXCEEDED'})},transaction:tx});
@@ -877,6 +897,7 @@ export async function cancelOrder(tenantId:string,userId:string,orderId:string){
   await cancelDeliveryInTransaction(tx,tenantId,orderId,userId);
   await sequelize.query(`UPDATE commerce.orders SET status='cancelled',updated_at=now() WHERE tenant_id=:tenantId AND id=:orderId`,
    {replacements:{tenantId,orderId},transaction:tx});
+  await reverseLoyaltyRedemptionInTransaction(tx,tenantId,orderId,"Customer cancelled unpaid order");
   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,actor_user_id)
    VALUES(:tenantId,:orderId,'customer_cancelled',:fromStatus,'cancelled',:userId)`,
    {replacements:{tenantId,orderId,fromStatus:o.status,userId},transaction:tx});
@@ -1014,6 +1035,7 @@ export async function transitionStoreOrder(tenantId:string,storeId:string,actorU
    payment_status=CASE WHEN :status='completed' AND payment_method='cash_on_delivery' THEN 'paid' ELSE payment_status END,
    updated_at=now() WHERE tenant_id=:tenantId AND id=:orderId`,
    {replacements:{tenantId,status,orderId},transaction:tx});
+  if(status==="cancelled"&&o.payment_status!=="paid")await reverseLoyaltyRedemptionInTransaction(tx,tenantId,orderId,"Store cancelled unpaid order");
   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,actor_user_id)
    VALUES(:tenantId,:orderId,'store_status_changed',:fromStatus,:status,:actor)`,
    {replacements:{tenantId,orderId,fromStatus:o.status,status,actor:actorUserId},transaction:tx});

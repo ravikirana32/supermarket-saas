@@ -168,7 +168,7 @@ export async function resolveGuestCheckoutSession(tenantId:string,storeId:string
 }
 
 export async function guestCheckout(tenantId:string,storeId:string,session:GuestSession,input:{
- lines:{variantId:string;quantity:string}[];idempotencyKey:string;address:any;deliverySlotId?:string|null;promotionCode?:string|null;customerNote?:string|null;
+ lines:{variantId:string;quantity:string}[];idempotencyKey:string;address:any;deliverySlotId?:string|null;promotionCode?:string|null;loyaltyPointsToRedeem?:string|null;customerNote?:string|null;
  paymentMethod?:"cash_on_delivery"|"online";providerCode?:string|null;
 }){
  const paymentMethod=input.paymentMethod??"cash_on_delivery";
@@ -182,7 +182,7 @@ export async function guestCheckout(tenantId:string,storeId:string,session:Guest
     try{
      const replay=await checkoutCart(tenantId,session.userId,{cartId:session.cartId,idempotencyKey:input.idempotencyKey,
       paymentMethod,providerCode,fulfilmentMethod:"delivery",address:input.address,
-      deliverySlotId:input.deliverySlotId??null,customerNote:input.customerNote??null,promotionCode:input.promotionCode??null,profile:session.profile});
+      deliverySlotId:input.deliverySlotId??null,customerNote:input.customerNote??null,promotionCode:input.promotionCode??null,loyaltyPointsToRedeem:input.loyaltyPointsToRedeem??null,profile:session.profile});
      if(replay.replayed)return replay;
     }catch(error:any){if(error?.message!=="ACTIVE_NONEMPTY_CART_REQUIRED")throw error;}
     cart=null;
@@ -199,7 +199,7 @@ export async function guestCheckout(tenantId:string,storeId:string,session:Guest
  return checkoutCart(tenantId,session.userId,{cartId:cart.id,idempotencyKey:input.idempotencyKey,
   paymentMethod,providerCode,fulfilmentMethod:"delivery",address:input.address,
   deliverySlotId:input.deliverySlotId??null,customerNote:input.customerNote??null,promotionCode:input.promotionCode??null,
-  profile:session.profile});
+  loyaltyPointsToRedeem:input.loyaltyPointsToRedeem??null,profile:session.profile});
 }
 
 export async function createGuestCommercePaymentSession(tenantId:string,session:GuestSession,paymentId:string,config:{
