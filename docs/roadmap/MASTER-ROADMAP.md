@@ -987,3 +987,6 @@ P244 adds encrypted PostgreSQL backup artifact integrity verification and CI che
 
 ## P245 delivery update — 2026-11-29
 P245 persists P227 loopback load evidence and evaluates p95/p99/error budgets for API liveness and readiness. CI runs and uploads both reports. Actual execution is pending; broader transaction throughput/capacity modelling remains open. Next: P246 — deployment rollback and recovery acceptance.
+
+## P246 delivery update — 2026-11-29
+P246 adds a structured deployment rollback-plan contract with immutable image digest pairs, database rollback strategy, verified backup dependency, health-trigger criteria and independent approval. Tests are CI-wired; no staging rollback drill is claimed. Next: P247 — tenant isolation and authorization evidence reconciliation.

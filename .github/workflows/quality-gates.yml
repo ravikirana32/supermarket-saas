@@ -125,6 +125,8 @@ jobs:
         run: node --test scripts/p244-backup-evidence.test.mjs
       - name: P245 performance budget evaluator contract tests
         run: node --test scripts/p245-performance-capacity.test.mjs
+      - name: P246 deployment rollback plan contract tests
+        run: node --test scripts/p246-deployment-rollback.test.mjs
       - name: P243 strict security configuration posture audit
         run: node scripts/p243-security-posture-audit.mjs --strict
       - name: P239 collect recent main workflow evidence
