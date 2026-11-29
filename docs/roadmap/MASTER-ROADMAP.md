@@ -975,3 +975,6 @@ P240 adds pnpm lockfile schema, root importer, package manager and checksum vali
 
 ## P241 delivery update — 2026-11-29
 P241 adds a strict HTTP liveness/readiness probe and CI integration against the disposable PostgreSQL-backed API process. Network failures and non-200 responses fail closed. Tests are wired; live workflow execution remains pending. Next: P242 — frontend artifact and HTTP delivery acceptance.
+
+## P242 delivery update — 2026-11-29
+P242 adds independent HTTP delivery checks for all three web application previews, validating status and HTML content. Tests and live checks are wired into CI; execution pending. Browser E2E and mobile-device acceptance remain open. Next: P243 — security configuration and secret hygiene acceptance.
