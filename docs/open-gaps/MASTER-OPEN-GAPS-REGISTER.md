@@ -1452,3 +1452,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Tests and live diagnosis remain NOT RUN. No gap status is changed by diagnostic tooling.
 - Gap counts remain 194 unique IDs: 79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED (163 outstanding).
 - Production readiness remains BLOCKED pending runtime evidence, dependency lockfile approval, immutable image provenance, independent security review, deployment/rollback evidence and full gap review.
+
+## P236 implementation update — workspace dependency manifest integrity (2026-11-29)
+- Added deterministic workspace package-manifest discovery and SHA-256 digest, pnpm 10.0.0 pin validation, duplicate package-name detection, unsupported/floating dependency specifier checks, workspace-protocol resolution checks and lockfile presence/checksum reporting.
+- CI runs the manifest audit in each pnpm job and runs the P236 Node contract tests in the application-quality job.
+- P236 does not fabricate pnpm-lock.yaml. GAP-228 remains OPEN pending a reviewed committed lockfile and successful frozen installation. Tests are authored/wired but not executed; no gap is promoted.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
