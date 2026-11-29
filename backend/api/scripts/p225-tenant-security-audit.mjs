@@ -1,4 +1,5 @@
 import pg from "pg";
+import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 
 export function evaluateRlsCoverage(rows) {
@@ -51,5 +52,5 @@ export async function runTenantSecurityAudit(databaseUrl=process.env.P225_DATABA
 }
 
 if(process.argv[1]&&process.argv[1].endsWith("p225-tenant-security-audit.mjs")){
- runTenantSecurityAudit().then(report=>{const json=JSON.stringify(report,null,2);console.log(json);if(process.env.P225_REPORT_PATH){const fs=require("node:fs");fs.writeFileSync(process.env.P225_REPORT_PATH,json+"\\n",{mode:0o600});}if(process.argv.includes("--strict")&&(report.violations.length||!report.fixture.passed))process.exitCode=1;}).catch(error=>{console.error(error.message);process.exitCode=1;});
+ runTenantSecurityAudit().then(report=>{const json=JSON.stringify(report,null,2);console.log(json);if(process.env.P225_REPORT_PATH){fs.writeFileSync(process.env.P225_REPORT_PATH,json+"\n",{mode:0o600});}if(process.argv.includes("--strict")&&(report.violations.length||!report.fixture.passed))process.exitCode=1;}).catch(error=>{console.error(error.message);process.exitCode=1;});
 }
