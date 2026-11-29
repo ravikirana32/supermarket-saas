@@ -34,10 +34,10 @@ test("P260 repairs forced tenant RLS policies for customer preferences, consents
 test("P260 queues order lifecycle notifications idempotently to verified active contacts only",()=>{
  assert.ok(service.includes("queueCustomerOrderNotificationInTransaction"));
  assert.ok(service.includes("COALESCE(p.order_updates,true) AS enabled"));
- assert.ok(service.includes("c.revoked_at IS NULL AND c.verified_at IS NOT NULL"));
+ assert.ok(service.includes("revoked_at IS NULL AND verified_at IS NOT NULL"));
  assert.ok(service.includes("ON CONFLICT(idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING"));
  assert.ok(service.includes("CUSTOMER_ORDER_UPDATE"));
- for(const event of ['eventCode:"placed"','eventCode:"payment-confirmed"','eventCode:"payment-failed"','eventCode:"customer-cancelled"','eventCode:`store-status-${status}`'])
+ for(const event of ['eventCode:"placed"','eventCode:"payment-confirmed"','eventCode:"payment-failed"','eventCode:"customer-cancelled"',"eventCode:`store-status-${status}`"])
   assert.ok(service.includes(event),event);
 });
 test("P260 storefront provides order update, marketing email and locale preference controls",()=>{
