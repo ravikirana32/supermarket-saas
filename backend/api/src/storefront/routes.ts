@@ -6,6 +6,7 @@ import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
 import {rateLimit} from "../security/rate-limit.js";
 import {listAvailableDeliverySlots} from "../delivery/service.js";
+import {createOrderCancellationRequest,listCustomerCancellationRequests} from "../commerce/cancellation-service.js";
 import {env} from "../config/env.js";
 import {upsertStorefront,getStorefrontSettings,setStorefrontStatus,getPublicStorefront,listPublicCategories,listPublicProducts,getPublicProduct,getPublicCheckoutContext} from "./service.js";
 import {requestGuestCheckoutChallenge,confirmGuestCheckoutChallenge,resolveGuestCheckoutSession,guestCheckout,listGuestOrders,getGuestOrder,cancelGuestOrder,revokeGuestCheckoutSession,claimGuestCheckoutAccount,createGuestCommercePaymentSession,getGuestCommercePaymentStatus} from "./guest-checkout-service.js";
@@ -132,6 +133,24 @@ storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/gues
  try{const id=z.string().uuid().safeParse(req.params.orderId);if(!id.success)return res.status(400).json({error:"INVALID_ORDER_ID"});
  const ctx=await guestContext(req);const session=await guestSession(req,ctx);return res.json({data:await cancelGuestOrder(ctx.tenantId,session,id.data)});}
  catch(e){return next(e);}
+});
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/cancellation-requests",
+ rateLimit({windowMs:60_000,max:10}),async(req,res,next)=>{
+ try{
+  const id=z.string().uuid().safeParse(req.params.orderId);if(!id.success)return res.status(400).json({error:"INVALID_ORDER_ID"});
+  const p=z.object({idempotencyKey:z.string().min(12).max(120),reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const ctx=await guestContext(req);const session=await guestSession(req,ctx);
+  return res.status(201).json({data:await createOrderCancellationRequest(ctx.tenantId,session.userId,id.data,p.data,session.storeId)});
+ }catch(e){return next(e);}
+});
+storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/cancellation-requests",
+ rateLimit({windowMs:60_000,max:30}),async(req,res,next)=>{
+ try{
+  const id=z.string().uuid().safeParse(req.params.orderId);if(!id.success)return res.status(400).json({error:"INVALID_ORDER_ID"});
+  const ctx=await guestContext(req);const session=await guestSession(req,ctx);
+  return res.json({data:await listCustomerCancellationRequests(ctx.tenantId,session.userId,id.data,session.storeId)});
+ }catch(e){return next(e);}
 });
 storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/claim-account",
  rateLimit({windowMs:60_000,max:5}),async(req,res,next)=>{

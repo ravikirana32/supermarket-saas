@@ -162,7 +162,7 @@ export async function updateCustomerPreferences(tenantId:string,userId:string,in
   return {orderUpdates:input.orderUpdates,promotions:input.promotions,preferredLocale:input.preferredLocale};
  });
 }
-async function queueCustomerOrderNotificationInTransaction(tx:any,tenantId:string,input:{
+export async function queueCustomerOrderNotificationInTransaction(tx:any,tenantId:string,input:{
  userId:string;customerId:string;orderId:string;orderNumber:string;status:string;totalMinor:string;currencyCode:string;eventCode:string;
 }){
  const preferences=await sequelize.query<any>(`SELECT COALESCE(p.order_updates,true) AS enabled
@@ -819,7 +819,7 @@ export async function confirmOrderPayment(tenantId:string,input:{
   return {replayed:false,orderStatus:"payment_failed",paymentStatus:"failed"};
  });
 }
-async function releaseOrderReservations(tenantId:string,tx:any,orderId:string){
+export async function releaseOrderReservations(tenantId:string,tx:any,orderId:string){
  const reservations=await sequelize.query<any>(`SELECT * FROM commerce.order_reservations
   WHERE tenant_id=:tenantId AND order_id=:orderId AND status='active' FOR UPDATE`,
   {replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});

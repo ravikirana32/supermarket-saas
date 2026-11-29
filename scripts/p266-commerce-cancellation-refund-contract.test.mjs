@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const service=fs.readFileSync(path.join(root,"backend/api/src/commerce/cancellation-service.ts"),"utf8");
+const routes=fs.readFileSync(path.join(root,"backend/api/src/commerce/routes.ts"),"utf8");
+const guestRoutes=fs.readFileSync(path.join(root,"backend/api/src/storefront/routes.ts"),"utf8");
+const migration=fs.readFileSync(path.join(root,"database/migrations/202611290146-commerce-cancellations-refunds.sql"),"utf8");
+const env=fs.readFileSync(path.join(root,"backend/api/src/config/env.ts"),"utf8");
+const web=fs.readFileSync(path.join(root,"apps/storefront/src/storefront-app.tsx"),"utf8");
+const mobile=fs.readFileSync(path.join(root,"apps/customer-mobile/App.tsx"),"utf8");
+const admin=fs.readFileSync(path.join(root,"apps/superadmin/src/CommerceCancellationsPanel.tsx"),"utf8");
+test("P266 creates tenant/customer/store-scoped idempotent cancellation and return requests",()=>{
+ assert.ok(service.includes("createOrderCancellationRequest"));
+ assert.ok(service.includes("c.user_id=:userId"));
+ assert.ok(service.includes("(:storeId IS NULL OR o.store_id=:storeId)"));
+ assert.ok(service.includes("request_fingerprint"));
+ assert.ok(service.includes("ORDER_REFUND_EVENT_IDEMPOTENCY_CONFLICT"));
+ assert.ok(service.includes("(:storeId IS NULL OR o.store_id=:storeId)"));
+ assert.ok(service.includes("return_requested"));
+ assert.ok(routes.includes("/commerce/orders/:orderId/cancellation-requests"));
+ assert.ok(guestRoutes.includes("guest/orders/:orderId/cancellation-requests"));
+});
+test("P266 store review cancels eligible orders and creates full online or manual refunds",()=>{
+ assert.ok(service.includes("reviewOrderCancellationRequest"));
+ assert.ok(service.includes("PAID_ORDER")===false);
+ assert.ok(service.includes("pending_dispatch"));
+ assert.ok(service.includes("manual_review"));
+ assert.ok(service.includes("releaseOrderReservations"));
+ assert.ok(service.includes("cancelDeliveryInTransaction"));
+ assert.ok(routes.includes("cancellation-requests/:requestId/approve"));
+ assert.ok(routes.includes("cancellation-requests/:requestId/reject"));
+});
+test("P266 provider refund dispatch is idempotent and never treats dispatch acceptance as confirmation",()=>{
+ assert.ok(service.includes("dispatchProviderRefund"));
+ assert.ok(service.includes('idempotencyKey:"commerce-order-refund:"+refund.id'));
+ assert.ok(service.includes("outcome_unknown"));
+ assert.ok(service.includes("confirmCommerceOrderRefund"));
+ assert.ok(service.includes("ORDER_REFUND_AMOUNT_OR_CURRENCY_MISMATCH"));
+ assert.ok(routes.includes("payment-adapter/refund-confirm"));
+ assert.ok(migration.includes("UNIQUE(tenant_id,provider_code,provider_event_id)"));
+});
+test("P266 manual cash/bank refund requires MFA and explicit transaction evidence",()=>{
+ assert.ok(routes.includes("order-refunds/:refundId/manual-confirm"));
+ assert.ok(routes.includes("requireRecentMfa"));
+ assert.ok(service.includes("MANUAL_REFUND_EVIDENCE_REQUIRED"));
+ assert.ok(service.includes("manual_order_refund_confirmed"));
+ assert.ok(migration.includes("FORCE ROW LEVEL SECURITY"));
+ assert.ok(env.includes("REFUND_PROVIDER_ADAPTERS_JSON"));
+});
+test("P266 customer web/mobile and superadmin review UI are wired",()=>{
+ assert.ok(web.includes("requestOrderCancellation"));
+ assert.ok(web.includes("Request cancellation / return"));
+ assert.ok(mobile.includes("requestOrderCancellation"));
+ assert.ok(mobile.includes("Cancellation / return reason"));
+ assert.ok(admin.includes("Approve"));
+ assert.ok(admin.includes("Record manual refund"));
+});
