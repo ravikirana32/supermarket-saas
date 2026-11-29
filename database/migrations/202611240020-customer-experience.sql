@@ -97,7 +97,7 @@ BEGIN
  LOOP
   EXECUTE format('ALTER TABLE commerce.%I ENABLE ROW LEVEL SECURITY',t);
   EXECUTE format('ALTER TABLE commerce.%I FORCE ROW LEVEL SECURITY',t);
-  EXECUTE format('CREATE POLICY %I ON commerce.%I USING (tenant_id = NULLIF(current_setting(''app.tenant_id'',true),)::uuid) WITH CHECK (tenant_id = NULLIF(current_setting(app.tenant_id,true),)::uuid)',t||'_tenant_isolation',t);
+  EXECUTE format('CREATE POLICY %I ON commerce.%I USING (tenant_id = NULLIF(current_setting(''app.tenant_id'',true), '''')::uuid) WITH CHECK (tenant_id = NULLIF(current_setting(''app.tenant_id'',true), '''')::uuid)',t||'_tenant_isolation',t);
  END LOOP;
 END $$;
 COMMIT;

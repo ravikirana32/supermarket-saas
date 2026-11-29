@@ -30,7 +30,7 @@ export function StorefrontApp(){
  const [deliverySlots,setDeliverySlots]=useState<any[]>([]),[deliverySlotId,setDeliverySlotId]=useState("");
  const [deliveryQuote,setDeliveryQuote]=useState<any>(null),[promotionCode,setPromotionCode]=useState("");
  const [customerNote,setCustomerNote]=useState(""),[checkoutBusy,setCheckoutBusy]=useState(false);
- const [orders,setOrders]=useState<Order[]>([]),[savedAddresses,setSavedAddresses]=useState<any[]>([]),[selectedAddressId,setSelectedAddressId]=useState(""),[orderConfirmation,setOrderConfirmation]=useState<any>(null);
+ const [orders,setOrders]=useState<Order[]>([]),[savedAddresses,setSavedAddresses]=useState<any[]>([]),[selectedAddressId,setSelectedAddressId]=useState(""),[preferences,setPreferences]=useState({orderUpdates:true,promotions:false,preferredLocale:"en-IN" as string|null}),[preferencesBusy,setPreferencesBusy]=useState(false),[orderConfirmation,setOrderConfirmation]=useState<any>(null);
  const cartCount=Object.values(cart).reduce((a,b)=>a+b,0);
  const money=(minor:string,currency=store?.currencyCode||"INR")=>new Intl.NumberFormat(store?.locale||"en-IN",{style:"currency",currency,maximumFractionDigits:2}).format(Number(minor)/100);
  const filtered=useMemo(()=>products.filter(p=>String(p.name+" "+p.sku).toLowerCase().includes(search.toLowerCase())&&(!categoryId||p.categoryId===categoryId)),[products,search,categoryId]);
@@ -49,6 +49,18 @@ export function StorefrontApp(){
    const p=await apiRequest("/commerce/customer/profile",{},token);
    if(p){setProfile({displayName:p.displayName||authUser?.displayName||"Customer",email:p.email??authUser?.email??null,phone:p.phone??authUser?.phone??null});}
   }catch(e){setNotice("Customer profile could not be loaded: "+String(e));}
+ }
+ async function loadPreferences(token=accessToken){
+  if(!token)return;
+  try{const value=await apiRequest("/commerce/customer/preferences",{},token);setPreferences({orderUpdates:value.orderUpdates!==false,promotions:Boolean(value.promotions),preferredLocale:value.preferredLocale||store?.locale||"en-IN"});}
+  catch(e){setNotice("Notification preferences could not be loaded: "+String(e));}
+ }
+ async function savePreferences(){
+  if(!accessToken||preferencesBusy)return;
+  setPreferencesBusy(true);
+  try{const value=await apiRequest("/commerce/customer/preferences",{method:"PUT",body:JSON.stringify(preferences)});setPreferences({...value,preferredLocale:value.preferredLocale||null});setNotice("Notification preferences saved. Promotional email consent changes are recorded.");}
+  catch(e){setError("Notification preferences could not be saved: "+String(e));}
+  finally{setPreferencesBusy(false);}
  }
  async function loadAddresses(token=accessToken){
   if(!token)return;
@@ -109,7 +121,7 @@ export function StorefrontApp(){
    document.head.querySelector('script[data-storefront-schema]')?.remove();document.head.appendChild(schema);
   }).catch(e=>setError(String(e.message||e))).finally(()=>setLoading(false));
  },[tenantSlug,storeSlug,storeCode]);
- useEffect(()=>{if(accessToken){void loadProfile(accessToken);void loadOrders(accessToken);void loadAddresses(accessToken);}},[accessToken]);
+ useEffect(()=>{if(accessToken){void loadProfile(accessToken);void loadOrders(accessToken);void loadAddresses(accessToken);void loadPreferences(accessToken);}},[accessToken]);
  useEffect(()=>{if(store&&accessToken)void loadSlots(accessToken);},[store,accessToken]);
  function add(p:Product){setCart(old=>({...old,[p.variantId]:Math.min(999,(old[p.variantId]||0)+1)}));setNotice(p.name+" added to your cart.");}
  function changeQuantity(variantId:string,quantity:number){
@@ -136,7 +148,7 @@ export function StorefrontApp(){
   setNotice("Signed in. Your saved guest cart is ready for checkout.");
  }
  function logout(){
-  sessionStorage.removeItem(tokenKey);setAccessToken("");setProfile(null);setOrders([]);setSavedAddresses([]);setSelectedAddressId("");setAuthUser(null);setNotice("Signed out. Your local cart is preserved on this device.");
+  sessionStorage.removeItem(tokenKey);setAccessToken("");setProfile(null);setOrders([]);setSavedAddresses([]);setSelectedAddressId("");setPreferences({orderUpdates:true,promotions:false,preferredLocale:"en-IN"});setAuthUser(null);setNotice("Signed out. Your local cart is preserved on this device.");
  }
  async function checkout(){
   if(!accessToken){setNotice("Sign in or create a customer account before checkout.");return;}
@@ -236,6 +248,13 @@ export function StorefrontApp(){
    </div>
   </section>}
   {orderConfirmation&&<section className="confirmation"><h2>Order placed</h2><p>Order {orderConfirmation.orderNumber||orderConfirmation.id} · {orderConfirmation.status}</p><p>Payment due on delivery · {money(String(orderConfirmation.totalMinor??orderConfirmation.total_minor??0),store.currencyCode)}</p><button onClick={()=>setOrderConfirmation(null)}>Continue shopping</button></section>}
+  {accessToken&&<section className="orders-section preferences-section"><h2>Communication preferences</h2>
+   <p>Choose which customer updates the store may send to your verified email or mobile number.</p>
+   <label className="preference-row"><input type="checkbox" checked={preferences.orderUpdates} onChange={e=>setPreferences({...preferences,orderUpdates:e.target.checked})}/> <span><strong>Order and delivery updates</strong><small>Confirmation, payment and fulfilment status messages</small></span></label>
+   <label className="preference-row"><input type="checkbox" checked={preferences.promotions} onChange={e=>setPreferences({...preferences,promotions:e.target.checked})}/> <span><strong>Promotional emails</strong><small>Optional marketing email consent; changing this choice records a consent event</small></span></label>
+   <label>Preferred language<select value={preferences.preferredLocale||""} onChange={e=>setPreferences({...preferences,preferredLocale:e.target.value||null})}><option value="en-IN">English (India)</option><option value="kn-IN">ಕನ್ನಡ</option><option value="hi-IN">हिन्दी</option></select></label>
+   <button onClick={savePreferences} disabled={preferencesBusy}>{preferencesBusy?"Saving…":"Save preferences"}</button>
+  </section>}
   {accessToken&&<section className="orders-section"><h2>Your orders</h2>{orders.length?orders.map(order=><article className="order-card" key={order.id}>
     <div><strong>{order.orderNumber}</strong><small>{order.status} · {order.paymentStatus}</small></div><strong>{money(order.totalMinor,order.currencyCode||store.currencyCode)}</strong>
     {["awaiting_payment","confirmed"].includes(order.status)&&<button className="secondary" onClick={()=>cancelOrder(order.id)}>Cancel</button>}

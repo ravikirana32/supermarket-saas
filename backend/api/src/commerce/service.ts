@@ -125,6 +125,72 @@ export async function deleteCustomerAddress(tenantId:string,userId:string,addres
   return {id:addressId,deleted:true};
  });
 }
+export async function getCustomerPreferences(tenantId:string,userId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const customer=await sequelize.query<any>(`SELECT id FROM commerce.customers
+   WHERE tenant_id=:tenantId AND user_id=:userId AND status='active'`,
+   {replacements:{tenantId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!customer.length)throw fail("CUSTOMER_PROFILE_NOT_FOUND",404);
+  const rows=await sequelize.query<any>(`SELECT order_updates AS "orderUpdates",promotions,preferred_locale AS "preferredLocale"
+   FROM commerce.customer_preferences WHERE tenant_id=:tenantId AND customer_id=:customerId`,
+   {replacements:{tenantId,customerId:customer[0].id},type:QueryTypes.SELECT,transaction:tx});
+  return rows[0]??{orderUpdates:true,promotions:false,preferredLocale:null};
+ });
+}
+export async function updateCustomerPreferences(tenantId:string,userId:string,input:{
+ orderUpdates:boolean;promotions:boolean;preferredLocale:string|null;
+}){
+ return withTenantTransaction(tenantId,async tx=>{
+  const customer=await sequelize.query<any>(`SELECT id FROM commerce.customers
+   WHERE tenant_id=:tenantId AND user_id=:userId AND status='active' FOR UPDATE`,
+   {replacements:{tenantId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!customer.length)throw fail("CUSTOMER_PROFILE_NOT_FOUND",404);
+  const customerId=customer[0].id;
+  const prior=await sequelize.query<any>(`SELECT promotions FROM commerce.customer_preferences
+   WHERE tenant_id=:tenantId AND customer_id=:customerId FOR UPDATE`,
+   {replacements:{tenantId,customerId},type:QueryTypes.SELECT,transaction:tx});
+  await sequelize.query(`INSERT INTO commerce.customer_preferences(tenant_id,customer_id,order_updates,promotions,preferred_locale)
+   VALUES(:tenantId,:customerId,:orderUpdates,:promotions,:locale)
+   ON CONFLICT(tenant_id,customer_id) DO UPDATE SET order_updates=EXCLUDED.order_updates,
+    promotions=EXCLUDED.promotions,preferred_locale=EXCLUDED.preferred_locale,updated_at=now()`,
+   {replacements:{tenantId,customerId,orderUpdates:input.orderUpdates,promotions:input.promotions,locale:input.preferredLocale},transaction:tx});
+  if(!prior.length||Boolean(prior[0].promotions)!==input.promotions){
+   await sequelize.query(`INSERT INTO commerce.customer_consents(tenant_id,customer_id,consent_type,policy_version,granted,source)
+    VALUES(:tenantId,:customerId,'marketing_email','customer-marketing-v1',:granted,'web')`,
+    {replacements:{tenantId,customerId,granted:input.promotions},transaction:tx});
+  }
+  return {orderUpdates:input.orderUpdates,promotions:input.promotions,preferredLocale:input.preferredLocale};
+ });
+}
+async function queueCustomerOrderNotificationInTransaction(tx:any,tenantId:string,input:{
+ userId:string;customerId:string;orderId:string;orderNumber:string;status:string;totalMinor:string;currencyCode:string;eventCode:string;
+}){
+ const preferences=await sequelize.query<any>(`SELECT COALESCE(p.order_updates,true) AS enabled
+  FROM commerce.customers c LEFT JOIN commerce.customer_preferences p
+   ON p.tenant_id=c.tenant_id AND p.customer_id=c.id
+  WHERE c.tenant_id=:tenantId AND c.id=:customerId AND c.user_id=:userId AND c.status='active'`,
+  {replacements:{tenantId,customerId:input.customerId,userId:input.userId},type:QueryTypes.SELECT,transaction:tx});
+ if(!preferences[0]?.enabled)return 0;
+ const contacts=await sequelize.query<any>(`SELECT channel,destination FROM commerce.customer_verified_notification_contacts
+  WHERE tenant_id=:tenantId AND customer_id=:customerId AND revoked_at IS NULL AND verified_at IS NOT NULL
+  ORDER BY verified_at DESC,created_at DESC`,
+  {replacements:{tenantId,customerId:input.customerId},type:QueryTypes.SELECT,transaction:tx});
+ let queued=0;
+ for(const contact of contacts){
+  if(!["email","sms"].includes(contact.channel))continue;
+  const payload={orderNumber:input.orderNumber,status:input.status,totalMinor:input.totalMinor,currencyCode:input.currencyCode,
+   eventCode:input.eventCode};
+  const rows=await sequelize.query<any>(`INSERT INTO identity.notification_outbox
+   (tenant_id,user_id,channel,template_code,destination,payload,idempotency_key)
+   VALUES(:tenantId,:userId,:channel,'CUSTOMER_ORDER_UPDATE',:destination,CAST(:payload AS jsonb),:key)
+   ON CONFLICT(idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id`,
+   {replacements:{tenantId,userId:input.userId,channel:contact.channel,destination:contact.destination,
+    payload:JSON.stringify(payload),key:`customer-order:${input.orderId}:${input.eventCode}:${contact.channel}`},
+    type:QueryTypes.SELECT,transaction:tx});
+  queued+=rows.length;
+ }
+ return queued;
+}
 async function getStore(tenantId:string,storeId:string){
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`SELECT s.id,s.code,s.currency_code,s.timezone,a.state_code,
@@ -507,6 +573,8 @@ export async function checkoutCart(tenantId:string,userId:string,input:{
   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,to_status,actor_user_id,metadata)
    VALUES(:tenantId,:orderId,'order_placed',:status,:userId,:metadata)`,
    {replacements:{tenantId,orderId:created.id,status:created.status,userId,metadata:JSON.stringify({paymentMethod:input.paymentMethod,fulfilmentMethod:input.fulfilmentMethod})},transaction:tx});
+  await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId,customerId:customer.id,orderId:created.id,
+   orderNumber:created.order_number,status:created.status,totalMinor:orderTotal.toString(),currencyCode:currency,eventCode:"placed"});
   return {replayed:false,order:created,payment,delivery};
  });
  return order;
@@ -515,8 +583,9 @@ export async function confirmOrderPayment(tenantId:string,input:{
  paymentId:string;providerCode:string;providerEventId:string;providerReference:string;amountMinor:string;currencyCode:string;payloadHash:string;success:boolean;
 }){
  return withTenantTransaction(tenantId,async tx=>{
-  const payments=await sequelize.query<any>(`SELECT p.*,o.id AS order_id,o.status AS order_status,o.total_minor,o.currency_code AS order_currency
+  const payments=await sequelize.query<any>(`SELECT p.*,o.id AS order_id,o.customer_id,u.user_id AS user_id,o.order_number,o.status AS order_status,o.total_minor,o.currency_code AS order_currency
    FROM commerce.order_payments p JOIN commerce.orders o ON o.id=p.order_id AND o.tenant_id=p.tenant_id
+   JOIN commerce.customers u ON u.id=o.customer_id AND u.tenant_id=o.tenant_id
    WHERE p.tenant_id=:tenantId AND p.id=:paymentId FOR UPDATE OF p,o`,
    {replacements:{tenantId,paymentId:input.paymentId},type:QueryTypes.SELECT,transaction:tx});
   if(!payments.length)throw fail("ORDER_PAYMENT_NOT_FOUND",404);
@@ -575,6 +644,8 @@ export async function confirmOrderPayment(tenantId:string,input:{
    await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,metadata)
     VALUES(:tenantId,:orderId,'payment_confirmed',:fromStatus,'confirmed',:metadata)`,
     {replacements:{tenantId,orderId:p.order_id,fromStatus:p.order_status,metadata:JSON.stringify({provider:input.providerCode})},transaction:tx});
+   await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId:p.user_id,customerId:p.customer_id,orderId:p.order_id,
+    orderNumber:p.order_number,status:"confirmed",totalMinor:String(p.total_minor),currencyCode:String(p.order_currency).trim(),eventCode:"payment-confirmed"});
    return {replayed:false,orderStatus:"confirmed",paymentStatus:"paid"};
   }
   await sequelize.query(`UPDATE commerce.order_payments SET status='failed',provider_reference=:reference,updated_at=now()
@@ -587,6 +658,8 @@ export async function confirmOrderPayment(tenantId:string,input:{
   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status)
    VALUES(:tenantId,:orderId,'payment_failed',:fromStatus,'payment_failed')`,
    {replacements:{tenantId,orderId:p.order_id,fromStatus:p.order_status},transaction:tx});
+  await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId:p.user_id,customerId:p.customer_id,orderId:p.order_id,
+   orderNumber:p.order_number,status:"payment_failed",totalMinor:String(p.total_minor),currencyCode:String(p.order_currency).trim(),eventCode:"payment-failed"});
   return {replayed:false,orderStatus:"payment_failed",paymentStatus:"failed"};
  });
 }
@@ -635,7 +708,7 @@ async function releaseOrderReservations(tenantId:string,tx:any,orderId:string){
 
 export async function cancelOrder(tenantId:string,userId:string,orderId:string){
  return withTenantTransaction(tenantId,async tx=>{
-  const rows=await sequelize.query<any>(`SELECT o.id,o.status,o.payment_status,o.customer_id
+  const rows=await sequelize.query<any>(`SELECT o.id,o.status,o.payment_status,o.customer_id,o.order_number,o.total_minor,o.currency_code
    FROM commerce.orders o JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
    WHERE o.tenant_id=:tenantId AND o.id=:orderId AND c.user_id=:userId FOR UPDATE`,
    {replacements:{tenantId,orderId,userId},type:QueryTypes.SELECT,transaction:tx});
@@ -650,6 +723,8 @@ export async function cancelOrder(tenantId:string,userId:string,orderId:string){
   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,actor_user_id)
    VALUES(:tenantId,:orderId,'customer_cancelled',:fromStatus,'cancelled',:userId)`,
    {replacements:{tenantId,orderId,fromStatus:o.status,userId},transaction:tx});
+  await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId,customerId:o.customer_id,orderId,
+   orderNumber:o.order_number,status:"cancelled",totalMinor:String(o.total_minor),currencyCode:String(o.currency_code).trim(),eventCode:"customer-cancelled"});
   return {id:orderId,status:"cancelled"};
  });
 }
@@ -707,8 +782,9 @@ export async function listStoreOrders(tenantId:string,storeId:string,status?:str
 }
 export async function transitionStoreOrder(tenantId:string,storeId:string,actorUserId:string,orderId:string,status:"processing"|"ready_for_pickup"|"out_for_delivery"|"completed"|"cancelled"){
  return withTenantTransaction(tenantId,async tx=>{
-  const rows=await sequelize.query<any>(`SELECT * FROM commerce.orders WHERE tenant_id=:tenantId AND store_id=:storeId
-   AND id=:orderId FOR UPDATE`,{replacements:{tenantId,storeId,orderId},type:QueryTypes.SELECT,transaction:tx});
+  const rows=await sequelize.query<any>(`SELECT o.*,c.user_id AS customer_user_id FROM commerce.orders o
+   JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
+   WHERE o.tenant_id=:tenantId AND o.store_id=:storeId AND o.id=:orderId FOR UPDATE OF o`,{replacements:{tenantId,storeId,orderId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("ORDER_NOT_FOUND",404);
   const o=rows[0];
   const allowed:Record<string,string[]>={confirmed:["processing","cancelled"],processing:["ready_for_pickup","out_for_delivery","cancelled"],
@@ -784,6 +860,8 @@ export async function transitionStoreOrder(tenantId:string,storeId:string,actorU
   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,actor_user_id)
    VALUES(:tenantId,:orderId,'store_status_changed',:fromStatus,:status,:actor)`,
    {replacements:{tenantId,orderId,fromStatus:o.status,status,actor:actorUserId},transaction:tx});
+  await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId:o.customer_user_id,customerId:o.customer_id,orderId,
+   orderNumber:o.order_number,status,totalMinor:String(o.total_minor),currencyCode:String(o.currency_code).trim(),eventCode:`store-status-${status}`});
   return {id:orderId,status};
  });
 }

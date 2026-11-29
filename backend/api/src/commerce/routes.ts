@@ -10,7 +10,8 @@ import {env} from "../config/env.js";
 import {listAvailableDeliverySlots} from "../delivery/service.js";
 import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,quoteCartDelivery,checkoutCart,
  confirmOrderPayment,cancelOrder,listCustomerOrders,getCustomerOrder,listStoreOrders,transitionStoreOrder,
- listCustomerAddresses,saveCustomerAddress,setDefaultCustomerAddress,deleteCustomerAddress} from "./service.js";
+ listCustomerAddresses,saveCustomerAddress,setDefaultCustomerAddress,deleteCustomerAddress,
+ getCustomerPreferences,updateCustomerPreferences} from "./service.js";
 
 declare global { namespace Express { interface Request { rawBody?:Buffer; } } }
 export const commerceRouter=Router();
@@ -66,6 +67,18 @@ commerceRouter.post("/commerce/customer/addresses/:addressId/default",requireTen
 });
 commerceRouter.delete("/commerce/customer/addresses/:addressId",requireTenantPermission("commerce.cart.manage"),async(req,res,next)=>{
  try{return res.json({data:await deleteCustomerAddress(req.tenant!.tenantId,req.auth!.userId,req.params.addressId)});}catch(e){return next(e);}
+});
+const customerPreferences=z.object({
+ orderUpdates:z.boolean().default(true),promotions:z.boolean().default(false),
+ preferredLocale:z.string().trim().min(2).max(20).nullable().optional()
+}).strict();
+commerceRouter.get("/commerce/customer/preferences",requireTenantPermission("commerce.cart.manage"),async(req,res,next)=>{
+ try{return res.json({data:await getCustomerPreferences(req.tenant!.tenantId,req.auth!.userId)});}catch(e){return next(e);}
+});
+commerceRouter.put("/commerce/customer/preferences",requireTenantPermission("commerce.cart.manage"),async(req,res,next)=>{
+ try{const p=customerPreferences.safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.json({data:await updateCustomerPreferences(req.tenant!.tenantId,req.auth!.userId,{orderUpdates:p.data.orderUpdates,
+  promotions:p.data.promotions,preferredLocale:p.data.preferredLocale??null})});}catch(e){return next(e);}
 });
 commerceRouter.get("/commerce/customer/profile",requireTenantPermission("commerce.cart.manage"),async(req,res,next)=>{
  try{return res.json({data:await getCustomerProfile(req.tenant!.tenantId,req.auth!.userId)});}catch(e){return next(e);}

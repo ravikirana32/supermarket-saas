@@ -20,3 +20,6 @@
 
 /* P259 saved customer address controls */
 .address-actions{display:flex;gap:10px;flex-wrap:wrap}.address-actions button{flex:1;min-width:140px}
+
+/* P260 customer communication preferences */
+.preferences-section{display:flex;flex-direction:column;gap:12px}.preferences-section>p{color:#687584;margin:0}.preference-row{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid #e3e8ef;border-radius:10px;background:#fff}.preference-row input{width:18px;height:18px;margin-top:2px;accent-color:var(--brand)}.preference-row span{display:flex;flex-direction:column;gap:4px}.preference-row small{color:#71808d}.preferences-section>label:not(.preference-row){display:flex;flex-direction:column;gap:6px;max-width:360px}
