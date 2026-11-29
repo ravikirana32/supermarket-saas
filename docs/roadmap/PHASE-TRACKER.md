@@ -1332,3 +1332,12 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added offline conflict list and MFA-protected dismissal with audit reason; POS sync automatically discovers/reconciles server-stored offline sale events.
 - Migration 141/rollback, contract tests and CI wiring added. GAP-127 advanced OPEN → PARTIAL; GAP-122 remains PARTIAL. GAP-128 remains OPEN for live DB/RLS/concurrency/E2E.
 - Current counts: 180 IDs — 65 OPEN, 81 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P258 — Complete Web Storefront Commerce.
+
+
+## P258 — Web Storefront Customer Checkout
+- Added customer login/MFA, profile loading, local guest cart persistence and guest-to-authenticated server-cart merge.
+- Added product search/category filters, cart quantity/removal, delivery address and slot selection, delivery quote preview, coupon and note fields.
+- Added COD delivery checkout through server cart/pricing/tax/promotion/stock/delivery/order services, order confirmation/history and cancellation request.
+- Added responsive checkout styling and SEO canonical/meta/Store JSON-LD. Tests CI-wired; browser/DB runtime acceptance pending.
+- GAP-132/GAP-139/GAP-141/GAP-147/GAP-154 remain PARTIAL with reduced residual scope; GAP-153 remains OPEN for online PSP session/redirect/refund. Guest checkout remains unavailable.
+- Current counts unchanged: 180 IDs — 65 OPEN, 81 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P259 — Customer Engagement and Notifications.

@@ -255,7 +255,7 @@ P19 transport acceptance is not equivalent to business-event application. An eve
 |---|---|---|---|---|
 | GAP-130 | High | PARTIAL | Storefront configuration and public browse APIs exist; store-admin visual configuration, preview and theme asset management remain. | P20 |
 | GAP-131 | High | OPEN | Product media object storage delivery, signed URLs/CDN, responsive image transformations and image moderation are not implemented. | P20 |
-| GAP-132 | High | PARTIAL | Authenticated customer profiles and persistent per-store carts are delivered; guest checkout, guest cart tokens, cart merge and storefront UI continuity remain. | P21/P24 |
+| GAP-132 | High | PARTIAL | Authenticated customer profiles/server carts, local guest cart persistence and guest-to-authenticated cart merge at checkout are implemented in the web storefront. Guest server-cart tokens, guest checkout and full cart recovery across devices remain. | P258 |
 | GAP-133 | Critical | OPEN | Customer checkout, server order creation, idempotency, stock reservation, order lifecycle and payment integration are not implemented. | P21 |
 | GAP-134 | High | PARTIAL | Delivery/pickup selection and delivery address snapshots are delivered; serviceability, fee calculation, pickup/delivery slots, capacity and cut-off policies remain. | P21/P28 |
 | GAP-135 | Medium | OPEN | Custom domain onboarding, DNS verification, SSL certificate lifecycle and tenant domain routing are not implemented. | P30 |
@@ -270,7 +270,7 @@ P20 storefront stock is informational and not reserved. The browser cart is tran
 
 | ID | Severity | Status | Gap | Target |
 |---|---|---|---|---|
-| GAP-139 | Critical | PARTIAL | Persistent authenticated carts, server-priced checkout, orders, reservation and signed callback foundation exist; guest identity/cart merge and customer-facing storefront integration remain. | P21/P24 |
+| GAP-139 | Critical | PARTIAL | Authenticated cart, server-priced COD delivery checkout, order creation, stock reservation and customer-facing web checkout are integrated. Guest identity/checkout, online payment session/redirect and full cross-client runtime acceptance remain. | P258 |
 | GAP-140 | Critical | PARTIAL | Online payment attempt records and signed confirmation/failure callback exist; provider SDK/session/redirect initiation, refund and chargeback integration are not implemented. | P21/P29 |
 | GAP-141 | High | PARTIAL | Shared server-side promotion calculation and coupon application are integrated into POS and mobile single-store ecommerce/marketplace checkout APIs; web storefront checkout UI and multi-store parent-order coupon allocation remain | GR-09 / GR-10 |
 | GAP-142 | High | OPEN | Delivery serviceability, delivery fee calculation, zones, pickup/delivery slot capacity, cutoff and holiday calendars are not implemented. | P21/P28 |
@@ -278,7 +278,7 @@ P20 storefront stock is informational and not reserved. The browser cart is tran
 | GAP-144 | High | PARTIAL | Checkout selects one fulfilment location able to satisfy all lines; split-location allocation, partial fulfilment and substitutions remain. | P21/P27 |
 | GAP-145 | High | OPEN | Commerce orders/payment ledger are separate from POS billing bills and general ledger; unified invoice, tax reporting and accounting postings remain. | P29 |
 | GAP-146 | Medium | OPEN | Customer address book, address verification, notification preferences, order SMS/email/push and privacy lifecycle are not implemented. | P24 |
-| GAP-147 | High | PARTIAL | P22 common mobile app integrates authenticated persistent cart, COD checkout and order history; React storefront web login/checkout continuity, online payment redirect and runtime cross-client validation remain. | P24/P26 |
+| GAP-147 | High | PARTIAL | Common Expo customer app and web storefront now support authenticated cart/checkout continuity, COD delivery orders and order history. Online PSP redirect/deep-link return, guest checkout and cross-client runtime validation remain. | P258 |
 | GAP-148 | High | OPEN | PostgreSQL migration, cart/order ownership, tenant RLS, advisory-lock idempotency, reservation concurrency, payment callback and order transition tests have not been executed. | CI/release gate |
 
 P21 orders reserve inventory at checkout. Stock is issued only when the store marks the order completed; payment success alone does not issue stock. Delivery fees are zero until a trusted fee engine exists. A recorded payment attempt is not a provider checkout session and must not be presented to customers as a completed payment.
@@ -291,7 +291,7 @@ P21 orders reserve inventory at checkout. Stock is issued only when the store ma
 | GAP-151 | High | PARTIAL | Public cross-tenant marketplace store search, city/state/postal filters, optional radius sorting, store detail, hours summary and mobile store selection are implemented; geo enrichment, scalable search indexing/caching and full serviceability qualification remain | P25 / P28 |
 | GAP-152 | High | PARTIAL | Persistent cart and checkout are integrated in mobile source; runtime concurrency, stock-race and server checkout integration tests remain | P24 |
 | GAP-153 | High | OPEN | Online PSP session creation, SDK/redirect, payment status polling, refund and chargeback flows remain unavailable | P26 / P29 |
-| GAP-154 | Medium | PARTIAL | Customer profile update and saved address CRUD APIs/UI are implemented; profile verification, address validation/serviceability and full checkout address selection integration remain | P24 |
+| GAP-154 | Medium | PARTIAL | Customer profile and saved-address CRUD APIs/UI exist; web checkout now accepts delivery address and slot. Address verification/geocoding, saved-address selection, authoritative serviceability UX and address validation remain. | P258 |
 | GAP-155 | Medium | PARTIAL | Order-update/promotional preferences and a notification outbox foundation are implemented; push token registration, worker, provider configuration and actual delivery remain | P24 |
 | GAP-156 | Medium | PARTIAL | Shared Expo source now supports tenant build profiles, dynamic app IDs, build-time themes and deep-link route handling; production tenant assets, signing and platform qualification remain | P23 / CI |
 
@@ -1581,3 +1581,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - POS sync automatically processes server-stored offline sale intents and displays reconciliation conflicts. This does not enable offline card/UPI or create official bills while disconnected.
 - GAP-127 advanced OPEN → PARTIAL; GAP-122 remains PARTIAL. GAP-128 remains OPEN for PostgreSQL/RLS/concurrency/full E2E. No gap is marked resolved by P257.
 - Current table-derived inventory: 180 unique classified IDs — 65 OPEN, 81 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
+
+
+## P258 implementation update — web storefront COD checkout
+- Added customer login/MFA, local guest cart persistence and merge into the authenticated server cart; added delivery address/slot, coupon and note inputs, COD checkout, order confirmation/history/cancellation and responsive SEO-aware storefront UI.
+- Online PSP session/redirect/refunds and guest checkout remain out of scope. The checkout uses server pricing, promotion, delivery, reservation and order services; browser/database E2E is pending.
+- GAP-132/GAP-139/GAP-141/GAP-147/GAP-154 remain PARTIAL with reduced residual scope; GAP-153 remains OPEN. No status promoted to RESOLVED.
+- Current table-derived inventory unchanged: 180 unique IDs — 65 OPEN, 81 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
