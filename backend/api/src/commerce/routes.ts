@@ -285,7 +285,7 @@ commerceRouter.get("/commerce/stores/:storeId/cancellation-requests",resolveStor
  }catch(e){return next(e);}
 });
 commerceRouter.post("/commerce/stores/:storeId/cancellation-requests/:requestId/approve",resolveStoreContext,
- requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
+ requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
  try{
   const p=z.object({note:z.string().trim().min(5).max(500),refundAmountMinor:z.string().regex(/^[1-9][0-9]{0,17}$/).optional()}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});

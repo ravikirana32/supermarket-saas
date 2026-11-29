@@ -306,7 +306,7 @@ export async function reverseLoyaltyRedemptionInTransaction(tx:Transaction,tenan
  const rows=await sequelize.query<any>(`SELECT id,store_id,account_id,customer_id,points_redeemed::text AS points_redeemed,status
   FROM commerce.loyalty_redemptions WHERE tenant_id=:tenantId AND order_id=:orderId FOR UPDATE`,
   {replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
- if(!rows.length||rows[0].status==="reversed")return {reversed:false};
+ if(!rows.length||rows[0].status==="reversed"||rows[0].status==="partially_reversed")return {reversed:false};
  const redemption=rows[0],points=String(redemption.points_redeemed);
  const accounts=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts
   WHERE tenant_id=:tenantId AND id=:accountId FOR UPDATE`,
