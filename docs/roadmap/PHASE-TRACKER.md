@@ -1356,3 +1356,12 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Storefront exposes communication preference controls. Existing generic notification worker/provider integration performs delivery only when deployed/configured; this phase does not claim provider delivery or push notifications.
 - GAP-155 remains PARTIAL; GAP-167 remains OPEN for push token/provider support and runtime acceptance. Counts remain 180 IDs — 64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
 - Next: P261 — Guest Checkout and Online Payment Initiation Foundation.
+
+
+## P261 — Hosted Commerce Payment Session Initiation
+- Added fail-closed payment adapter configuration: HMAC secret, provider code, fixed return/callback URLs and exact HTTPS checkout-origin allowlist; production URLs require HTTPS.
+- Added authenticated payment session creation that validates order/payment ownership and pending state, signs the adapter request, applies a stable idempotency key and bounded timeout, validates returned session/checkout URL/expiry and persists session metadata.
+- Web storefront shows online payment only when configured and redirects to the validated hosted checkout. Existing signed callback is required to confirm payment; return redirects alone never settle an order.
+- Migration 143/rollback, environment example, contract tests and CI wiring added. Named PSP SDK certification and live provider testing remain pending.
+- GAP-153 advanced OPEN → PARTIAL; GAP-139/GAP-147 remain PARTIAL. Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding.
+- Next: P262 — Guest Checkout and Identity Linking.
