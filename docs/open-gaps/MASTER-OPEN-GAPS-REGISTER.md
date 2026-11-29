@@ -1486,3 +1486,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added injected-fetch tests and strict liveness/readiness HTTP probe in backend integration workflow.
 - API process runtime success is pending CI execution; production API availability not asserted.
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+## P242 implementation update — frontend delivery acceptance (2026-11-29)
+- Added strict HTTP 200/HTML probes for storefront, superadmin and POS renderer preview servers with contract tests and CI integration.
+- Runtime check execution, browser E2E and mobile device acceptance remain pending; no gap promoted.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
