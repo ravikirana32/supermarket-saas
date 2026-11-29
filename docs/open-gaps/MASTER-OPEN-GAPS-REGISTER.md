@@ -237,11 +237,11 @@ All P01–P14 gap history is retained. P15 source delivery does not certify live
 | ID | Severity | Status | Gap | Target |
 |---|---|---|---|---|
 | GAP-121 | High | PARTIAL | Authenticated tenant/store/terminal sync transport, event inbox, replay detection and local JSONL journal exist. Domain handlers do not post uploaded events to billing/cash/inventory ledgers. | P19/P20 |
-| GAP-122 | High | OPEN | Offline cart checkout, local bill/tax/price snapshot, cash tender posting and receipt generation are not integrated; current checkout remains online/server-dependent. | P19 |
+| GAP-122 | High | PARTIAL | Encrypted cached catalogue/price snapshot, offline cached search, cash-only provisional sale event and provisional receipt are implemented. No official bill, tax invoice, inventory issue or cash/GL posting is created offline; server re-quote, stock validation and reconciliation posting remain assigned to P257. | P256/P257 |
 | GAP-123 | High | OPEN | Store-edge stock authority, reservations, stale snapshot policy, multi-terminal sequencing and deterministic stock conflict resolution are not implemented. | P19 |
-| GAP-124 | High | PARTIAL | Sync pull cursor contract exists but catalogue, price, tax and inventory change publishers/downloaders are not connected. | P19/P20 |
-| GAP-125 | High | PARTIAL | Local event journal is append-only JSONL; SQLite transaction store, encryption at rest, fsync/crash qualification, disk quota, compaction and process locking remain. | P19 |
-| GAP-126 | Medium | OPEN | Automatic network detection, background exponential retry with jitter, backoff policy and restart-resume scheduler are not implemented; sync is manually triggered. | P19 |
+| GAP-124 | High | PARTIAL | A full tenant/store/warehouse/location-scoped catalogue/price/availability snapshot endpoint and encrypted local snapshot download are implemented. Incremental change publishers/downloaders, cursor-based deltas and tax/stock refresh reconciliation remain. | P256 |
+| GAP-125 | High | PARTIAL | Local JSONL journal records are OS-encrypted, fsync-backed, bounded by pending-event/byte quotas and atomically compacted with monotonic sequence preservation; legacy plaintext entries are migrated when secure storage is available. SQLite transactional store, process locking and crash/fault qualification remain. | P256 |
+| GAP-126 | Medium | PARTIAL | Browser online-event detection and a bounded 30-second automatic retry poll are implemented. Exponential backoff with jitter, persisted retry schedules, restart-resume worker and multi-terminal scheduling remain. | P256 |
 | GAP-127 | High | OPEN | Domain-level event validation, authorization at event occurrence, safe bill/stock atomic application, returns/void/refund conflict handling and operator resolution UI remain. | P19/P21 |
 | GAP-128 | High | OPEN | Migration/API/RLS/Electron offline fault-injection and multi-terminal concurrency tests have not been executed against runtime infrastructure. | CI/release gate |
 | GAP-129 | High | OPEN | Offline UPI/card/payment-terminal flow is intentionally unsupported; provider-specific terminal authorization and delayed confirmation reconciliation remain. | P18/P29 |
@@ -1523,7 +1523,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 ## P249 current register reconciliation — 2026-11-29
-- Current status-table inventory contains **180 unique classified GAP IDs**: 68 OPEN, 78 PARTIAL, 32 RESOLVED and 2 DEFERRED; **148 remain outstanding** (OPEN + PARTIAL + DEFERRED).
+- Current status-table inventory contains **180 unique classified GAP IDs**: 66 OPEN, 80 PARTIAL, 32 RESOLVED and 2 DEFERRED; **148 remain outstanding** (OPEN + PARTIAL + DEFERRED).
 - This replaces the stale 194 / 79 / 82 historical summary as the current table-derived baseline. Historical phase snapshots above are retained as history and are not retroactively rewritten.
 - A further 19 distinct GAP identifiers occur in narrative references but have no current status-table row: GAP-010, GAP-017, GAP-020, GAP-025, GAP-029, GAP-133, GAP-139, GAP-140, GAP-177, GAP-180, GAP-182, GAP-186, GAP-189, GAP-200, GAP-206, GAP-214, GAP-217, GAP-225 and GAP-230. Some may be resolved-history references; each needs explicit classification/reconciliation before the register is considered complete.
 - P249 adds a deterministic parser/test to detect duplicate status rows, unclassified narrative references and stale summaries. No gap is automatically changed to RESOLVED.
@@ -1557,7 +1557,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added versioned one-time terminal secret rotation, suspend/resume, lost-device reporting with server-side revocation and remote-wipe request evidence, configurable idle timeout lock/unlock, and optional cashier/open-shift enforcement.
 - Sensitive lifecycle actions require recent MFA. The remote-wipe timestamp is an auditable request marker only; no physical wipe is claimed without a managed-device agent.
 - GAP-087 advanced OPEN → PARTIAL. GAP-088 remains PARTIAL and GAP-092 remains OPEN for runtime/device build acceptance. No other status promoted.
-- Current table-derived inventory: 180 unique classified IDs — 68 OPEN, 78 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
+- Current table-derived inventory: 180 unique classified IDs — 66 OPEN, 80 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
 
 
 ## P255 implementation update — POS hardware runtime adapters
@@ -1565,3 +1565,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added host/path/config validation, preload IPC and renderer test/config controls. No provider-specific payment terminal or vendor barcode adapter is claimed; physical output and OS builds remain pending.
 - GAP-091 and GAP-117 advanced OPEN → PARTIAL. GAP-116 remains PARTIAL; GAP-118 and GAP-120 remain OPEN. No gap is marked resolved by P255.
 - Current table-derived inventory: 180 unique classified IDs — 68 OPEN, 78 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
+
+
+## P256 implementation update — offline synchronization foundation
+- Added OS-encrypted append-only local event/ack journal, fsync-backed writes, pending/byte quotas, atomic compaction, monotonic sequence preservation and legacy plaintext migration.
+- Added encrypted four-hour catalogue/price snapshot storage and tenant/store/warehouse/location-bound snapshot API. POS supports cached offline search and a cash-only provisional sale intent/receipt; it is not an official bill or inventory/finance posting.
+- Automatic retry uses online events and a fixed 30-second poll; exponential backoff, SQLite transactional storage and crash/process-lock qualification remain.
+- GAP-122 and GAP-126 advanced OPEN → PARTIAL. GAP-124/GAP-125 remain PARTIAL; GAP-123/GAP-127/GAP-128/GAP-129 remain OPEN. No gap is resolved by P256.
+- Current table-derived inventory: 180 unique classified IDs — 66 OPEN, 80 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.

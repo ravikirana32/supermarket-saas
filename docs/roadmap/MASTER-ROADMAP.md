@@ -1022,3 +1022,7 @@ P254 adds one-time secret rotation, suspend/resume, lost-device server revocatio
 
 ## P255 delivery update — POS Hardware Runtime Adapters
 P255 adds raw ESC/POS thermal receipt encoding and private-LAN/serial output, drawer pulse through the receipt printer, and a generic serial line-decimal scale reader with stability, calibration, tare offset and unit conversion. Device host/path inputs are constrained. Physical hardware and Electron OS acceptance remain pending. GAP-091/GAP-117 advance to PARTIAL; GAP-116 remains PARTIAL; GAP-118/GAP-120 remain OPEN. Current classified gap counts: 180 IDs (68 OPEN, 78 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P256 — Offline POS and Synchronization Engine.
+
+
+## P256 delivery update — Offline POS and Synchronization Foundation
+P256 adds OS-encrypted, fsync-backed offline journal records with quotas/compaction, encrypted four-hour catalogue/price snapshots and a tenant/store-bound snapshot endpoint. POS supports cached offline search, provisional cash-only sale intent and provisional receipt, with online-event and 30-second retry. These intents are not posted bills; P257 adds server-side reconciliation and posting. GAP-122/GAP-126 advance to PARTIAL; GAP-123/GAP-127/GAP-128/GAP-129 remain OPEN. Current counts: 180 classified IDs (66 OPEN, 80 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P257 — Complete POS Billing, Payment and Cash Management.

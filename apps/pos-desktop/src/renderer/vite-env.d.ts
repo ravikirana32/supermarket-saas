@@ -19,6 +19,10 @@ interface Window {
   enqueueSyncEvent:(event:{eventType:string;payload:Record<string,unknown>})=>Promise<{eventId:string;sequence:number;eventType:string;schemaVersion:number;occurredAt:string;payload:Record<string,unknown>}>;
   listPendingSyncEvents:()=>Promise<Array<{eventId:string;sequence:number;eventType:string;schemaVersion:number;occurredAt:string;payload:Record<string,unknown>}>>;
   acknowledgeSyncEvents:(ids:string[])=>Promise<{acknowledged:number}>;
-  syncSummary:()=>Promise<{pending:number;lastSequence:number}>;
+  syncSummary:()=>Promise<{pending:number;lastSequence:number;journalBytes?:number;encrypted?:boolean}>;
+  compactSyncJournal:()=>Promise<{pending:number;lastSequence:number}>;
+  saveOfflineSnapshot:(snapshot:unknown)=>Promise<{saved:boolean;itemCount:number;expiresAt:string;encrypted:boolean}>;
+  readOfflineSnapshot:()=>Promise<any|null>;
+  clearOfflineSnapshot:()=>Promise<{cleared:boolean}>;
  };
 }
