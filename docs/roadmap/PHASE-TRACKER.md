@@ -1205,3 +1205,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added tests and non-blocking CI evidence artifact collection.
 - Test execution and actual successful main workflow evidence remain pending; no release gap promoted.
 - Next: P240 — dependency lockfile reproducibility and provenance enforcement.
+
+## P240 — Lockfile Reproducibility
+- Added pnpm 10 lockfile schema/root-importer audit and exact-byte SHA-256 fingerprint.
+- CI runs audit after lockfile generation and before frozen install; contract tests are wired.
+- Actual frozen install and reviewed committed lockfile remain pending.
+- Next: P241 — API runtime health and readiness acceptance.
