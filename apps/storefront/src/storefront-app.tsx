@@ -36,7 +36,7 @@ export function StorefrontApp(){
  const [deliverySlots,setDeliverySlots]=useState<any[]>([]),[deliverySlotId,setDeliverySlotId]=useState("");
  const [deliveryQuote,setDeliveryQuote]=useState<any>(null),[promotionCode,setPromotionCode]=useState("");
  const [customerNote,setCustomerNote]=useState(""),[checkoutBusy,setCheckoutBusy]=useState(false),[paymentMethod,setPaymentMethod]=useState<"cash_on_delivery"|"online">("cash_on_delivery"),[paymentConfig,setPaymentConfig]=useState({enabled:false,providerCode:null as string|null}),[checkoutIdempotencyKey,setCheckoutIdempotencyKey]=useState(()=>sessionStorage.getItem(checkoutKeyStorageKey)||"");
- const [paymentReturn,setPaymentReturn]=useState<{paymentId:string;orderId:string}|null>(null),[paymentStatus,setPaymentStatus]=useState<any>(null),[orders,setOrders]=useState<Order[]>([]),[savedAddresses,setSavedAddresses]=useState<any[]>([]),[selectedAddressId,setSelectedAddressId]=useState(""),[preferences,setPreferences]=useState({orderUpdates:true,promotions:false,preferredLocale:"en-IN" as string|null}),[preferencesBusy,setPreferencesBusy]=useState(false),[orderConfirmation,setOrderConfirmation]=useState<any>(null);
+ const [paymentReturn,setPaymentReturn]=useState<{paymentId:string;orderId:string}|null>(null),[paymentStatus,setPaymentStatus]=useState<any>(null),[orderDisputes,setOrderDisputes]=useState<any[]>([]),[selectedDisputeOrder,setSelectedDisputeOrder]=useState<string>(""),[orders,setOrders]=useState<Order[]>([]),[savedAddresses,setSavedAddresses]=useState<any[]>([]),[selectedAddressId,setSelectedAddressId]=useState(""),[preferences,setPreferences]=useState({orderUpdates:true,promotions:false,preferredLocale:"en-IN" as string|null}),[preferencesBusy,setPreferencesBusy]=useState(false),[orderConfirmation,setOrderConfirmation]=useState<any>(null);
  const cartCount=Object.values(cart).reduce((a,b)=>a+b,0);
  const money=(minor:string,currency=store?.currencyCode||"INR")=>new Intl.NumberFormat(store?.locale||"en-IN",{style:"currency",currency,maximumFractionDigits:2}).format(Number(minor)/100);
  const filtered=useMemo(()=>products.filter(p=>String(p.name+" "+p.sku).toLowerCase().includes(search.toLowerCase())&&(!categoryId||p.categoryId===categoryId)),[products,search,categoryId]);
@@ -282,6 +282,11 @@ export function StorefrontApp(){
   }catch(e){setError(String(e));}
   finally{setCheckoutBusy(false);}
  }
+ async function loadOrderDisputes(orderId:string){
+  try{const rows=guestToken&&!accessToken?await guestApiRequest(guestPath("orders/"+orderId+"/disputes")):await apiRequest("/commerce/orders/"+orderId+"/disputes");
+   setOrderDisputes(rows??[]);setSelectedDisputeOrder(orderId);
+  }catch(e){setError("Dispute status is unavailable: "+String(e));}
+ }
  async function requestOrderCancellation(orderId:string){
   const reason=window.prompt("Why are you requesting cancellation or return?");
   if(!reason||reason.trim().length<5)return;
@@ -388,8 +393,8 @@ export function StorefrontApp(){
   {(accessToken||guestToken)&&<section className="orders-section"><h2>{guestToken&&!accessToken?"Guest order history":"Your orders"}</h2>{orders.length?orders.map(order=><article className="order-card" key={order.id}>
     <div><strong>{order.orderNumber}</strong><small>{order.status} · {order.paymentStatus}</small></div><strong>{money(order.totalMinor,order.currencyCode||store.currencyCode)}</strong>
     {["awaiting_payment","confirmed"].includes(order.status)&&order.paymentStatus!=="paid"&&<button className="secondary" onClick={()=>cancelOrder(order.id)}>Cancel order</button>}
-    {order.paymentStatus==="paid"&&["confirmed","processing","ready_for_pickup","out_for_delivery","completed"].includes(order.status)&&<button className="secondary" onClick={()=>requestOrderCancellation(order.id)}>Request cancellation / return</button>}
-   </article>):<p className="empty">No orders yet.</p>}</section>}
+    {order.paymentStatus==="paid"&&["confirmed","processing","ready_for_pickup","out_for_delivery","completed"].includes(order.status)&&<><button className="secondary" onClick={()=>requestOrderCancellation(order.id)}>Request cancellation / return</button><button className="secondary" onClick={()=>loadOrderDisputes(order.id)}>Payment dispute status</button></>}
+   </article>):<p className="empty">No orders yet.</p>}{selectedDisputeOrder&&<div className="notice"><strong>Disputes for order {selectedDisputeOrder}</strong>{orderDisputes.length?orderDisputes.map(d=><p key={d.id}>{d.providerCode} · {d.providerDisputeId} · {d.status} · {money(d.amountMinor,d.currencyCode)}{d.evidenceDueAt?" · Evidence due "+new Date(d.evidenceDueAt).toLocaleString():""}</p>):<p>No payment disputes reported.</p>}</div>}</section>}
   {error&&<p className="inline-error">{error}</p>}{notice&&<p className="inline-notice">{notice}</p>}
   {selected&&<div className="modal-backdrop" onClick={()=>setSelected(null)}><section className="modal" onClick={e=>e.stopPropagation()}>
    <button className="close" onClick={()=>setSelected(null)}>×</button><h2>{selected.name}</h2><p>{selected.description||selected.variantName||selected.sku}</p>

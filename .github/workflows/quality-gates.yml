@@ -179,6 +179,8 @@ jobs:
         run: node --test scripts/p265-payment-expiry-retry-contract.test.mjs
       - name: P266 commerce cancellation and refund contract tests
         run: node --test scripts/p266-commerce-cancellation-refund-contract.test.mjs
+      - name: P267 commerce chargeback and dispute contract tests
+        run: node --test scripts/p267-commerce-dispute-contract.test.mjs
       - name: P249 audit master gap register integrity
         run: node scripts/p249-gap-register-reconciliation.mjs --strict
       - name: P250 generate cumulative release readiness scorecard

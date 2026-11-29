@@ -1410,3 +1410,13 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - COD and unavailable/rejected provider paths enter manual review. Manual refund confirmation requires recent MFA, exact amount and cash/bank reference. Unknown provider outcomes cannot be manually double-refunded.
 - Added customer web/Expo request UI and superadmin/store operations review panel, migration 146/rollback, contract tests and CI wiring. GAP-139/GAP-147/GAP-153 remain PARTIAL.
 - Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P267 — Commerce Chargebacks and Dispute Case Management.
+
+
+## P267 — Commerce Chargebacks and Dispute Case Management
+- Added tenant-scoped order dispute cases linked to settled/refunded commerce payments, orders, stores and customers.
+- Added HMAC-signed provider dispute webhook using the existing verifier; maps provider needs_response/under_review/won/lost/closed, validates payment provider reference, amount/currency and stores event identity/payload hash for replay safety.
+- Provider status regressions and conflicting event IDs are rejected. Provider is authoritative for won/lost outcomes.
+- Store managers can list/detail disputes, attach HTTPS evidence references with SHA-256 hash before deadline and submit evidence. Evidence and transitions require recent MFA. Operators cannot manually mark won/lost.
+- Added customer/guest dispute status reads, mobile order detail and storefront dispute status, plus superadmin/store operations panel.
+- Migration 147/rollback, contract tests and CI wiring added. GAP-139/GAP-153 remain PARTIAL; chargeback ledger posting, evidence file upload/retention and provider polling remain.
+- Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P268 — Customer Loyalty and Retention.
