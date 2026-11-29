@@ -213,7 +213,16 @@ export function StorefrontApp(){
   setGuestToken("");setGuestAccountCreated(false);setGuestPasswordSet(false);setGuestPassword("");setCheckoutIdempotencyKey("");setAccessToken("");setPaymentMethod("cash_on_delivery");setProfile(null);setOrders([]);setSavedAddresses([]);setSelectedAddressId("");
   setPreferences({orderUpdates:true,promotions:false,preferredLocale:"en-IN"});setAuthUser(null);setGuestMode(false);setNotice("Signed out. Your local cart is preserved on this device.");
  }
- async function prepareGuestPaymentRetry(){
+ async function retryPaymentSession(){
+  if(!paymentReturn)return;
+  try{
+   const session=guestToken&&!accessToken
+    ?await guestApiRequest(guestPath("payments/"+paymentReturn.paymentId+"/session"),{method:"POST",body:"{}"})
+    :await apiRequest("/commerce/payments/"+paymentReturn.paymentId+"/session",{method:"POST",body:"{}"},accessToken);
+   setNotice("Opening renewed secure payment session…");window.location.assign(session.checkoutUrl);
+  }catch(e){setError("Payment session could not be renewed: "+String(e));}
+ }
+ async function preparePaymentRetry(){
   const key=crypto.randomUUID().replace(/-/g,"");setCheckoutIdempotencyKey(key);sessionStorage.setItem(checkoutKeyStorageKey,key);
   setPaymentMethod("online");setPaymentStatus(null);setPaymentReturn(null);
   setNotice("A new payment attempt is ready. Your guest cart is retained; review the cart and continue to secure payment.");
@@ -356,7 +365,7 @@ export function StorefrontApp(){
     </div>
    </div>
   </section>}
-  {paymentStatus&&<section className="confirmation"><h2>Payment status</h2><p>{paymentStatus.paymentStatus} · Order {paymentStatus.orderNumber} · {paymentStatus.orderStatus}</p>{paymentStatus.paymentStatus==="failed"&&guestToken&&!accessToken&&cartCount>0&&<button onClick={prepareGuestPaymentRetry}>Prepare a new payment attempt</button>}</section>}
+  {paymentStatus&&<section className="confirmation"><h2>Payment status</h2><p>{paymentStatus.paymentStatus} · Order {paymentStatus.orderNumber} · {paymentStatus.orderStatus}</p>{paymentStatus.paymentStatus==="pending"&&((paymentStatus.sessionExpiresAt&&Date.parse(paymentStatus.sessionExpiresAt)<=Date.now())||(paymentStatus.sessionLastErrorCode&&(!paymentStatus.sessionRetryAfter||Date.parse(paymentStatus.sessionRetryAfter)<=Date.now())))&&<button onClick={retryPaymentSession}>Renew secure payment session</button>}{paymentStatus.paymentStatus==="failed"&&cartCount>0&&<button onClick={preparePaymentRetry}>Prepare a new payment attempt</button>}</section>}
   {orderConfirmation&&<section className="confirmation"><h2>Order placed</h2><p>Order {orderConfirmation.orderNumber||orderConfirmation.id} · {orderConfirmation.status}</p><p>Payment due on delivery · {money(String(orderConfirmation.totalMinor??orderConfirmation.total_minor??0),store.currencyCode)}</p><button onClick={()=>setOrderConfirmation(null)}>Continue shopping</button></section>}
   {accessToken&&<section className="orders-section preferences-section"><h2>Communication preferences</h2>
    <p>Choose which customer updates the store may send to your verified email or mobile number.</p>

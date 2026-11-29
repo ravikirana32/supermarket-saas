@@ -218,6 +218,7 @@ export async function getGuestCommercePaymentStatus(tenantId:string,session:Gues
   SELECT p.id AS "paymentId",p.provider_code AS "providerCode",p.status AS "paymentStatus",
    p.amount_minor AS "amountMinor",p.currency_code AS "currencyCode",
    p.provider_session_id AS "providerSessionId",p.session_expires_at AS "sessionExpiresAt",
+   p.session_attempt AS "sessionAttempt",p.session_retry_after AS "sessionRetryAfter",p.session_last_error_code AS "sessionLastErrorCode",
    o.id AS "orderId",o.order_number AS "orderNumber",o.status AS "orderStatus",
    o.payment_status AS "orderPaymentStatus",o.total_minor AS "orderTotalMinor"
   FROM commerce.order_payments p JOIN commerce.orders o ON o.id=p.order_id AND o.tenant_id=p.tenant_id

@@ -1058,3 +1058,7 @@ P263 brings P262 guest OTP checkout to Expo with SecureStore-backed tenant/store
 
 ## P264 delivery update — Guest Online Payments and Customer Payment Recovery
 P264 extends verified guest checkout to hosted online payment, with tenant/store/customer-scoped guest session creation and read-only payment status. Web and Expo clients launch the hosted session and verify return status; provider callbacks remain the only settlement authority. Failed attempts can be retried as a new order while preserving the guest cart. Same-order session expiry renewal, named PSP certification, refunds and chargebacks remain. GAP-139/GAP-147/GAP-153 remain PARTIAL. Current inventory: 180 IDs (63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P265 — Payment Expiry, Retry and Reconciliation Recovery.
+
+
+## P265 delivery update — Payment Expiry, Retry and Reconciliation Recovery
+P265 adds serialized hosted-session attempt claims and same-order renewal for expired sessions while payment remains pending, with audit history, lease/cooldown and distinct provider idempotency keys. A tenant-scoped worker expires overdue online orders, releases reservations, marks payment/order failed and queues notifications. Signed late success after expiry is flagged for refund review. GAP-153 remains PARTIAL. Current inventory: 180 IDs (63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P266 — Refund, Cancellation and Chargeback Operations.
