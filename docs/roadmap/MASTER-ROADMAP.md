@@ -996,3 +996,6 @@ P247 persists the PostgreSQL tenant RLS audit and adds a fail-closed evaluator f
 
 ## P248 delivery update — 2026-11-29
 P248 adds persistent P226 business workflow contract evidence and a strict evaluator for all eight core business domains. CI stores the report; static contracts do not prove transactional E2E. Live execution remains pending. Next: P249 — master gap register integrity and release blocker reconciliation.
+
+## P249 delivery update — 2026-11-29
+P249 audits the master gap register and corrects the current status-table baseline to 180 classified unique gaps (72 OPEN, 75 PARTIAL, 31 RESOLVED, 2 DEFERRED; 149 outstanding). Nineteen additional narrative-only identifiers need explicit classification; historical snapshots remain preserved. Tests and CI audit are wired. Next: P250 — final release readiness evidence and cumulative acceptance scorecard.
