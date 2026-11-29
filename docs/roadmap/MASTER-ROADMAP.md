@@ -958,3 +958,7 @@ P235 adds a read-only GitHub Actions run/job diagnostics collector, runner-alloc
 ## P236 delivery update — 2026-11-29
 
 P236 adds a dependency-free workspace manifest integrity audit with deterministic manifest digest, pnpm version pin, duplicate package and workspace-reference validation, and explicit lockfile presence/checksum reporting. The real pnpm lockfile is still absent and GAP-228 remains OPEN; no generated lock candidate is treated as committed provenance. Tests are wired but not executed. Next: P237 — ordered migration inventory and schema integrity hardening.
+
+## P237 delivery update — 2026-11-29
+
+P237 adds strict ordered migration inventory validation, filename/sequence checks, transaction-boundary validation, per-migration and aggregate SHA-256 fingerprints, and rollback-reference reconciliation. The strict audit and tests are wired into CI but not executed here; no database acceptance is claimed. Next: P238 — release evidence manifest and verifiable CI evidence chain.

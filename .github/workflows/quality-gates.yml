@@ -105,6 +105,8 @@ jobs:
         run: node --test scripts/p235-actions-runner-recovery.test.mjs
       - name: P236 workspace manifest integrity contract tests
         run: node --test scripts/p236-workspace-manifest-integrity.test.mjs
+      - name: P237 ordered migration integrity contract tests
+        run: node --test scripts/p237-migration-integrity.test.mjs
       - name: P233 PostgreSQL round-trip orchestration tests
         run: node --test scripts/p233-postgres-roundtrip-acceptance.test.mjs
       - name: P230 final release gate unit tests
@@ -256,6 +258,8 @@ jobs:
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE p222_ci"
       - name: Install workspace dependencies
         run: pnpm install --no-frozen-lockfile
+      - name: P237 audit migration inventory integrity
+        run: node scripts/p237-migration-integrity.mjs --strict --output "$RUNNER_TEMP/p237-migration-integrity.json"
       - name: Validate migration inventory and transaction boundaries
         run: node scripts/p222-migration-inventory.mjs --strict
       - name: Apply every ordered migration to disposable PostgreSQL

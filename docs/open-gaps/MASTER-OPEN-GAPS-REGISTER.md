@@ -1458,3 +1458,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - CI runs the manifest audit in each pnpm job and runs the P236 Node contract tests in the application-quality job.
 - P236 does not fabricate pnpm-lock.yaml. GAP-228 remains OPEN pending a reviewed committed lockfile and successful frozen installation. Tests are authored/wired but not executed; no gap is promoted.
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+## P237 implementation update — ordered migration integrity (2026-11-29)
+- Added deterministic forward-migration inventory, 12-digit filename/sequence validation, regular-file and non-empty checks, explicit transaction-boundary validation, per-file SHA-256 and aggregate inventory digest.
+- Added rollback availability reporting and orphan rollback detection; wired strict audit and contract tests into quality-gates.
+- Tests and strict audit are authored/wired but not executed. PostgreSQL apply/verify/idempotency, rollback, RLS and concurrency gates remain open; no historical gap is promoted.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
