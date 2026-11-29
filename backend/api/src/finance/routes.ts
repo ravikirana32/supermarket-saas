@@ -1,6 +1,7 @@
+import {getFinancePostingOutboxSummary,reconcileFinancePostingSources,retryFinancePostingOutboxItem} from "./service.js";
 import {Router} from "express";
 import {z} from "zod";
-import {requireAuth} from "../auth/middleware.js";
+import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
 import {resolveTenantContext} from "../tenancy/context.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
 import {
@@ -12,6 +13,26 @@ import {
 
 export const financeRouter=Router();
 financeRouter.use(requireAuth,resolveTenantContext);
+financeRouter.get("/finance/posting-outbox",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await getFinancePostingOutboxSummary(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/posting-outbox/reconcile",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{
+  const p=z.object({from:z.string().date(),to:z.string().date(),limit:z.number().int().min(1).max(500).default(250)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  if(p.data.to<p.data.from||new Date(p.data.to).getTime()-new Date(p.data.from).getTime()>366*86400000)
+   return res.status(400).json({error:"INVALID_RECONCILIATION_RANGE"});
+  return res.json({data:await reconcileFinancePostingSources(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/posting-outbox/:outboxId/retry",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{
+  const id=z.string().uuid().safeParse(req.params.outboxId);
+  const p=z.object({reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.json({data:await retryFinancePostingOutboxItem(req.tenant!.tenantId,req.auth!.userId,id.data,p.data.reason)});
+ }catch(e){return next(e);}
+});
 const line=z.object({accountCode:z.string().trim().min(1).max(24),storeId:z.string().uuid().nullable().optional(),
  warehouseId:z.string().uuid().nullable().optional(),description:z.string().max(300).nullable().optional(),debitMinor:z.string().regex(/^\d{1,14}$/),
  creditMinor:z.string().regex(/^\d{1,14}$/)}).strict().superRefine((v,ctx)=>{

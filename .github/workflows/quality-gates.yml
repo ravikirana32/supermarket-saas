@@ -203,6 +203,8 @@ jobs:
         run: node --test scripts/p271-partial-refund-loyalty-contract.test.mjs
       - name: P271 campaign award clawback and customer visibility contracts
         run: node scripts/p271-campaign-clawback-contract.test.mjs
+      - name: P272 finance posting outbox contracts
+        run: node scripts/p272-finance-posting-outbox-contract.test.mjs
       - name: P249 audit master gap register integrity
         run: node scripts/p249-gap-register-reconciliation.mjs --strict
       - name: P250 generate cumulative release readiness scorecard

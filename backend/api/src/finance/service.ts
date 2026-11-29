@@ -1,4 +1,4 @@
-import {randomUUID} from "node:crypto";
+import {randomUUID,createHash} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
@@ -227,21 +227,57 @@ export async function postJournal(tenantId:string,userId:string,entryId:string){
   return {id:entryId,status:"posted"};
  });
 }
-export async function postSalesSource(tenantId:string,userId:string,input:{sourceType:"pos_bill"|"commerce_order";sourceId:string}){
+
+export type FinancePostingSourceType="pos_bill"|"commerce_order"|"pos_refund"|"commerce_refund";
+export async function enqueueFinancePostingInTransaction(tx:any,tenantId:string,sourceType:FinancePostingSourceType,
+ sourceId:string,storeId:string){
+ const key="finance:"+sourceType+":"+sourceId;
+ const fingerprint=createHash("sha256").update(JSON.stringify({tenantId,sourceType,sourceId,storeId})).digest("hex");
+ await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
+  {replacements:{key:tenantId+":finance-posting-outbox:"+sourceType+":"+sourceId},transaction:tx});
+ const prior=await sequelize.query<any>(`SELECT id,request_fingerprint,status FROM finance.posting_outbox
+  WHERE tenant_id=:tenantId AND idempotency_key=:key`,
+  {replacements:{tenantId,key},type:QueryTypes.SELECT,transaction:tx});
+ if(prior.length){
+  if(String(prior[0].request_fingerprint).trim()!==fingerprint)throw fail("FINANCE_POSTING_OUTBOX_IDEMPOTENCY_CONFLICT",409);
+  return {id:prior[0].id,replayed:true,status:prior[0].status};
+ }
+ const rows=await sequelize.query<any>(`INSERT INTO finance.posting_outbox
+  (tenant_id,store_id,source_type,source_id,idempotency_key,request_fingerprint,payload)
+  VALUES(:tenantId,:storeId,:sourceType,:sourceId,:key,:fingerprint,:payload::jsonb)
+  ON CONFLICT(tenant_id,idempotency_key) DO NOTHING RETURNING id,status`,
+  {replacements:{tenantId,storeId,sourceType,sourceId,key,fingerprint,
+   payload:JSON.stringify({sourceType,sourceId})},type:QueryTypes.SELECT,transaction:tx});
+ if(rows.length)return {id:rows[0].id,replayed:false,status:rows[0].status};
+ const replay=await sequelize.query<any>(`SELECT id,request_fingerprint,status FROM finance.posting_outbox
+  WHERE tenant_id=:tenantId AND idempotency_key=:key`,
+  {replacements:{tenantId,key},type:QueryTypes.SELECT,transaction:tx});
+ if(!replay.length||String(replay[0].request_fingerprint).trim()!==fingerprint)
+  throw fail("FINANCE_POSTING_OUTBOX_IDEMPOTENCY_CONFLICT",409);
+ return {id:replay[0].id,replayed:true,status:replay[0].status};
+}
+
+
+async function createJournalWithSavepoint(tx:any,tenantId:string,userId:string|null,input:any){
+ try{return await sequelize.transaction({transaction:tx},async savepoint=>createJournalInTransaction(savepoint,tenantId,userId,input));}
+ catch(error:any){return {skipped:true,reason:"JOURNAL_POST_DEFERRED",error:String(error?.message??error).slice(0,500)};}
+}
+
+export async function postSalesSource(tenantId:string,userId:string|null,input:{sourceType:"pos_bill"|"commerce_order";sourceId:string}){
  return withTenantTransaction(tenantId,async tx=>{
   await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
    {replacements:{key:`${tenantId}:finance-source:${input.sourceType}:${input.sourceId}`},transaction:tx});
   const prior=await sequelize.query<any>(`SELECT id,journal_number AS "journalNumber",status FROM finance.journal_entries
    WHERE tenant_id=:tenantId AND source_type=:type AND source_id=:sourceId`,
    {replacements:{tenantId,type:input.sourceType,sourceId:input.sourceId},type:QueryTypes.SELECT,transaction:tx});
-  if(prior.length)return {...prior[0],replayed:true};
+  if(prior.length){if(prior[0].status!=="posted")throw fail("SOURCE_JOURNAL_REQUIRES_OPERATOR_REVIEW",409);return {...prior[0],replayed:true};}
   let storeId:string,currency:string,date:string,total:bigint,tax:bigint,revenue:bigint,deliveryRevenue=0n,description:string,debitLines:JournalLine[],taxComponents:{cgst:bigint;sgst:bigint;igst:bigint;cess:bigint}|null=null;
   if(input.sourceType==="pos_bill"){
    const rows=await sequelize.query<any>(`SELECT id,store_id,currency_code,subtotal_minor,taxable_minor,tax_minor,total_minor,status,posted_at::date AS entry_date
     FROM billing.bills WHERE tenant_id=:tenantId AND id=:id FOR SHARE`,
     {replacements:{tenantId,id:input.sourceId},type:QueryTypes.SELECT,transaction:tx});
    if(!rows.length)throw fail("POS_BILL_NOT_FOUND",404);
-   const b=rows[0];if(b.status!=="posted")throw fail("POS_BILL_MUST_BE_POSTED",409);
+   const b=rows[0];if(!["posted","partially_refunded","refunded"].includes(b.status))throw fail("POS_BILL_MUST_BE_POSTED",409);
    storeId=b.store_id;currency=String(b.currency_code).trim();date=String(b.entry_date).slice(0,10);
    total=BigInt(b.total_minor);tax=BigInt(b.tax_minor);revenue=BigInt(b.taxable_minor);description=`POS bill ${input.sourceId}`;
    const taxes=await sequelize.query<any>(`SELECT COALESCE(SUM(cgst_minor),0)::text cgst,COALESCE(SUM(sgst_minor),0)::text sgst,
@@ -262,10 +298,12 @@ export async function postSalesSource(tenantId:string,userId:string,input:{sourc
   }else{
    const rows=await sequelize.query<any>(`SELECT id,store_id,currency_code,subtotal_minor,tax_minor,delivery_fee_minor,delivery_tax_minor,
     delivery_cgst_minor,delivery_sgst_minor,delivery_igst_minor,delivery_cess_minor,total_minor,
-    status,payment_status,payment_method,placed_at,updated_at::date AS completed_date FROM commerce.orders WHERE tenant_id=:tenantId AND id=:id FOR SHARE`,
+    status,payment_status,payment_method,placed_at,
+    COALESCE((SELECT max(e.created_at)::date FROM commerce.order_events e WHERE e.tenant_id=o.tenant_id
+     AND e.order_id=o.id AND e.to_status='completed'),o.updated_at::date) AS completed_date FROM commerce.orders WHERE tenant_id=:tenantId AND id=:id FOR SHARE`,
     {replacements:{tenantId,id:input.sourceId},type:QueryTypes.SELECT,transaction:tx});
    if(!rows.length)throw fail("COMMERCE_ORDER_NOT_FOUND",404);
-   const o=rows[0];if(o.status!=="completed"||o.payment_status!=="paid")throw fail("COMMERCE_ORDER_MUST_BE_COMPLETED_AND_PAID",409);
+   const o=rows[0];if(o.status!=="completed"||!["paid","partially_refunded","refunded"].includes(o.payment_status))throw fail("COMMERCE_ORDER_MUST_BE_COMPLETED_AND_PAID",409);
    storeId=o.store_id;currency=String(o.currency_code).trim();date=String(o.completed_date).slice(0,10);
    total=BigInt(o.total_minor);tax=BigInt(o.tax_minor)+BigInt(o.delivery_tax_minor);
    revenue=BigInt(o.subtotal_minor);deliveryRevenue=BigInt(o.delivery_fee_minor);
@@ -293,7 +331,12 @@ export async function postSalesSource(tenantId:string,userId:string,input:{sourc
   }else if(tax>0n)lines.push({accountCode:"2100",storeId,debitMinor:"0",creditMinor:tax.toString(),description:"Output GST payable"});
   const sumD=lines.reduce((a,l)=>a+BigInt(l.debitMinor),0n),sumC=lines.reduce((a,l)=>a+BigInt(l.creditMinor),0n);
   if(sumD!==sumC)throw fail("SOURCE_TOTALS_DO_NOT_BALANCE",409);
-  const entry=await createJournalInTransaction(tx,tenantId,userId,{entryDate:date,description,sourceType:input.sourceType,sourceId:input.sourceId,currencyCode:currency,lines,post:true});
+  await enqueueFinancePostingInTransaction(tx,tenantId,input.sourceType,input.sourceId,storeId);
+  const settings=await sequelize.query<any>(`SELECT id FROM finance.tenant_settings WHERE tenant_id=:tenantId`,
+   {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
+  if(!settings.length)return {queued:true,skipped:true,reason:"FINANCE_NOT_INITIALIZED",sourceType:input.sourceType,sourceId:input.sourceId};
+  const entry=await createJournalWithSavepoint(tx,tenantId,userId,{entryDate:date,description,sourceType:input.sourceType,sourceId:input.sourceId,currencyCode:currency,lines,post:true});
+  if(entry.skipped)return {queued:true,skipped:true,reason:entry.reason,error:entry.error,sourceType:input.sourceType,sourceId:input.sourceId};
   return {...entry,replayed:false};
  });
 }
@@ -303,16 +346,20 @@ export async function postSalesSource(tenantId:string,userId:string,input:{sourc
  * postSalesSource endpoint converge on the same journal entry.
  */
 export async function postPosBillSalesJournalInTransaction(tx:any,tenantId:string,userId:string|null,billId:string){
+ const source=await sequelize.query<any>(`SELECT store_id FROM billing.bills WHERE tenant_id=:tenantId AND id=:billId`,
+  {replacements:{tenantId,billId},type:QueryTypes.SELECT,transaction:tx});
+ if(!source.length)throw fail("POS_BILL_NOT_FOUND",404);
+ await enqueueFinancePostingInTransaction(tx,tenantId,"pos_bill",billId,source[0].store_id);
  const existing=await sequelize.query<any>(`SELECT id,journal_number AS "journalNumber",status FROM finance.journal_entries
   WHERE tenant_id=:tenantId AND source_type='pos_bill' AND source_id=:sourceId`,
   {replacements:{tenantId,sourceId:billId},type:QueryTypes.SELECT,transaction:tx});
- if(existing.length)return {...existing[0],replayed:true};
+ if(existing.length){if(existing[0].status!=="posted")throw fail("SOURCE_JOURNAL_REQUIRES_OPERATOR_REVIEW",409);return {...existing[0],replayed:true};}
  await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
   {replacements:{key:`${tenantId}:finance-source:pos_bill:${billId}`},transaction:tx});
  const concurrent=await sequelize.query<any>(`SELECT id,journal_number AS "journalNumber",status FROM finance.journal_entries
   WHERE tenant_id=:tenantId AND source_type='pos_bill' AND source_id=:sourceId`,
   {replacements:{tenantId,sourceId:billId},type:QueryTypes.SELECT,transaction:tx});
- if(concurrent.length)return {...concurrent[0],replayed:true};
+ if(concurrent.length){if(concurrent[0].status!=="posted")throw fail("SOURCE_JOURNAL_REQUIRES_OPERATOR_REVIEW",409);return {...concurrent[0],replayed:true};}
  const settings=await sequelize.query<any>(`SELECT functional_currency_code FROM finance.tenant_settings WHERE tenant_id=:tenantId`,
   {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
  // Finance may not yet be initialized for an existing tenant. Do not make a
@@ -348,9 +395,10 @@ export async function postPosBillSalesJournalInTransaction(tx:any,tenantId:strin
  if(BigInt(b.taxable_minor)>0n)lines.push({accountCode:"4000",storeId:b.store_id,debitMinor:"0",creditMinor:String(b.taxable_minor),description:"Net merchandise sales"});
  for(const [code,amount,label] of taxComponents)if(amount>0n)lines.push({accountCode:code,storeId:b.store_id,
   debitMinor:"0",creditMinor:amount.toString(),description:label});
- const entry=await createJournalInTransaction(tx,tenantId,userId,{entryDate:String(b.entry_date).slice(0,10),
+ const entry=await createJournalWithSavepoint(tx,tenantId,userId,{entryDate:String(b.entry_date).slice(0,10),
   description:`POS bill ${billId}`,reference:billId,sourceType:"pos_bill",sourceId:billId,
   currencyCode:String(b.currency_code).trim(),lines,post:true});
+ if(entry.skipped)return {queued:true,skipped:true,reason:entry.reason,error:entry.error,sourceType:"pos_bill",sourceId:billId};
  return {...entry,replayed:false};
 }
 
@@ -407,10 +455,10 @@ export async function postRefundJournalInTransaction(tx:any,tenantId:string,user
  const existing=await sequelize.query<any>(`SELECT id,journal_number AS "journalNumber",status FROM finance.journal_entries
   WHERE tenant_id=:tenantId AND source_type='pos_refund' AND source_id=:sourceId`,
   {replacements:{tenantId,sourceId:refundIntentId},type:QueryTypes.SELECT,transaction:tx});
- if(existing.length)return {...existing[0],replayed:true};
+ if(existing.length){if(existing[0].status!=="posted")throw fail("SOURCE_JOURNAL_REQUIRES_OPERATOR_REVIEW",409);return {...existing[0],replayed:true};}
  const rows=await sequelize.query<any>(`SELECT r.id,r.amount_minor::text amount,r.currency_code,r.method,
    a.total_minor::text adjustment_total,a.subtotal_minor::text adjustment_net,a.tax_minor::text adjustment_tax,
-   a.adjustment_type,b.store_id,CURRENT_DATE AS entry_date
+   a.adjustment_type,a.original_bill_id AS bill_id,b.store_id,CURRENT_DATE AS entry_date
   FROM billing.refund_intents r
   JOIN billing.bill_adjustments a ON a.id=r.adjustment_id AND a.tenant_id=r.tenant_id
   JOIN billing.bills b ON b.id=a.original_bill_id AND b.tenant_id=a.tenant_id
@@ -418,7 +466,17 @@ export async function postRefundJournalInTransaction(tx:any,tenantId:string,user
   FOR SHARE OF r,a,b`,
   {replacements:{tenantId,id:refundIntentId},type:QueryTypes.SELECT,transaction:tx});
  if(!rows.length)throw fail("CONFIRMED_REFUND_NOT_FOUND",404);
- const r=rows[0],amount=BigInt(r.amount),adjustmentTotal=BigInt(r.adjustment_total);
+ const r=rows[0];
+ await enqueueFinancePostingInTransaction(tx,tenantId,"pos_refund",refundIntentId,r.store_id);
+ const settings=await sequelize.query<any>(`SELECT id FROM finance.tenant_settings WHERE tenant_id=:tenantId`,
+  {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
+ if(!settings.length)return {queued:true,skipped:true,reason:"FINANCE_NOT_INITIALIZED",sourceType:"pos_refund",sourceId:refundIntentId};
+ const saleJournal=await sequelize.query<any>(`SELECT status FROM finance.journal_entries
+  WHERE tenant_id=:tenantId AND source_type='pos_bill' AND source_id=:billId`,
+  {replacements:{tenantId,billId:r.bill_id},type:QueryTypes.SELECT,transaction:tx});
+ if(!saleJournal.length)return {queued:true,skipped:true,reason:"SOURCE_SALES_JOURNAL_PENDING",sourceType:"pos_refund",sourceId:refundIntentId};
+ if(saleJournal[0].status!=="posted")throw fail("SOURCE_JOURNAL_REQUIRES_OPERATOR_REVIEW",409);
+ const amount=BigInt(r.amount),adjustmentTotal=BigInt(r.adjustment_total);
  if(adjustmentTotal<=0n||amount>adjustmentTotal)throw fail("REFUND_ACCOUNTING_ALLOCATION_INVALID",409);
  const tax=(amount*BigInt(r.adjustment_tax)+adjustmentTotal/2n)/adjustmentTotal;
  const net=amount-tax;
@@ -430,12 +488,245 @@ export async function postRefundJournalInTransaction(tx:any,tenantId:string,user
   if(tax>0n)lines.push({accountCode:"2100",storeId:r.store_id,debitMinor:tax.toString(),creditMinor:"0",description:"Output GST reversal on POS refund"});
  }
  lines.push({accountCode:r.method==="cash"?"1000":"1020",storeId:r.store_id,debitMinor:"0",creditMinor:amount.toString(),description:`Refund settlement ${r.method}`});
- const entry=await createJournalInTransaction(tx,tenantId,userId,{
+ const entry=await createJournalWithSavepoint(tx,tenantId,userId,{
   entryDate:String(r.entry_date).slice(0,10),description:`POS refund ${refundIntentId}`,reference:refundIntentId,
   sourceType:"pos_refund",sourceId:refundIntentId,currencyCode:String(r.currency_code).trim(),lines,post:true
  });
+ if(entry.skipped)return {queued:true,skipped:true,reason:entry.reason,error:entry.error,sourceType:"pos_refund",sourceId:refundIntentId};
  return {...entry,replayed:false};
 }
+
+export async function postCommerceRefundJournalInTransaction(tx:any,tenantId:string,userId:string|null,refundId:string){
+ const existing=await sequelize.query<any>(`SELECT id,journal_number AS "journalNumber",status FROM finance.journal_entries
+  WHERE tenant_id=:tenantId AND source_type='commerce_refund' AND source_id=:sourceId`,
+  {replacements:{tenantId,sourceId:refundId},type:QueryTypes.SELECT,transaction:tx});
+ if(existing.length){if(existing[0].status!=="posted")throw fail("SOURCE_JOURNAL_REQUIRES_OPERATOR_REVIEW",409);return {...existing[0],replayed:true};}
+ const rows=await sequelize.query<any>(`SELECT f.id,f.amount_minor::text AS amount,f.currency_code,f.confirmed_at::date AS entry_date,
+  o.id AS order_id,o.store_id,o.total_minor::text AS order_total,o.payment_method,o.tax_minor::text AS merchandise_tax,
+  o.delivery_tax_minor::text AS delivery_tax,o.delivery_cgst_minor::text AS delivery_cgst,
+  o.delivery_sgst_minor::text AS delivery_sgst,o.delivery_igst_minor::text AS delivery_igst,
+  o.delivery_cess_minor::text AS delivery_cess
+  FROM commerce.order_refunds f JOIN commerce.orders o ON o.id=f.order_id AND o.tenant_id=f.tenant_id
+  WHERE f.tenant_id=:tenantId AND f.id=:refundId AND f.status='confirmed'
+  FOR UPDATE OF f,o`,
+  {replacements:{tenantId,refundId},type:QueryTypes.SELECT,transaction:tx});
+ if(!rows.length)throw fail("CONFIRMED_COMMERCE_REFUND_NOT_FOUND",404);
+ const r=rows[0],amount=BigInt(r.amount),orderTotal=BigInt(r.order_total);
+ if(orderTotal<=0n||amount<=0n||amount>orderTotal)throw fail("COMMERCE_REFUND_ACCOUNTING_ALLOCATION_INVALID",409);
+ await enqueueFinancePostingInTransaction(tx,tenantId,"commerce_refund",refundId,r.store_id);
+ const saleJournal=await sequelize.query<any>(`SELECT status FROM finance.journal_entries
+  WHERE tenant_id=:tenantId AND source_type='commerce_order' AND source_id=:orderId`,
+  {replacements:{tenantId,orderId:r.order_id},type:QueryTypes.SELECT,transaction:tx});
+ if(!saleJournal.length)throw fail("COMMERCE_SALES_JOURNAL_PENDING",409);
+ if(saleJournal[0].status!=="posted")throw fail("SOURCE_JOURNAL_REQUIRES_OPERATOR_REVIEW",409);
+ const sums=await sequelize.query<any>(`SELECT
+  COALESCE(SUM(f2.amount_minor) FILTER(WHERE j.id IS NOT NULL),0)::text AS prior,
+  COALESCE(SUM(f2.amount_minor),0)::text AS confirmed_total
+  FROM commerce.order_refunds f2
+  LEFT JOIN finance.journal_entries j ON j.tenant_id=f2.tenant_id
+   AND j.source_type='commerce_refund' AND j.source_id=f2.id::text AND j.status='posted'
+  WHERE f2.tenant_id=:tenantId AND f2.order_id=:orderId AND f2.status='confirmed'`,
+  {replacements:{tenantId,orderId:r.order_id},type:QueryTypes.SELECT,transaction:tx});
+ const prior=BigInt(sums[0]?.prior??"0"),cumulative=prior+amount,confirmedTotal=BigInt(sums[0]?.confirmed_total??"0");
+ if(cumulative<=0n||confirmedTotal>orderTotal||cumulative>confirmedTotal)throw fail("COMMERCE_CONFIRMED_REFUNDS_EXCEED_ORDER_TOTAL",409);
+ const taxes=await sequelize.query<any>(`SELECT COALESCE(SUM(cgst_minor),0)::text AS cgst,
+  COALESCE(SUM(sgst_minor),0)::text AS sgst,COALESCE(SUM(igst_minor),0)::text AS igst,
+  COALESCE(SUM(cess_minor),0)::text AS cess
+  FROM commerce.order_lines WHERE tenant_id=:tenantId AND order_id=:orderId`,
+  {replacements:{tenantId,orderId:r.order_id},type:QueryTypes.SELECT,transaction:tx});
+ const components:[string,bigint,string][]=[
+  ["2110",BigInt(taxes[0].cgst)+BigInt(r.delivery_cgst),"Output CGST reversal"],
+  ["2120",BigInt(taxes[0].sgst)+BigInt(r.delivery_sgst),"Output SGST reversal"],
+  ["2130",BigInt(taxes[0].igst)+BigInt(r.delivery_igst),"Output IGST reversal"],
+  ["2140",BigInt(taxes[0].cess)+BigInt(r.delivery_cess),"Output cess reversal"]
+ ];
+ const totalTax=components.reduce((sum,x)=>sum+x[1],0n);
+ if(totalTax!==BigInt(r.merchandise_tax)+BigInt(r.delivery_tax))throw fail("COMMERCE_REFUND_GST_COMPONENTS_MISMATCH",409);
+ const priorCumulative=cumulative-amount;
+ let tax=0n;
+ const taxLines:JournalLine[]=[];
+ for(const [code,component,label] of components){
+  const target=(cumulative*component+orderTotal/2n)/orderTotal;
+  const before=(priorCumulative*component+orderTotal/2n)/orderTotal;
+  const delta=target-before;
+  if(delta<0n)throw fail("COMMERCE_REFUND_TAX_ALLOCATION_INVALID",409);
+  if(delta>0n){tax+=delta;taxLines.push({accountCode:code,storeId:r.store_id,debitMinor:delta.toString(),creditMinor:"0",description:label});}
+ }
+ const net=amount-tax;
+ if(net<0n)throw fail("COMMERCE_REFUND_NET_ALLOCATION_INVALID",409);
+ const lines:JournalLine[]=[];
+ if(net>0n)lines.push({accountCode:"4200",storeId:r.store_id,debitMinor:net.toString(),creditMinor:"0",description:"Ecommerce sales returns and allowances"});
+ lines.push(...taxLines);
+ lines.push({accountCode:r.payment_method==="cash_on_delivery"?"1030":"1020",storeId:r.store_id,
+  debitMinor:"0",creditMinor:amount.toString(),description:"Ecommerce refund settlement"});
+ const entry=await createJournalInTransaction(tx,tenantId,userId,{entryDate:String(r.entry_date).slice(0,10),
+  description:`Ecommerce refund ${refundId}`,reference:refundId,sourceType:"commerce_refund",sourceId:refundId,
+  currencyCode:String(r.currency_code).trim(),lines,post:true});
+ return {...entry,replayed:false};
+}
+
+
+export async function reconcileFinancePostingSources(tenantId:string,input:{from:string;to:string;limit:number}){
+ return withTenantTransaction(tenantId,async tx=>{
+  const sources=await sequelize.query<any>(`SELECT source_type,source_id,store_id FROM (
+   SELECT 'commerce_order'::text source_type,o.id source_id,o.store_id,
+     COALESCE((SELECT max(e.created_at) FROM commerce.order_events e WHERE e.tenant_id=o.tenant_id
+      AND e.order_id=o.id AND e.to_status='completed'),o.updated_at) source_date
+    FROM commerce.orders o WHERE o.tenant_id=:tenantId AND o.status='completed'
+     AND o.payment_status IN ('paid','partially_refunded','refunded')
+     AND COALESCE((SELECT max(e.created_at) FROM commerce.order_events e WHERE e.tenant_id=o.tenant_id
+      AND e.order_id=o.id AND e.to_status='completed'),o.updated_at)::date
+      BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
+     AND NOT EXISTS(SELECT 1 FROM finance.journal_entries j WHERE j.tenant_id=o.tenant_id
+      AND j.source_type='commerce_order' AND j.source_id=o.id::text AND j.status='posted')
+   UNION ALL
+   SELECT 'pos_bill'::text,b.id,b.store_id,b.posted_at FROM billing.bills b
+    WHERE b.tenant_id=:tenantId AND b.status IN ('posted','partially_refunded','refunded')
+     AND b.posted_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
+     AND NOT EXISTS(SELECT 1 FROM finance.journal_entries j WHERE j.tenant_id=b.tenant_id
+      AND j.source_type='pos_bill' AND j.source_id=b.id::text AND j.status='posted')
+   UNION ALL
+   SELECT 'pos_refund'::text,r.id,b.store_id,r.confirmed_at FROM billing.refund_intents r
+    JOIN billing.bill_adjustments a ON a.id=r.adjustment_id AND a.tenant_id=r.tenant_id
+    JOIN billing.bills b ON b.id=a.original_bill_id AND b.tenant_id=a.tenant_id
+    WHERE r.tenant_id=:tenantId AND r.status='confirmed' AND r.confirmed_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
+     AND NOT EXISTS(SELECT 1 FROM finance.journal_entries j WHERE j.tenant_id=r.tenant_id
+      AND j.source_type='pos_refund' AND j.source_id=r.id::text AND j.status='posted')
+   UNION ALL
+   SELECT 'commerce_refund'::text,f.id,o.store_id,f.confirmed_at FROM commerce.order_refunds f
+    JOIN commerce.orders o ON o.id=f.order_id AND o.tenant_id=f.tenant_id
+    WHERE f.tenant_id=:tenantId AND f.status='confirmed' AND f.confirmed_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
+     AND NOT EXISTS(SELECT 1 FROM finance.journal_entries j WHERE j.tenant_id=f.tenant_id
+      AND j.source_type='commerce_refund' AND j.source_id=f.id::text AND j.status='posted')
+  ) candidates ORDER BY source_date,source_type,source_id LIMIT :limit`,
+  {replacements:{tenantId,fromDate:input.from,toDate:input.to,limit:Math.min(Math.max(Math.floor(input.limit),1),500)},
+   type:QueryTypes.SELECT,transaction:tx});
+  let queued=0,alreadyQueued=0;
+  for(const source of sources){
+   const result=await enqueueFinancePostingInTransaction(tx,tenantId,source.source_type,source.source_id,source.store_id);
+   if(result.replayed)alreadyQueued++;else queued++;
+  }
+  return {candidateCount:sources.length,queued,alreadyQueued,from:input.from,to:input.to};
+ });
+}
+
+export async function processFinancePostingOutboxItem(tenantId:string,workerId="finance-outbox-worker",outboxId?:string){
+ const event=await withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query(`WITH exhausted AS (
+   UPDATE finance.posting_outbox SET status='dead_letter',locked_at=NULL,locked_by=NULL,
+    last_error=COALESCE(last_error,'Worker lease expired after maximum attempts'),updated_at=now()
+   WHERE tenant_id=:tenantId AND status='processing' AND attempts>=max_attempts
+    AND locked_at<now()-interval '5 minutes' RETURNING id,attempts)
+   INSERT INTO finance.posting_outbox_attempts(tenant_id,outbox_id,attempt_number,outcome,error_message,worker_id)
+   SELECT :tenantId,id,attempts,'dead_letter','Worker lease expired after maximum attempts',:workerId
+    FROM exhausted ON CONFLICT(tenant_id,outbox_id,attempt_number,outcome) DO NOTHING`,
+   {replacements:{tenantId,workerId},transaction:tx});
+  const rows=await sequelize.query<any>(`WITH candidate AS (
+   SELECT id FROM finance.posting_outbox WHERE tenant_id=:tenantId AND attempts<max_attempts
+    AND (:outboxId::uuid IS NULL OR id=:outboxId)
+    AND ((status='pending' AND available_at<=now()) OR (status='processing' AND locked_at<now()-interval '5 minutes'))
+   ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
+  ) UPDATE finance.posting_outbox o SET status='processing',attempts=o.attempts+1,
+   locked_at=now(),locked_by=:workerId,updated_at=now()
+   FROM candidate c WHERE o.id=c.id AND o.tenant_id=:tenantId RETURNING o.*`,
+   {replacements:{tenantId,workerId,outboxId:outboxId??null},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)return null;
+  const e=rows[0];
+  await sequelize.query(`INSERT INTO finance.posting_outbox_attempts(tenant_id,outbox_id,attempt_number,outcome,worker_id)
+   VALUES(:tenantId,:id,:attempt,'started',:workerId)`,
+   {replacements:{tenantId,id:e.id,attempt:e.attempts,workerId},transaction:tx});
+  return e;
+ });
+ if(!event)return {processed:false};
+ try{
+  let result:any;
+  if(event.source_type==="pos_bill"||event.source_type==="commerce_order"){
+   result=await postSalesSource(tenantId,null,{sourceType:event.source_type,sourceId:event.source_id});
+  }else if(event.source_type==="pos_refund"){
+   result=await withTenantTransaction(tenantId,tx=>postRefundJournalInTransaction(tx,tenantId,null,event.source_id));
+  }else if(event.source_type==="commerce_refund"){
+   result=await withTenantTransaction(tenantId,tx=>postCommerceRefundJournalInTransaction(tx,tenantId,null,event.source_id));
+  }else throw fail("FINANCE_POSTING_OUTBOX_SOURCE_TYPE_UNSUPPORTED",409);
+  if(result?.skipped)throw fail(String(result.reason??"FINANCE_NOT_INITIALIZED")+(result.error?": "+String(result.error):""),409);
+  await withTenantTransaction(tenantId,async tx=>{
+   const lease=await sequelize.query<any>(`SELECT id FROM finance.posting_outbox
+    WHERE id=:id AND tenant_id=:tenantId AND status='processing' AND locked_by=:workerId AND attempts=:attempts FOR UPDATE`,
+    {replacements:{tenantId,id:event.id,workerId,attempts:event.attempts},type:QueryTypes.SELECT,transaction:tx});
+   if(!lease.length)throw fail("FINANCE_POSTING_OUTBOX_LEASE_LOST",409);
+   const updated=await sequelize.query<any>(`UPDATE finance.posting_outbox SET status='completed',completed_at=now(),
+    locked_at=NULL,locked_by=NULL,last_error=NULL,updated_at=now()
+    WHERE id=:id AND tenant_id=:tenantId AND status='processing' AND locked_by=:workerId AND attempts=:attempts RETURNING id`,
+    {replacements:{tenantId,id:event.id,workerId,attempts:event.attempts},type:QueryTypes.SELECT,transaction:tx});
+   if(!updated.length)throw fail("FINANCE_POSTING_OUTBOX_LEASE_LOST",409);
+   await sequelize.query(`INSERT INTO finance.posting_outbox_attempts(tenant_id,outbox_id,attempt_number,outcome,worker_id)
+    VALUES(:tenantId,:id,:attempt,'succeeded',:workerId)`,
+    {replacements:{tenantId,id:event.id,attempt:event.attempts,workerId},transaction:tx});
+  });
+  return {processed:true,id:event.id,status:"completed"};
+ }catch(error:any){
+  const message=String(error?.message??error).replace(/(password|token|secret|authorization)\s*[:=]\s*[^\s,;]+/gi,"$1=[redacted]").split("\n")[0].slice(0,1000);let retained=false;
+  await withTenantTransaction(tenantId,async tx=>{
+   const rows=await sequelize.query<any>(`UPDATE finance.posting_outbox SET
+    status=CASE WHEN attempts>=max_attempts THEN 'dead_letter' ELSE 'pending' END,
+    available_at=now()+make_interval(secs=>LEAST(3600,POWER(2,LEAST(attempts,10))::int)),
+    locked_at=NULL,locked_by=NULL,last_error=:message,updated_at=now()
+    WHERE id=:id AND tenant_id=:tenantId AND status='processing' AND locked_by=:workerId AND attempts=:attempts RETURNING id`,
+    {replacements:{tenantId,id:event.id,message,workerId,attempts:event.attempts},type:QueryTypes.SELECT,transaction:tx});
+   retained=rows.length>0;
+   if(retained)await sequelize.query(`INSERT INTO finance.posting_outbox_attempts
+    (tenant_id,outbox_id,attempt_number,outcome,error_message,worker_id)
+    VALUES(:tenantId,:id,:attempt,:outcome,:message,:workerId)`,
+    {replacements:{tenantId,id:event.id,attempt:event.attempts,outcome:event.attempts>=event.max_attempts?"dead_letter":"retry",
+     message,workerId},transaction:tx});
+  });
+  return {processed:true,id:event.id,status:retained?(event.attempts>=event.max_attempts?"dead_letter":"retry"):"lease_lost",
+   error:retained?message:"FINANCE_POSTING_OUTBOX_LEASE_LOST"};
+ }
+}
+export async function processFinancePostingOutboxBatch(tenantId:string,limit=50,workerId="finance-outbox-worker"){
+ const max=Math.min(Math.max(Math.floor(limit),1),200);let processed=0,completed=0,retried=0;
+ for(let i=0;i<max;i++){const result=await processFinancePostingOutboxItem(tenantId,workerId);
+  if(!result.processed)break;processed++;if(result.status==="completed")completed++;else retried++;}
+ return {processed,completed,retried};
+}
+export async function getFinancePostingOutboxSummary(tenantId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const [counts,dead,stale,pending,recentAttempts]=await Promise.all([
+   sequelize.query<any>(`SELECT status,count(*)::int AS count FROM finance.posting_outbox WHERE tenant_id=:tenantId GROUP BY status`,
+    {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}),
+   sequelize.query<any>(`SELECT id,store_id,source_type,source_id,idempotency_key,attempts,max_attempts,last_error,created_at,updated_at
+    FROM finance.posting_outbox WHERE tenant_id=:tenantId AND status='dead_letter' ORDER BY updated_at DESC LIMIT 50`,
+    {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}),
+   sequelize.query<any>(`SELECT id,source_type,source_id,attempts,locked_at,created_at FROM finance.posting_outbox
+    WHERE tenant_id=:tenantId AND status='processing' AND locked_at<now()-interval '5 minutes' ORDER BY locked_at LIMIT 50`,
+    {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}),
+   sequelize.query<any>(`SELECT id,store_id,source_type,source_id,status,attempts,available_at,last_error,created_at
+    FROM finance.posting_outbox WHERE tenant_id=:tenantId AND status IN ('pending','processing')
+    ORDER BY available_at,created_at LIMIT 100`,
+    {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}),
+   sequelize.query<any>(`SELECT id,outbox_id AS "outboxId",attempt_number AS "attemptNumber",outcome,error_message AS "errorMessage",
+    worker_id AS "workerId",created_at AS "createdAt" FROM finance.posting_outbox_attempts
+    WHERE tenant_id=:tenantId ORDER BY created_at DESC LIMIT 100`,
+    {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx})
+  ]);
+  return {counts,deadLetters:dead,staleProcessing:stale,pendingItems:pending,recentAttempts};
+ });
+}
+export async function retryFinancePostingOutboxItem(tenantId:string,userId:string,outboxId:string,reason:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`UPDATE finance.posting_outbox SET status='pending',max_attempts=LEAST(1000,max_attempts+12),
+   available_at=now(),locked_at=NULL,locked_by=NULL,last_error=NULL,updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:id AND status='dead_letter' RETURNING id,status,attempts,max_attempts`,
+   {replacements:{tenantId,id:outboxId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("FINANCE_OUTBOX_ITEM_NOT_DEAD_LETTER",409);
+  await sequelize.query(`INSERT INTO finance.posting_outbox_attempts
+   (tenant_id,outbox_id,attempt_number,outcome,error_message,worker_id)
+   VALUES(:tenantId,:id,:attempt,'operator_retry',:reason,:userId)`,
+   {replacements:{tenantId,id:outboxId,attempt:rows[0].attempts,userId,reason:"Operator requeue: "+reason.trim().slice(0,450)},transaction:tx});
+  return rows[0];
+ });
+}
+
 export async function trialBalance(tenantId:string,input:{from:string;to:string;storeId?:string|null}){
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT a.code,a.name,a.account_type AS "accountType",
   COALESCE(SUM(CASE WHEN j.id IS NOT NULL THEN l.debit_minor ELSE 0 END),0)::text AS "debitMinor",
@@ -1017,13 +1308,13 @@ export async function getGstSummary(tenantId:string,input:{from:string;to:string
    FROM (
     SELECT bl.taxable_minor taxable,bl.cgst_minor cgst,bl.sgst_minor sgst,bl.igst_minor igst,bl.cess_minor cess
      FROM billing.bill_lines bl JOIN billing.bills b ON b.id=bl.bill_id AND b.tenant_id=bl.tenant_id
-     WHERE bl.tenant_id=:tenantId AND b.status='posted' AND b.posted_at::date BETWEEN :fromDate::date AND :toDate::date
+     WHERE bl.tenant_id=:tenantId AND b.status='posted' AND b.posted_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
       AND (:storeId IS NULL OR b.store_id=:storeId)
     UNION ALL
     SELECT ol.taxable_minor,ol.cgst_minor,ol.sgst_minor,ol.igst_minor,ol.cess_minor
      FROM commerce.order_lines ol JOIN commerce.orders o ON o.id=ol.order_id AND o.tenant_id=ol.tenant_id
      WHERE ol.tenant_id=:tenantId AND o.status='completed' AND o.payment_status='paid'
-      AND o.updated_at::date BETWEEN :fromDate::date AND :toDate::date
+      AND o.updated_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
       AND (:storeId IS NULL OR o.store_id=:storeId)
    ) sales`,{replacements:{tenantId,fromDate:input.from,toDate:input.to,storeId:input.storeId??null},
     type:QueryTypes.SELECT,transaction:tx});
@@ -1031,7 +1322,7 @@ export async function getGstSummary(tenantId:string,input:{from:string;to:string
    COALESCE(SUM(o.delivery_cgst_minor),0)::text cgst,COALESCE(SUM(o.delivery_sgst_minor),0)::text sgst,
    COALESCE(SUM(o.delivery_igst_minor),0)::text igst,COALESCE(SUM(o.delivery_cess_minor),0)::text cess
    FROM commerce.orders o WHERE o.tenant_id=:tenantId AND o.status='completed' AND o.payment_status='paid'
-    AND o.updated_at::date BETWEEN :fromDate::date AND :toDate::date
+    AND o.updated_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
     AND (:storeId IS NULL OR o.store_id=:storeId)`,
    {replacements:{tenantId,fromDate:input.from,toDate:input.to,storeId:input.storeId??null},type:QueryTypes.SELECT,transaction:tx});
   const inward=await sequelize.query<any>(`SELECT COALESCE(SUM(l.taxable_minor),0)::text AS "taxableMinor",
@@ -1040,12 +1331,12 @@ export async function getGstSummary(tenantId:string,input:{from:string;to:string
    COALESCE(SUM(l.tax_minor),0)::text AS "inputTaxMinor"
    FROM finance.supplier_invoice_lines l JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id
    WHERE l.tenant_id=:tenantId AND i.status IN ('posted','partially_paid','paid')
-    AND i.invoice_date BETWEEN :fromDate::date AND :toDate::date
+    AND i.invoice_date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
     AND (:storeId IS NULL OR i.warehouse_id IN (SELECT id FROM store.warehouses WHERE tenant_id=:tenantId AND store_id=:storeId))`,
    {replacements:{tenantId,fromDate:input.from,toDate:input.to,storeId:input.storeId??null},type:QueryTypes.SELECT,transaction:tx});
   const settlementInput=await sequelize.query<any>(`SELECT COALESCE(SUM(fee_minor),0)::text taxable,
    COALESCE(SUM(fee_tax_minor),0)::text tax FROM finance.settlement_batches
-   WHERE tenant_id=:tenantId AND status='reconciled' AND settlement_date BETWEEN :fromDate::date AND :toDate::date`,
+   WHERE tenant_id=:tenantId AND status='reconciled' AND settlement_date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)`,
    {replacements:{tenantId,fromDate:input.from,toDate:input.to},type:QueryTypes.SELECT,transaction:tx});
   const o=outward[0],d=delivery[0],i=inward[0],si=settlementInput[0];
   const add=(a:string,b:string)=>(BigInt(a)+BigInt(b)).toString();
@@ -1126,8 +1417,8 @@ export async function listJournalEntries(tenantId:string,input:{from?:string;to?
   entry_date AS "entryDate",description,reference,source_type AS "sourceType",source_id AS "sourceId",
   currency_code AS "currencyCode",status,posted_at AS "postedAt"
   FROM finance.journal_entries WHERE tenant_id=:tenantId
-   AND (:fromDate IS NULL OR entry_date>=:fromDate::date)
-   AND (:toDate IS NULL OR entry_date<=:toDate::date)
+   AND (:fromDate IS NULL OR entry_date>=CAST(:fromDate AS date))
+   AND (:toDate IS NULL OR entry_date<=CAST(:toDate AS date))
    AND (:status IS NULL OR status=:status)
   ORDER BY entry_date DESC,created_at DESC LIMIT :limit`,
   {replacements:{tenantId,fromDate:input.from??null,toDate:input.to??null,status:input.status??null,limit:input.limit??100},
