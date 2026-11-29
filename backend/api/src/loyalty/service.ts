@@ -413,3 +413,46 @@ export async function accrueLoyaltyForCompletedOrderInTransaction(tx:Transaction
  }
  return {awarded:award.toString(),referralBonus:referralBonus.toString()};
 }
+
+
+/**
+ * Store-scoped loyalty campaign analytics. This is an operational read model:
+ * all totals are derived from the immutable ledger and redemption/referral records.
+ * It deliberately exposes aggregates only, never customer-level PII.
+ */
+export async function getLoyaltyCampaignAnalytics(tenantId:string,storeId:string,from:string,to:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const stores=await sequelize.query<any>(`SELECT id FROM store.stores
+   WHERE tenant_id=:tenantId AND id=:storeId AND status='active'`,
+   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!stores.length)throw fail("ACTIVE_STORE_NOT_FOUND",404);
+  const [ledger,redemptions,referrals,expiry]=await Promise.all([
+   sequelize.query<any>(`SELECT entry_type AS "entryType",COALESCE(SUM(points_delta) FILTER(WHERE points_delta>0),0)::text AS "pointsIssued",
+    COALESCE(SUM(-points_delta) FILTER(WHERE points_delta<0),0)::text AS "pointsDebited",
+    count(*)::int AS entries
+    FROM commerce.loyalty_ledger WHERE tenant_id=:tenantId AND store_id=:storeId
+     AND created_at>=:from::timestamptz AND created_at<:to::timestamptz
+    GROUP BY entry_type ORDER BY entry_type`,
+    {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}),
+   sequelize.query<any>(`SELECT count(*)::int AS count,COALESCE(SUM(points_redeemed),0)::text AS "pointsRedeemed",
+    COALESCE(SUM(discount_minor),0)::text AS "discountMinor",
+    count(*) FILTER(WHERE status='reversed')::int AS reversed
+    FROM commerce.loyalty_redemptions WHERE tenant_id=:tenantId AND store_id=:storeId
+     AND created_at>=:from::timestamptz AND created_at<:to::timestamptz`,
+    {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}),
+   sequelize.query<any>(`SELECT count(*)::int AS invited,
+    count(*) FILTER(WHERE status='rewarded')::int AS rewarded,
+    count(*) FILTER(WHERE status='pending')::int AS pending,
+    count(*) FILTER(WHERE status='rejected')::int AS rejected
+    FROM commerce.loyalty_referrals WHERE tenant_id=:tenantId AND store_id=:storeId
+     AND created_at>=:from::timestamptz AND created_at<:to::timestamptz`,
+    {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}),
+   sequelize.query<any>(`SELECT count(*) FILTER(WHERE entry_type='expire')::int AS "expiryEntries",
+    COALESCE(SUM(-points_delta) FILTER(WHERE entry_type='expire'),0)::text AS "expiredPoints"
+    FROM commerce.loyalty_ledger WHERE tenant_id=:tenantId AND store_id=:storeId
+     AND created_at>=:from::timestamptz AND created_at<:to::timestamptz`,
+    {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx})
+  ]);
+  return {storeId,period:{from,to},ledgerByType:ledger,redemptions:redemptions[0],referrals:referrals[0],expiry:expiry[0]};
+ });
+}

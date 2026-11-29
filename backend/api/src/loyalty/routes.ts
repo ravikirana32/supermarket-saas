@@ -5,7 +5,7 @@ import {resolveTenantContext} from "../tenancy/context.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
 import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
-import {adjustCustomerLoyalty,applyCustomerReferralCode,getCustomerLoyalty,getCustomerLoyaltyRedemptionQuote,getLoyaltyProgram,getOrCreateCustomerReferralCode,upsertLoyaltyProgram} from "./service.js";
+import {adjustCustomerLoyalty,applyCustomerReferralCode,getCustomerLoyalty,getCustomerLoyaltyRedemptionQuote,getLoyaltyCampaignAnalytics,getLoyaltyProgram,getOrCreateCustomerReferralCode,upsertLoyaltyProgram} from "./service.js";
 export const loyaltyRouter=Router();
 
 const programSchema=z.object({
@@ -58,5 +58,18 @@ loyaltyRouter.post("/stores/:storeId/loyalty/customers/:customerId/adjustments",
   const customerId=z.string().uuid().safeParse(req.params.customerId);
   if(!p.success||!customerId.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
   return res.json({data:await adjustCustomerLoyalty(req.tenant!.tenantId,req.store!.id,customerId.data,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+
+
+loyaltyRouter.get("/stores/:storeId/loyalty/analytics",requireAuth,resolveTenantContext,resolveStoreContext,
+ requireStorePermission("storefront.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({from:z.string().datetime({offset:true}),to:z.string().datetime({offset:true})}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const from=new Date(p.data.from),to=new Date(p.data.to);
+  if(to<=from||to.getTime()-from.getTime()>366*86400000)
+   return res.status(400).json({error:"INVALID_ANALYTICS_RANGE",message:"Select a positive range of at most 366 days."});
+  return res.json({data:await getLoyaltyCampaignAnalytics(req.tenant!.tenantId,req.store!.id,from.toISOString(),to.toISOString())});
  }catch(e){return next(e);}
 });

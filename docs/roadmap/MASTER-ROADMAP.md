@@ -1082,3 +1082,10 @@ P269 adds cryptographically random per-store referral codes, authenticated/guest
 
 ## P270 delivery update — Loyalty Redemption, Expiry and Lifecycle Completion
 P270 adds expiring point lots, FIFO redemption allocations, authenticated/guest checkout redemption, tax-aware merchandise discount allocation, immutable redemption ledger records and reversal on unpaid cancellation, online payment expiry and confirmed full refunds. An account-first multi-worker expiry process is added. GAP-239 advances to PARTIAL; GAP-237 and GAP-238 remain PARTIAL. Current register: 197 IDs (70 OPEN, 93 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding). Actions are manually disabled; runtime and production acceptance remain pending. Next: P271 — POS/Mobile Loyalty, Partial Refund Allocation, Campaign Analytics and Remaining Gap Remediation.
+
+
+## P271 — POS/Mobile Loyalty, Partial Refund Allocation and Campaign Analytics (in progress)
+- P271 starts with a store-scoped loyalty campaign analytics read API. It aggregates immutable loyalty ledger entries by type, redemption totals/discounts/reversals, referral qualification states and point expiry totals for a validated date range (maximum 366 days).
+- The endpoint is permission-protected by the existing store management permission, verifies the active store inside the tenant transaction, and returns aggregates only (no customer PII).
+- P271 is NOT complete: POS checkout redemption, customer mobile redemption/history, partial refund allocation/reversal, campaign configuration/segmentation and full cross-channel acceptance remain outstanding. No gap counts are promoted by this increment.
+- Runtime/typecheck/database/browser acceptance remains pending because GitHub Actions are manually disabled.

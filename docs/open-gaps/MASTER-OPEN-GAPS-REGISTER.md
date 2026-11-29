@@ -1689,3 +1689,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added account-first SKIP LOCKED expiry worker. GAP-239 advanced OPEN → PARTIAL; GAP-237/GAP-238 remain PARTIAL. Partial refunds, POS/mobile accrual and redemption, multi-store wallets, referral abuse scoring and campaign analytics remain open.
 - Current consolidated inventory: 197 unique IDs — 70 OPEN, 93 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding. Nineteen historical narrative-only references remain to be reconciled.
 - GitHub Actions is manually disabled; contract tests are wired but not executed. No TypeScript, database, RLS, concurrency, provider or browser runtime pass is claimed.
+
+
+## P271 implementation update — loyalty campaign analytics foundation
+- Added tenant/store-scoped aggregate analytics for loyalty ledger activity, redemptions and reversals, referral qualification and expired points.
+- The report validates a positive date range of no more than 366 days, requires the existing store management permission and verifies the active store in a tenant transaction. No customer-level identifiers or contact data are returned.
+- This is an incremental P271 delivery only. POS/mobile redemption and partial refund allocation remain open; no product gap status or global counts are promoted.
+- TypeScript, PostgreSQL/RLS and API runtime checks have not been executed. GitHub Actions remain manually disabled.

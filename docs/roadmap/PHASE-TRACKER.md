@@ -1448,3 +1448,10 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - GAP-239 advanced OPEN → PARTIAL; GAP-237/GAP-238 remain PARTIAL. Current register inventory: 197 unique IDs — 70 OPEN, 93 PARTIAL, 32 RESOLVED, 2 DEFERRED; 165 outstanding.
 - GitHub Actions is manually disabled. CI, TypeScript, migration, PostgreSQL RLS/concurrency, provider/refund and browser E2E are not executed; production remains blocked.
 - Next: P271 — POS/Mobile Loyalty, Partial Refund Allocation, Campaign Analytics and Remaining Gap Remediation.
+
+
+## P271 — POS/Mobile Loyalty, Partial Refund Allocation and Campaign Analytics (in progress)
+- P271 starts with a store-scoped loyalty campaign analytics read API. It aggregates immutable loyalty ledger entries by type, redemption totals/discounts/reversals, referral qualification states and point expiry totals for a validated date range (maximum 366 days).
+- The endpoint is permission-protected by the existing store management permission, verifies the active store inside the tenant transaction, and returns aggregates only (no customer PII).
+- P271 is NOT complete: POS checkout redemption, customer mobile redemption/history, partial refund allocation/reversal, campaign configuration/segmentation and full cross-channel acceptance remain outstanding. No gap counts are promoted by this increment.
+- Runtime/typecheck/database/browser acceptance remains pending because GitHub Actions are manually disabled.
