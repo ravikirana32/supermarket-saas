@@ -16,6 +16,7 @@ test("P265 serializes payment session claims and reuses active sessions",()=>{
  assert.ok(commerce.includes("PAYMENT_SESSION_REQUEST_IN_PROGRESS"));
  assert.ok(commerce.includes("PAYMENT_SESSION_RETRY_COOLDOWN"));
  assert.ok(commerce.includes("PAYMENT_SESSION_ATTEMPT_SUPERSEDED"));
+ assert.ok(commerce.includes("ORDER_PAYMENT_DEADLINE_EXCEEDED"));
  assert.ok(commerce.includes("commerce-payment-session:"));
  assert.ok(commerce.includes("config.allowedCheckoutOrigins.includes(parsedUrl.origin)"));
 });
