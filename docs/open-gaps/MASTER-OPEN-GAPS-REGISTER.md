@@ -1527,3 +1527,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - This replaces the stale 194 / 79 / 82 historical summary as the current table-derived baseline. Historical phase snapshots above are retained as history and are not retroactively rewritten.
 - A further 19 distinct GAP identifiers occur in narrative references but have no current status-table row: GAP-010, GAP-017, GAP-020, GAP-025, GAP-029, GAP-133, GAP-139, GAP-140, GAP-177, GAP-180, GAP-182, GAP-186, GAP-189, GAP-200, GAP-206, GAP-214, GAP-217, GAP-225 and GAP-230. Some may be resolved-history references; each needs explicit classification/reconciliation before the register is considered complete.
 - P249 adds a deterministic parser/test to detect duplicate status rows, unclassified narrative references and stale summaries. No gap is automatically changed to RESOLVED.
+
+## P250 implementation update — cumulative release readiness scorecard (2026-11-29)
+- Added scorecard that combines P230 release gate with lockfile, migration, security, frontend artifact and gap-register audits; missing evidence fails closed and production remains disabled.
+- CI tests and non-blocking scorecard artifact upload are wired. Actual workflow execution and review remain pending.
+- Current classified table baseline: 180 unique gap IDs (72 OPEN, 75 PARTIAL, 31 RESOLVED, 2 DEFERRED); 149 outstanding. Nineteen narrative-only identifiers remain to be classified/reconciled. No gap status is promoted by P250.
