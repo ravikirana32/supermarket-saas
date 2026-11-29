@@ -1491,3 +1491,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added strict HTTP 200/HTML probes for storefront, superadmin and POS renderer preview servers with contract tests and CI integration.
 - Runtime check execution, browser E2E and mobile device acceptance remain pending; no gap promoted.
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+
+## P243 implementation update — security configuration posture (2026-11-29)
+- Added static workflow/Compose posture checks and tests for write permissions, private keys, inline secrets, privileged mode, host networking and mutable images.
+- CI execution and independent security review remain pending; no security gap is promoted to RESOLVED.
+- Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
