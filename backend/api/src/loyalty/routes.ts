@@ -5,7 +5,7 @@ import {resolveTenantContext} from "../tenancy/context.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
 import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
-import {adjustCustomerLoyalty,applyCustomerReferralCode,getCustomerLoyalty,getCustomerLoyaltyRedemptionQuote,getLoyaltyCampaignAnalytics,getLoyaltyProgram,getOrCreateCustomerReferralCode,upsertLoyaltyProgram} from "./service.js";
+import {adjustCustomerLoyalty,applyCustomerReferralCode,getCustomerLoyalty,getCustomerLoyaltyRedemptionQuote,getLoyaltyCampaignAnalytics,getLoyaltyProgram,getOrCreateCustomerReferralCode,listLoyaltyCampaigns,previewLoyaltyCampaignAudience,upsertLoyaltyCampaign,upsertLoyaltyProgram} from "./service.js";
 export const loyaltyRouter=Router();
 
 const programSchema=z.object({
@@ -18,6 +18,22 @@ const programSchema=z.object({
  redemptionValueMinorPerPoint:z.string().regex(/^[1-9][0-9]{0,8}$/).default("1"),
  pointsExpireDays:z.number().int().min(1).max(3650).nullable().default(365)
 }).strict().refine(v=>v.maximumRedemptionPoints>=v.minimumRedemptionPoints,{path:["maximumRedemptionPoints"],message:"Maximum redemption must be at least the minimum"});
+
+
+const campaignSchema=z.object({
+ name:z.string().trim().min(2).max(120),description:z.string().trim().max(500).nullable().optional(),
+ status:z.enum(["draft","active","paused","ended"]),
+ audienceSegment:z.enum(["all","new_customer","repeat_customer","dormant_customer","high_value_customer"]),
+ startsAt:z.string().datetime({offset:true}),endsAt:z.string().datetime({offset:true}),
+ minimumOrderMinor:z.string().regex(/^(0|[1-9][0-9]{0,13})$/),
+ minimumLifetimeSpendMinor:z.string().regex(/^(0|[1-9][0-9]{0,13})$/),
+ inactivityDays:z.number().int().min(1).max(3650),
+ pointsMultiplierBps:z.number().int().min(10000).max(1000000),
+ bonusPoints:z.string().regex(/^(0|[1-9][0-9]{0,11})$/),
+ priority:z.number().int().min(1).max(10000),
+ maxTotalAwards:z.string().regex(/^[1-9][0-9]{0,11}$/).nullable().optional(),
+ maxAwardsPerCustomer:z.number().int().min(1).max(100000)
+}).strict().refine(v=>new Date(v.endsAt)>new Date(v.startsAt),{path:["endsAt"],message:"Campaign end must be after start"});
 
 loyaltyRouter.get("/stores/:storeId/loyalty/program",requireAuth,resolveTenantContext,resolveStoreContext,
  requireStorePermission("storefront.manage"),async(req,res,next)=>{
@@ -61,6 +77,34 @@ loyaltyRouter.post("/stores/:storeId/loyalty/customers/:customerId/adjustments",
  }catch(e){return next(e);}
 });
 
+
+
+loyaltyRouter.get("/stores/:storeId/loyalty/campaigns",requireAuth,resolveTenantContext,resolveStoreContext,
+ requireStorePermission("storefront.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listLoyaltyCampaigns(req.tenant!.tenantId,req.store!.id)});}catch(e){return next(e);}
+});
+loyaltyRouter.post("/stores/:storeId/loyalty/campaigns/audience-preview",requireAuth,resolveTenantContext,resolveStoreContext,
+ requireStorePermission("storefront.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({audienceSegment:campaignSchema.shape.audienceSegment,
+   minimumLifetimeSpendMinor:campaignSchema.shape.minimumLifetimeSpendMinor,inactivityDays:campaignSchema.shape.inactivityDays}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await previewLoyaltyCampaignAudience(req.tenant!.tenantId,req.store!.id,p.data)});
+ }catch(e){return next(e);}
+});
+loyaltyRouter.post("/stores/:storeId/loyalty/campaigns",requireAuth,resolveTenantContext,resolveStoreContext,
+ requireStorePermission("storefront.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=campaignSchema.safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.status(201).json({data:await upsertLoyaltyCampaign(req.tenant!.tenantId,req.store!.id,req.auth!.userId,null,p.data)});
+ }catch(e){return next(e);}
+});
+loyaltyRouter.put("/stores/:storeId/loyalty/campaigns/:campaignId",requireAuth,resolveTenantContext,resolveStoreContext,
+ requireStorePermission("storefront.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=campaignSchema.safeParse(req.body),id=z.string().uuid().safeParse(req.params.campaignId);
+  if(!p.success||!id.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.json({data:await upsertLoyaltyCampaign(req.tenant!.tenantId,req.store!.id,req.auth!.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
 
 loyaltyRouter.get("/stores/:storeId/loyalty/analytics",requireAuth,resolveTenantContext,resolveStoreContext,
  requireStorePermission("storefront.manage"),async(req,res,next)=>{
