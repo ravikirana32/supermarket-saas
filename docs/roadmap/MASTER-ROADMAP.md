@@ -981,3 +981,6 @@ P242 adds independent HTTP delivery checks for all three web application preview
 
 ## P243 delivery update — 2026-11-29
 P243 adds a targeted security configuration audit and fixture tests, wired into CI. It checks workflow permission breadth, private-key/inline-secret exposure, container privilege, host networking and mutable image tags. It is not a substitute for independent penetration testing. Next: P244 — encrypted backup and restore evidence hardening.
+
+## P244 delivery update — 2026-11-29
+P244 adds encrypted PostgreSQL backup artifact integrity verification and CI checks after the round-trip backup job. It validates the authenticated-encryption envelope marker, restrictive permissions and SHA-256 sidecar. Actual restore and data reconciliation remain separate release evidence. Next: P245 — bounded performance and capacity acceptance.
