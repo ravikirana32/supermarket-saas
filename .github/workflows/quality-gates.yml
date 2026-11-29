@@ -167,6 +167,8 @@ jobs:
         run: node --test scripts/p259-customer-address-book-contract.test.mjs
       - name: P260 customer engagement and notifications contract tests
         run: node --test scripts/p260-customer-engagement-contract.test.mjs
+      - name: P261 commerce payment session contract tests
+        run: node --test scripts/p261-commerce-payment-session-contract.test.mjs
       - name: P249 audit master gap register integrity
         run: node scripts/p249-gap-register-reconciliation.mjs --strict
       - name: P250 generate cumulative release readiness scorecard

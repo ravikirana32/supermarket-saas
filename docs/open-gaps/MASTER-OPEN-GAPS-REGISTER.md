@@ -270,7 +270,7 @@ P20 storefront stock is informational and not reserved. The browser cart is tran
 
 | ID | Severity | Status | Gap | Target |
 |---|---|---|---|---|
-| GAP-139 | Critical | PARTIAL | Authenticated cart, server-priced COD delivery checkout, order creation, stock reservation and customer-facing web checkout are integrated. Guest identity/checkout, online payment session/redirect and full cross-client runtime acceptance remain. | P258 |
+| GAP-139 | Critical | PARTIAL | Authenticated cart, server-priced COD delivery checkout, order creation, stock reservation and customer-facing web checkout are integrated. P261 adds an HMAC-signed hosted-payment session adapter contract, provider-origin-allowlisted checkout redirect, persisted session expiry and idempotent retry. Guest identity/checkout, named PSP certification, payment return UX, status polling/refunds and full cross-client runtime acceptance remain. | P258/P261 |
 | GAP-140 | Critical | PARTIAL | Online payment attempt records and signed confirmation/failure callback exist; provider SDK/session/redirect initiation, refund and chargeback integration are not implemented. | P21/P29 |
 | GAP-141 | High | PARTIAL | Shared server-side promotion calculation and coupon application are integrated into POS and mobile single-store ecommerce/marketplace checkout APIs; web storefront checkout UI and multi-store parent-order coupon allocation remain | GR-09 / GR-10 |
 | GAP-142 | High | OPEN | Delivery serviceability, delivery fee calculation, zones, pickup/delivery slot capacity, cutoff and holiday calendars are not implemented. | P21/P28 |
@@ -278,7 +278,7 @@ P20 storefront stock is informational and not reserved. The browser cart is tran
 | GAP-144 | High | PARTIAL | Checkout selects one fulfilment location able to satisfy all lines; split-location allocation, partial fulfilment and substitutions remain. | P21/P27 |
 | GAP-145 | High | OPEN | Commerce orders/payment ledger are separate from POS billing bills and general ledger; unified invoice, tax reporting and accounting postings remain. | P29 |
 | GAP-146 | Medium | PARTIAL | Tenant-scoped authenticated customer address CRUD, selection, default management and storefront checkout integration are implemented. P260 adds customer order-update preferences and transactional outbox notifications to verified email/SMS contacts. Address geocoding/verification, push messaging and privacy lifecycle remain. | P259/P260 |
-| GAP-147 | High | PARTIAL | Common Expo customer app and web storefront now support authenticated cart/checkout continuity, COD delivery orders and order history. Online PSP redirect/deep-link return, guest checkout and cross-client runtime validation remain. | P258 |
+| GAP-147 | High | PARTIAL | Common Expo customer app and web storefront support authenticated cart/checkout continuity, COD delivery orders and order history. P261 adds a web-only hosted-payment redirect when a provider adapter is configured; mobile deep-link/return handling, guest checkout and cross-client runtime validation remain. | P258/P261 |
 | GAP-148 | High | OPEN | PostgreSQL migration, cart/order ownership, tenant RLS, advisory-lock idempotency, reservation concurrency, payment callback and order transition tests have not been executed. | CI/release gate |
 
 P21 orders reserve inventory at checkout. Stock is issued only when the store marks the order completed; payment success alone does not issue stock. Delivery fees are zero until a trusted fee engine exists. A recorded payment attempt is not a provider checkout session and must not be presented to customers as a completed payment.
@@ -290,7 +290,7 @@ P21 orders reserve inventory at checkout. Stock is issued only when the store ma
 | GAP-150 | High | PARTIAL | Common Expo customer app source is delivered; dependency install, Expo builds, device validation and end-to-end verification remain | CI / P24 |
 | GAP-151 | High | PARTIAL | Public cross-tenant marketplace store search, city/state/postal filters, optional radius sorting, store detail, hours summary and mobile store selection are implemented; geo enrichment, scalable search indexing/caching and full serviceability qualification remain | P25 / P28 |
 | GAP-152 | High | PARTIAL | Persistent cart and checkout are integrated in mobile source; runtime concurrency, stock-race and server checkout integration tests remain | P24 |
-| GAP-153 | High | OPEN | Online PSP session creation, SDK/redirect, payment status polling, refund and chargeback flows remain unavailable | P26 / P29 |
+| GAP-153 | High | PARTIAL | P261 adds a provider-neutral signed hosted-checkout session contract, configured provider allowlist, persisted session identity/expiry, storefront redirect and reuse of the existing signed payment-confirmation callback. Named PSP SDK certification, provider status polling, return/deep-link UX, refunds and chargebacks remain. | P26/P29/P261 |
 | GAP-154 | Medium | PARTIAL | Customer profile and saved-address CRUD APIs/UI exist; web checkout now accepts delivery address and slot. Address verification/geocoding, saved-address selection, authoritative serviceability UX and address validation remain. | P258 |
 | GAP-155 | Medium | PARTIAL | P260 exposes tenant-scoped customer preferences for order updates, promotional email consent and locale; consent changes append to customer_consents. Order placed/payment success/failure/customer cancellation/store fulfilment changes queue deterministic idempotent email/SMS outbox messages to verified, active customer contacts only when order updates are enabled. Existing generic outbox worker/provider configuration remains deployment-dependent; push token registration, Expo push, delivery UX and live provider delivery acceptance remain. | P24/P260 |
 | GAP-156 | Medium | PARTIAL | Shared Expo source now supports tenant build profiles, dynamic app IDs, build-time themes and deep-link route handling; production tenant assets, signing and platform qualification remain | P23 / CI |
@@ -1523,7 +1523,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Counts unchanged: 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
 
 ## P249 current register reconciliation — 2026-11-29
-- Current status-table inventory contains **180 unique classified GAP IDs**: 64 OPEN, 82 PARTIAL, 32 RESOLVED and 2 DEFERRED; **148 remain outstanding** (OPEN + PARTIAL + DEFERRED).
+- Current status-table inventory contains **180 unique classified GAP IDs**: 63 OPEN, 83 PARTIAL, 32 RESOLVED and 2 DEFERRED; **148 remain outstanding** (OPEN + PARTIAL + DEFERRED).
 - This replaces the stale 194 / 79 / 82 historical summary as the current table-derived baseline. Historical phase snapshots above are retained as history and are not retroactively rewritten.
 - A further 19 distinct GAP identifiers occur in narrative references but have no current status-table row: GAP-010, GAP-017, GAP-020, GAP-025, GAP-029, GAP-133, GAP-139, GAP-140, GAP-177, GAP-180, GAP-182, GAP-186, GAP-189, GAP-200, GAP-206, GAP-214, GAP-217, GAP-225 and GAP-230. Some may be resolved-history references; each needs explicit classification/reconciliation before the register is considered complete.
 - P249 adds a deterministic parser/test to detect duplicate status rows, unclassified narrative references and stale summaries. No gap is automatically changed to RESOLVED.
@@ -1557,7 +1557,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added versioned one-time terminal secret rotation, suspend/resume, lost-device reporting with server-side revocation and remote-wipe request evidence, configurable idle timeout lock/unlock, and optional cashier/open-shift enforcement.
 - Sensitive lifecycle actions require recent MFA. The remote-wipe timestamp is an auditable request marker only; no physical wipe is claimed without a managed-device agent.
 - GAP-087 advanced OPEN → PARTIAL. GAP-088 remains PARTIAL and GAP-092 remains OPEN for runtime/device build acceptance. No other status promoted.
-- Current table-derived inventory: 180 unique classified IDs — 64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
+- Current table-derived inventory: 180 unique classified IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
 
 
 ## P255 implementation update — POS hardware runtime adapters
@@ -1603,3 +1603,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Storefront now loads and manages communication preferences. The existing notification worker handles delivery/retry when the deployment configures provider credentials; no live delivery is claimed.
 - GAP-155 remains PARTIAL with a narrower residual scope; GAP-167 remains OPEN for push tokens/provider delivery. No gap status is promoted to RESOLVED.
 - Current table-derived counts: 180 unique classified IDs — 64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.
+
+
+## P261 implementation update — hosted commerce payment sessions
+- Added fail-closed environment configuration for a provider session adapter, HMAC secret, provider code, fixed return/callback URLs and exact HTTPS checkout-origin allowlist. Production adapter/return/callback URLs must use HTTPS.
+- Authenticated payment-session API verifies payment ownership, provider identity and pending order state, signs the outbound request, uses a stable adapter idempotency key, bounds request timeout and validates HTTPS checkout URL/origin/session expiry before persisting provider session metadata.
+- Storefront exposes online payment only when the adapter is configured, creates/reuses the server payment session and redirects to the allowlisted hosted checkout. Existing signed callback remains the only path to confirm a payment; browser redirect alone never marks paid.
+- Added payment session migration 143/rollback, environment example, contract tests and CI wiring. No named PSP SDK, real provider credentials or live provider delivery is included.
+- GAP-153 advanced OPEN → PARTIAL; GAP-139/GAP-147 remain PARTIAL with reduced residual scope. Current table-derived counts: 180 unique classified IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Nineteen narrative-only references remain to be classified.

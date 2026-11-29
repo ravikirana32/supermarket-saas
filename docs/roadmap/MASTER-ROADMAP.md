@@ -1042,3 +1042,7 @@ P259 completes the authenticated customer address-book CRUD/default lifecycle an
 
 ## P260 delivery update — Customer Engagement and Notifications
 P260 adds customer preference APIs and storefront controls for order updates, promotional email consent and locale. Consent changes are appended to customer_consents. Order placement, payment outcomes, customer cancellation and store fulfilment transitions transactionally queue idempotent email/SMS outbox messages to verified active contacts, respecting order-update opt-out. The existing worker/provider integration remains deployment-configured; push notification registration and live delivery are not claimed. GAP-155 remains PARTIAL; GAP-167 remains OPEN. Current counts: 180 IDs (64 OPEN, 82 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P261 — Guest Checkout and Online Payment Initiation Foundation.
+
+
+## P261 delivery update — Hosted Commerce Payment Session Initiation
+P261 adds a provider-neutral signed hosted-checkout session adapter, fixed return/callback URLs, exact HTTPS checkout-origin allowlist, payment ownership/pending-state validation, stable idempotency, bounded adapter timeout, persisted provider session/expiry and storefront redirect when configured. Only the existing signed provider callback can confirm payment. No named PSP SDK or live provider acceptance is claimed. GAP-153 advances to PARTIAL; GAP-139/GAP-147 remain PARTIAL. Current counts: 180 IDs (63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P262 — Guest Checkout and Identity Linking.

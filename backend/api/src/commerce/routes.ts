@@ -11,7 +11,7 @@ import {listAvailableDeliverySlots} from "../delivery/service.js";
 import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,quoteCartDelivery,checkoutCart,
  confirmOrderPayment,cancelOrder,listCustomerOrders,getCustomerOrder,listStoreOrders,transitionStoreOrder,
  listCustomerAddresses,saveCustomerAddress,setDefaultCustomerAddress,deleteCustomerAddress,
- getCustomerPreferences,updateCustomerPreferences} from "./service.js";
+ getCustomerPreferences,updateCustomerPreferences,createCommercePaymentSession} from "./service.js";
 
 declare global { namespace Express { interface Request { rawBody?:Buffer; } } }
 export const commerceRouter=Router();
@@ -80,6 +80,26 @@ commerceRouter.put("/commerce/customer/preferences",requireTenantPermission("com
  return res.json({data:await updateCustomerPreferences(req.tenant!.tenantId,req.auth!.userId,{orderUpdates:p.data.orderUpdates,
   promotions:p.data.promotions,preferredLocale:p.data.preferredLocale??null})});}catch(e){return next(e);}
 });
+commerceRouter.get("/commerce/payment/session-config",requireTenantPermission("commerce.cart.manage"),(req,res)=>{
+ const enabled=Boolean(env.PAYMENT_ADAPTER_SESSION_URL&&env.PAYMENT_ADAPTER_PROVIDER_CODE&&env.PAYMENT_ADAPTER_SECRET&&
+  env.PAYMENT_ADAPTER_RETURN_URL&&env.PAYMENT_ADAPTER_CALLBACK_URL&&env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS);
+ return res.json({data:{enabled,providerCode:enabled?env.PAYMENT_ADAPTER_PROVIDER_CODE:null}});
+});
+commerceRouter.post("/commerce/payments/:paymentId/session",requireTenantPermission("commerce.cart.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({paymentId:z.string().uuid()}).safeParse({paymentId:req.params.paymentId});
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  if(!env.PAYMENT_ADAPTER_SESSION_URL||!env.PAYMENT_ADAPTER_PROVIDER_CODE||!env.PAYMENT_ADAPTER_SECRET||
+   !env.PAYMENT_ADAPTER_RETURN_URL||!env.PAYMENT_ADAPTER_CALLBACK_URL||!env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS)
+   return res.status(503).json({error:"PAYMENT_SESSION_ADAPTER_NOT_CONFIGURED"});
+  const data=await createCommercePaymentSession(req.tenant!.tenantId,req.auth!.userId,p.data.paymentId,{
+   adapterUrl:env.PAYMENT_ADAPTER_SESSION_URL,providerCode:env.PAYMENT_ADAPTER_PROVIDER_CODE,secret:env.PAYMENT_ADAPTER_SECRET,
+   returnUrl:env.PAYMENT_ADAPTER_RETURN_URL,callbackUrl:env.PAYMENT_ADAPTER_CALLBACK_URL,
+   allowedCheckoutOrigins:env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS.split(",").map(x=>x.trim()).filter(Boolean)
+  });
+  return res.json({data});
+ }catch(e){return next(e);}
+});
 commerceRouter.get("/commerce/customer/profile",requireTenantPermission("commerce.cart.manage"),async(req,res,next)=>{
  try{return res.json({data:await getCustomerProfile(req.tenant!.tenantId,req.auth!.userId)});}catch(e){return next(e);}
 });
@@ -131,6 +151,13 @@ commerceRouter.post("/commerce/checkout",requireTenantPermission("commerce.cart.
     if(v.fulfilmentMethod==="delivery"&&!v.address)ctx.addIssue({code:z.ZodIssueCode.custom,path:["address"],message:"Delivery address is required"});
    }).safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  if(p.data.paymentMethod==="online"){
+   if(!env.PAYMENT_ADAPTER_SESSION_URL||!env.PAYMENT_ADAPTER_PROVIDER_CODE||!env.PAYMENT_ADAPTER_SECRET||
+    !env.PAYMENT_ADAPTER_RETURN_URL||!env.PAYMENT_ADAPTER_CALLBACK_URL||!env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS)
+    return res.status(503).json({error:"PAYMENT_SESSION_ADAPTER_NOT_CONFIGURED"});
+   if(p.data.providerCode!==env.PAYMENT_ADAPTER_PROVIDER_CODE)
+    return res.status(400).json({error:"PAYMENT_PROVIDER_NOT_ALLOWED"});
+  }
   const result=await checkoutCart(req.tenant!.tenantId,req.auth!.userId,{...p.data,
    profile:p.data.profile,address:p.data.address??null,providerCode:p.data.providerCode??null,
    customerNote:p.data.customerNote??null});
