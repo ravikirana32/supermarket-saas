@@ -950,3 +950,7 @@ Root workspace is pinned to pnpm 10.0.0 and now has strict shared-lockfile/peer 
 - Added a strict final gate requiring 13 runtime checks, immutable evidence references, zero critical/high gaps, reviewed remaining gaps, approved committed lockfile, immutable image digests and independent production approval.
 - Current machine-readable evidence reports NOT_RUN and the release gate correctly returns RELEASE_BLOCKED. No production deployment is performed.
 - P221-P230 source/CI phase work is complete. Runtime validation and gap remediation remain open; current gap baseline 194 unique / 163 outstanding.
+
+
+## P235 — GitHub Actions Runner Recovery Diagnostics (2026-11-29)
+P235 adds a read-only GitHub Actions run/job diagnostics collector, runner-allocation classification, bounded queue-stall detection, sanitized evidence output, deterministic tests, a local Mac runbook and a non-blocking quality-workflow artifact. This is diagnostic tooling, not a hosted-runner repair. The quality workflow remains dependent on GitHub runner availability. No runtime check or product gap is promoted without executed evidence. Next: P236 — deterministic dependency provenance and recovery of the runtime validation pipeline.

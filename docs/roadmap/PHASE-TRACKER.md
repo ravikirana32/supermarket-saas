@@ -1165,3 +1165,16 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P230 | Final release evidence and acceptance | Gate and evidence workflow delivered; release correctly blocked | Programme A P221-P230 source implementation complete; runtime remediation required before release |
 
 **Latest phase:** P230. Programme A phase implementation P221-P230 complete. Production release is NOT APPROVED.
+
+
+## P235 — GitHub Actions Runner Recovery Diagnostics (2026-11-29)
+- Added a read-only GitHub Actions REST collector that reads recent main-branch workflow runs and job metadata, then distinguishes runner allocation failure, queue stall, waiting-for-runner, runner-assigned/no-steps and actual step execution.
+- Added bounded lookback and queue thresholds, at-most-four concurrent job requests, sanitized JSON output and deterministic mocked-API tests.
+- Added a Mac runbook and a non-blocking quality-workflow diagnostics artifact. Diagnostics do not mask build/test failures and do not grant write access to Actions.
+- P235 source and CI wiring are delivered; test execution and current live runner diagnosis remain NOT RUN until an authorized runtime is available.
+- No product gap is promoted. The P230 baseline remains 194 unique IDs (79 OPEN, 82 PARTIAL, 31 RESOLVED, 2 DEFERRED); 163 outstanding.
+- Production remains BLOCKED. The collector can identify an upstream allocation failure but cannot change billing, GitHub service availability, organization policy or runner capacity.
+
+| P235 | GitHub Actions runner allocation recovery diagnostics | Source/tests/workflow/runbook delivered; execution and live diagnosis pending | P236 — restore deterministic dependency provenance and use actual runner evidence to resume runtime acceptance |
+
+**Latest phase:** P235. Source delivery complete; runtime validation remains pending.

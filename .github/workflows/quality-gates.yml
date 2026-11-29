@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: quality-${{ github.workflow }}-${{ github.ref }}
@@ -28,6 +29,21 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: P235 collect recent Actions runner allocation diagnostics
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF_NAME: main
+        run: node scripts/p235-actions-runner-recovery.mjs --branch main --lookback 20 --queue-threshold-minutes 15 --output "$RUNNER_TEMP/p235-runner-recovery.json"
+      - name: Upload sanitized P235 runner diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p235-runner-recovery-${{ github.run_id }}
+          path: ${{ runner.temp }}/p235-runner-recovery.json
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
@@ -83,6 +99,8 @@ jobs:
         run: node scripts/p226-business-workflow-contract.mjs --strict
       - name: P231 encrypted backup and restore lifecycle tests
         run: node --test scripts/postgres-backup.test.mjs
+      - name: P235 Actions runner recovery diagnostics contract tests
+        run: node --test scripts/p235-actions-runner-recovery.test.mjs
       - name: P233 PostgreSQL round-trip orchestration tests
         run: node --test scripts/p233-postgres-roundtrip-acceptance.test.mjs
       - name: P230 final release gate unit tests
