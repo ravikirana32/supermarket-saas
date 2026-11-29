@@ -813,8 +813,7 @@ export async function accrueLoyaltyForPostedPosBillInTransaction(tx:Transaction,
   FROM billing.bill_lines WHERE tenant_id=:tenantId AND bill_id=:billId`,
   {replacements:{tenantId,billId},type:QueryTypes.SELECT,transaction:tx});
  const spend=BigInt(totals[0]?.total_minor??"0"),unit=BigInt(programs[0].spend_unit_minor);
- if(unit<=0n||spend<unit)return {awarded:"0"};
- const computed=(spend/unit)*BigInt(programs[0].points_per_unit),award=computed>1000000000000n?1000000000000n:computed;
+ const computed=unit>0n&&spend>=unit?(spend/unit)*BigInt(programs[0].points_per_unit):0n,award=computed>1000000000000n?1000000000000n:computed;
  const accountId=await ensureLoyaltyAccountInTransaction(tx,tenantId,storeId,customerId);
  const inserted=award>0n?await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger
   (tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note)
@@ -825,7 +824,8 @@ export async function accrueLoyaltyForPostedPosBillInTransaction(tx:Transaction,
  await sequelize.query(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance+:points,
   lifetime_earned=lifetime_earned+:points,updated_at=now() WHERE tenant_id=:tenantId AND id=:accountId`,
   {replacements:{tenantId,accountId,points:award.toString()},transaction:tx});
- if(award>0n&&inserted.length)await createLoyaltyPointLotInTransaction(tx,tenantId,storeId,accountId,customerId,inserted[0].id,award.toString(),programs[0].points_expire_days);
+ await createLoyaltyPointLotInTransaction(tx,tenantId,storeId,accountId,customerId,inserted[0].id,award.toString(),programs[0].points_expire_days);
+ }
  const campaignBonus=await applyLoyaltyCampaignAwardsInTransaction(tx,tenantId,storeId,customerId,"pos_bill",billId,spend,award,programs[0].points_expire_days);
  return {awarded:award.toString(),campaignBonus:campaignBonus.toString(),customerId};
 }
