@@ -14,7 +14,7 @@
 - Campaign management APIs and backend reward execution are implemented; a dedicated admin UI for campaign authoring and operational campaign lifecycle reporting remains.
 - Audience preview is an aggregate estimate at request time. Eligibility is re-evaluated at the actual paid transaction.
 - Segment rules are explicit and bounded: all, new customer (no prior paid transactions), repeat customer (at least two prior paid transactions), dormant customer (prior activity outside the configured inactivity window), and high-value customer (prior spend at or above the configured threshold).
-- Campaign rewards are additive to the base loyalty award and are subject to configured campaign caps. Referral rewards remain a separate program.
+- Campaign rewards are additive to the base loyalty award and are subject to configured campaign caps. Referral rewards remain a separate program. Campaign-award clawback after a later partial/full refund is not yet integrated; this must be completed before claiming refund-safe campaign lifecycle acceptance.
 - The new migration and rollback have not been applied. Contract tests are authored and wired but not executed. TypeScript compilation, PostgreSQL/RLS/concurrency, API runtime, and POS/mobile/Ecommerce E2E remain unverified.
 - GitHub Actions remain manually disabled and were not enabled or awaited.
 
