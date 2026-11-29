@@ -123,7 +123,7 @@ export async function createPaymentAttempt(input:{tenantId:string;invoiceId:stri
 }
 export async function confirmSubscriptionPayment(input:{providerCode:string;eventId:string;attemptId:string;providerReference:string;amountMinor:string;currencyCode:string;payloadHash:string}){
  return sequelize.transaction(async tx=>{
-  const attempt=await sequelize.query<any>(`SELECT a.*,i.id invoice_id,i.tenant_id,i.subscription_id,i.period_end,i.status invoice_status,s.status subscription_status FROM platform.subscription_payment_attempts a
+  const attempt=await sequelize.query<any>(`SELECT a.*,i.id invoice_id,i.tenant_id,i.subscription_id,i.period_end,i.invoice_kind,i.status invoice_status,s.status subscription_status FROM platform.subscription_payment_attempts a
    JOIN platform.subscription_invoices i ON i.id=a.invoice_id JOIN platform.tenant_subscriptions s ON s.id=i.subscription_id WHERE a.id=:id FOR UPDATE OF a,i,s`,
    {replacements:{id:input.attemptId},type:QueryTypes.SELECT,transaction:tx});
   const a=attempt[0];if(!a||a.provider_code!==input.providerCode)fail("PAYMENT_ATTEMPT_NOT_FOUND",404);
@@ -148,6 +148,19 @@ export async function confirmSubscriptionPayment(input:{providerCode:string;even
    current_period_end=GREATEST(current_period_end,:periodEnd),updated_at=now()
    WHERE id=:subscriptionId`,
    {replacements:{periodEnd:a.period_end,subscriptionId:a.subscription_id},transaction:tx});
+  if(a.invoice_kind==="proration"){
+   const changes=await sequelize.query<any>(`SELECT id,to_plan_id FROM platform.subscription_plan_changes
+    WHERE proration_invoice_id=:invoiceId AND status='pending_payment' FOR UPDATE`,
+    {replacements:{invoiceId:a.invoice_id},type:QueryTypes.SELECT,transaction:tx});
+   if(!changes.length)fail("PRORATION_PLAN_CHANGE_NOT_FOUND",409);
+   await sequelize.query(`UPDATE platform.tenant_subscriptions SET plan_id=:planId,updated_at=now() WHERE id=:subscriptionId`,
+    {replacements:{planId:changes[0].to_plan_id,subscriptionId:a.subscription_id},transaction:tx});
+   await sequelize.query(`UPDATE platform.subscription_plan_changes SET status='applied',applied_at=now() WHERE id=:id`,
+    {replacements:{id:changes[0].id},transaction:tx});
+   await sequelize.query(`INSERT INTO platform.audit_events(actor_user_id,tenant_id,event_type,entity_type,entity_id,metadata)
+    VALUES(NULL,:tenantId,'subscription.plan_change_proration_paid','subscription_plan_change',:id,CAST(:meta AS jsonb))`,
+    {replacements:{tenantId:a.tenant_id,id:changes[0].id,meta:JSON.stringify({invoiceId:a.invoice_id,toPlanId:changes[0].to_plan_id})},transaction:tx});
+  }
   await sequelize.query(`UPDATE tenant.tenants SET status='active',updated_at=now() WHERE id=:tenantId AND status='suspended'`,
    {replacements:{tenantId:a.tenant_id},transaction:tx});
   if(["past_due","suspended"].includes(String(a.subscription_status))){

@@ -4,7 +4,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, requireRecentMfa } from "../auth/middleware.js";
 import { requirePlatformPermission } from "./authorization.js";
-import { changeSubscription, createOrganization, listTenants, provisionTenant, setTenantStatus, updateOrganization } from "./service.js";
+import { createOrganization, listTenants, provisionTenant, setTenantStatus, updateOrganization } from "./service.js";
+import { changeSubscriptionWithProration, getSubscriptionPlanChangeHistory } from "./subscription-plan-change-service.js";
 import { resolveTenantContext } from "../tenancy/context.js";
 import { requireTenantPermission } from "../tenancy/authorization.js";
 import { sequelize } from "../db/index.js";
@@ -473,11 +474,18 @@ platformRouter.patch("/platform/tenants/:tenantId/status", requirePlatformPermis
 });
 platformRouter.post("/platform/tenants/:tenantId/subscription", requirePlatformPermission("platform.subscriptions.manage"), async (req,res,next) => {
   try {
-    const parsed = z.object({ planCode: z.string().min(2).max(60) }).safeParse(req.body);
+    const tenantId=z.string().uuid().safeParse(req.params.tenantId);
+    if(!tenantId.success)return res.status(400).json({error:"INVALID_TENANT_ID"});
+    const parsed = z.object({ planCode: z.string().min(2).max(60), effective:z.enum(["immediate","period_end"]).optional(),
+      idempotencyKey:z.string().min(8).max(160).optional() }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", details: parsed.error.flatten() });
-    const data = await changeSubscription({ tenantId: req.params.tenantId, planCode: parsed.data.planCode, actorUserId: req.auth!.userId, request: req });
+    const data = await changeSubscriptionWithProration({ tenantId: tenantId.data, planCode: parsed.data.planCode,
+      effective:parsed.data.effective??"immediate",idempotencyKey:parsed.data.idempotencyKey??randomUUID(),actorUserId: req.auth!.userId });
     return res.json({ data });
   } catch(e) { return next(e); }
+});
+platformRouter.get("/platform/tenants/:tenantId/subscription/plan-changes",requirePlatformPermission("platform.subscriptions.manage"),async(req,res,next)=>{
+ try{const tenantId=z.string().uuid().safeParse(req.params.tenantId);if(!tenantId.success)return res.status(400).json({error:"INVALID_TENANT_ID"});return res.json({data:await getSubscriptionPlanChangeHistory(tenantId.data)});}catch(e){return next(e);}
 });
 
 const organizationSchema = z.object({ name: z.string().trim().min(2).max(180), legalName: z.string().max(220).nullable().optional() });

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { QueryTypes, type Transaction } from "sequelize";
 import { sequelize } from "../db/index.js";
+import { applyScheduledSubscriptionPlanChanges } from "./subscription-plan-change-service.js";
 
 const DAY_MS=86400000;
 function fail(code:string,statusCode=409):never{throw Object.assign(new Error(code),{statusCode});}
@@ -275,10 +276,11 @@ async function processDunningReminders(batchSize:number,actorUserId:string|null)
 
 export async function runSubscriptionBillingAutomation(actorUserId:string|null=null,batchSize=50){
  const bounded=Math.min(200,Math.max(1,Math.trunc(batchSize)||50));
+ const planChanges=await applyScheduledSubscriptionPlanChanges(actorUserId,bounded);
  const renewals=await processRenewalInvoices(bounded,actorUserId);
  const lifecycle=await processLifecycleTransitions(actorUserId);
  const dunning=await processDunningReminders(bounded,actorUserId);
- return {renewals,lifecycle,dunning};
+ return {planChanges,renewals,lifecycle,dunning};
 }
 export async function getPlatformSubscriptionBillingOperations(){
  const [counts,events,invoices]=await Promise.all([
@@ -292,7 +294,7 @@ export async function getPlatformSubscriptionBillingOperations(){
    {type:QueryTypes.SELECT}),
   sequelize.query(`SELECT id,tenant_id,subscription_id,invoice_id,event_type,recipient_count,payload,created_at
    FROM platform.subscription_billing_events ORDER BY created_at DESC LIMIT 100`,{type:QueryTypes.SELECT}),
-  sequelize.query(`SELECT i.id,i.tenant_id,i.invoice_number,i.status,i.total_minor::text,i.currency_code,i.due_at,
+  sequelize.query(`SELECT i.id,i.tenant_id,i.invoice_number,i.status,i.invoice_kind,i.total_minor::text,i.currency_code,i.due_at,
    s.status subscription_status,s.grace_ends_at
    FROM platform.subscription_invoices i JOIN platform.tenant_subscriptions s ON s.id=i.subscription_id
    WHERE i.status='open' ORDER BY i.due_at NULLS LAST LIMIT 100`,{type:QueryTypes.SELECT})

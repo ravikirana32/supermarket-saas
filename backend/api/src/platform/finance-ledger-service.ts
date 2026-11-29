@@ -297,7 +297,7 @@ export async function postPlatformRefundSettlementLedgerInTransaction(transactio
 }
 
 export async function listPlatformSubscriptionInvoices(tenantId?: string) {
-  return sequelize.query(`SELECT i.id,i.tenant_id,i.invoice_number,i.status,i.currency_code,
+  return sequelize.query(`SELECT i.id,i.tenant_id,i.invoice_number,i.status,i.invoice_kind,i.currency_code,
     i.subtotal_minor::text subtotal_minor,i.tax_minor::text tax_minor,i.total_minor::text total_minor,
     i.period_start,i.period_end,i.due_at,i.paid_at,i.created_at,
     to_jsonb(tax) - 'invoice_id' AS gst_snapshot,

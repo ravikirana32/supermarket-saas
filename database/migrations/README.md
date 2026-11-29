@@ -139,3 +139,9 @@ Rollback: `database/migrations/rollback/202611290216-platform-finance-ledger.rol
 Apply `202611290217-subscription-renewal-dunning.sql` after P274. It creates per-subscription auto-renew/notice/grace preferences, immutable billing event history, scheduler query indexes and platform billing operation permissions. The API queues transactional email messages in the existing `identity.notification_outbox`; it does not send directly.
 
 Rollback: `database/migrations/rollback/202611290217-subscription-renewal-dunning.rollback.sql`. Run the worker with `pnpm platform:subscription-billing:worker`; run one pass with `pnpm --dir backend/api platform:subscription-billing-worker -- --once`. Email delivery still requires the existing `pnpm notifications:worker` process and configured HTTPS email provider credentials. Auto-renew generates renewal invoices, not unattended card/mandate charges. Already-issued renewal invoices remain payable when auto-renew is switched off.
+
+
+## P276 — Subscription plan proration
+Apply `202611290218-subscription-plan-proration.sql` after P275. It adds the `invoice_kind` discriminator and auditable `platform.subscription_plan_changes` records, with one pending/scheduled change per subscription. Proration invoices use the P274 effective-dated GST and balanced platform ledger path.
+
+Rollback: `database/migrations/rollback/202611290218-subscription-plan-proration.rollback.sql`. Upgrades remain pending until the proration invoice payment callback is signed and confirmed. Downgrades issue a proportional credit note against a paid current-period invoice; the resulting refund payable must be settled through the existing refund workflow. Changes are scheduled after any unpaid or already-issued renewal invoice, and the P275 subscription billing worker applies scheduled changes before the next renewal invoice. Hosted checkout initiation is not yet wired to a concrete provider.

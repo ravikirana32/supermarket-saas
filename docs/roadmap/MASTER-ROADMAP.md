@@ -1127,3 +1127,13 @@ P273 captures purchase-order unit cost at GRN receipt into FIFO layers, consumes
 - P274 carryover fixes: numeric Indian GST state-code validation and credit-note idempotency replay/conflict handling.
 - GAP-227 advances OPEN → PARTIAL. GAP-221/222 remain PARTIAL: mid-cycle plan proration and provider/runtime acceptance remain. Current register: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding.
 - Validation pending (typecheck/build, migrations/rollback, scheduler, email-provider, payment recovery, browser). Next: P276 — mid-cycle plan upgrade/downgrade proration and adjustment accounting (GAP-221).
+
+
+## P276 — Mid-cycle plan upgrade/downgrade proration (source implementation delivered; validation pending)
+- Added subscription plan-change history and a distinct proration invoice kind.
+- Immediate upgrades calculate remaining-term price difference, calculate GST using P274 rules, post a balanced platform ledger invoice and apply the target plan only after confirmed signed payment.
+- Immediate downgrades calculate proportional remaining-term credit, issue a GST-aware credit note against the paid current-period invoice, post refund-payable accounting and apply the target plan.
+- If the current period is unpaid or a renewal invoice is already issued, plan changes are scheduled after the committed period. The P275 worker applies scheduled changes before it creates the next renewal invoice; cancellation intent cancels scheduled changes.
+- Added idempotency, one-pending-change-per-subscription protection, history API, Superadmin controls and Store Admin invoice visibility. Hosted checkout initiation and actual refund-provider settlement remain pending.
+- GAP-221 remains PARTIAL pending runtime/payment-provider and statutory acceptance. Current register: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding.
+- Validation pending (typecheck/build, migrations/rollback, concurrent plan changes, payment callbacks, credit-note/refund settlement, scheduler, browser). Next: P277 — subscription lifecycle acceptance hardening and plan-change/refund recovery.

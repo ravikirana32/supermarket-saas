@@ -1497,3 +1497,12 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - P274 carryover fixes: numeric GST state code validation and credit-note idempotency replay/conflict protection.
 - GAP-227 advances OPEN → PARTIAL. GAP-221/222 remain PARTIAL due to proration and provider/runtime acceptance. Current register: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding. No local validation or provider delivery was run; GitHub Actions remain disabled.
 - Next: P276 — mid-cycle subscription plan proration and adjustment accounting (GAP-221).
+
+
+## P276 — Mid-cycle plan upgrade/downgrade proration (source implementation delivered; validation pending)
+- Added auditable plan-change records and subscription/proration invoice classification.
+- Immediate upgrades create a GST-calculated proration invoice and apply the target plan only after confirmed payment. Immediate downgrades issue a proportional GST-aware credit note against the paid current-period invoice and post refund-payable ledger entries.
+- Unpaid periods and already-issued renewal invoices are protected: the change is scheduled after the committed period. P275 billing worker applies scheduled changes before the next renewal invoice; cancellation intent cancels queued changes.
+- Added idempotency, pending-change exclusion, history API, Superadmin controls, Store Admin invoice visibility and month-end/proration contract tests. Hosted checkout and refund-provider settlement remain pending.
+- GAP-221 remains PARTIAL pending runtime/payment-provider and statutory acceptance. Register: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding. No validation run; GitHub Actions remain disabled.
+- Next: P277 — subscription lifecycle acceptance hardening and plan-change/refund recovery.

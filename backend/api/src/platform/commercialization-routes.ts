@@ -162,6 +162,9 @@ commercializationRouter.post("/platform/invoices/:invoiceId/credit-notes",requir
 
 const tenantRouter=Router({mergeParams:true});
 tenantRouter.use(requireAuth,resolveTenantContext);
+tenantRouter.get("/subscription/invoices",requireTenantPermission("subscription.read"),async(req,res,next)=>{
+ try{return res.json({data:await listPlatformSubscriptionInvoices(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
 tenantRouter.get("/subscription",requireTenantPermission("subscription.read"),async(req,res,next)=>{
  try{return res.json({data:await getSubscription(req.tenant!.tenantId)});}catch(e){return next(e);}
 });
