@@ -282,6 +282,17 @@ export function StorefrontApp(){
   }catch(e){setError(String(e));}
   finally{setCheckoutBusy(false);}
  }
+ async function requestOrderCancellation(orderId:string){
+  const reason=window.prompt("Why are you requesting cancellation or return?");
+  if(!reason||reason.trim().length<5)return;
+  try{
+   const body={idempotencyKey:crypto.randomUUID().replace(/-/g,""),reason:reason.trim()};
+   if(guestToken&&!accessToken)await guestApiRequest(guestPath("orders/"+orderId+"/cancellation-requests"),{method:"POST",body:JSON.stringify(body)});
+   else await apiRequest("/commerce/orders/"+orderId+"/cancellation-requests",{method:"POST",body:JSON.stringify(body)});
+   setNotice("Cancellation/return request sent to the store for review. A refund is not confirmed until the store and payment provider complete it.");
+   if(guestToken&&!accessToken)await loadGuestOrders(guestToken);else await loadOrders(accessToken);
+  }catch(e){setError("Cancellation/return request failed: "+String(e));}
+ }
  async function cancelOrder(orderId:string){
   try{
    if(guestToken&&!accessToken){await guestApiRequest(guestPath("orders/"+orderId+"/cancel"),{method:"POST",body:"{}"});await loadGuestOrders();setNotice("Guest order cancellation requested.");return;}
@@ -376,7 +387,8 @@ export function StorefrontApp(){
   </section>}
   {(accessToken||guestToken)&&<section className="orders-section"><h2>{guestToken&&!accessToken?"Guest order history":"Your orders"}</h2>{orders.length?orders.map(order=><article className="order-card" key={order.id}>
     <div><strong>{order.orderNumber}</strong><small>{order.status} · {order.paymentStatus}</small></div><strong>{money(order.totalMinor,order.currencyCode||store.currencyCode)}</strong>
-    {["awaiting_payment","confirmed"].includes(order.status)&&<button className="secondary" onClick={()=>cancelOrder(order.id)}>Cancel</button>}
+    {["awaiting_payment","confirmed"].includes(order.status)&&order.paymentStatus!=="paid"&&<button className="secondary" onClick={()=>cancelOrder(order.id)}>Cancel order</button>}
+    {order.paymentStatus==="paid"&&["confirmed","processing","ready_for_pickup","out_for_delivery","completed"].includes(order.status)&&<button className="secondary" onClick={()=>requestOrderCancellation(order.id)}>Request cancellation / return</button>}
    </article>):<p className="empty">No orders yet.</p>}</section>}
   {error&&<p className="inline-error">{error}</p>}{notice&&<p className="inline-notice">{notice}</p>}
   {selected&&<div className="modal-backdrop" onClick={()=>setSelected(null)}><section className="modal" onClick={e=>e.stopPropagation()}>

@@ -1062,3 +1062,7 @@ P264 extends verified guest checkout to hosted online payment, with tenant/store
 
 ## P265 delivery update — Payment Expiry, Retry and Reconciliation Recovery
 P265 adds serialized hosted-session attempt claims and same-order renewal for expired sessions while payment remains pending, with audit history, lease/cooldown and distinct provider idempotency keys. A tenant-scoped worker expires overdue online orders, releases reservations, marks payment/order failed and queues notifications. Signed late success after expiry is flagged for refund review. GAP-153 remains PARTIAL. Current inventory: 180 IDs (63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P266 — Refund, Cancellation and Chargeback Operations.
+
+
+## P266 delivery update — Commerce Cancellation, Returns and Refund Operations
+P266 adds authenticated and verified-guest cancellation/return requests, store review, eligible unpaid cancellation, full online refund dispatch, signed provider refund confirmation and MFA-protected manual COD/provider-rejection refund evidence. Dispatch acceptance is not settlement; unknown provider outcomes remain in review. Partial refunds, return restocking, exchanges and chargeback linkage remain. GAP-139/GAP-147/GAP-153 remain PARTIAL. Current inventory: 180 IDs (63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P267 — Commerce Chargebacks and Dispute Case Management.

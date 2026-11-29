@@ -19,6 +19,7 @@ const schema = z.object({
   PAYMENT_ADAPTER_RETURN_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
   PAYMENT_ADAPTER_CALLBACK_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
   PAYMENT_ADAPTER_CHECKOUT_ORIGINS: z.string().optional(),
+  REFUND_PROVIDER_ADAPTERS_JSON: z.string().optional(),
   REFUND_DISPUTE_WEBHOOK_SECRET: optionalSecret,
   REFUND_DISPUTE_EVIDENCE_STORAGE_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
   REFUND_DISPUTE_EVIDENCE_STORAGE_TOKEN: z.preprocess(value=>value===''?undefined:value,z.string().min(24).optional()),

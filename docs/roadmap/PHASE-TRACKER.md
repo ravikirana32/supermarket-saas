@@ -1401,3 +1401,12 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added commerce pending online payment expiry worker. It locks overdue awaiting-payment orders with SKIP LOCKED, releases stock reservations, marks order/payment failed, expires attempts and queues customer notification. Late signed success is flagged for refund review and does not reopen the order.
 - Web and Expo can renew an expired hosted payment session. Failed payment requires a new order; same failed payment is not replayed.
 - Migration 145/rollback, worker package script, contract tests and docs added. GAP-153 remains PARTIAL. Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P266 — Refund, Cancellation and Chargeback Operations.
+
+
+## P266 — Commerce Cancellation, Returns and Refund Operations
+- Added tenant/customer/store-scoped idempotent cancellation and return requests for authenticated and verified guest customers.
+- Store managers can review/approve/reject with an audit note. Eligible unpaid cancellations release reservations and cancel delivery; out-for-delivery requests cannot be silently cancelled.
+- Paid online cancellations/returns create full-order refund records and dispatch through the provider-neutral refund adapter. Provider acceptance/unknown/rejection are persisted; signed callback validates provider/event/amount/currency before marking payment/order refunded.
+- COD and unavailable/rejected provider paths enter manual review. Manual refund confirmation requires recent MFA, exact amount and cash/bank reference. Unknown provider outcomes cannot be manually double-refunded.
+- Added customer web/Expo request UI and superadmin/store operations review panel, migration 146/rollback, contract tests and CI wiring. GAP-139/GAP-147/GAP-153 remain PARTIAL.
+- Current counts: 180 IDs — 63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding. Next: P267 — Commerce Chargebacks and Dispute Case Management.
