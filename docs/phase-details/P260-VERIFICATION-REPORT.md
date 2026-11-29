@@ -5,6 +5,7 @@ Status: CUSTOMER PREFERENCE AND TRANSACTIONAL NOTIFICATION SOURCE DELIVERED; RUN
 | Capability | Status |
 |---|---|
 | Customer preference API | IMPLEMENTED / CONTRACT-WIRED |
+| Customer preference/consent forced RLS repair | MIGRATION 142 ADDED / NOT EXECUTED |
 | Promotional email consent history | IMPLEMENTED |
 | Order placed notification enqueue | IMPLEMENTED |
 | Payment success/failure enqueue | IMPLEMENTED |

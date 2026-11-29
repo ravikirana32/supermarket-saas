@@ -9,6 +9,7 @@ const routes=fs.readFileSync(path.join(root,"backend/api/src/commerce/routes.ts"
 const app=fs.readFileSync(path.join(root,"apps/storefront/src/storefront-app.tsx"),"utf8");
 const css=fs.readFileSync(path.join(root,"apps/storefront/src/styles.css"),"utf8");
 const migration=fs.readFileSync(path.join(root,"database/migrations/202611240020-customer-experience.sql"),"utf8");
+const repair=fs.readFileSync(path.join(root,"database/migrations/202611290142-customer-engagement-notifications.sql"),"utf8");
 test("P260 exposes tenant-scoped customer communication preferences",()=>{
  assert.ok(service.includes("export async function getCustomerPreferences"));
  assert.ok(service.includes("export async function updateCustomerPreferences"));
@@ -21,6 +22,14 @@ test("P260 records promotional email preference changes as versioned consent his
  assert.ok(service.includes("commerce.customer_consents"));
  assert.ok(service.includes("'marketing_email','customer-marketing-v1'"));
  assert.ok(service.includes("policy_version,granted,source"));
+});
+test("P260 repairs forced tenant RLS policies for customer preferences, consents and privacy requests",()=>{
+ assert.ok(migration.includes("current_setting(''app.tenant_id'',true), '''')"));
+ for(const table of ["customer_preferences","customer_consents","customer_privacy_requests"]){
+  assert.ok(repair.includes("ALTER TABLE commerce."+table+" FORCE ROW LEVEL SECURITY"));
+  assert.ok(repair.includes("CREATE POLICY "+table+"_tenant_isolation"));
+  assert.ok(repair.includes("NULLIF(current_setting('app.tenant_id',true),'')::uuid"));
+ }
 });
 test("P260 queues order lifecycle notifications idempotently to verified active contacts only",()=>{
  assert.ok(service.includes("queueCustomerOrderNotificationInTransaction"));

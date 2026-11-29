@@ -6,6 +6,7 @@
 - Added transactional customer order notification enqueue helper. It queues deterministic idempotent outbox rows only to verified, non-revoked customer email/SMS contacts and only when order updates are enabled.
 - Integrated outbox enqueue with order placement, payment confirmation/failure, customer cancellation and store fulfilment status transitions.
 - Storefront loads and updates communication preferences, including Kannada and Hindi locale choices.
+- Corrected the malformed dynamic tenant-RLS policy SQL in the original customer-experience migration and added forward repair migration 142 for existing databases. The rollback companion deliberately preserves forced tenant isolation.
 - Contract tests and CI wiring.
 
 ## Delivery and consent boundaries
