@@ -1,6 +1,6 @@
 # Supermarket SaaS — Cumulative Development
 
-Current delivered cumulative source phase: **P266 — Commerce Cancellation, Returns and Refund Operations**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
+Current delivered cumulative source phase: **P267 — Commerce Chargebacks and Dispute Case Management**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
 
 See:
 - `P29-DELIVERY-REPORT.md`
@@ -11,7 +11,7 @@ See:
 
 Cumulative archives preserve previous phases. Source delivery does not imply runtime or production verification; consult each phase report.
 
-Next activity: **P267 — Commerce Chargebacks and Dispute Case Management**. Current classified gap inventory: 180 IDs (63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding) plus 19 narrative-only references requiring classification. Production remains RELEASE_BLOCKED. GitHub Actions are manually disabled; source contract tests are configured but have not been executed. Runtime, dependency installation, database migrations, provider delivery and E2E remain separate validation gates.
+Next activity: **P268 — Customer Loyalty and Retention**. Current classified gap inventory: 180 IDs (63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding) plus 19 narrative-only references requiring classification. Production remains RELEASE_BLOCKED. GitHub Actions are manually disabled; source contract tests are configured but have not been executed. Runtime, dependency installation, database migrations, provider delivery and E2E remain separate validation gates.
 
 
 ## P19 — Offline synchronization

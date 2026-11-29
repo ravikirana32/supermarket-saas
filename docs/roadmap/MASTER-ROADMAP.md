@@ -1066,3 +1066,7 @@ P265 adds serialized hosted-session attempt claims and same-order renewal for ex
 
 ## P266 delivery update — Commerce Cancellation, Returns and Refund Operations
 P266 adds authenticated and verified-guest cancellation/return requests, store review, eligible unpaid cancellation, full online refund dispatch, signed provider refund confirmation and MFA-protected manual COD/provider-rejection refund evidence. Dispatch acceptance is not settlement; unknown provider outcomes remain in review. Partial refunds, return restocking, exchanges and chargeback linkage remain. GAP-139/GAP-147/GAP-153 remain PARTIAL. Current inventory: 180 IDs (63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P267 — Commerce Chargebacks and Dispute Case Management.
+
+
+## P267 delivery update — Commerce Chargebacks and Dispute Case Management
+P267 adds signed provider dispute webhook ingestion, commerce payment/order association, tenant-scoped dispute cases, idempotent event history, status regression protection, evidence reference/hash and deadline controls, MFA-protected store workflow, and customer/guest dispute status. Provider alone sets won/lost. Evidence blob storage/retention, provider polling and chargeback ledger posting remain. GAP-139/GAP-153 remain PARTIAL. Current inventory: 180 IDs (63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding). Next: P268 — Customer Loyalty and Retention.

@@ -1,0 +1,199 @@
+import {QueryTypes} from "sequelize";
+import {sequelize} from "../db/index.js";
+import {withTenantTransaction} from "../tenancy/context.js";
+import {queueCustomerOrderNotificationInTransaction} from "./service.js";
+import {mapProviderDisputeStatus,type ProviderDisputeSnapshotStatus} from "../billing/refund-dispute-sync-contract.js";
+import {canTransitionRefundDispute,type RefundDisputeStatus} from "../billing/refund-recovery-contract.js";
+
+const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode})};
+
+export async function syncCommerceOrderDisputeWebhook(tenantId:string,input:{
+ providerCode:string;providerDisputeId:string;providerEventId:string;providerPaymentReference:string;
+ providerStatus:ProviderDisputeSnapshotStatus;amountMinor:string;currencyCode:string;reasonCode:string;
+ evidenceDueAt?:string|null;occurredAt:string;payloadHash:string;
+}){
+ if(!/^[1-9][0-9]{0,17}$/.test(input.amountMinor)||!(/^[A-Z]{3}$/i.test(input.currencyCode)))fail("INVALID_ORDER_DISPUTE_AMOUNT_OR_CURRENCY",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const payments=await sequelize.query<any>(`
+   SELECT p.id AS "paymentId",p.amount_minor::text AS "paymentAmountMinor",p.currency_code AS "paymentCurrency",
+    p.provider_code AS "providerCode",p.provider_reference AS "providerReference",o.id AS "orderId",
+    o.order_number AS "orderNumber",o.customer_id AS "customerId",o.store_id AS "storeId",
+    o.total_minor::text AS "orderTotalMinor",o.currency_code AS "orderCurrency",c.user_id AS "userId"
+   FROM commerce.order_payments p JOIN commerce.orders o ON o.id=p.order_id AND o.tenant_id=p.tenant_id
+   JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
+   WHERE p.tenant_id=:tenantId AND p.provider_code=:providerCode AND p.provider_reference=:reference AND p.status IN ('confirmed','refunded')
+   LIMIT 1 FOR UPDATE OF p,o`,
+   {replacements:{tenantId,providerCode:input.providerCode,reference:input.providerPaymentReference},type:QueryTypes.SELECT,transaction:tx});
+  if(!payments.length)fail("ORDER_DISPUTE_PAYMENT_NOT_FOUND",404);
+  const payment=payments[0];
+  if(BigInt(input.amountMinor)>BigInt(payment.paymentAmountMinor)||
+   String(payment.paymentCurrency).trim().toUpperCase()!==input.currencyCode.toUpperCase())
+   fail("ORDER_DISPUTE_AMOUNT_OR_CURRENCY_MISMATCH");
+  const existing=await sequelize.query<any>(`SELECT * FROM commerce.order_disputes
+   WHERE tenant_id=:tenantId AND provider_code=:providerCode AND provider_dispute_id=:disputeId FOR UPDATE`,
+   {replacements:{tenantId,providerCode:input.providerCode,disputeId:input.providerDisputeId},type:QueryTypes.SELECT,transaction:tx});
+  const status=mapProviderDisputeStatus(input.providerStatus);
+  let dispute:any=existing[0]??null,created=false;
+  const priorEvent=await sequelize.query<any>("SELECT dispute_id,payload_hash FROM commerce.order_dispute_events WHERE tenant_id=:tenantId AND provider_code=:providerCode AND provider_event_id=:eventId",
+   {replacements:{tenantId,providerCode:input.providerCode,eventId:input.providerEventId},type:QueryTypes.SELECT,transaction:tx});
+  if(priorEvent.length){
+   if(dispute&&priorEvent[0].dispute_id===dispute.id&&priorEvent[0].payload_hash===input.payloadHash)
+    return {replayed:true,disputeId:dispute.id,status:dispute.status};
+   fail("ORDER_DISPUTE_EVENT_IDEMPOTENCY_CONFLICT");
+  }
+  if(!dispute){
+   const inserted=await sequelize.query<any>(`INSERT INTO commerce.order_disputes
+    (tenant_id,order_id,payment_id,store_id,customer_id,provider_code,provider_dispute_id,provider_payment_reference,
+     amount_minor,currency_code,reason_code,status,evidence_due_at,opened_at,last_provider_event_at)
+    VALUES(:tenantId,:orderId,:paymentId,:storeId,:customerId,:providerCode,:disputeId,:paymentReference,
+     :amount,:currency,:reason,:status,:due,:occurredAt,:occurredAt)
+    RETURNING id,status`,
+    {replacements:{tenantId,orderId:payment.orderId,paymentId:payment.paymentId,storeId:payment.storeId,customerId:payment.customerId,
+     providerCode:input.providerCode,disputeId:input.providerDisputeId,paymentReference:input.providerPaymentReference,
+     amount:input.amountMinor,currency:input.currencyCode.toUpperCase(),reason:input.reasonCode,status,
+     due:input.evidenceDueAt??null,occurredAt:input.occurredAt},type:QueryTypes.SELECT,transaction:tx});
+   dispute={id:inserted[0].id,status:inserted[0].status};created=true;
+  }else{
+   if(dispute.payment_id!==payment.paymentId||String(dispute.amount_minor)!==input.amountMinor||
+    String(dispute.currency_code).trim().toUpperCase()!==input.currencyCode.toUpperCase())
+    fail("ORDER_DISPUTE_IDENTITY_CONFLICT");
+   const current=dispute.status as RefundDisputeStatus;
+   if(current!==status&&!canTransitionRefundDispute(current,status))fail("ORDER_DISPUTE_STATUS_REGRESSION");
+  }
+  const event=await sequelize.query<any>(`INSERT INTO commerce.order_dispute_events
+   (tenant_id,dispute_id,provider_code,provider_event_id,event_type,provider_status,payload_hash,occurred_at)
+   VALUES(:tenantId,:disputeId,:providerCode,:eventId,'provider_snapshot',:providerStatus,:hash,:occurredAt)
+   ON CONFLICT(tenant_id,provider_code,provider_event_id) DO NOTHING RETURNING id`,
+   {replacements:{tenantId,disputeId:dispute.id,providerCode:input.providerCode,eventId:input.providerEventId,
+    providerStatus:input.providerStatus,hash:input.payloadHash,occurredAt:input.occurredAt},type:QueryTypes.SELECT,transaction:tx});
+  if(!event.length){
+   const prior=await sequelize.query<any>(`SELECT dispute_id,payload_hash FROM commerce.order_dispute_events
+    WHERE tenant_id=:tenantId AND provider_code=:providerCode AND provider_event_id=:eventId`,
+    {replacements:{tenantId,providerCode:input.providerCode,eventId:input.providerEventId},type:QueryTypes.SELECT,transaction:tx});
+   if(prior.length&&prior[0].dispute_id===dispute.id&&prior[0].payload_hash===input.payloadHash)
+    return {replayed:true,disputeId:dispute.id,status:dispute.status};
+   fail("ORDER_DISPUTE_EVENT_IDEMPOTENCY_CONFLICT");
+  }
+  if(!created&&dispute.status!==status){
+   await sequelize.query(`UPDATE commerce.order_disputes SET status=:status,evidence_due_at=COALESCE(:due,evidence_due_at),
+    last_provider_event_at=:occurredAt,updated_at=now() WHERE tenant_id=:tenantId AND id=:id`,
+    {replacements:{tenantId,id:dispute.id,status,due:input.evidenceDueAt??null,occurredAt:input.occurredAt},transaction:tx});
+  }else{
+   await sequelize.query(`UPDATE commerce.order_disputes SET evidence_due_at=COALESCE(:due,evidence_due_at),
+    last_provider_event_at=:occurredAt,updated_at=now() WHERE tenant_id=:tenantId AND id=:id`,
+    {replacements:{tenantId,id:dispute.id,due:input.evidenceDueAt??null,occurredAt:input.occurredAt},transaction:tx});
+  }
+  if(created||dispute.status!==status){
+   await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId:payment.userId,customerId:payment.customerId,
+    orderId:payment.orderId,orderNumber:payment.orderNumber,status:"payment_dispute_"+status,
+    totalMinor:input.amountMinor,currencyCode:input.currencyCode.toUpperCase(),eventCode:"payment-dispute-update"});
+  }
+  return {replayed:false,created,disputeId:dispute.id,status};
+ });
+}
+
+export async function listStoreOrderDisputes(tenantId:string,storeId:string,status?:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
+  SELECT d.id,d.order_id AS "orderId",o.order_number AS "orderNumber",d.provider_code AS "providerCode",
+   d.provider_dispute_id AS "providerDisputeId",d.amount_minor::text AS "amountMinor",d.currency_code AS "currencyCode",
+   d.reason_code AS "reasonCode",d.status,d.evidence_due_at AS "evidenceDueAt",d.opened_at AS "openedAt",
+   d.last_provider_event_at AS "lastProviderEventAt",c.display_name AS "customerName",c.phone AS "customerPhone",
+   (SELECT count(*)::int FROM commerce.order_dispute_evidence e WHERE e.tenant_id=d.tenant_id AND e.dispute_id=d.id) AS "evidenceCount"
+  FROM commerce.order_disputes d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+  JOIN commerce.customers c ON c.id=d.customer_id AND c.tenant_id=d.tenant_id
+  WHERE d.tenant_id=:tenantId AND d.store_id=:storeId AND (:status IS NULL OR d.status=:status)
+  ORDER BY d.evidence_due_at NULLS LAST,d.opened_at LIMIT 200`,
+  {replacements:{tenantId,storeId,status:status??null},type:QueryTypes.SELECT,transaction:tx}));
+}
+
+export async function getStoreOrderDispute(tenantId:string,storeId:string,disputeId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT d.id,d.order_id AS "orderId",d.payment_id AS "paymentId",d.provider_code AS "providerCode",
+   d.provider_dispute_id AS "providerDisputeId",d.provider_payment_reference AS "providerPaymentReference",
+   d.amount_minor::text AS "amountMinor",d.currency_code AS "currencyCode",d.reason_code AS "reasonCode",
+   d.status,d.evidence_due_at AS "evidenceDueAt",d.opened_at AS "openedAt",
+   o.order_number AS "orderNumber",o.status AS "orderStatus",o.payment_status AS "paymentStatus",
+   c.display_name AS "customerName",c.phone AS "customerPhone"
+   FROM commerce.order_disputes d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+   JOIN commerce.customers c ON c.id=d.customer_id AND c.tenant_id=d.tenant_id
+   WHERE d.tenant_id=:tenantId AND d.store_id=:storeId AND d.id=:id`,
+   {replacements:{tenantId,storeId, id:disputeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("ORDER_DISPUTE_NOT_FOUND",404);
+  const evidence=await sequelize.query<any>(`SELECT id,evidence_type AS "evidenceType",title,reference_uri AS "referenceUri",
+   content_hash AS "contentHash",note,created_at AS "createdAt"
+   FROM commerce.order_dispute_evidence WHERE tenant_id=:tenantId AND dispute_id=:id ORDER BY created_at`,
+   {replacements:{tenantId,id:disputeId},type:QueryTypes.SELECT,transaction:tx});
+  const events=await sequelize.query<any>(`SELECT event_type AS "eventType",provider_status AS "providerStatus",
+   note,occurred_at AS "occurredAt" FROM commerce.order_dispute_events
+   WHERE tenant_id=:tenantId AND dispute_id=:id ORDER BY occurred_at,id`,
+   {replacements:{tenantId,id:disputeId},type:QueryTypes.SELECT,transaction:tx});
+  return {dispute:rows[0],evidence,events};
+ });
+}
+
+export async function addOrderDisputeEvidence(tenantId:string,storeId:string,actorId:string,disputeId:string,input:{
+ evidenceType:"receipt"|"delivery_proof"|"customer_communication"|"product_record"|"other";
+ title:string;referenceUri:string;contentHash:string;note:string;
+}){
+ if(!/^https:\/\//i.test(input.referenceUri)||input.referenceUri.length>1000)fail("DISPUTE_EVIDENCE_REFERENCE_MUST_BE_HTTPS",400);
+ if(!/^[a-f0-9]{64}$/i.test(input.contentHash))fail("INVALID_DISPUTE_EVIDENCE_HASH",400);
+ if(input.title.trim().length<3||input.note.trim().length<5)fail("DISPUTE_EVIDENCE_METADATA_REQUIRED",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT id,status,evidence_due_at FROM commerce.order_disputes
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:id FOR UPDATE`,
+   {replacements:{tenantId,storeId,id:disputeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("ORDER_DISPUTE_NOT_FOUND",404);
+  if(!["open","evidence_submitted"].includes(rows[0].status))fail("ORDER_DISPUTE_EVIDENCE_WINDOW_CLOSED");
+  if(rows[0].evidence_due_at&&new Date(rows[0].evidence_due_at).getTime()<Date.now())fail("ORDER_DISPUTE_EVIDENCE_DEADLINE_PASSED");
+  const inserted=await sequelize.query<any>(`INSERT INTO commerce.order_dispute_evidence
+   (tenant_id,dispute_id,evidence_type,title,reference_uri,content_hash,note,created_by)
+   VALUES(:tenantId,:disputeId,:type,:title,:uri,:hash,:note,:actor)
+   ON CONFLICT(tenant_id,dispute_id,content_hash) DO NOTHING RETURNING id,evidence_type AS "evidenceType",title,reference_uri AS "referenceUri",content_hash AS "contentHash"`,
+   {replacements:{tenantId,disputeId,evidenceType:input.evidenceType,type:input.evidenceType,title:input.title.trim(),
+    uri:input.referenceUri,hash:input.contentHash.toLowerCase(),note:input.note.trim(),actor:actorId},type:QueryTypes.SELECT,transaction:tx});
+  if(!inserted.length)fail("DISPUTE_EVIDENCE_ALREADY_ATTACHED");
+  await sequelize.query(`INSERT INTO commerce.order_dispute_events(tenant_id,dispute_id,event_type,note,occurred_at)
+   VALUES(:tenantId,:disputeId,'evidence_added',:note,now())`,
+   {replacements:{tenantId,disputeId,note:input.note.trim()},transaction:tx});
+  return inserted[0];
+ });
+}
+
+export async function transitionOrderDispute(tenantId:string,storeId:string,actorId:string,disputeId:string,input:{
+ status:"evidence_submitted"|"closed";note:string;
+}){
+ if(input.note.trim().length<5)fail("DISPUTE_TRANSITION_NOTE_REQUIRED",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT id,status,order_id FROM commerce.order_disputes
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:id FOR UPDATE`,
+   {replacements:{tenantId,storeId,id:disputeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("ORDER_DISPUTE_NOT_FOUND",404);
+  const current=rows[0].status as RefundDisputeStatus;
+  if(!canTransitionRefundDispute(current,input.status))fail("INVALID_ORDER_DISPUTE_TRANSITION");
+  if(input.status==="evidence_submitted"){
+   const evidence=await sequelize.query<any>(`SELECT count(*)::int AS count FROM commerce.order_dispute_evidence
+    WHERE tenant_id=:tenantId AND dispute_id=:id`,
+    {replacements:{tenantId,id:disputeId},type:QueryTypes.SELECT,transaction:tx});
+   if(Number(evidence[0].count)<1)fail("DISPUTE_EVIDENCE_REQUIRED");
+  }
+  await sequelize.query(`UPDATE commerce.order_disputes SET status=:status,updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:id`,
+   {replacements:{tenantId,id:disputeId,status:input.status},transaction:tx});
+  await sequelize.query(`INSERT INTO commerce.order_dispute_events(tenant_id,dispute_id,event_type,note,actor_user_id,occurred_at)
+   VALUES(:tenantId,:disputeId,'operator_transition',:note,:actor,now())`,
+   {replacements:{tenantId,disputeId,note:input.note.trim(),actor:actorId},transaction:tx});
+  return {disputeId,status:input.status};
+ });
+}
+
+export async function listCustomerOrderDisputes(tenantId:string,userId:string,orderId:string,storeId?:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
+  SELECT d.id,d.provider_code AS "providerCode",d.provider_dispute_id AS "providerDisputeId",
+   d.amount_minor::text AS "amountMinor",d.currency_code AS "currencyCode",d.reason_code AS "reasonCode",
+   d.status,d.evidence_due_at AS "evidenceDueAt",d.opened_at AS "openedAt"
+  FROM commerce.order_disputes d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+  JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
+  WHERE d.tenant_id=:tenantId AND d.order_id=:orderId AND c.user_id=:userId
+   AND (:storeId IS NULL OR d.store_id=:storeId) ORDER BY d.opened_at DESC LIMIT 20`,
+  {replacements:{tenantId,userId,orderId,storeId:storeId??null},type:QueryTypes.SELECT,transaction:tx}));
+}

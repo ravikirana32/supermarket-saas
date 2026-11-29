@@ -8,6 +8,8 @@ import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
 import {env} from "../config/env.js";
 import {rateLimit} from "../security/rate-limit.js";
+import {verifyRefundDisputeWebhookSignature} from "../billing/refund-dispute-webhook-contract.js";
+import {syncCommerceOrderDisputeWebhook,listStoreOrderDisputes,getStoreOrderDispute,addOrderDisputeEvidence,transitionOrderDispute,listCustomerOrderDisputes} from "./dispute-service.js";
 import {listAvailableDeliverySlots} from "../delivery/service.js";
 import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,quoteCartDelivery,checkoutCart,
  confirmOrderPayment,cancelOrder,listCustomerOrders,getCustomerOrder,listStoreOrders,transitionStoreOrder,
@@ -55,6 +57,25 @@ commerceRouter.post("/commerce/payment-adapter/refund-confirm",rateLimit({window
    amountMinor:z.string().regex(/^[1-9][0-9]{0,17}$/),currencyCode:z.string().length(3),success:z.boolean()}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   const result=await confirmCommerceOrderRefund(p.data.tenantId,{...p.data,payloadHash:createHash("sha256").update(raw).digest("hex")});
+  return res.status(result.replayed?200:202).json({data:result});
+ }catch(e){return next(e);}
+});
+
+commerceRouter.post("/commerce/payment-adapter/disputes/webhook",rateLimit({windowMs:60_000,max:120}),async(req,res,next)=>{
+ try{
+  if(!env.REFUND_DISPUTE_WEBHOOK_SECRET)return res.status(503).json({error:"REFUND_DISPUTE_WEBHOOK_NOT_CONFIGURED"});
+  const raw=req.rawBody,signature=String(req.header("x-dispute-signature")??"");
+  if(!raw||!signature)return res.status(401).json({error:"WEBHOOK_SIGNATURE_REQUIRED"});
+  if(!verifyRefundDisputeWebhookSignature(raw,signature,env.REFUND_DISPUTE_WEBHOOK_SECRET))return res.status(401).json({error:"WEBHOOK_SIGNATURE_INVALID"});
+  const p=z.object({tenantId:z.string().uuid(),providerCode:z.string().trim().regex(/^[a-zA-Z0-9_-]{2,60}$/),
+   providerDisputeId:z.string().trim().min(3).max(180),providerEventId:z.string().trim().min(3).max(180),
+   providerPaymentReference:z.string().trim().min(3).max(180),amountMinor:z.string().regex(/^[1-9][0-9]{0,17}$/),
+   currencyCode:z.string().length(3),reasonCode:z.string().trim().min(2).max(80),
+   status:z.enum(["needs_response","under_review","won","lost","closed"]),
+   evidenceDueAt:z.string().datetime().nullable().optional(),occurredAt:z.string().datetime()}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const result=await syncCommerceOrderDisputeWebhook(p.data.tenantId,{...p.data,
+   payloadHash:createHash("sha256").update(raw).digest("hex")});
   return res.status(result.replayed?200:202).json({data:result});
  }catch(e){return next(e);}
 });
@@ -195,6 +216,10 @@ commerceRouter.get("/commerce/orders",requireTenantPermission("commerce.order.re
 commerceRouter.get("/commerce/orders/:orderId",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
  try{return res.json({data:await getCustomerOrder(req.tenant!.tenantId,req.auth!.userId,req.params.orderId)});}catch(e){return next(e);}
 });
+commerceRouter.get("/commerce/orders/:orderId/disputes",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{return res.json({data:await listCustomerOrderDisputes(req.tenant!.tenantId,req.auth!.userId,req.params.orderId)});}
+ catch(e){return next(e);}
+});
 commerceRouter.post("/commerce/orders/:orderId/cancellation-requests",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
  try{
   const p=z.object({idempotencyKey:z.string().min(12).max(120),reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
@@ -218,6 +243,37 @@ commerceRouter.get("/commerce/stores/:storeId/orders",resolveStoreContext,
   const p=z.object({status:z.enum(["awaiting_payment","confirmed","processing","ready_for_pickup","out_for_delivery","completed","cancelled","payment_failed"]).optional()}).safeParse(req.query);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await listStoreOrders(req.tenant!.tenantId,req.store!.id,p.data.status)});
+ }catch(e){return next(e);}
+});
+commerceRouter.get("/commerce/stores/:storeId/order-disputes",resolveStoreContext,
+ requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({status:z.enum(["open","evidence_submitted","won","lost","closed"]).optional()}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listStoreOrderDisputes(req.tenant!.tenantId,req.store!.id,p.data.status)});
+ }catch(e){return next(e);}
+});
+commerceRouter.get("/commerce/stores/:storeId/order-disputes/:disputeId",resolveStoreContext,
+ requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
+ try{return res.json({data:await getStoreOrderDispute(req.tenant!.tenantId,req.store!.id,req.params.disputeId)});}
+ catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/stores/:storeId/order-disputes/:disputeId/evidence",resolveStoreContext,
+ requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{
+  const p=z.object({evidenceType:z.enum(["receipt","delivery_proof","customer_communication","product_record","other"]),
+   title:z.string().trim().min(3).max(180),referenceUri:z.string().url().max(1000),
+   contentHash:z.string().regex(/^[a-f0-9]{64}$/i),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await addOrderDisputeEvidence(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.disputeId,p.data)});
+ }catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/stores/:storeId/order-disputes/:disputeId/transition",resolveStoreContext,
+ requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{
+  const p=z.object({status:z.enum(["evidence_submitted","closed"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await transitionOrderDispute(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.disputeId,p.data)});
  }catch(e){return next(e);}
 });
 commerceRouter.get("/commerce/stores/:storeId/cancellation-requests",resolveStoreContext,
