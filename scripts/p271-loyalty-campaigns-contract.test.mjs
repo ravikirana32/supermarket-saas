@@ -32,6 +32,9 @@ test("campaign awards are evaluated only in paid order or posted paid POS bill a
  assert.match(service,/loyalty_campaign_awards/);
  assert.match(service,/points_multiplier_bps/);
  assert.match(service,/max_awards_per_customer/);
+ assert.match(service,/o\.updated_at AS event_at/);
+ assert.match(service,/billing\.bills/);
+ assert.match(service,/COUNT\(DISTINCT o\.id\)/);
 });
 test("campaign analytics reports issued points and customers reached",()=>{
  assert.match(service,/customersReached/);
