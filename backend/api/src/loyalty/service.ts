@@ -347,6 +347,7 @@ export async function reverseLoyaltyRedemptionForConfirmedRefundInTransaction(tx
  const rows=await sequelize.query<any>(`SELECT id,store_id,account_id,customer_id,points_redeemed::text AS points_redeemed,points_reversed::text AS points_reversed,discount_minor::text AS discount_minor,discount_minor_reversed::text AS discount_minor_reversed FROM commerce.loyalty_redemptions WHERE tenant_id=:tenantId AND order_id=:orderId FOR UPDATE`,{replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
  if(!rows.length)return {reversed:false,points:"0"};
  const redemption=rows[0];
+ if(redemption.status==="reversed")return {reversed:false,points:"0"};
  const duplicate=await sequelize.query<any>(`SELECT points_reversed::text AS points FROM commerce.loyalty_redemption_refund_reversals WHERE tenant_id=:tenantId AND refund_id=:refundId`,{replacements:{tenantId,refundId},type:QueryTypes.SELECT,transaction:tx});
  if(duplicate.length)return {reversed:false,replayed:true,points:duplicate[0].points};
  const sums=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS amount FROM commerce.order_refunds WHERE tenant_id=:tenantId AND order_id=:orderId AND status='confirmed'`,{replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});

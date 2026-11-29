@@ -4,6 +4,7 @@ ALTER TABLE commerce.loyalty_redemptions ALTER COLUMN status TYPE VARCHAR(24),
  ADD COLUMN points_reversed BIGINT NOT NULL DEFAULT 0 CHECK(points_reversed>=0 AND points_reversed<=points_redeemed),
  ADD COLUMN discount_minor_reversed BIGINT NOT NULL DEFAULT 0 CHECK(discount_minor_reversed>=0 AND discount_minor_reversed<=discount_minor),
  ADD CONSTRAINT loyalty_redemptions_status_check CHECK(status IN ('applied','partially_reversed','reversed'));
+UPDATE commerce.loyalty_redemptions SET points_reversed=points_redeemed,discount_minor_reversed=discount_minor WHERE status='reversed';
 CREATE TABLE commerce.loyalty_redemption_refund_reversals(
  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id UUID NOT NULL,redemption_id UUID NOT NULL,refund_id UUID NOT NULL,
  refund_amount_minor BIGINT NOT NULL CHECK(refund_amount_minor>0),cumulative_refund_minor BIGINT NOT NULL CHECK(cumulative_refund_minor>0),
