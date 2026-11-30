@@ -7,6 +7,7 @@ import { enqueueSubscriptionBillingNoticeInTransaction } from "./subscription-bi
 function fail(code:string,statusCode=409):never{throw Object.assign(new Error(code),{statusCode});}
 export function normalizeSubscriptionRefundFailureCode(value:string){const code=value.trim().toUpperCase();if(!/^[A-Z][A-Z0-9_]{2,79}$/.test(code))fail("INVALID_REFUND_FAILURE_CODE",400);return code;}
 const safeCode=/^[a-z][a-z0-9_.-]{1,99}$/;
+export function normalizeSubscriptionPaymentFailureCode(value:string){const code=value.trim().toUpperCase();if(!/^[A-Z][A-Z0-9_]{2,79}$/.test(code))fail("INVALID_PAYMENT_FAILURE_CODE",400);return code;}
 export async function listPlans(){
  return sequelize.query(`SELECT p.id,p.code,p.name,p.description,p.billing_interval,p.currency_code,p.price_minor::text,
   p.is_active,COALESCE(jsonb_object_agg(e.feature_code,jsonb_build_object('enabled',e.enabled,'limit',e.limit_value))
@@ -120,6 +121,23 @@ export async function createPaymentAttempt(input:{tenantId:string;invoiceId:stri
    VALUES(:id,:provider,'pending',:amount,:currency,:key) RETURNING id,status,amount_minor::text,currency_code`,
    {replacements:{id:inv.id,provider:input.providerCode,amount:inv.total_minor,currency:inv.currency_code,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
   return {...attempt[0],replayed:false};
+ });
+}
+export async function failSubscriptionPayment(input:{providerCode:string;eventId:string;attemptId:string;amountMinor:string;currencyCode:string;failureCode:string;payloadHash:string}){
+ const code=normalizeSubscriptionPaymentFailureCode(input.failureCode);
+ return sequelize.transaction(async tx=>{
+  const rows=await sequelize.query<any>(`SELECT a.*,i.tenant_id,i.status invoice_status FROM platform.subscription_payment_attempts a JOIN platform.subscription_invoices i ON i.id=a.invoice_id WHERE a.id=:id FOR UPDATE OF a,i`,{replacements:{id:input.attemptId},type:QueryTypes.SELECT,transaction:tx});
+  const a=rows[0];if(!a||a.provider_code!==input.providerCode)fail("PAYMENT_ATTEMPT_NOT_FOUND",404);
+  if(String(a.amount_minor)!==input.amountMinor||String(a.currency_code)!==input.currencyCode)fail("PAYMENT_AMOUNT_OR_CURRENCY_MISMATCH",400);
+  if(a.status==="failed"){if(a.last_provider_event_id===input.eventId&&a.last_payload_hash===input.payloadHash)return {status:"failed",replayed:true};fail("PAYMENT_ATTEMPT_ALREADY_FAILED",409);}
+  if(a.status==="succeeded")fail("PAYMENT_ALREADY_SETTLED",409);
+  if(a.status!=="pending"||a.invoice_status!=="open")fail("PAYMENT_ATTEMPT_NOT_FAILABLE",409);
+  const prior=await sequelize.query<any>(`SELECT payload_hash,entity_type,entity_id FROM platform.provider_webhook_events WHERE provider_code=:provider AND provider_event_id=:event`,{replacements:{provider:input.providerCode,event:input.eventId},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){if(prior[0].payload_hash!==input.payloadHash)fail("PROVIDER_EVENT_PAYLOAD_CONFLICT",409);if(prior[0].entity_type!=="subscription_payment"||prior[0].entity_id!==a.id)fail("PROVIDER_EVENT_ENTITY_CONFLICT",409);fail("PROVIDER_EVENT_ALREADY_PROCESSED",409);}
+  await sequelize.query(`INSERT INTO platform.provider_webhook_events(provider_code,provider_event_id,payload_hash,entity_type,entity_id) VALUES(:provider,:event,:hash,'subscription_payment',:attemptId)`,{replacements:{provider:input.providerCode,event:input.eventId,hash:input.payloadHash,attemptId:a.id},transaction:tx});
+  await sequelize.query(`UPDATE platform.subscription_payment_attempts SET status='failed',failure_code=:code,failed_at=now(),last_provider_event_id=:event,last_payload_hash=:hash WHERE id=:id`,{replacements:{code,event:input.eventId,hash:input.payloadHash,id:a.id},transaction:tx});
+  await sequelize.query(`INSERT INTO platform.audit_events(actor_user_id,tenant_id,event_type,entity_type,entity_id,metadata) VALUES(NULL,:tenantId,'subscription.payment_failed','subscription_payment_attempt',:id,CAST(:meta AS jsonb))`,{replacements:{tenantId:a.tenant_id,id:a.id,meta:JSON.stringify({providerCode:a.provider_code,failureCode:code,eventId:input.eventId,amountMinor:String(a.amount_minor)})},transaction:tx});
+  return {status:"failed",replayed:false};
  });
 }
 export async function confirmSubscriptionPayment(input:{providerCode:string;eventId:string;attemptId:string;providerReference:string;amountMinor:string;currencyCode:string;payloadHash:string}){

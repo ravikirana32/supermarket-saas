@@ -151,3 +151,7 @@ Rollback: `database/migrations/rollback/202611290218-subscription-plan-proration
 Apply `202611290219-subscription-refund-recovery.sql` after P276. It stores provider refund failure codes/timestamps, the last refund callback event/hash, and optional entity linkage on provider webhook events. The signed failure callback is `POST /api/platform/subscription-refunds/fail`; successful settlement remains `POST /api/platform/subscription-refunds/confirm`.
 
 Rollback: `database/migrations/rollback/202611290219-subscription-refund-recovery.rollback.sql`. A failed attempt is terminal and does not consume credit-note refund capacity; create a new refund attempt with a new idempotency key after correcting the provider-side issue. A successful attempt cannot be marked failed or retried. Duplicate delivery of the same signed callback is idempotent only when event ID, payload hash and refund attempt match; reusing an event ID with different payload/entity is rejected.
+
+
+## P278 — Subscription payment failure lifecycle
+Apply 202611300220-subscription-payment-failure-lifecycle.sql after P277. It retains payment-attempt failure timestamps and provider callback identity. The signed failure callback is POST /api/platform/subscription-payments/fail. Failed attempts are terminal; retry with a new idempotency key. Rollback: database/migrations/rollback/202611300220-subscription-payment-failure-lifecycle.rollback.sql. Hosted checkout still requires a configured PSP adapter.

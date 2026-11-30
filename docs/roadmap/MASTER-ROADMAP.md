@@ -1146,3 +1146,9 @@ P273 captures purchase-order unit cost at GRN receipt into FIFO layers, consumes
 - Finance invoice detail exposes refund provider, reference, failure code and callback timestamps; Superadmin surfaces attempt status and failure details.
 - GAP-225 remains PARTIAL pending live provider/IRP, statutory and tax/legal acceptance. GAP-226 remains OPEN pending runtime validation. Register: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding.
 - Validation pending (typecheck/build, migrations/rollback, signed provider sandbox, concurrent duplicate/collision callbacks, refund retry, browser). Next: P278 — subscription payment checkout/recovery orchestration and payment-attempt lifecycle hardening.
+
+
+## P278 — Subscription payment failure lifecycle
+- Source implementation delivered: signed payment-failure callback, normalized failure codes, event/payload/entity replay protection and terminal attempt handling.
+- Hosted checkout initiation remains open pending a concrete PSP adapter and credentials.
+- Runtime, migration, provider sandbox and browser validation remain pending.

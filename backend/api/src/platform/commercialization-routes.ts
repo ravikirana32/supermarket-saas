@@ -10,7 +10,7 @@ import { configurePlatformFinance, getPlatformFinanceConfiguration, upsertTenant
 import { getSubscriptionBillingPreferences, setSubscriptionBillingPreferences, runSubscriptionBillingAutomation, getPlatformSubscriptionBillingOperations } from "./subscription-billing-service.js";
 import {
  listPlans,savePlan,getSubscription,recordUsage,usageSummary,createSubscriptionInvoice,platformCommercializationOverview,createCreditNote,
- createPaymentAttempt,confirmSubscriptionPayment,confirmSubscriptionRefund,createSubscriptionRefundAttempt,failSubscriptionRefund,verifyProviderSignature,addTenantDomain,
+ createPaymentAttempt,confirmSubscriptionPayment,failSubscriptionPayment,confirmSubscriptionRefund,createSubscriptionRefundAttempt,failSubscriptionRefund,verifyProviderSignature,addTenantDomain,
  verifyTenantDomain,setTenantFlag,tenantUsageLimits
 } from "./commercialization-service.js";
 
@@ -93,6 +93,17 @@ subscriptionWebhookRouter.post("/platform/subscription-payments/confirm",async(r
  }catch(e){return next(e);}
 });
 
+subscriptionWebhookRouter.post("/platform/subscription-payments/fail",async(req,res,next)=>{
+ try{
+  if(!env.PAYMENT_ADAPTER_SECRET)return res.status(503).json({error:"PAYMENT_ADAPTER_NOT_CONFIGURED"});
+  const valid=await verifyProviderSignature(req.rawBody,String(req.header("x-payment-signature")??""),env.PAYMENT_ADAPTER_SECRET);
+  if(!valid)return res.status(401).json({error:"PAYMENT_SIGNATURE_INVALID"});
+  const p=z.object({providerCode:z.string().min(2).max(60),eventId:z.string().min(4).max(180),attemptId:z.string().uuid(),amountMinor:z.string().regex(/^\\d{1,14}$/),currencyCode:z.string().regex(/^[A-Z]{3}$/),failureCode:z.string().regex(/^[A-Z][A-Z0-9_]{2,79}$/)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const {createHash}=await import("node:crypto");
+  return res.json({data:await failSubscriptionPayment({...p.data,payloadHash:createHash("sha256").update(req.rawBody!).digest("hex")})});
+ }catch(e){return next(e);}
+});
 commercializationRouter.post("/platform/credit-notes/:creditNoteId/refund-attempts",requirePlatformPermission("platform.subscriptions.manage"),async(req,res,next)=>{
  try{
   const p=z.object({providerCode:z.string().min(2).max(60),amountMinor:z.string().regex(/^\d{1,14}$/),idempotencyKey:z.string().min(8).max(160)}).safeParse(req.body);

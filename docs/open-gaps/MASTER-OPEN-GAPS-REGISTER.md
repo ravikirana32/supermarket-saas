@@ -1774,3 +1774,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - POS and ecommerce sales journals include COGS/inventory lines only when all linked issue quantities are fully costed in one source currency. Uncosted quantities are explicit and defer journal posting rather than using guessed costs.
 - GAP-217 advances OPEN → PARTIAL. Weighted-average valuation, landed-cost/invoice variance, opening-stock backfill, return COGS reversal and local runtime acceptance remain.
 - Current register: 197 IDs — 67 OPEN, 96 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding. No gap is marked RESOLVED.
+
+
+## P278 update — 2026-11-30
+- Payment failure callback and terminal attempt evidence delivered at source level. GAP-225 remains PARTIAL pending live provider settlement/statutory acceptance; GAP-226 remains OPEN pending runtime validation. Hosted checkout initiation remains open pending concrete PSP adapter configuration.

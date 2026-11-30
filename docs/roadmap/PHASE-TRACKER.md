@@ -1515,3 +1515,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Finance invoice detail and Superadmin expose provider/refund status and failure reason.
 - GAP-225 remains PARTIAL; GAP-226 remains OPEN pending local/runtime/DB/browser validation. Register: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding. No validation run; GitHub Actions remain disabled.
 - Next: P278 — subscription payment checkout/recovery orchestration and payment-attempt lifecycle hardening.
+
+| P278 | Subscription payment failure lifecycle | Source delivered - runtime/provider pending | Signed payment failure callback, terminal attempt state and replay protection; hosted checkout adapter remains open |
