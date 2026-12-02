@@ -1806,3 +1806,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Sensitive posting, reversal, period close, supplier payment and settlement reconciliation routes require recent MFA.
 - Reuses existing finance APIs/schema; no migration required. Runtime, MFA, typecheck/build and browser acceptance not run.
 - Next: P283 — bank statement import, matching, FX and fiscal close.
+
+
+## P283 — Bank reconciliation, FX and fiscal close (source implementation delivered; validation pending)
+- Adds bank statement import with balance check/idempotency and conservative one-to-one matching to settlement batches/supplier payments; unmatched/ambiguous items stay open for operator review.
+- Adds effective-dated FX rates and functional-currency supplier invoice/payment journals with realized FX gain/loss.
+- Annual close posts P&L balances to retained earnings before closing; drafts block close.
+- Migration/rollback, tenant RLS, permissions, APIs, Store Admin workflows, contract source and runbook added. Runtime, real bank file, accounting, typecheck/build and browser acceptance not run.
+- Next: P284 — inventory valuation/costing and landed-cost variance.

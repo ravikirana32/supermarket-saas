@@ -22,8 +22,13 @@ const DEFAULT_ACCOUNTS=[
  ["5000","Cost of goods sold","expense","debit"],["5100","Purchases and stock adjustments","expense","debit"],
  ["5200","Payment processing fees","expense","debit"],["5300","Delivery operating expense","expense","debit"],
  ["5400","Inventory shrinkage","expense","debit"],["5500","General operating expenses","expense","debit"],
- ["5600","Marketplace commission expense","expense","debit"]
+ ["5600","Marketplace commission expense","expense","debit"],["5700","Realized foreign exchange loss","expense","debit"],["4210","Realized foreign exchange gain","revenue","credit"]
 ] as const;
+
+function rateParts283(rate:string){const v=String(rate).trim();if(!/^\d{1,12}(\.\d{1,12})?$/.test(v)||Number(v)<=0)throw fail("INVALID_EXCHANGE_RATE",400);const [w,f=""]=v.split(".");const d=10n**BigInt(f.length);return{n:BigInt(w)*d+BigInt(f||"0"),d};}
+function convertMinor283(amount:string,rate:string){const {n,d}=rateParts283(rate),a=BigInt(amount);if(a<0n)throw fail("INVALID_FX_AMOUNT",400);return((a*n+d/2n)/d).toString();}
+async function fxRate283(tx:any,tenantId:string,base:string,quote:string,date:string){if(base===quote)return{rate:"1",rateId:null};const rows=await sequelize.query<any>(`SELECT id,rate::text FROM finance.exchange_rates WHERE tenant_id=:tenantId AND base_currency_code=:base AND quote_currency_code=:quote AND effective_on<=:date::date ORDER BY effective_on DESC,created_at DESC LIMIT 1`,{replacements:{tenantId,base,quote,date},type:QueryTypes.SELECT,transaction:tx});if(!rows.length)throw fail("EXCHANGE_RATE_NOT_FOUND_FOR_DATE",409);return{rate:String(rows[0].rate),rateId:rows[0].id};}
+
 type JournalLine={accountCode:string;storeId?:string|null;warehouseId?:string|null;description?:string|null;debitMinor:string;creditMinor:string};
 async function accountMap(tx:any,tenantId:string){
  const rows=await sequelize.query<any>(`SELECT id,code FROM finance.accounts WHERE tenant_id=:tenantId AND is_active=true`,
@@ -158,19 +163,26 @@ export async function listFiscalPeriods(tenantId:string){
 
 export async function closeFiscalPeriod(tenantId:string,userId:string,periodId:string){
  return withTenantTransaction(tenantId,async tx=>{
-  const periods=await sequelize.query<any>(`SELECT id,name,starts_on,ends_on,status FROM finance.fiscal_periods
-   WHERE tenant_id=:tenantId AND id=:id FOR UPDATE`,
-   {replacements:{tenantId,id:periodId},type:QueryTypes.SELECT,transaction:tx});
+  const periods=await sequelize.query<any>(`SELECT id,name,starts_on::text,ends_on::text,status FROM finance.fiscal_periods WHERE tenant_id=:tenantId AND id=:id FOR UPDATE`,{replacements:{tenantId,id:periodId},type:QueryTypes.SELECT,transaction:tx});
   if(!periods.length||periods[0].status!=="open")throw fail("OPEN_FISCAL_PERIOD_NOT_FOUND",404);
-  const drafts=await sequelize.query<any>(`SELECT COUNT(*)::integer AS count FROM finance.journal_entries
-   WHERE tenant_id=:tenantId AND status='draft' AND entry_date BETWEEN :start::date AND :end::date`,
-   {replacements:{tenantId,start:periods[0].starts_on,end:periods[0].ends_on},type:QueryTypes.SELECT,transaction:tx});
+  const p=periods[0],drafts=await sequelize.query<any>(`SELECT COUNT(*)::integer count FROM finance.journal_entries WHERE tenant_id=:tenantId AND status='draft' AND entry_date BETWEEN :start::date AND :end::date`,{replacements:{tenantId,start:p.starts_on,end:p.ends_on},type:QueryTypes.SELECT,transaction:tx});
   if(Number(drafts[0].count)>0)throw fail("FISCAL_PERIOD_HAS_DRAFT_JOURNALS",409);
-  const rows=await sequelize.query<any>(`UPDATE finance.fiscal_periods SET status='closed',closed_at=now(),closed_by=:userId
-   WHERE tenant_id=:tenantId AND id=:id AND status='open' RETURNING id,name,status`,
-   {replacements:{tenantId,userId,id:periodId},type:QueryTypes.SELECT,transaction:tx});
-  if(!rows.length)throw fail("OPEN_FISCAL_PERIOD_NOT_FOUND",404);
-  return rows[0];
+  const settings=await sequelize.query<any>("SELECT functional_currency_code,fiscal_year_start_month FROM finance.tenant_settings WHERE tenant_id=:tenantId",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
+  const start=new Date(String(p.starts_on).slice(0,10)+"T00:00:00Z"),expected=new Date(start);expected.setUTCFullYear(expected.getUTCFullYear()+1);expected.setUTCDate(expected.getUTCDate()-1);
+  const annual=start.getUTCDate()===1&&start.getUTCMonth()+1===Number(settings[0]?.fiscal_year_start_month)&&expected.toISOString().slice(0,10)===String(p.ends_on).slice(0,10);
+  let closingJournal:any=null;
+  if(annual){
+   const prior=await sequelize.query<any>("SELECT id,journal_number,status FROM finance.journal_entries WHERE tenant_id=:tenantId AND source_type='fiscal_year_close' AND source_id=:periodId",{replacements:{tenantId,periodId},type:QueryTypes.SELECT,transaction:tx});
+   if(prior.length)closingJournal=prior[0];else{
+    const balances=await sequelize.query<any>(`SELECT a.code,a.account_type,COALESCE(sum(l.debit_minor),0)::text debit_minor,COALESCE(sum(l.credit_minor),0)::text credit_minor FROM finance.accounts a JOIN finance.journal_lines l ON l.account_id=a.id AND l.tenant_id=a.tenant_id JOIN finance.journal_entries j ON j.id=l.journal_entry_id AND j.tenant_id=l.tenant_id WHERE a.tenant_id=:tenantId AND j.status='posted' AND j.entry_date BETWEEN :start::date AND :end::date AND a.account_type IN ('revenue','expense') GROUP BY a.code,a.account_type ORDER BY a.code`,{replacements:{tenantId,start:p.starts_on,end:p.ends_on},type:QueryTypes.SELECT,transaction:tx});
+    const lines:JournalLine[]=[];let revenue=0n,expenses=0n;
+    for(const r of balances){const d=BigInt(r.debit_minor),c=BigInt(r.credit_minor);if(r.account_type==="revenue"){const v=c-d;if(v>0n){revenue+=v;lines.push({accountCode:r.code,debitMinor:v.toString(),creditMinor:"0",description:"Year-end revenue close"});}}else{const v=d-c;if(v>0n){expenses+=v;lines.push({accountCode:r.code,debitMinor:"0",creditMinor:v.toString(),description:"Year-end expense close"});}}}
+    const profit=revenue-expenses;if(profit>0n)lines.push({accountCode:"3100",debitMinor:"0",creditMinor:profit.toString(),description:"Transfer net profit to retained earnings"});else if(profit<0n)lines.push({accountCode:"3100",debitMinor:(-profit).toString(),creditMinor:"0",description:"Transfer net loss to retained earnings"});
+    if(lines.length>=2)closingJournal=await createJournalInTransaction(tx,tenantId,userId,{entryDate:String(p.ends_on).slice(0,10),description:"Fiscal year closing journal "+p.name,reference:p.name,sourceType:"fiscal_year_close",sourceId:periodId,currencyCode:String(settings[0].functional_currency_code).trim(),lines,post:true});
+   }
+  }
+  const closed=await sequelize.query<any>("UPDATE finance.fiscal_periods SET status='closed',closed_at=now(),closed_by=:userId WHERE tenant_id=:tenantId AND id=:id AND status='open' RETURNING id,name,status",{replacements:{tenantId,userId,id:periodId},type:QueryTypes.SELECT,transaction:tx});
+  if(!closed.length)throw fail("OPEN_FISCAL_PERIOD_NOT_FOUND",404);return{...closed[0],isFiscalYear:annual,closingJournal};
  });
 }
 export async function createManualJournal(tenantId:string,userId:string,input:{entryDate:string;description:string;reference?:string|null;currencyCode:string;lines:JournalLine[]}){
@@ -813,7 +825,10 @@ export async function createSupplierInvoice(tenantId:string,userId:string,input:
    {replacements:{tenantId,supplierId:input.supplierId},type:QueryTypes.SELECT,transaction:tx});
   if(!suppliers.length||suppliers[0].status!=="active")throw fail("ACTIVE_SUPPLIER_REQUIRED",409);
   if(String(suppliers[0].currency_code).trim()!==input.currencyCode)throw fail("SUPPLIER_INVOICE_CURRENCY_MISMATCH",409);
-  const map=await accountMap(tx,tenantId);let subtotal=0n,tax=0n;let storeId:string|null=null;
+  const settings=await sequelize.query<any>("SELECT functional_currency_code FROM finance.tenant_settings WHERE tenant_id=:tenantId",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
+  if(!settings.length)throw fail("FINANCE_NOT_INITIALIZED",409);const functionalCurrency=String(settings[0].functional_currency_code).trim();
+  const fx=await fxRate283(tx,tenantId,input.currencyCode,functionalCurrency,input.invoiceDate);
+  const map=await accountMap(tx,tenantId);let subtotal=0n,tax=0n,functionalSubtotal=0n,functionalTax=0n;let storeId:string|null=null;
   if(input.warehouseId){
    const wh=await sequelize.query<any>(`SELECT store_id FROM store.warehouses WHERE tenant_id=:tenantId AND id=:id`,
     {replacements:{tenantId,id:input.warehouseId},type:QueryTypes.SELECT,transaction:tx});
@@ -829,14 +844,15 @@ export async function createSupplierInvoice(tenantId:string,userId:string,input:
    const a=BigInt(l.taxableMinor),b=BigInt(l.taxMinor);if(a<=0n||b<0n)throw fail("INVALID_INVOICE_AMOUNT",400);
    const component=[l.cgstMinor,l.sgstMinor,l.igstMinor,l.cessMinor].reduce((sum,x)=>sum+BigInt(x??"0"),0n);
    if(component>0n&&component!==b)throw fail("SUPPLIER_INVOICE_TAX_COMPONENTS_MISMATCH",400);
-   subtotal+=a;tax+=b;}
+   subtotal+=a;tax+=b;functionalSubtotal+=BigInt(convertMinor283(a.toString(),fx.rate));functionalTax+=BigInt(convertMinor283(b.toString(),fx.rate));}
   const head=await sequelize.query<any>(`INSERT INTO finance.supplier_invoices
-   (tenant_id,supplier_id,warehouse_id,invoice_number,invoice_date,due_date,currency_code,subtotal_minor,input_tax_minor,total_minor,notes,created_by)
-   VALUES(:tenantId,:supplierId,:warehouse,:number,:date,:due,:currency,:subtotal,:tax,:total,:notes,:userId)
+   (tenant_id,supplier_id,warehouse_id,invoice_number,invoice_date,due_date,currency_code,subtotal_minor,input_tax_minor,total_minor,functional_currency_code,exchange_rate,exchange_rate_id,functional_subtotal_minor,functional_input_tax_minor,functional_total_minor,notes,created_by)
+   VALUES(:tenantId,:supplierId,:warehouse,:number,:date,:due,:currency,:subtotal,:tax,:total,:functionalCurrency,:rate,:rateId,:functionalSubtotal,:functionalTax,:functionalTotal,:notes,:userId)
    RETURNING id,invoice_number AS "invoiceNumber",total_minor AS "totalMinor",status`,
    {replacements:{tenantId,supplierId:input.supplierId,warehouse:input.warehouseId??null,number:input.invoiceNumber,date:input.invoiceDate,due:input.dueDate??null,
     currency:input.currencyCode,subtotal:subtotal.toString(),tax:tax.toString(),total:(subtotal+tax).toString(),
-    notes:input.notes??null,userId},type:QueryTypes.SELECT,transaction:tx});
+    functionalCurrency,rate:fx.rate,rateId:fx.rateId,functionalSubtotal:functionalSubtotal.toString(),functionalTax:functionalTax.toString(),
+    functionalTotal:(functionalSubtotal+functionalTax).toString(),notes:input.notes??null,userId},type:QueryTypes.SELECT,transaction:tx});
   for(let i=0;i<input.lines.length;i++){const l=input.lines[i];
    await sequelize.query(`INSERT INTO finance.supplier_invoice_lines(tenant_id,invoice_id,line_number,description,account_id,taxable_minor,tax_minor,cgst_minor,sgst_minor,igst_minor,cess_minor)
     VALUES(:tenantId,:invoiceId,:line,:description,:account,:taxable,:tax,:cgst,:sgst,:igst,:cess)`,
@@ -846,10 +862,10 @@ export async function createSupplierInvoice(tenantId:string,userId:string,input:
   }
   const journalLines:JournalLine[]=[];
   for(const l of input.lines)journalLines.push({accountCode:l.accountCode,storeId,warehouseId:input.warehouseId??null,
-   debitMinor:l.taxableMinor,creditMinor:"0",description:l.description});
+   debitMinor:convertMinor283(l.taxableMinor,fx.rate),creditMinor:"0",description:l.description});
   if(tax>0n){
-   const components=input.lines.reduce((a,l)=>({cgst:a.cgst+BigInt(l.cgstMinor??"0"),sgst:a.sgst+BigInt(l.sgstMinor??"0"),
-    igst:a.igst+BigInt(l.igstMinor??"0"),cess:a.cess+BigInt(l.cessMinor??"0")}),
+   const components=input.lines.reduce((a,l)=>({cgst:a.cgst+BigInt(convertMinor283(l.cgstMinor??"0",fx.rate)),sgst:a.sgst+BigInt(convertMinor283(l.sgstMinor??"0",fx.rate)),
+    igst:a.igst+BigInt(convertMinor283(l.igstMinor??"0",fx.rate)),cess:a.cess+BigInt(convertMinor283(l.cessMinor??"0",fx.rate))}),
     {cgst:0n,sgst:0n,igst:0n,cess:0n});
    const componentTotal=components.cgst+components.sgst+components.igst+components.cess;
    if(componentTotal===tax){
@@ -859,15 +875,15 @@ export async function createSupplierInvoice(tenantId:string,userId:string,input:
       debitMinor:amount.toString(),creditMinor:"0",description:label});
     }
    }else journalLines.push({accountCode:"1300",storeId,warehouseId:input.warehouseId??null,
-    debitMinor:tax.toString(),creditMinor:"0",description:"Recoverable input GST"});
+    debitMinor:functionalTax.toString(),creditMinor:"0",description:"Recoverable input GST"});
   }
   journalLines.push({accountCode:"2000",storeId,warehouseId:input.warehouseId??null,
-   debitMinor:"0",creditMinor:(subtotal+tax).toString(),description:"Supplier payable"});
+   debitMinor:"0",creditMinor:(functionalSubtotal+functionalTax).toString(),description:"Supplier payable"});
   const journal=await createJournalInTransaction(tx,tenantId,userId,{entryDate:input.invoiceDate,description:`Supplier invoice ${input.invoiceNumber}`,
-   reference:input.invoiceNumber,sourceType:"supplier_invoice",sourceId:head[0].id,currencyCode:input.currencyCode,lines:journalLines,post:true});
+   reference:input.invoiceNumber,sourceType:"supplier_invoice",sourceId:head[0].id,currencyCode:functionalCurrency,lines:journalLines,post:true});
   await sequelize.query(`UPDATE finance.supplier_invoices SET status='posted',journal_entry_id=:journal,updated_at=now()
    WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,journal:journal.id,id:head[0].id},transaction:tx});
-  return {...head[0],status:"posted",journal};
+  return {...head[0],status:"posted",functionalCurrencyCode:functionalCurrency,exchangeRate:fx.rate,exchangeRateId:fx.rateId,functionalTotalMinor:(functionalSubtotal+functionalTax).toString(),journal};
  });
 }
 export async function listSupplierInvoices(tenantId:string,input:{status?:string;limit?:number}){
@@ -897,26 +913,36 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
    {replacements:{tenantId,id:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
   if(!invoices.length)throw fail("POSTED_SUPPLIER_INVOICE_NOT_FOUND",404);
   const invoice=invoices[0];
-  const paid=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS paid FROM finance.supplier_payments
+  const paid=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS paid,COALESCE(SUM(carrying_ap_minor),0)::text AS carrying_paid FROM finance.supplier_payments
    WHERE tenant_id=:tenantId AND invoice_id=:id`,{replacements:{tenantId,id:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
   const amount=BigInt(input.amountMinor),remaining=BigInt(invoice.total_minor)-BigInt(paid[0].paid);
   if(amount<=0n||amount>remaining)throw fail("SUPPLIER_PAYMENT_EXCEEDS_OUTSTANDING",409);
+  const settings=await sequelize.query<any>("SELECT functional_currency_code FROM finance.tenant_settings WHERE tenant_id=:tenantId",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
+  const functionalCurrency=String(settings[0]?.functional_currency_code??"").trim();if(!functionalCurrency)throw fail("FINANCE_NOT_INITIALIZED",409);
+  const fx=await fxRate283(tx,tenantId,String(invoice.currency_code).trim(),functionalCurrency,input.paymentDate);
+  const functionalAmount=BigInt(convertMinor283(input.amountMinor,fx.rate)),functionalTotal=BigInt(invoice.functional_total_minor??invoice.total_minor);
+  const carryingRemaining=functionalTotal-BigInt(paid[0].carrying_paid);
+  const prorated=(functionalTotal*amount+BigInt(invoice.total_minor)/2n)/BigInt(invoice.total_minor);
+  const carryingAp=amount===remaining?carryingRemaining:(prorated>carryingRemaining?carryingRemaining:prorated);
+  const fxDifference=functionalAmount-carryingAp;if(functionalAmount<=0n||carryingAp<=0n)throw fail("INVALID_FUNCTIONAL_PAYMENT_AMOUNT",400);
   const map=await accountMap(tx,tenantId);const paymentAccount=map.get(input.paymentAccountCode);
   if(!paymentAccount)throw fail("PAYMENT_ACCOUNT_NOT_FOUND",404);
   const accountRows=await sequelize.query<any>(`SELECT account_type FROM finance.accounts
    WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,id:paymentAccount},type:QueryTypes.SELECT,transaction:tx});
   if(accountRows[0]?.account_type!=="asset")throw fail("SUPPLIER_PAYMENT_ACCOUNT_MUST_BE_ASSET",400);
   const number=await sequelize.query<any>(`INSERT INTO finance.supplier_payments
-   (tenant_id,invoice_id,payment_date,amount_minor,currency_code,payment_account_id,reference,idempotency_key,created_by)
-   VALUES(:tenantId,:invoice,:date,:amount,:currency,:account,:reference,:key,:userId)
+   (tenant_id,invoice_id,payment_date,amount_minor,currency_code,payment_account_id,reference,idempotency_key,functional_amount_minor,exchange_rate,exchange_rate_id,carrying_ap_minor,realized_fx_minor,created_by)
+   VALUES(:tenantId,:invoice,:date,:amount,:currency,:account,:reference,:key,:functionalAmount,:rate,:rateId,:carryingAp,:fxDifference,:userId)
    RETURNING id`,{replacements:{tenantId,invoice:input.invoiceId,date:input.paymentDate,amount:input.amountMinor,
-    currency:invoice.currency_code,account:paymentAccount,reference:input.reference??null,key:input.idempotencyKey,userId},
+    currency:invoice.currency_code,account:paymentAccount,reference:input.reference??null,key:input.idempotencyKey,functionalAmount:functionalAmount.toString(),rate:fx.rate,rateId:fx.rateId,carryingAp:carryingAp.toString(),fxDifference:fxDifference.toString(),userId},
     type:QueryTypes.SELECT,transaction:tx});
   const journal=await createJournalInTransaction(tx,tenantId,userId,{entryDate:input.paymentDate,
-   description:`Supplier payment ${input.invoiceId}`,reference:input.reference??null,currencyCode:invoice.currency_code,
+   description:`Supplier payment ${input.invoiceId}`,reference:input.reference??null,currencyCode:functionalCurrency,
    sourceType:"supplier_payment",sourceId:number[0].id,lines:[
-    {accountCode:"2000",debitMinor:input.amountMinor,creditMinor:"0",description:"Reduce supplier payable"},
-    {accountCode:input.paymentAccountCode,debitMinor:"0",creditMinor:input.amountMinor,description:"Payment from bank/cash"}
+    {accountCode:"2000",debitMinor:carryingAp.toString(),creditMinor:"0",description:"Reduce supplier payable at carrying value"},
+    ...(fxDifference>0n?[{accountCode:"5700",debitMinor:fxDifference.toString(),creditMinor:"0",description:"Realized foreign exchange loss"}]:[]),
+    ...(fxDifference<0n?[{accountCode:"4210",debitMinor:"0",creditMinor:(-fxDifference).toString(),description:"Realized foreign exchange gain"}]:[]),
+    {accountCode:input.paymentAccountCode,debitMinor:"0",creditMinor:functionalAmount.toString(),description:"Payment from bank/cash"}
    ],post:true});
   await sequelize.query(`UPDATE finance.supplier_payments SET journal_entry_id=:journal WHERE tenant_id=:tenantId AND id=:id`,
    {replacements:{tenantId,journal:journal.id,id:number[0].id},transaction:tx});

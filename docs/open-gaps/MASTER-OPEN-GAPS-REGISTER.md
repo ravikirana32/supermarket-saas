@@ -1806,3 +1806,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added recent-MFA checks for journal posting/reversal, fiscal period close, supplier invoice payment and settlement reconciliation.
 - Existing P01/P29 finance schema and services reused; no new migration. GAP-202 (platform Superadmin finance UI) is separate and not altered. GAP-204/205 retain their advanced AP/bank-feed/dispute partials. Historical gap counts not recalculated.
 - Local database, role/permission/MFA, browser, typecheck/build and accounting reconciliation acceptance remain deferred.
+
+
+## P283 implementation update — Bank reconciliation, FX and fiscal close (2026-12-02)
+- Added tenant-scoped bank statement imports with payload idempotency, unique lines, opening/closing balance arithmetic, and one-to-one automatic/manual matches to reconciled PSP settlement batches and posted supplier payments. Supplier payment bank matching uses functional-currency amount. Ambiguous/unmatched records remain for operator review.
+- Added effective-dated FX rates, functional currency conversion for supplier invoices/payments, carrying AP and realized FX gain/loss postings. Original source-currency values remain preserved.
+- Full fiscal-year close posts income/expense balances to retained earnings before period closure; draft journals block closure. Partial periods preserve prior close behavior.
+- GAP-216 advances at source level but external bank feeds, unmatched source categories, bank provider formats and runtime reconciliation remain. GAP-208 remains PARTIAL pending broader multi-currency commerce/settlement/FX revaluation. GAP-210 advances with retained-earnings year close; bank/PSP reconciliation and approval/reopen governance remain. Historical counts are not recalculated.
+- Local PostgreSQL, RLS, concurrency, accounting review, typecheck/build and browser acceptance remain deferred.

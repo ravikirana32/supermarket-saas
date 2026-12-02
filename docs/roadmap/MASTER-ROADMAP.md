@@ -1547,3 +1547,11 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Existing integrated finance schema/service reused; no migration required. PostgreSQL, permission/MFA, typecheck/build, browser and ledger acceptance remain deferred.
 - GAP-202 remains platform finance UI only; tenant accounting workspace closes the Store Admin UI omission in this scope. GAP-204/205 still need advanced three-way match/bank feed/dispute workflows.
 - Next: P283 — bank statement import, matching, FX and fiscal close.
+
+
+## P283 — Bank reconciliation, FX and fiscal close (source implementation delivered; validation pending)
+- Adds idempotent bank statement import, opening/closing balance validation, one-to-one auto/manual matching to reconciled settlement deposits and posted supplier payments, and tenant RLS.
+- Adds effective-dated foreign-to-functional FX rates; supplier invoices retain original amounts and functional carrying amounts; payment-date FX recognizes realized gains/losses.
+- Full fiscal-year close posts revenue/expense balances to retained earnings before period closure; draft journals block close.
+- Store Admin bank import/match and FX workflows, APIs, migration/rollback, source contract and runbook added. Real bank feeds, PostgreSQL, typecheck/build and browser/accounting acceptance remain deferred.
+- Next: P284 — inventory valuation/costing, landed costs, supplier invoice variance and return COGS reversal.

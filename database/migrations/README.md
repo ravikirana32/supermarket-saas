@@ -155,3 +155,9 @@ Rollback: `database/migrations/rollback/202611290219-subscription-refund-recover
 
 ## P278 — Subscription payment failure lifecycle
 Apply 202611300220-subscription-payment-failure-lifecycle.sql after P277. It retains payment-attempt failure timestamps and provider callback identity. The signed failure callback is POST /api/platform/subscription-payments/fail. Failed attempts are terminal; retry with a new idempotency key. Rollback: database/migrations/rollback/202611300220-subscription-payment-failure-lifecycle.rollback.sql. Hosted checkout still requires a configured PSP adapter.
+
+
+### P283 bank reconciliation and FX
+- Forward migration: `202612020223-bank-reconciliation-fx.sql`
+- Rollback: `rollback/202612020223-bank-reconciliation-fx.rollback.sql`
+- Creates effective-dated FX rates, functional-currency carrying values for supplier invoices/payments, bank statement import/line/match tables and tenant RLS policies.

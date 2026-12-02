@@ -1,4 +1,5 @@
 import {getFinancePostingOutboxSummary,reconcileFinancePostingSources,retryFinancePostingOutboxItem} from "./service.js";
+import {createFinanceExchangeRate,listFinanceExchangeRates,previewFinanceFxConversion,importFinanceBankStatement,listFinanceBankStatements,listFinanceBankStatementLines,autoMatchFinanceBankStatement,manuallyMatchFinanceBankStatementLine} from "./bank-reconciliation-service.js";
 import {Router} from "express";
 import {z} from "zod";
 import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
@@ -13,6 +14,49 @@ import {
 
 export const financeRouter=Router();
 financeRouter.use(requireAuth,resolveTenantContext);
+
+financeRouter.get("/finance/bank-statements",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await listFinanceBankStatements(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/bank-statements",requireTenantPermission("finance.bank.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({accountCode:z.string().min(2).max(24),statementReference:z.string().trim().min(2).max(180),
+  fromDate:z.string().date(),toDate:z.string().date(),currencyCode:z.string().regex(/^[A-Z]{3}$/),openingBalanceMinor:z.string().regex(/^\d{1,16}$/),
+  closingBalanceMinor:z.string().regex(/^\d{1,16}$/),lines:z.array(z.object({lineReference:z.string().trim().min(1).max(180),
+   transactionDate:z.string().date(),description:z.string().max(500),direction:z.enum(["credit","debit"]),amountMinor:z.string().regex(/^\d{1,16}$/),
+   externalReference:z.string().max(180).nullable().optional()}).strict()).min(1).max(10000)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await importFinanceBankStatement(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/bank-statements/:statementId/lines",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await listFinanceBankStatementLines(req.tenant!.tenantId,req.params.statementId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/bank-statements/:statementId/auto-match",requireTenantPermission("finance.bank.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{return res.json({data:await autoMatchFinanceBankStatement(req.tenant!.tenantId,req.auth!.userId,req.params.statementId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/bank-statement-lines/:lineId/match",requireTenantPermission("finance.bank.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({sourceType:z.enum(["settlement_batch","supplier_payment"]),sourceId:z.string().uuid()}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await manuallyMatchFinanceBankStatementLine(req.tenant!.tenantId,req.auth!.userId,req.params.lineId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/exchange-rates",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await listFinanceExchangeRates(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/exchange-rates",requireTenantPermission("finance.fx.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({baseCurrencyCode:z.string().regex(/^[A-Z]{3}$/),quoteCurrencyCode:z.string().regex(/^[A-Z]{3}$/),
+  effectiveOn:z.string().date(),rate:z.string().regex(/^\d{1,12}(\.\d{1,12})?$/),source:z.string().trim().min(2).max(80),
+  sourceReference:z.string().max(240).nullable().optional()}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createFinanceExchangeRate(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/fx-conversion",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({amountMinor:z.string().regex(/^\d{1,14}$/),baseCurrencyCode:z.string().regex(/^[A-Z]{3}$/),date:z.string().date()}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await previewFinanceFxConversion(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
 financeRouter.get("/finance/posting-outbox",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
  try{return res.json({data:await getFinancePostingOutboxSummary(req.tenant!.tenantId)});}catch(e){return next(e);}
 });

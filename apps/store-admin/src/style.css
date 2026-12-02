@@ -2,3 +2,5 @@
 .tabs{display:flex;gap:8px;margin:12px 0 16px}.tab{background:#eaf0f4;color:#254154}.tab.active{background:#1d5d79;color:white}.campaign small{overflow-wrap:anywhere}.campaign strong{overflow-wrap:anywhere}.campaign p{overflow-wrap:anywhere}.panel code{background:#edf2f5;border-radius:5px;padding:2px 5px;font-size:12px}
 \n.invoice-actions{display:flex;gap:8px;flex-wrap:wrap}
 .data{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;background:#f5f7f9;border:1px solid #e1e8ed;border-radius:8px;padding:12px;font-size:12px}.panel textarea{width:100%;font:12px/1.45 ui-monospace,monospace;min-height:80px;border:1px solid #d7e0e7;border-radius:8px;padding:10px;margin:8px 0 12px}.panel h3{margin-top:24px}
+
+.data{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;background:#f5f7f9;border:1px solid #e1e8ed;border-radius:8px;padding:12px;font-size:12px}.panel textarea{width:100%;font:12px/1.45 ui-monospace,monospace;min-height:80px;border:1px solid #d7e0e7;border-radius:8px;padding:10px;margin:8px 0 12px}.panel h3{margin-top:24px}
