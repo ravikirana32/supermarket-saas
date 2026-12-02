@@ -22,6 +22,7 @@ const schema = z.object({
   PAYMENT_ADAPTER_SUBSCRIPTION_CALLBACK_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
   PAYMENT_ADAPTER_CHECKOUT_ORIGINS: z.string().optional(),
   REFUND_PROVIDER_ADAPTERS_JSON: z.string().optional(),
+  PLATFORM_EINVOICE_ADAPTERS_JSON: z.string().optional(),
   REFUND_DISPUTE_WEBHOOK_SECRET: optionalSecret,
   REFUND_DISPUTE_EVIDENCE_STORAGE_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
   REFUND_DISPUTE_EVIDENCE_STORAGE_TOKEN: z.preprocess(value=>value===''?undefined:value,z.string().min(24).optional()),
@@ -31,6 +32,16 @@ const schema = z.object({
   METRICS_ENABLED: z.enum(['true','false']).default('false'),
   METRICS_BEARER_TOKEN: optionalSecret
 }).superRefine((value,ctx)=>{
+  if(value.PLATFORM_EINVOICE_ADAPTERS_JSON){
+   try{
+    const adapters=JSON.parse(value.PLATFORM_EINVOICE_ADAPTERS_JSON);
+    if(!adapters||typeof adapters!=="object"||Array.isArray(adapters))throw new Error("invalid map");
+    for(const [code,adapter] of Object.entries(adapters) as Array<[string,any]>){
+     if(!/^[a-z][a-z0-9_.-]{1,59}$/.test(code)||typeof adapter?.endpoint!=="string"||typeof adapter?.cancelEndpoint!=="string"||typeof adapter?.bearerToken!=="string"||adapter.bearerToken.length<16)throw new Error("invalid adapter");
+     for(const endpoint of [adapter.endpoint,adapter.cancelEndpoint]){const parsed=new URL(endpoint);if(parsed.protocol!=="https:"||parsed.username||parsed.password||["localhost","127.0.0.1","::1"].includes(parsed.hostname))throw new Error("unsafe endpoint");}
+    }
+   }catch{ctx.addIssue({code:z.ZodIssueCode.custom,path:["PLATFORM_EINVOICE_ADAPTERS_JSON"],message:"Must be a provider map with public HTTPS endpoints and bearerToken (16+ chars)"});}
+  }
   if(value.METRICS_ENABLED==='true'&&!value.METRICS_BEARER_TOKEN)ctx.addIssue({code:z.ZodIssueCode.custom,path:['METRICS_BEARER_TOKEN'],message:'METRICS_BEARER_TOKEN is required when metrics are enabled'});
   const sessionConfigured=Boolean(value.PAYMENT_ADAPTER_SESSION_URL);
   if(sessionConfigured){

@@ -10,6 +10,7 @@
     "test": "vitest run",
     "inventory:reservation-expiry-worker": "tsx scripts/inventory-reservation-expiry-worker.ts",
     "platform:subscription-billing-worker": "tsx scripts/subscription-billing-worker.ts",
+    "platform:einvoice-worker": "tsx scripts/platform-einvoice-worker.ts",
     "warehouse:outbox-worker": "tsx scripts/warehouse-operations-outbox-worker.ts",
     "inventory:batch-expiry-alert-worker": "tsx scripts/batch-expiry-alert-worker.ts",
     "replenishment:scheduler-worker": "tsx scripts/replenishment-scheduler-worker.ts",

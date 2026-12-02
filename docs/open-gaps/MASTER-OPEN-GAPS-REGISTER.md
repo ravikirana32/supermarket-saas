@@ -1792,3 +1792,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added tenant-scoped subscription portal, invoice detail and payment-history APIs. Store Admin surfaces plan/status/period, monthly entitlement usage, invoice print/save-PDF and payment attempts; open invoices can initiate P279 hosted checkout.
 - GAP-219 advances at source level. GAP-221 remains PARTIAL pending broader billing operations and external PSP/statutory acceptance; GAP-226 remains OPEN pending local PostgreSQL/concurrency/typecheck/build/browser validation. Historical counts are not recalculated.
 - No database or provider runtime validation was run; GitHub Actions remain manually disabled.
+
+
+## P281 implementation update — GST return preparation and IRP/GSP e-invoice lifecycle (2026-12-02)
+- Added a configurable provider-neutral e-invoice submit/cancel adapter, leased worker, immutable request idempotency, bounded HTTP timeout, attempt history, exponential retries and terminal failure visibility.
+- Submitted IRNs are cancelled only after provider cancellation confirmation. Cancellation requests require a reason and idempotency key and create platform audit events.
+- Added GSTR-3B outward invoice less credit-note preparation summary and Superadmin visibility. Input tax credit, reverse-charge, exempt/zero-rated/non-GST classification and GSTN filing are explicitly unavailable; output is not a complete statutory return.
+- GAP-225 remains PARTIAL pending live IRP/GSP/GSTN connectivity, complete statutory source data, provider certification and tax/legal sign-off. GAP-226 remains OPEN for local PostgreSQL/runtime/typecheck/build/browser validation. Historical counts are not recalculated.

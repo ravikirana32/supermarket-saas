@@ -1168,3 +1168,12 @@ P273 captures purchase-order unit cost at GRN receipt into FIFO layers, consumes
 - Migration not required; source contract and docs added. Database concurrency, typecheck/build, provider, browser and PDF printer acceptance remain deferred.
 - GAP-219 advances at source level; GAP-220 includes portal payment history and checkout entry; GAP-221 remains PARTIAL pending broader billing operations and external PSP/statutory acceptance. GAP-226 remains OPEN for runtime validation.
 - Next: P281 — platform finance/GST statutory integration and e-invoice lifecycle completion.
+
+
+## P281 — Platform GST returns and IRP/GSP e-invoice lifecycle (source implementation delivered; statutory/provider acceptance pending)
+- Adds a configurable provider-neutral IRP/GSP submit/cancel adapter and durable worker with leases, attempt history, idempotency, bounded timeouts and exponential retries.
+- Submission confirms only after provider returns IRN, acknowledgement details, signed invoice and QR; cancellation remains pending until the provider confirms cancellation.
+- Adds GSTR-3B preparation from outward invoice and credit-note tax snapshots and Superadmin reporting/actions. ITC, reverse-charge, exempt/zero-rated/non-GST classifications and GSTN filing remain explicitly unavailable.
+- Migration/rollback, worker script, runbook, environment example and source contract added. Provider credentials/sandbox, statutory certification, PostgreSQL, typecheck/build and browser acceptance remain deferred.
+- GAP-225 remains PARTIAL pending live IRP/GSP/GSTN integration, statutory completeness and tax/legal sign-off. GAP-226 remains OPEN for runtime validation.
+- Section A source milestones P279–P281 are delivered; external activation and local acceptance are outstanding.

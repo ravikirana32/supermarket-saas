@@ -1531,3 +1531,11 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Adds tenant subscription portal, invoice detail and payment history APIs. Store Admin shows plan/status/period, monthly usage, invoice print/save-PDF and payment attempts, with hosted checkout for open invoices.
 - Source contract and documentation added. PostgreSQL concurrency, typecheck/build, PSP and browser/printer acceptance were not run.
 - Next: P281 — platform finance/GST statutory integration and e-invoice lifecycle.
+
+
+## P281 — Platform GST returns and IRP/GSP e-invoice lifecycle (source implementation delivered; statutory/provider acceptance pending)
+- Adds configurable provider-neutral IRP/GSP submit/cancel adapters, durable worker, SKIP LOCKED leases, attempt history, idempotency, bounded retry and cancellation confirmation.
+- Adds GSTR-3B preparation from outward invoice and credit-note tax snapshots, plus Superadmin return/queue/cancellation visibility.
+- ITC, reverse-charge, exempt/zero-rated/non-GST classifications and GSTN filing remain unavailable; this output is preparation-only.
+- Migration/rollback, worker, environment configuration, contract source and runbook added. Provider certification, database/runtime, typecheck/build and browser acceptance were not run.
+- Section A source implementation P279–P281 complete; external provider/statutory activation and local validation remain.

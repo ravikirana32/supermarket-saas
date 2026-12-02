@@ -6,10 +6,11 @@ import { requirePlatformPermission } from "./authorization.js";
 import { resolveTenantContext } from "../tenancy/context.js";
 import { requireTenantPermission } from "../tenancy/authorization.js";
 import { env } from "../config/env.js";
-import { configurePlatformFinance, getPlatformFinanceConfiguration, upsertTenantBillingProfile, platformFinanceLedgerReport, listPlatformSubscriptionInvoices, createPlatformEInvoiceSubmission, listPlatformEInvoiceQueue, confirmPlatformEInvoiceSubmission, failPlatformEInvoiceSubmission } from "./finance-ledger-service.js";
+import { configurePlatformFinance, getPlatformFinanceConfiguration, upsertTenantBillingProfile, platformFinanceLedgerReport, platformGstr3bSummary, listPlatformSubscriptionInvoices, createPlatformEInvoiceSubmission, confirmPlatformEInvoiceSubmission, failPlatformEInvoiceSubmission } from "./finance-ledger-service.js";
 import { getSubscriptionBillingPreferences, setSubscriptionBillingPreferences, runSubscriptionBillingAutomation, getPlatformSubscriptionBillingOperations } from "./subscription-billing-service.js";
 import { createSubscriptionPaymentSession, getSubscriptionPaymentSessionStatus } from "./subscription-payment-session-service.js";
 import { getTenantSubscriptionPaymentHistory, getTenantSubscriptionInvoiceDetail } from "./subscription-portal-service.js";
+import { listPlatformEInvoiceOperations, requestPlatformEInvoiceCancellation } from "./platform-einvoice-service.js";
 import {
  listPlans,savePlan,getSubscription,recordUsage,usageSummary,createSubscriptionInvoice,platformCommercializationOverview,createCreditNote,
  createPaymentAttempt,confirmSubscriptionPayment,failSubscriptionPayment,confirmSubscriptionRefund,createSubscriptionRefundAttempt,failSubscriptionRefund,verifyProviderSignature,addTenantDomain,
@@ -40,7 +41,14 @@ commercializationRouter.put("/platform/tenants/:tenantId/billing-profile",requir
  }catch(e){return next(e);}
 });
 commercializationRouter.get("/platform/finance/e-invoice-queue",requirePlatformPermission("platform.finance.manage"),async(_req,res,next)=>{
- try{return res.json({data:await listPlatformEInvoiceQueue()});}catch(e){return next(e);}
+ try{return res.json({data:await listPlatformEInvoiceOperations()});}catch(e){return next(e);}
+});
+commercializationRouter.post("/platform/invoices/:invoiceId/e-invoice-cancellation",requirePlatformPermission("platform.finance.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({reason:z.string().trim().min(5).max(500),idempotencyKey:z.string().min(8).max(160)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(202).json({data:await requestPlatformEInvoiceCancellation({invoiceId:req.params.invoiceId,...p.data,actorUserId:req.auth!.userId})});
+ }catch(e){return next(e);}
 });
 commercializationRouter.post("/platform/invoices/:invoiceId/e-invoice-submissions",requirePlatformPermission("platform.finance.manage"),async(req,res,next)=>{
  try{
@@ -54,6 +62,13 @@ commercializationRouter.get("/platform/finance/invoices",requirePlatformPermissi
   const p=z.object({tenantId:z.string().uuid().optional()}).safeParse(req.query);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
   return res.json({data:await listPlatformSubscriptionInvoices(p.data.tenantId)});
+ }catch(e){return next(e);}
+});
+commercializationRouter.get("/platform/finance/gstr3b",requirePlatformPermission("platform.finance.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({from:z.string().datetime(),to:z.string().datetime()}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await platformGstr3bSummary(new Date(p.data.from),new Date(p.data.to))});
  }catch(e){return next(e);}
 });
 commercializationRouter.get("/platform/finance/ledger",requirePlatformPermission("platform.finance.read"),async(req,res,next)=>{

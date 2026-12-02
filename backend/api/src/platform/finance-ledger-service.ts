@@ -348,7 +348,7 @@ export async function createPlatformEInvoiceSubmission(input:{invoiceId:string;p
   if(existing.length&&existing[0].status!=="failed")return {...existing[0],replayed:true};
   if(existing.length){
     const updated=await sequelize.query<any>(`UPDATE platform.subscription_einvoice_submissions SET provider_code=:provider,
-      status='pending',request_payload=CAST(:payload AS jsonb),request_hash=:hash,error_code=NULL,updated_at=now()
+      status='pending',request_payload=CAST(:payload AS jsonb),request_hash=:hash,error_code=NULL,submit_attempt_count=0,submit_next_attempt_at=now(),submit_locked_at=NULL,submit_last_error_code=NULL,updated_at=now()
       WHERE invoice_id=:invoiceId RETURNING id,status,request_payload,request_hash`,
       {replacements:{provider:input.providerCode,payload:serialized,hash,invoiceId:input.invoiceId},type:QueryTypes.SELECT,transaction});
     return {...updated[0],replayed:false};
@@ -408,4 +408,32 @@ export async function failPlatformEInvoiceSubmission(input:{providerCode:string;
     WHERE id=:id`,{replacements:{errorCode:input.errorCode.slice(0,120),id:submission.id},transaction});
   return {status:"failed",replayed:false};
  });
+}
+
+
+export async function platformGstr3bSummary(from:Date,to:Date){
+ if(!(from<to)||to.getTime()-from.getTime()>366*86400000)fail("INVALID_GSTR3B_PERIOD",400);
+ const [outward,credits]=await Promise.all([
+  sequelize.query<any>(`SELECT COALESCE(sum(taxable_minor),0)::text taxable_minor,COALESCE(sum(cgst_minor),0)::text cgst_minor,
+   COALESCE(sum(sgst_minor),0)::text sgst_minor,COALESCE(sum(igst_minor),0)::text igst_minor,COALESCE(sum(tax_minor),0)::text tax_minor,
+   count(*)::int invoice_count FROM platform.subscription_invoice_tax_snapshots s
+   JOIN platform.subscription_invoices i ON i.id=s.invoice_id WHERE i.created_at>=:from AND i.created_at<:to`,
+   {replacements:{from,to},type:QueryTypes.SELECT}),
+  sequelize.query<any>(`SELECT COALESCE(sum(t.taxable_minor),0)::text taxable_minor,COALESCE(sum(t.cgst_minor),0)::text cgst_minor,
+   COALESCE(sum(t.sgst_minor),0)::text sgst_minor,COALESCE(sum(t.igst_minor),0)::text igst_minor,COALESCE(sum(t.tax_minor),0)::text tax_minor,
+   count(*)::int credit_note_count FROM platform.credit_note_tax_snapshots t
+   JOIN platform.subscription_credit_notes c ON c.id=t.credit_note_id WHERE c.created_at>=:from AND c.created_at<:to`,
+   {replacements:{from,to},type:QueryTypes.SELECT})
+ ]);
+ const o=outward[0]??{},c=credits[0]??{};
+ const diff=(a:string,b:string)=>(BigInt(a??"0")-BigInt(b??"0")).toString();
+ return {period:{from,to},table3_1:{taxableOutwardSuppliesMinor:o.taxable_minor??"0",outputCgstMinor:o.cgst_minor??"0",
+  outputSgstMinor:o.sgst_minor??"0",outputIgstMinor:o.igst_minor??"0",outputTaxMinor:o.tax_minor??"0"},
+  creditNotes:{count:c.credit_note_count??0,taxableMinor:c.taxable_minor??"0",cgstMinor:c.cgst_minor??"0",
+   sgstMinor:c.sgst_minor??"0",igstMinor:c.igst_minor??"0",taxMinor:c.tax_minor??"0"},
+  netOutputLiability:{taxableMinor:diff(o.taxable_minor,c.taxable_minor),cgstMinor:diff(o.cgst_minor,c.cgst_minor),
+   sgstMinor:diff(o.sgst_minor,c.sgst_minor),igstMinor:diff(o.igst_minor,c.igst_minor),taxMinor:diff(o.tax_minor,c.tax_minor)},
+  sourceCounts:{invoiceCount:o.invoice_count??0,creditNoteCount:c.credit_note_count??0},
+  inputTaxCredit:{status:"NOT_TRACKED_IN_PLATFORM_FINANCE",amountMinor:null},
+  readiness:{status:"PREPARATION_ONLY",missing:["input tax credit and purchase-side GST source records","reverse-charge, exempt/zero-rated and non-GST classifications","GSTN filing acknowledgement and reconciliation"]}};
 }
