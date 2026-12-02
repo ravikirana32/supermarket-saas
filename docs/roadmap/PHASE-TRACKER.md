@@ -1821,3 +1821,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Adds opening stock seeding, landed cost allocations, proportional cost-adjustment consumption, supplier invoice/PO variance match and apply, and POS return COGS reversal.
 - Adds RLS migration/rollback, finance APIs/permissions, Store Admin workflows, contract source and runbook. PostgreSQL, trigger ordering, RLS, concurrency, typecheck/build and browser acceptance were not run.
 - Section B P282–P284 source implementation complete; external/local acceptance remains.
+
+
+| P285 | POS payment and hardware integrations | Source delivered - runtime/provider pending | Razorpay order adapter, idempotent attempt persistence, signature authorization, attempt history and tenant-RLS hardware profiles |
+| P286 | POS advanced workflows and offline operations | Planned | POS session lifecycle, offline SQLite integration, exchange/payment recovery, promotions and PDF/GST receipts |
+| P287 | Procurement and supplier operations | Planned | Supplier portal, document uploads, expiry automation, PO/GRN/invoice matching, rebates and delivery calendars |

@@ -81,3 +81,40 @@ posRouter.post("/pos/pricing/quote",requireAuth,resolveTenantContext,resolvePosT
   return res.json({data:await quotePosPrice(req.tenant!.tenantId,req.posTerminal!.storeId,p.data)});
  }catch(e){return next(e);}
 });
+
+import { createPosPaymentAttempt, confirmPosRazorpayPayment, listPosPaymentAttempts, savePosHardwareProfile, listPosHardwareProfiles } from "./payment-hardware-service.js";
+
+posRouter.post("/pos/payments/razorpay/order", requireAuth, resolveTenantContext, resolvePosTerminal,
+ requireTenantPermission("pos.terminal.use"), async (req,res,next) => {
+ try {
+  const p=z.object({billId:z.string().uuid(),amountMinor:z.number().int().positive().max(1000000000),currencyCode:z.literal("INR").default("INR"),idempotencyKey:z.string().trim().min(12).max(120)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createPosPaymentAttempt(req.tenant!.tenantId,{...p.data,storeId:req.posTerminal!.storeId,terminalId:req.posTerminal!.id,userId:req.auth!.userId})});
+ } catch(e) { return next(e); }
+});
+posRouter.post("/pos/payments/razorpay/confirm", requireAuth, resolveTenantContext, resolvePosTerminal,
+ requireTenantPermission("pos.terminal.use"), async (req,res,next) => {
+ try {
+  const p=z.object({attemptId:z.string().uuid(),orderId:z.string().min(5).max(120),paymentId:z.string().min(5).max(120),signature:z.string().regex(/^[a-f0-9]{64}$/i)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await confirmPosRazorpayPayment(req.tenant!.tenantId,{...p.data,storeId:req.posTerminal!.storeId})});
+ } catch(e) { return next(e); }
+});
+posRouter.get("/pos/payments/bills/:billId/attempts", requireAuth, resolveTenantContext, resolvePosTerminal,
+ requireTenantPermission("pos.terminal.use"), async (req,res,next) => {
+ try { const p=z.string().uuid().safeParse(req.params.billId); if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await listPosPaymentAttempts(req.tenant!.tenantId,req.posTerminal!.storeId,p.data)});
+ } catch(e) { return next(e); }
+});
+posRouter.get("/pos/hardware/profiles", requireAuth, resolveTenantContext, resolveStoreContext,
+ requireStorePermission("pos.terminal.manage"), async (req,res,next) => {
+ try { return res.json({data:await listPosHardwareProfiles(req.tenant!.tenantId,req.store!.id)}); } catch(e) { return next(e); }
+});
+posRouter.put("/pos/hardware/profiles", requireAuth, resolveTenantContext, resolveStoreContext,
+ requireStorePermission("pos.terminal.manage"), async (req,res,next) => {
+ try {
+  const p=z.object({profileCode:z.string().trim().min(2).max(60).regex(/^[A-Za-z0-9._-]+$/),displayName:z.string().trim().min(2).max(120),deviceType:z.enum(["receipt_printer","barcode_scanner","cash_drawer","weighing_scale","payment_terminal"]),config:z.record(z.unknown()).default({}),enabled:z.boolean().default(true)}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await savePosHardwareProfile(req.tenant!.tenantId,{...p.data,storeId:req.store!.id,userId:req.auth!.userId})});
+ } catch(e) { return next(e); }
+});

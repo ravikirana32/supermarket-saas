@@ -1822,3 +1822,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added POS return COGS reversal at original cost, including consumed landed-cost allocations, for exchange returns, credit notes and confirmed refunds. Returned cost layers retain landed-cost adjustments.
 - GAP-217 advances from FIFO-only foundation to weighted average, opening cost, landed cost, supplier variance and return COGS source implementation. GAP-082 advances but still requires local valuation/GL reconciliation acceptance. GAP-103 return cost treatment advances. Historical counts are not recalculated.
 - Local PostgreSQL trigger ordering, RLS, concurrent layer consumption, accounting/tax review, typecheck/build and browser acceptance remain deferred.
+
+
+## P285 implementation update — POS payment and hardware integrations (2026-12-02)
+- Added server-side Razorpay order creation with server-held credentials, fixed HTTPS provider origin, timeout, tenant/store/terminal/bill-bound idempotent attempts and payload-conflict rejection.
+- Added Razorpay order/payment signature verification. This records authorization evidence only; it does not mark bills paid or settle tenders. Existing signed settlement remains authoritative.
+- Added tenant-RLS hardware profile CRUD for printers, scanners, drawers, scales and payment terminals with device-specific configuration allowlists and private IPv4 printer validation.
+- GAP-100 / GAP-118 / GAP-120 advance only for source workflows implemented here. Provider capture/status reconciliation, vendor SDK pairing, printer health/HID, physical qualification and local runtime acceptance remain open. No global counts are recalculated and no gap is marked RESOLVED.
+- Typecheck/build, migration/rollback, PostgreSQL/RLS, concurrency, Razorpay sandbox, billing settlement E2E and physical hardware validation were not run; GitHub Actions remain manually disabled.

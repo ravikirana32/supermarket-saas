@@ -1563,3 +1563,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Adds proportional landed-cost allocation during layer consumption and idempotent POS return COGS reversal at original cost for exchange returns, credit notes and confirmed refunds.
 - Migration/rollback, RLS, permissioned APIs, Store Admin workflows, source contracts and runbook added. PostgreSQL trigger/RLS, concurrency, accounting, typecheck/build and browser acceptance remain deferred.
 - Section B source implementation milestones P282–P284 are delivered; local acceptance remains outstanding.
+
+
+## P285 — POS payment and hardware integrations (2026-12-02)
+- Source delivery includes Razorpay order initiation, tenant/store/terminal/bill-scoped idempotent attempts, signature-verified authorization evidence, attempt history and tenant-RLS hardware profiles with device-specific configuration allowlists.
+- Signature verification is authorization evidence only; existing signed settlement remains authoritative. Provider capture/status reconciliation and physical hardware qualification are not claimed.
+- P286: POS advanced workflows and offline operations. P287: procurement and supplier operations.
