@@ -275,14 +275,16 @@ async function createJournalWithSavepoint(tx:any,tenantId:string,userId:string|n
  catch(error:any){return {skipped:true,reason:"JOURNAL_POST_DEFERRED",error:String(error?.message??error).slice(0,500)};}
 }
 
-async function getInventoryIssueCostInTransaction(tx:any,tenantId:string,referenceType:string,referenceId:string,currencyCode:string){
+async function getInventoryIssueCostInTransaction(tx:any,tenantId:string,referenceType:string,referenceId:string,currencyCode:string,entryDate:string){
  const rows=await sequelize.query<any>(`WITH movements AS(SELECT id,abs(quantity_delta) quantity FROM inventory.stock_movements
   WHERE tenant_id=:tenantId AND reference_type=:referenceType AND reference_id=:referenceId AND movement_type='issue'),
  costs AS(
-  SELECT c.stock_movement_id,c.quantity,c.extended_cost_minor,c.costed,l.currency_code FROM inventory.batch_cost_consumptions c
-   LEFT JOIN inventory.batch_cost_layers l ON l.id=c.cost_layer_id AND l.tenant_id=c.tenant_id WHERE c.tenant_id=:tenantId
-  UNION ALL SELECT c.stock_movement_id,c.quantity,c.extended_cost_minor,c.costed,l.currency_code FROM inventory.stock_cost_consumptions c
-   LEFT JOIN inventory.stock_cost_layers l ON l.id=c.cost_layer_id AND l.tenant_id=c.tenant_id WHERE c.tenant_id=:tenantId),
+  SELECT c.stock_movement_id,c.quantity,c.extended_cost_minor+COALESCE(a.adjusted_minor,0) extended_cost_minor,c.costed,l.currency_code
+   FROM inventory.batch_cost_consumptions c LEFT JOIN inventory.batch_cost_layers l ON l.id=c.cost_layer_id AND l.tenant_id=c.tenant_id
+   LEFT JOIN (SELECT consumption_id,SUM(allocated_value_minor)::bigint adjusted_minor FROM inventory.batch_cost_consumption_adjustments WHERE tenant_id=:tenantId GROUP BY consumption_id) a ON a.consumption_id=c.id WHERE c.tenant_id=:tenantId
+  UNION ALL SELECT c.stock_movement_id,c.quantity,c.extended_cost_minor+COALESCE(a.adjusted_minor,0),c.costed,l.currency_code
+   FROM inventory.stock_cost_consumptions c LEFT JOIN inventory.stock_cost_layers l ON l.id=c.cost_layer_id AND l.tenant_id=c.tenant_id
+   LEFT JOIN (SELECT consumption_id,SUM(allocated_value_minor)::bigint adjusted_minor FROM inventory.stock_cost_consumption_adjustments WHERE tenant_id=:tenantId GROUP BY consumption_id) a ON a.consumption_id=c.id WHERE c.tenant_id=:tenantId),
  grouped AS(SELECT stock_movement_id,SUM(quantity) FILTER(WHERE costed) costed_qty,SUM(quantity) FILTER(WHERE NOT costed) uncosted_qty,
   SUM(extended_cost_minor) FILTER(WHERE costed) cost_minor,COUNT(DISTINCT currency_code) FILTER(WHERE costed) currency_count,
   MIN(currency_code) FILTER(WHERE costed) currency_code FROM costs GROUP BY stock_movement_id)
@@ -295,9 +297,11 @@ async function getInventoryIssueCostInTransaction(tx:any,tenantId:string,referen
  FROM movements m LEFT JOIN grouped g ON g.stock_movement_id=m.id`,
  {replacements:{tenantId,referenceType,referenceId},type:QueryTypes.SELECT,transaction:tx});
  const r=rows[0],count=Number(r?.movement_count??0);if(!count)return {movementCount:0,costMinor:"0"};
- if(BigInt(r.issued_milli)!==BigInt(r.costed_milli)||BigInt(r.uncosted_milli)>0n||Number(r.currency_count)!==1||String(r.currency_code??"").trim()!==currencyCode)
+ if(BigInt(r.issued_milli)!==BigInt(r.costed_milli)||BigInt(r.uncosted_milli)>0n||Number(r.currency_count)!==1)
   throw fail("INVENTORY_COSTING_INCOMPLETE_OR_CURRENCY_MISMATCH",409);
- return {movementCount:count,costMinor:String(r.cost_minor)};
+ const costCurrency=String(r.currency_code??"").trim();let costMinor=String(r.cost_minor);
+ if(costCurrency!==currencyCode){const fx=await fxRate283(tx,tenantId,costCurrency,currencyCode,entryDate);costMinor=convertMinor283(costMinor,fx.rate);}
+ return {movementCount:count,costMinor,currencyCode};
 }
 
 export async function postSalesSource(tenantId:string,userId:string|null,input:{sourceType:"pos_bill"|"commerce_order";sourceId:string}){
@@ -366,7 +370,7 @@ export async function postSalesSource(tenantId:string,userId:string|null,input:{
     if(amount>0n)lines.push({accountCode:code,storeId,debitMinor:"0",creditMinor:amount.toString(),description:label});
    }
   }else if(tax>0n)lines.push({accountCode:"2100",storeId,debitMinor:"0",creditMinor:tax.toString(),description:"Output GST payable"});
-  const issueCost=await getInventoryIssueCostInTransaction(tx,tenantId,input.sourceType==="pos_bill"?"bill":"ecommerce_order",input.sourceId,currency);
+  const issueCost=await getInventoryIssueCostInTransaction(tx,tenantId,input.sourceType==="pos_bill"?"bill":"ecommerce_order",input.sourceId,currency,date);
   if(issueCost.movementCount>0&&BigInt(issueCost.costMinor)>0n){
    lines.push({accountCode:"5000",storeId,debitMinor:issueCost.costMinor,creditMinor:"0",description:"FIFO inventory cost of goods sold"});
    lines.push({accountCode:"1200",storeId,debitMinor:"0",creditMinor:issueCost.costMinor,description:"FIFO inventory cost release"});
@@ -438,7 +442,7 @@ export async function postPosBillSalesJournalInTransaction(tx:any,tenantId:strin
  for(const [code,amount,label] of taxComponents)if(amount>0n)lines.push({accountCode:code,storeId:b.store_id,
   debitMinor:"0",creditMinor:amount.toString(),description:label});
  let issueCost:{movementCount:number;costMinor:string};
- try{issueCost=await getInventoryIssueCostInTransaction(tx,tenantId,"bill",billId,String(b.currency_code).trim());}
+ try{issueCost=await getInventoryIssueCostInTransaction(tx,tenantId,"bill",billId,String(b.currency_code).trim(),String(b.entry_date).slice(0,10));}
  catch(error:any){return {queued:true,skipped:true,reason:"INVENTORY_COSTING_PENDING",error:String(error?.message??error).slice(0,300),sourceType:"pos_bill",sourceId:billId};}
  if(issueCost.movementCount>0&&BigInt(issueCost.costMinor)>0n){
   lines.push({accountCode:"5000",storeId:b.store_id,debitMinor:issueCost.costMinor,creditMinor:"0",description:"FIFO inventory cost of goods sold"});
@@ -449,6 +453,32 @@ export async function postPosBillSalesJournalInTransaction(tx:any,tenantId:strin
   currencyCode:String(b.currency_code).trim(),lines,post:true});
  if(entry.skipped)return {queued:true,skipped:true,reason:entry.reason,error:entry.error,sourceType:"pos_bill",sourceId:billId};
  return {...entry,replayed:false};
+}
+
+async function postReturnCogsReversalInTransaction(tx:any,tenantId:string,userId:string|null,adjustmentId:string){
+ const movements=await sequelize.query<any>("SELECT m.id return_movement_id,abs(m.quantity_delta)::text return_quantity,m.warehouse_id,w.store_id,a.original_bill_id,bl.line_number,m.variant_id,m.batch_id,b.currency_code bill_currency_code,b.entry_date::text bill_date,sm.id source_movement_id,abs(sm.quantity_delta)::text sold_quantity FROM inventory.stock_movements m JOIN billing.bill_adjustments a ON a.id::text=m.reference_id AND a.tenant_id=m.tenant_id JOIN billing.adjustment_lines al ON al.adjustment_id=a.id AND al.tenant_id=a.tenant_id JOIN billing.bill_lines bl ON bl.id=al.original_bill_line_id AND bl.tenant_id=al.tenant_id JOIN inventory.stock_movements sm ON sm.tenant_id=m.tenant_id AND sm.reference_type='bill' AND sm.reference_id=a.original_bill_id::text AND sm.movement_type='issue' AND sm.variant_id=m.variant_id AND sm.batch_id IS NOT DISTINCT FROM m.batch_id AND sm.idempotency_key LIKE ('bill:'||a.original_bill_id::text||':line:'||bl.line_number::text||'%') JOIN billing.bills b ON b.id=a.original_bill_id AND b.tenant_id=a.tenant_id JOIN store.warehouses w ON w.id=m.warehouse_id AND w.tenant_id=m.tenant_id WHERE m.tenant_id=:tenantId AND m.reference_type='bill_adjustment' AND m.reference_id=:adjustmentId AND m.movement_type='receipt' AND al.variant_id=m.variant_id AND al.batch_id IS NOT DISTINCT FROM m.batch_id AND al.quantity=abs(m.quantity_delta)",{replacements:{tenantId,adjustmentId},type:QueryTypes.SELECT,transaction:tx});
+ const totals=new Map<string,any>();
+ for(const m of movements){
+  const costs=await sequelize.query<any>("SELECT quantity::text,costed,extended_cost_minor::text,currency_code,COALESCE((SELECT SUM(allocated_value_minor) FROM inventory.batch_cost_consumption_adjustments a WHERE a.tenant_id=c.tenant_id AND a.consumption_id=c.id),0)::text landed_minor FROM inventory.batch_cost_consumptions c JOIN inventory.batch_cost_layers l ON l.id=c.cost_layer_id AND l.tenant_id=c.tenant_id WHERE c.tenant_id=:tenantId AND c.stock_movement_id=:movement UNION ALL SELECT quantity::text,costed,extended_cost_minor::text,currency_code,COALESCE((SELECT SUM(allocated_value_minor) FROM inventory.stock_cost_consumption_adjustments a WHERE a.tenant_id=c.tenant_id AND a.consumption_id=c.id),0)::text landed_minor FROM inventory.stock_cost_consumptions c JOIN inventory.stock_cost_layers l ON l.id=c.cost_layer_id AND l.tenant_id=c.tenant_id WHERE c.tenant_id=:tenantId AND c.stock_movement_id=:movement",{replacements:{tenantId,movement:m.source_movement_id},type:QueryTypes.SELECT,transaction:tx});
+  const costed=costs.filter((x:any)=>x.costed),costedQty=costed.reduce((a:number,x:any)=>a+Number(x.quantity),0),uncosted=costs.filter((x:any)=>!x.costed).reduce((a:number,x:any)=>a+Number(x.quantity),0);
+  if(costed.length===0||Math.abs(costedQty-Number(m.sold_quantity))>0.0005||uncosted>0)continue;
+  const currencies=[...new Set(costed.map((x:any)=>String(x.currency_code).trim()))];if(currencies.length!==1)throw fail("RETURN_COGS_CURRENCY_MISMATCH",409);
+  let total=costed.reduce((a:bigint,x:any)=>a+BigInt(x.extended_cost_minor)+BigInt(x.landed_minor),0n);const costCurrency=currencies[0],billCurrency=String(m.bill_currency_code).trim();if(costCurrency!==billCurrency){const fx=await fxRate283(tx,tenantId,costCurrency,billCurrency,String(m.bill_date).slice(0,10));total=BigInt(convertMinor283(total.toString(),fx.rate));}
+  const returnQty=BigInt(Math.round(Number(m.return_quantity)*1000)),soldQty=BigInt(Math.round(Number(m.sold_quantity)*1000));
+  const amount=(total*returnQty+soldQty/2n)/soldQty;if(amount<=0n)continue;
+  const key=String(m.warehouse_id)+":"+billCurrency,old=totals.get(key)??{warehouseId:m.warehouse_id,storeId:m.store_id,currencyCode:billCurrency,amount:0n};
+  old.amount+=amount;totals.set(key,old);
+ }
+ const posted=[];
+ for(const [key,v] of totals){
+  const sourceId=adjustmentId+":"+key;
+  const prior=await sequelize.query<any>("SELECT id,journal_number,status FROM finance.journal_entries WHERE tenant_id=:tenantId AND source_type='pos_return_cogs' AND source_id=:sourceId",{replacements:{tenantId,sourceId},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){posted.push({...prior[0],replayed:true});continue;}
+  const amount=v.amount.toString();
+  const entry=await createJournalInTransaction(tx,tenantId,userId,{entryDate:new Date().toISOString().slice(0,10),description:"POS return COGS reversal "+adjustmentId,reference:adjustmentId,sourceType:"pos_return_cogs",sourceId,currencyCode:v.currencyCode,lines:[{accountCode:"1200",storeId:v.storeId,warehouseId:v.warehouseId,debitMinor:amount,creditMinor:"0",description:"Returned inventory at original cost"},{accountCode:"5000",storeId:v.storeId,warehouseId:v.warehouseId,debitMinor:"0",creditMinor:amount,description:"Reverse original cost of goods sold"}],post:true});
+  posted.push({...entry,replayed:false});
+ }
+ return posted;
 }
 
 export async function postExchangeReturnJournalInTransaction(tx:any,tenantId:string,userId:string|null,adjustmentId:string){
@@ -470,7 +500,8 @@ export async function postExchangeReturnJournalInTransaction(tx:any,tenantId:str
  const entry=await createJournalInTransaction(tx,tenantId,userId,{entryDate:String(a.entry_date).slice(0,10),
   description:`POS exchange return ${adjustmentId}`,reference:adjustmentId,sourceType:"pos_exchange_return",sourceId:adjustmentId,
   currencyCode:String(a.currency_code).trim(),lines,post:true});
- return {...entry,replayed:false};
+ const cogsReversal=await postReturnCogsReversalInTransaction(tx,tenantId,userId,adjustmentId);
+ return {...entry,replayed:false,cogsReversal};
 }
 
 export async function postCustomerCreditNoteJournalInTransaction(tx:any,tenantId:string,userId:string|null,creditNoteId:string){
@@ -478,7 +509,7 @@ export async function postCustomerCreditNoteJournalInTransaction(tx:any,tenantId
   WHERE tenant_id=:tenantId AND source_type='pos_customer_credit_note' AND source_id=:sourceId`,
   {replacements:{tenantId,sourceId:creditNoteId},type:QueryTypes.SELECT,transaction:tx});
  if(existing.length)return {...existing[0],replayed:true};
- const rows=await sequelize.query<any>(`SELECT n.id,n.amount_minor::text amount,n.currency_code,a.total_minor::text adjustment_total,
+ const rows=await sequelize.query<any>(`SELECT n.id,a.id AS adjustment_id,n.amount_minor::text amount,n.currency_code,a.total_minor::text adjustment_total,
    a.subtotal_minor::text adjustment_net,a.tax_minor::text adjustment_tax,b.store_id
   FROM billing.customer_credit_notes n
   JOIN billing.bill_adjustments a ON a.id=n.adjustment_id AND a.tenant_id=n.tenant_id
@@ -487,6 +518,7 @@ export async function postCustomerCreditNoteJournalInTransaction(tx:any,tenantId
   FOR SHARE OF n,a,b`,
   {replacements:{tenantId,id:creditNoteId},type:QueryTypes.SELECT,transaction:tx});
  if(!rows.length)throw fail("CUSTOMER_CREDIT_NOTE_NOT_FOUND",404);
+ await postReturnCogsReversalInTransaction(tx,tenantId,userId,rows[0].adjustment_id);
  const n=rows[0],amount=BigInt(n.amount),adjustmentTotal=BigInt(n.adjustment_total);
  if(adjustmentTotal<=0n||amount<=0n||amount>adjustmentTotal)throw fail("CUSTOMER_CREDIT_NOTE_ALLOCATION_INVALID",409);
  const tax=(amount*BigInt(n.adjustment_tax)+adjustmentTotal/2n)/adjustmentTotal;
@@ -505,7 +537,7 @@ export async function postRefundJournalInTransaction(tx:any,tenantId:string,user
   WHERE tenant_id=:tenantId AND source_type='pos_refund' AND source_id=:sourceId`,
   {replacements:{tenantId,sourceId:refundIntentId},type:QueryTypes.SELECT,transaction:tx});
  if(existing.length){if(existing[0].status!=="posted")throw fail("SOURCE_JOURNAL_REQUIRES_OPERATOR_REVIEW",409);return {...existing[0],replayed:true};}
- const rows=await sequelize.query<any>(`SELECT r.id,r.amount_minor::text amount,r.currency_code,r.method,
+ const rows=await sequelize.query<any>(`SELECT r.id,a.id AS adjustment_id,r.amount_minor::text amount,r.currency_code,r.method,
    a.total_minor::text adjustment_total,a.subtotal_minor::text adjustment_net,a.tax_minor::text adjustment_tax,
    a.adjustment_type,a.original_bill_id AS bill_id,b.store_id,CURRENT_DATE AS entry_date
   FROM billing.refund_intents r
@@ -525,6 +557,7 @@ export async function postRefundJournalInTransaction(tx:any,tenantId:string,user
   {replacements:{tenantId,billId:r.bill_id},type:QueryTypes.SELECT,transaction:tx});
  if(!saleJournal.length)return {queued:true,skipped:true,reason:"SOURCE_SALES_JOURNAL_PENDING",sourceType:"pos_refund",sourceId:refundIntentId};
  if(saleJournal[0].status!=="posted")throw fail("SOURCE_JOURNAL_REQUIRES_OPERATOR_REVIEW",409);
+ await postReturnCogsReversalInTransaction(tx,tenantId,userId,r.adjustment_id);
  const amount=BigInt(r.amount),adjustmentTotal=BigInt(r.adjustment_total);
  if(adjustmentTotal<=0n||amount>adjustmentTotal)throw fail("REFUND_ACCOUNTING_ALLOCATION_INVALID",409);
  const tax=(amount*BigInt(r.adjustment_tax)+adjustmentTotal/2n)/adjustmentTotal;
@@ -1264,22 +1297,36 @@ export async function postInventoryValuationFromBatchCosts(tenantId:string,userI
   const stock=await sequelize.query<any>(`SELECT variant_id,SUM(on_hand)::numeric(18,3)::text quantity
    FROM inventory.stock_balances WHERE tenant_id=:tenantId AND warehouse_id=:warehouseId GROUP BY variant_id HAVING SUM(on_hand)>0 ORDER BY variant_id`,
    {replacements:{tenantId,warehouseId:input.warehouseId},type:QueryTypes.SELECT,transaction:tx});
-  const costs=await sequelize.query<any>(`SELECT cl.variant_id,cl.currency_code,SUM(cl.remaining_quantity)::numeric(18,3)::text costed_quantity,
-   SUM(cl.remaining_quantity*cl.unit_cost_minor)::numeric(24,0)::text total_value_minor
-   FROM inventory.batch_cost_layers cl WHERE cl.tenant_id=:tenantId AND cl.warehouse_id=:warehouseId
-   GROUP BY cl.variant_id,cl.currency_code`,{replacements:{tenantId,warehouseId:input.warehouseId},type:QueryTypes.SELECT,transaction:tx});
+  const costs=await sequelize.query<any>(`WITH layers AS(
+   SELECT id,tenant_id,warehouse_id,variant_id,currency_code,remaining_quantity,unit_cost_minor,'batch'::text layer_type FROM inventory.batch_cost_layers
+   UNION ALL SELECT id,tenant_id,warehouse_id,variant_id,currency_code,remaining_quantity,unit_cost_minor,'stock'::text layer_type FROM inventory.stock_cost_layers
+  ),adjustments AS(
+   SELECT 'batch'::text layer_type,batch_cost_layer_id layer_id,SUM(remaining_value_minor)::numeric(24,0) adjustment_minor
+    FROM inventory.cost_layer_adjustments WHERE tenant_id=:tenantId AND batch_cost_layer_id IS NOT NULL GROUP BY batch_cost_layer_id
+   UNION ALL SELECT 'stock'::text,stock_cost_layer_id,SUM(remaining_value_minor)::numeric(24,0)
+    FROM inventory.cost_layer_adjustments WHERE tenant_id=:tenantId AND stock_cost_layer_id IS NOT NULL GROUP BY stock_cost_layer_id
+  )
+  SELECT l.variant_id,l.currency_code,SUM(l.remaining_quantity)::numeric(18,3)::text costed_quantity,
+   (SUM(l.remaining_quantity*l.unit_cost_minor)+SUM(COALESCE(a.adjustment_minor,0)))::numeric(24,0)::text total_value_minor
+  FROM layers l LEFT JOIN adjustments a ON a.layer_type=l.layer_type AND a.layer_id=l.id
+  WHERE l.tenant_id=:tenantId AND l.warehouse_id=:warehouseId AND l.remaining_quantity>0
+  GROUP BY l.variant_id,l.currency_code`,{replacements:{tenantId,warehouseId:input.warehouseId},type:QueryTypes.SELECT,transaction:tx});
   if(!stock.length)throw fail("INVENTORY_VALUATION_REQUIRES_STOCK",409);
+  const functionalCurrency=String(wh[0].currency_code).trim();
   const byVariant=new Map<string,any[]>();for(const row of costs){const list=byVariant.get(row.variant_id)??[];list.push(row);byVariant.set(row.variant_id,list);}
-  const lines=stock.map((row:any)=>{
-   const layers=byVariant.get(row.variant_id)??[];
-   if(layers.length!==1||String(layers[0].currency_code).trim()!==String(wh[0].currency_code).trim())throw fail("INVENTORY_COST_LAYER_CURRENCY_OR_COVERAGE_INVALID",409);
-   if(Math.abs(Number(layers[0].costed_quantity)-Number(row.quantity))>0.0005)throw fail("INVENTORY_COST_LAYER_COVERAGE_INCOMPLETE",409);
-   const quantityMilli=BigInt(Math.round(Number(row.quantity)*1000));
-   const unit=(BigInt(layers[0].total_value_minor)*1000n+quantityMilli/2n)/quantityMilli;
-   const scaledUnit=unit.toString();
-   return {variantId:row.variant_id,quantity:row.quantity,unitCostMinor:scaledUnit};
-  });
-  return {currencyCode:String(wh[0].currency_code).trim(),lines};
+  const lines=await Promise.all(stock.map(async(row:any)=>{
+   const layers=byVariant.get(row.variant_id)??[];if(!layers.length)throw fail("INVENTORY_COST_LAYER_CURRENCY_OR_COVERAGE_INVALID",409);
+   let costedMilli=0n,totalFunctionalValue=0n;
+   for(const layer of layers){costedMilli+=BigInt(Math.round(Number(layer.costed_quantity)*1000));
+    let value=String(layer.total_value_minor),layerCurrency=String(layer.currency_code).trim();
+    if(layerCurrency!==functionalCurrency){const fx=await fxRate283(tx,tenantId,layerCurrency,functionalCurrency,input.valuationDate);value=convertMinor283(value,fx.rate);}
+    totalFunctionalValue+=BigInt(value);
+   }
+   const expectedMilli=BigInt(Math.round(Number(row.quantity)*1000));if(costedMilli!==expectedMilli)throw fail("INVENTORY_COST_LAYER_COVERAGE_INCOMPLETE",409);
+   const unit=(totalFunctionalValue*1000n+expectedMilli/2n)/expectedMilli;
+   return {variantId:row.variant_id,quantity:row.quantity,unitCostMinor:unit.toString()};
+  }));
+  return {currencyCode:functionalCurrency,lines};
  });
  return postInventoryValuation(tenantId,userId,{warehouseId:input.warehouseId,valuationDate:input.valuationDate,
   method:"weighted_average",currencyCode:context.currencyCode,lines:context.lines});

@@ -1,0 +1,157 @@
+import {createHash} from "node:crypto";
+import {QueryTypes} from "sequelize";
+import {sequelize} from "../db/index.js";
+import {withTenantTransaction} from "../tenancy/context.js";
+import {createJournalInTransaction} from "./service.js";
+const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
+const hash=(v:unknown)=>createHash("sha256").update(JSON.stringify(v)).digest("hex");
+const milliAny=(v:string)=>{if(!/^\d{1,12}(\.\d{1,3})?$/.test(v))fail("INVALID_COST_QUANTITY",400);const [w,f=""]=v.split(".");return BigInt(w)*1000n+BigInt((f+"000").slice(0,3));};
+const milli=(v:string)=>{const q=milliAny(v);if(q<=0n)fail("INVALID_COST_QUANTITY",400);return q;};
+const rounded=(amount:bigint,quantityMilli:bigint)=>((amount*quantityMilli+500n)/1000n);
+async function convertToFunctional(tx:any,tenantId:string,amount:string,base:string,date:string){
+ const rows=await sequelize.query<any>("SELECT functional_currency_code FROM finance.tenant_settings WHERE tenant_id=:tenantId",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
+ if(!rows.length)fail("FINANCE_NOT_INITIALIZED",409);const quote=String(rows[0].functional_currency_code).trim();
+ if(base===quote)return amount;
+ const rates=await sequelize.query<any>("SELECT rate::text FROM finance.exchange_rates WHERE tenant_id=:tenantId AND base_currency_code=:base AND quote_currency_code=:quote AND effective_on<=:date::date ORDER BY effective_on DESC LIMIT 1",{replacements:{tenantId,base,quote,date},type:QueryTypes.SELECT,transaction:tx});
+ if(!rates.length)fail("EXCHANGE_RATE_NOT_FOUND_FOR_DATE",409);
+ const [w,f=""]=String(rates[0].rate).split("."),den=10n**BigInt(f.length),num=BigInt(w)*den+BigInt(f||"0");
+ const value=BigInt(amount),sign=value<0n?-1n:1n,absolute=value<0n?-value:value;return (sign*((absolute*num+den/2n)/den)).toString();
+}
+export async function seedOpeningStockCosts(tenantId:string,userId:string,input:{documentReference:string;asOfDate:string;currencyCode:string;lines:{layerType:"stock"|"batch";warehouseId:string;locationId:string;variantId:string;batchId?:string|null;quantity:string;unitCostMinor:string}[]}){
+ if(!input.lines.length||input.lines.length>5000)fail("OPENING_COST_LINES_REQUIRED",400);
+ const payloadHash=hash(input);
+ return withTenantTransaction(tenantId,async tx=>{
+  const prior=await sequelize.query<any>("SELECT id,payload_hash,total_value_minor::text FROM inventory.opening_cost_documents WHERE tenant_id=:tenantId AND document_reference=:ref",{replacements:{tenantId,ref:input.documentReference},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){if(prior[0].payload_hash!==payloadHash)fail("OPENING_COST_REFERENCE_CONFLICT",409);return {id:prior[0].id,replayed:true,totalValueMinor:prior[0].total_value_minor};}
+  const settings=await sequelize.query<any>("SELECT functional_currency_code FROM finance.tenant_settings WHERE tenant_id=:tenantId",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
+  if(!settings.length)fail("FINANCE_NOT_INITIALIZED",409);
+  const seen=new Set<string>();let total=0n;const prepared:any[]=[];
+  for(const line of input.lines){
+   const q=milli(line.quantity),unit=BigInt(line.unitCostMinor);if(unit<0n||!/^\d{1,14}$/.test(line.unitCostMinor))fail("INVALID_OPENING_UNIT_COST",400);
+   const key=[line.layerType,line.warehouseId,line.locationId,line.variantId,line.batchId??""].join(":");if(seen.has(key))fail("DUPLICATE_OPENING_COST_LAYER",400);seen.add(key);
+   const stock= line.layerType==="batch"
+    ? await sequelize.query<any>("SELECT on_hand::text FROM inventory.batch_stock_balances WHERE tenant_id=:tenantId AND batch_id=:batchId AND warehouse_id=:warehouseId AND location_id=:locationId AND variant_id=:variantId FOR UPDATE",{replacements:{tenantId,...line},type:QueryTypes.SELECT,transaction:tx})
+    : await sequelize.query<any>("SELECT on_hand::text FROM inventory.stock_balances WHERE tenant_id=:tenantId AND warehouse_id=:warehouseId AND location_id=:locationId AND variant_id=:variantId FOR UPDATE",{replacements:{tenantId,...line},type:QueryTypes.SELECT,transaction:tx});
+   if(!stock.length||milli(String(stock[0].on_hand))!==q)fail("OPENING_COST_QUANTITY_MUST_MATCH_ON_HAND",409);
+   if(line.layerType==="batch"&&!line.batchId)fail("OPENING_BATCH_ID_REQUIRED",400);
+   const existing=line.layerType==="batch"
+    ? await sequelize.query<any>("SELECT count(*)::int count FROM inventory.batch_cost_layers WHERE tenant_id=:tenantId AND batch_id=:batchId AND warehouse_id=:warehouseId AND location_id=:locationId AND variant_id=:variantId",{replacements:{tenantId,...line},type:QueryTypes.SELECT,transaction:tx})
+    : await sequelize.query<any>("SELECT count(*)::int count FROM inventory.stock_cost_layers WHERE tenant_id=:tenantId AND warehouse_id=:warehouseId AND location_id=:locationId AND variant_id=:variantId AND remaining_quantity>0",{replacements:{tenantId,...line},type:QueryTypes.SELECT,transaction:tx});
+   if(Number(existing[0].count)>0)fail("OPENING_COST_LAYER_ALREADY_EXISTS",409);
+   const value=rounded(unit,q);total+=value;prepared.push({...line,value:value.toString()});
+  }
+  const doc=await sequelize.query<any>("INSERT INTO inventory.opening_cost_documents(tenant_id,document_reference,currency_code,total_value_minor,payload_hash,created_by) VALUES(:tenantId,:ref,:currency,:total,:hash,:userId) RETURNING id",{replacements:{tenantId,ref:input.documentReference,currency:input.currencyCode,total:total.toString(),hash:payloadHash,userId},type:QueryTypes.SELECT,transaction:tx});
+  for(const l of prepared){
+   const table=l.layerType==="batch"?"inventory.batch_cost_layers":"inventory.stock_cost_layers";
+   const cols=l.layerType==="batch"?"tenant_id,batch_id,warehouse_id,location_id,variant_id,source_type,source_id,received_quantity,remaining_quantity,unit_cost_minor,currency_code,created_by":"tenant_id,warehouse_id,location_id,variant_id,source_type,source_id,received_quantity,remaining_quantity,unit_cost_minor,currency_code,created_by";
+   const vals=l.layerType==="batch"?":tenantId,:batchId,:warehouseId,:locationId,:variantId,'opening_balance',:sourceId,:quantity,:quantity,:unit,:currency,:userId":":tenantId,:warehouseId,:locationId,:variantId,'opening_balance',:sourceId,:quantity,:quantity,:unit,:currency,:userId";
+   await sequelize.query("INSERT INTO "+table+"("+cols+") VALUES("+vals+")",{replacements:{tenantId,...l,sourceId:doc[0].id,unit:l.unitCostMinor,currency:input.currencyCode,userId},transaction:tx});
+  }
+  if(total>0n){
+   const wh=await sequelize.query<any>("SELECT DISTINCT store_id FROM store.warehouses WHERE tenant_id=:tenantId AND id IN (:ids)",{replacements:{tenantId,ids:[...new Set(prepared.map(x=>x.warehouseId))]},type:QueryTypes.SELECT,transaction:tx});
+   if(wh.length!==1)fail("OPENING_COST_SINGLE_STORE_REQUIRED",409);
+   const functional=await convertToFunctional(tx,tenantId,total.toString(),input.currencyCode,input.asOfDate);
+   const entry=await createJournalInTransaction(tx,tenantId,userId,{entryDate:input.asOfDate,description:"Opening inventory cost "+input.documentReference,reference:input.documentReference,sourceType:"opening_stock_cost",sourceId:doc[0].id,currencyCode:String(settings[0].functional_currency_code).trim(),lines:[{accountCode:"1200",storeId:wh[0].store_id,debitMinor:functional,creditMinor:"0",description:"Opening inventory value"},{accountCode:"3100",storeId:wh[0].store_id,debitMinor:"0",creditMinor:functional,description:"Opening inventory equity"}],post:true});
+   return {id:doc[0].id,replayed:false,totalValueMinor:total.toString(),functionalValueMinor:functional,journal:entry};
+  }
+  return {id:doc[0].id,replayed:false,totalValueMinor:total.toString(),journal:null};
+ });
+}
+export async function createLandedCost(tenantId:string,userId:string,input:{documentReference:string;sourceSupplierInvoiceId?:string|null;currencyCode:string;effectiveDate:string;totalMinor:string;allocations:{layerType:"stock"|"batch";costLayerId:string;amountMinor:string}[]}){
+ if(!/^\d{1,14}$/.test(input.totalMinor)||BigInt(input.totalMinor)<=0n||!input.allocations.length)fail("INVALID_LANDED_COST",400);
+ if(input.allocations.reduce((a,x)=>a+BigInt(x.amountMinor),0n)!==BigInt(input.totalMinor))fail("LANDED_COST_ALLOCATION_TOTAL_MISMATCH",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const prior=await sequelize.query<any>("SELECT id,total_minor::text,payload_hash FROM inventory.cost_adjustment_documents WHERE tenant_id=:tenantId AND document_reference=:ref",{replacements:{tenantId,ref:input.documentReference},type:QueryTypes.SELECT,transaction:tx});
+  const payloadHash=hash(input);if(prior.length){if(prior[0].payload_hash!==payloadHash)fail("LANDED_COST_REFERENCE_CONFLICT",409);return{id:prior[0].id,replayed:true};}
+  const settings=await sequelize.query<any>("SELECT functional_currency_code FROM finance.tenant_settings WHERE tenant_id=:tenantId",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
+  if(!settings.length)fail("FINANCE_NOT_INITIALIZED",409);
+  if(input.sourceSupplierInvoiceId){const inv=await sequelize.query<any>("SELECT id,status,currency_code FROM finance.supplier_invoices WHERE tenant_id=:tenantId AND id=:id",{replacements:{tenantId,id:input.sourceSupplierInvoiceId},type:QueryTypes.SELECT,transaction:tx});if(!inv.length||inv[0].status!=="posted"||String(inv[0].currency_code).trim()!==input.currencyCode)fail("POSTED_SUPPLIER_INVOICE_CURRENCY_MISMATCH",409);}
+  const seen=new Set<string>(),rows:any[]=[];
+  for(const a of input.allocations){
+   if(!/^\d{1,14}$/.test(a.amountMinor)||BigInt(a.amountMinor)<=0n)fail("INVALID_LANDED_COST_ALLOCATION",400);
+   const key=a.layerType+":"+a.costLayerId;if(seen.has(key))fail("DUPLICATE_LANDED_COST_LAYER",400);seen.add(key);
+   const table=a.layerType==="batch"?"inventory.batch_cost_layers":"inventory.stock_cost_layers";
+   const layer=await sequelize.query<any>("SELECT id,remaining_quantity::text,currency_code,warehouse_id FROM "+table+" WHERE tenant_id=:tenantId AND id=:id FOR UPDATE",{replacements:{tenantId,id:a.costLayerId},type:QueryTypes.SELECT,transaction:tx});
+   if(!layer.length||Number(layer[0].remaining_quantity)<=0||String(layer[0].currency_code).trim()!==input.currencyCode)fail("LANDED_COST_LAYER_NOT_ELIGIBLE",409);
+   rows.push({...a,warehouseId:layer[0].warehouse_id});
+  }
+  const doc=await sequelize.query<any>("INSERT INTO inventory.cost_adjustment_documents(tenant_id,document_reference,source_type,source_supplier_invoice_id,currency_code,total_minor,payload_hash,created_by) VALUES(:tenantId,:ref,'landed_cost',:invoice,:currency,:total,:payloadHash,:userId) RETURNING id",{replacements:{tenantId,ref:input.documentReference,invoice:input.sourceSupplierInvoiceId??null,currency:input.currencyCode,total:input.totalMinor,payloadHash,userId},type:QueryTypes.SELECT,transaction:tx});
+  for(const a of rows)await sequelize.query("INSERT INTO inventory.cost_layer_adjustments(tenant_id,document_id,layer_type,stock_cost_layer_id,batch_cost_layer_id,original_value_minor,remaining_value_minor) VALUES(:tenantId,:doc,:type,:stock,:batch,:amount,:amount)",{replacements:{tenantId,doc:doc[0].id,type:a.layerType,stock:a.layerType==="stock"?a.costLayerId:null,batch:a.layerType==="batch"?a.costLayerId:null,amount:a.amountMinor},transaction:tx});
+  const functional=await convertToFunctional(tx,tenantId,input.totalMinor,input.currencyCode,input.effectiveDate);
+  const warehouses=[...new Set(rows.map(x=>x.warehouseId))];
+  const wh=await sequelize.query<any>("SELECT DISTINCT store_id FROM store.warehouses WHERE tenant_id=:tenantId AND id IN (:ids)",{replacements:{tenantId,ids:warehouses},type:QueryTypes.SELECT,transaction:tx});
+  if(wh.length!==1)fail("LANDED_COST_SINGLE_STORE_REQUIRED",409);
+  const journal=await createJournalInTransaction(tx,tenantId,userId,{entryDate:input.effectiveDate,description:"Landed cost "+input.documentReference,reference:input.documentReference,sourceType:"landed_cost",sourceId:doc[0].id,currencyCode:String(settings[0].functional_currency_code).trim(),lines:[{accountCode:"1200",storeId:wh[0].store_id,debitMinor:functional,creditMinor:"0",description:"Capitalize landed cost"},{accountCode:"5100",storeId:wh[0].store_id,debitMinor:"0",creditMinor:functional,description:"Reclassify landed cost from purchases"}],post:true});
+  return{id:doc[0].id,replayed:false,totalMinor:input.totalMinor,functionalMinor:functional,journal};
+ });
+}
+export async function listCostAdjustments(tenantId:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT d.id,d.document_reference AS document_reference,d.source_type,d.currency_code,d.total_minor::text,d.status,d.created_at,COUNT(a.id)::int allocation_count FROM inventory.cost_adjustment_documents d LEFT JOIN inventory.cost_layer_adjustments a ON a.document_id=d.id AND a.tenant_id=d.tenant_id WHERE d.tenant_id=:tenantId GROUP BY d.id ORDER BY d.created_at DESC LIMIT 200",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
+}
+export async function matchSupplierInvoiceLineToPurchaseOrder(tenantId:string,input:{invoiceId:string;invoiceLineId:string;purchaseOrderLineId:string;quantity:string;invoiceUnitPriceMinor:string}){
+ const q=milli(input.quantity),price=BigInt(input.invoiceUnitPriceMinor);if(!/^\d{1,14}$/.test(input.invoiceUnitPriceMinor)||price<0n)fail("INVALID_INVOICE_UNIT_PRICE",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>("SELECT i.id invoice_id,i.supplier_id,i.currency_code,i.status,l.id line_id,l.taxable_minor::text taxable_minor FROM finance.supplier_invoices i JOIN finance.supplier_invoice_lines l ON l.invoice_id=i.id AND l.tenant_id=i.tenant_id WHERE i.tenant_id=:tenantId AND i.id=:invoiceId AND l.id=:lineId FOR UPDATE OF i,l",{replacements:{tenantId,invoiceId:input.invoiceId,lineId:input.invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length||rows[0].status!=="posted")fail("POSTED_SUPPLIER_INVOICE_LINE_REQUIRED",404);
+  const po=await sequelize.query<any>("SELECT l.id,l.unit_price::text unit_price,l.received_quantity::text received_quantity,l.variant_id,p.supplier_id,p.currency_code,p.warehouse_id FROM procurement.purchase_order_lines l JOIN procurement.purchase_orders p ON p.id=l.purchase_order_id AND p.tenant_id=l.tenant_id WHERE l.tenant_id=:tenantId AND l.id=:id AND p.status IN ('approved','submitted','partially_received','received') FOR UPDATE OF l,p",{replacements:{tenantId,id:input.purchaseOrderLineId},type:QueryTypes.SELECT,transaction:tx});
+  if(!po.length||po[0].supplier_id!==rows[0].supplier_id||String(po[0].currency_code).trim()!==String(rows[0].currency_code).trim())fail("SUPPLIER_PO_INVOICE_MISMATCH",409);
+  const used=await sequelize.query<any>("SELECT COALESCE(SUM(matched_quantity),0)::numeric(18,3)::text quantity FROM finance.supplier_invoice_lines WHERE tenant_id=:tenantId AND purchase_order_line_id=:poLine AND id<>:lineId",{replacements:{tenantId,poLine:input.purchaseOrderLineId,lineId:input.invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
+  if(q+BigInt(Math.round(Number(used[0].quantity)*1000))>milli(String(po[0].received_quantity)))fail("INVOICE_MATCH_EXCEEDS_RECEIVED_QUANTITY",409);
+  const expected=(price*q+500n)/1000n;if(expected!==BigInt(rows[0].taxable_minor))fail("INVOICE_LINE_VALUE_DOES_NOT_MATCH_QUANTITY_PRICE",409);
+  const poPrice=BigInt(Math.round(Number(po[0].unit_price)*100));
+  const variance=((price-poPrice)*q+(price>=poPrice?500n:-500n))/1000n;
+  const updated=await sequelize.query<any>("UPDATE finance.supplier_invoice_lines SET purchase_order_line_id=:poLine,matched_quantity=:quantity,po_unit_price_minor=:poPrice,invoice_unit_price_minor=:invoicePrice,variance_minor=:variance,variance_status='matched' WHERE tenant_id=:tenantId AND id=:lineId RETURNING id,variance_minor::text variance_minor,variance_status",{replacements:{tenantId,poLine:input.purchaseOrderLineId,quantity:input.quantity,poPrice:poPrice.toString(),invoicePrice:price.toString(),variance:variance.toString(),lineId:input.invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
+  return updated[0];
+ });
+}
+export async function listSupplierInvoiceCostVariances(tenantId:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT l.id AS invoice_line_id,i.invoice_number,i.invoice_date,i.currency_code,l.description,l.matched_quantity::text,l.po_unit_price_minor::text,l.invoice_unit_price_minor::text,l.variance_minor::text,l.variance_status,l.purchase_order_line_id FROM finance.supplier_invoice_lines l JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id WHERE l.tenant_id=:tenantId AND l.purchase_order_line_id IS NOT NULL ORDER BY i.invoice_date DESC LIMIT 200",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
+}
+
+export async function applySupplierInvoiceCostVariance(tenantId:string,userId:string,invoiceLineId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>("SELECT i.id invoice_id,i.invoice_number,i.invoice_date::text invoice_date,i.currency_code,i.functional_currency_code,i.exchange_rate::text exchange_rate,i.status invoice_status,l.id line_id,l.variance_minor::text variance_minor,l.variance_status,l.purchase_order_line_id,l.account_id,a.code account_code,a.account_type,p.id po_line_id,p.received_quantity::text received_quantity,po.warehouse_id,po.currency_code po_currency FROM finance.supplier_invoice_lines l JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id JOIN finance.accounts a ON a.id=l.account_id AND a.tenant_id=l.tenant_id JOIN procurement.purchase_order_lines p ON p.id=l.purchase_order_line_id AND p.tenant_id=l.tenant_id JOIN procurement.purchase_orders po ON po.id=p.purchase_order_id AND po.tenant_id=p.tenant_id WHERE l.tenant_id=:tenantId AND l.id=:lineId FOR UPDATE OF l,i,p",{replacements:{tenantId,lineId:invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
+  const r=rows[0];if(!r||r.invoice_status!=="posted"||r.variance_status!=="matched")fail("MATCHED_POSTED_INVOICE_LINE_REQUIRED",409);if(r.account_type!=="expense")fail("SUPPLIER_VARIANCE_REQUIRES_EXPENSE_ACCOUNT",409);
+  const prior=await sequelize.query<any>("SELECT id,journal_number FROM finance.journal_entries WHERE tenant_id=:tenantId AND source_type='supplier_invoice_variance' AND source_id=:sourceId",{replacements:{tenantId,sourceId:invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length)return{replayed:true,journal:prior[0]};
+  const variance=BigInt(r.variance_minor);if(variance===0n){await sequelize.query("UPDATE finance.supplier_invoice_lines SET variance_status='applied' WHERE tenant_id=:tenantId AND id=:lineId",{replacements:{tenantId,lineId:invoiceLineId},transaction:tx});return{replayed:false,varianceMinor:"0",journal:null};}
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtext(:lockKey))",{replacements:{lockKey:tenantId+":"+r.po_line_id},transaction:tx});
+  const layers=await sequelize.query<any>("SELECT 'stock'::text layer_type,cl.id,cl.remaining_quantity::text remaining_quantity,cl.unit_cost_minor::text unit_cost_minor,cl.currency_code,cl.warehouse_id FROM inventory.stock_cost_layers cl JOIN inventory.stock_movements m ON m.id::text=cl.source_id AND m.tenant_id=cl.tenant_id JOIN warehouse_ops.receipt_lines rl ON rl.id::text=m.reference_id AND rl.tenant_id=m.tenant_id WHERE cl.tenant_id=:tenantId AND rl.purchase_order_line_id=:poLine AND m.reference_type='grn_line' AND cl.remaining_quantity>0 UNION ALL SELECT 'batch'::text,cl.id,cl.remaining_quantity::text,cl.unit_cost_minor::text,cl.currency_code,cl.warehouse_id FROM inventory.batch_cost_layers cl JOIN inventory.stock_movements m ON m.id::text=cl.source_id AND m.tenant_id=cl.tenant_id JOIN warehouse_ops.receipt_lines rl ON rl.id::text=m.reference_id AND rl.tenant_id=m.tenant_id WHERE cl.tenant_id=:tenantId AND rl.purchase_order_line_id=:poLine AND m.reference_type='grn_line' AND cl.remaining_quantity>0 ORDER BY warehouse_id,id",{replacements:{tenantId,poLine:r.po_line_id},type:QueryTypes.SELECT,transaction:tx});
+  const received=milli(String(r.received_quantity));let remaining=0n;for(const l of layers)remaining+=milli(String(l.remaining_quantity));
+  if(remaining>received)fail("COST_LAYER_QUANTITY_EXCEEDS_PO_RECEIPT",409);
+  const functionalVariance=BigInt(await convertToFunctional(tx,tenantId,variance.toString(),String(r.currency_code).trim(),String(r.invoice_date).slice(0,10)));if(functionalVariance===0n)fail("FX_VARIANCE_ROUNDS_TO_ZERO",409);
+  const remainingVariance=received===0n?0n:(variance*remaining+(variance>=0n?received/2n:-received/2n))/received;
+  const consumedVariance=variance-remainingVariance;
+  let documentId:string|null=null;
+  if(remainingVariance!==0n&&remaining>0n){
+   const doc=await sequelize.query<any>("INSERT INTO inventory.cost_adjustment_documents(tenant_id,document_reference,source_type,source_supplier_invoice_id,currency_code,total_minor,created_by) VALUES(:tenantId,:ref,'supplier_invoice_variance',:invoice,:currency,:total,:userId) RETURNING id",{replacements:{tenantId,ref:"SIVAR-"+invoiceLineId,invoice:r.invoice_id,currency:r.currency_code,total:remainingVariance.toString(),userId},type:QueryTypes.SELECT,transaction:tx});
+   documentId=doc[0].id;let allocated=0n;
+   for(let i=0;i<layers.length;i++){
+    const l=layers[i],qty=milli(String(l.remaining_quantity));
+    const amount=i===layers.length-1?remainingVariance-allocated:(remainingVariance*qty+(remainingVariance>=0n?remaining/2n:-remaining/2n))/remaining;
+    allocated+=amount;if(amount===0n)continue;
+    const table=l.layer_type==="stock"?"inventory.stock_cost_layers":"inventory.batch_cost_layers";
+    const adj=await sequelize.query<any>("SELECT COALESCE(SUM(remaining_value_minor),0)::text amount FROM inventory.cost_layer_adjustments WHERE tenant_id=:tenantId AND "+(l.layer_type==="stock"?"stock_cost_layer_id":"batch_cost_layer_id")+"=:id",{replacements:{tenantId,id:l.id},type:QueryTypes.SELECT,transaction:tx});
+    const base=(BigInt(l.unit_cost_minor)*qty+500n)/1000n,existing=BigInt(adj[0].amount);
+    if(amount<0n&&-amount>base+existing)fail("NEGATIVE_VARIANCE_EXCEEDS_REMAINING_LAYER_VALUE",409);
+    await sequelize.query("INSERT INTO inventory.cost_layer_adjustments(tenant_id,document_id,layer_type,stock_cost_layer_id,batch_cost_layer_id,original_value_minor,remaining_value_minor) VALUES(:tenantId,:doc,:type,:stock,:batch,:amount,:amount)",{replacements:{tenantId,doc:documentId,type:l.layer_type,stock:l.layer_type==="stock"?l.id:null,batch:l.layer_type==="batch"?l.id:null,amount:amount.toString()},transaction:tx});
+   }
+  }
+  const functionalRemaining=received===0n?0n:(functionalVariance*remaining+(functionalVariance>=0n?received/2n:-received/2n))/received;
+  const functionalConsumed=functionalVariance-functionalRemaining,lines:any[]=[];
+  if(functionalVariance>0n){
+   if(functionalRemaining>0n)lines.push({accountCode:"1200",storeId:null,warehouseId:r.warehouse_id,debitMinor:functionalRemaining.toString(),creditMinor:"0",description:"Supplier price variance capitalized to remaining inventory"});
+   if(functionalConsumed>0n)lines.push({accountCode:"5000",storeId:null,warehouseId:r.warehouse_id,debitMinor:functionalConsumed.toString(),creditMinor:"0",description:"Supplier price variance for consumed stock"});
+   lines.push({accountCode:r.account_code,debitMinor:"0",creditMinor:functionalVariance.toString(),description:"Reclassify supplier invoice price variance"});
+  }else{
+   lines.push({accountCode:r.account_code,debitMinor:(-functionalVariance).toString(),creditMinor:"0",description:"Supplier invoice price variance adjustment"});
+   if(functionalRemaining<0n)lines.push({accountCode:"1200",storeId:null,warehouseId:r.warehouse_id,debitMinor:"0",creditMinor:(-functionalRemaining).toString(),description:"Reduce remaining inventory carrying value"});
+   if(functionalConsumed<0n)lines.push({accountCode:"5000",storeId:null,warehouseId:r.warehouse_id,debitMinor:"0",creditMinor:(-functionalConsumed).toString(),description:"Reduce cost of consumed stock"});
+  }
+  const store=await sequelize.query<any>("SELECT store_id FROM store.warehouses WHERE tenant_id=:tenantId AND id=:warehouseId",{replacements:{tenantId,warehouseId:r.warehouse_id},type:QueryTypes.SELECT,transaction:tx});
+  for(const l of lines)l.storeId=store[0]?.store_id??null;
+  const journal=await createJournalInTransaction(tx,tenantId,userId,{entryDate:String(r.invoice_date).slice(0,10),description:"Supplier invoice price variance "+r.invoice_number,reference:invoiceLineId,sourceType:"supplier_invoice_variance",sourceId:invoiceLineId,currencyCode:String(r.functional_currency_code).trim(),lines,post:true});
+  await sequelize.query("UPDATE finance.supplier_invoice_lines SET variance_status='applied' WHERE tenant_id=:tenantId AND id=:lineId",{replacements:{tenantId,lineId:invoiceLineId},transaction:tx});
+  return{replayed:false,varianceMinor:variance.toString(),functionalVarianceMinor:functionalVariance.toString(),remainingVarianceMinor:remainingVariance.toString(),consumedVarianceMinor:consumedVariance.toString(),costAdjustmentDocumentId:documentId,journal};
+ });
+}

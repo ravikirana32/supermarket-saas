@@ -1,5 +1,6 @@
 import {getFinancePostingOutboxSummary,reconcileFinancePostingSources,retryFinancePostingOutboxItem} from "./service.js";
 import {createFinanceExchangeRate,listFinanceExchangeRates,previewFinanceFxConversion,importFinanceBankStatement,listFinanceBankStatements,listFinanceBankStatementLines,autoMatchFinanceBankStatement,manuallyMatchFinanceBankStatementLine} from "./bank-reconciliation-service.js";
+import {seedOpeningStockCosts,createLandedCost,listCostAdjustments,matchSupplierInvoiceLineToPurchaseOrder,listSupplierInvoiceCostVariances,applySupplierInvoiceCostVariance} from "./inventory-costing-service.js";
 import {Router} from "express";
 import {z} from "zod";
 import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
@@ -56,6 +57,38 @@ financeRouter.get("/finance/fx-conversion",requireTenantPermission("finance.jour
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await previewFinanceFxConversion(req.tenant!.tenantId,p.data)});
  }catch(e){return next(e);}
+});
+
+financeRouter.post("/finance/opening-costs",requireTenantPermission("finance.valuation.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({documentReference:z.string().trim().min(2).max(120),asOfDate:z.string().date(),currencyCode:z.string().regex(/^[A-Z]{3}$/),
+  lines:z.array(z.object({layerType:z.enum(["stock","batch"]),warehouseId:z.string().uuid(),locationId:z.string().uuid(),variantId:z.string().uuid(),
+   batchId:z.string().uuid().nullable().optional(),quantity:z.string().regex(/^\\d{1,12}(\\.\\d{1,3})?$/),unitCostMinor:z.string().regex(/^\\d{1,14}$/)}).strict()).min(1).max(5000)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await seedOpeningStockCosts(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/landed-costs",requireTenantPermission("finance.valuation.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({documentReference:z.string().trim().min(2).max(120),sourceSupplierInvoiceId:z.string().uuid().nullable().optional(),
+  currencyCode:z.string().regex(/^[A-Z]{3}$/),effectiveDate:z.string().date(),totalMinor:z.string().regex(/^\\d{1,14}$/),
+  allocations:z.array(z.object({layerType:z.enum(["stock","batch"]),costLayerId:z.string().uuid(),amountMinor:z.string().regex(/^\\d{1,14}$/)}).strict()).min(1).max(5000)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createLandedCost(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/landed-costs",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await listCostAdjustments(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+financeRouter.get("/finance/supplier-invoice-cost-variances",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await listSupplierInvoiceCostVariances(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-invoice-lines/:lineId/purchase-order-match",requireTenantPermission("finance.supplier.variance.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({invoiceId:z.string().uuid(),purchaseOrderLineId:z.string().uuid(),quantity:z.string().regex(/^\\d{1,12}(\\.\\d{1,3})?$/),invoiceUnitPriceMinor:z.string().regex(/^\\d{1,14}$/)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await matchSupplierInvoiceLineToPurchaseOrder(req.tenant!.tenantId,{...p.data,invoiceLineId:req.params.lineId})});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-invoice-lines/:lineId/apply-cost-variance",requireTenantPermission("finance.supplier.variance.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{return res.json({data:await applySupplierInvoiceCostVariance(req.tenant!.tenantId,req.auth!.userId,req.params.lineId)});}catch(e){return next(e);}
 });
 financeRouter.get("/finance/posting-outbox",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
  try{return res.json({data:await getFinancePostingOutboxSummary(req.tenant!.tenantId)});}catch(e){return next(e);}
@@ -235,7 +268,7 @@ financeRouter.post("/finance/inventory-valuations",requireTenantPermission("fina
   return res.status(201).json({data:await postInventoryValuation(req.tenant!.tenantId,req.auth!.userId,p.data)});
  }catch(e){return next(e);}
 });
-financeRouter.post("/finance/inventory-valuations/from-batch-cost-layers",requireTenantPermission("finance.valuation.manage"),async(req,res,next)=>{
+financeRouter.post("/finance/inventory-valuations/from-batch-cost-layers",requireTenantPermission("finance.valuation.manage"),requireRecentMfa,async(req,res,next)=>{
  try{const p=z.object({warehouseId:z.string().uuid(),valuationDate:z.string().date()}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await postInventoryValuationFromBatchCosts(req.tenant!.tenantId,req.auth!.userId,p.data)});

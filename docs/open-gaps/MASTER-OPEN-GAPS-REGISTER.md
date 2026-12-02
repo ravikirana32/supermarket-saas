@@ -1814,3 +1814,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Full fiscal-year close posts income/expense balances to retained earnings before period closure; draft journals block closure. Partial periods preserve prior close behavior.
 - GAP-216 advances at source level but external bank feeds, unmatched source categories, bank provider formats and runtime reconciliation remain. GAP-208 remains PARTIAL pending broader multi-currency commerce/settlement/FX revaluation. GAP-210 advances with retained-earnings year close; bank/PSP reconciliation and approval/reopen governance remain. Historical counts are not recalculated.
 - Local PostgreSQL, RLS, concurrency, accounting review, typecheck/build and browser acceptance remain deferred.
+
+
+## P284 implementation update — Inventory costing, landed costs and return COGS (2026-12-02)
+- Weighted-average valuation now includes non-batch stock and batch FIFO cost layers, remaining landed-cost/variance adjustment balances and FX conversion into functional currency.
+- Added idempotent opening stock cost seeding with exact on-hand quantity verification and opening inventory/equity journal; explicit landed-cost allocation to cost layers with proportional consumption into COGS; supplier invoice line-to-PO received quantity matching, price variance calculation and application split between remaining inventory and consumed COGS; negative variance cannot reduce a remaining layer below zero.
+- Added POS return COGS reversal at original cost, including consumed landed-cost allocations, for exchange returns, credit notes and confirmed refunds. Returned cost layers retain landed-cost adjustments.
+- GAP-217 advances from FIFO-only foundation to weighted average, opening cost, landed cost, supplier variance and return COGS source implementation. GAP-082 advances but still requires local valuation/GL reconciliation acceptance. GAP-103 return cost treatment advances. Historical counts are not recalculated.
+- Local PostgreSQL trigger ordering, RLS, concurrent layer consumption, accounting/tax review, typecheck/build and browser acceptance remain deferred.

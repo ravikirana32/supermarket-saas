@@ -1555,3 +1555,11 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Full fiscal-year close posts revenue/expense balances to retained earnings before period closure; draft journals block close.
 - Store Admin bank import/match and FX workflows, APIs, migration/rollback, source contract and runbook added. Real bank feeds, PostgreSQL, typecheck/build and browser/accounting acceptance remain deferred.
 - Next: P284 — inventory valuation/costing, landed costs, supplier invoice variance and return COGS reversal.
+
+
+## P284 — Inventory costing, landed costs and return COGS (source implementation delivered; validation pending)
+- Extends weighted-average valuation across batch and non-batch FIFO layers, including remaining landed-cost/variance adjustments and FX conversion to functional currency.
+- Adds opening-stock cost layer seeding with exact on-hand checks, landed-cost allocation, supplier invoice-to-PO matching and price variance application split between remaining inventory and consumed COGS.
+- Adds proportional landed-cost allocation during layer consumption and idempotent POS return COGS reversal at original cost for exchange returns, credit notes and confirmed refunds.
+- Migration/rollback, RLS, permissioned APIs, Store Admin workflows, source contracts and runbook added. PostgreSQL trigger/RLS, concurrency, accounting, typecheck/build and browser acceptance remain deferred.
+- Section B source implementation milestones P282–P284 are delivered; local acceptance remains outstanding.

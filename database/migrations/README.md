@@ -161,3 +161,9 @@ Apply 202611300220-subscription-payment-failure-lifecycle.sql after P277. It ret
 - Forward migration: `202612020223-bank-reconciliation-fx.sql`
 - Rollback: `rollback/202612020223-bank-reconciliation-fx.rollback.sql`
 - Creates effective-dated FX rates, functional-currency carrying values for supplier invoices/payments, bank statement import/line/match tables and tenant RLS policies.
+
+
+### P284 inventory costing and variance
+- Forward migration: `202612020224-inventory-costing-variance.sql`
+- Rollback: `rollback/202612020224-inventory-costing-variance.rollback.sql`
+- Adds opening cost documents, landed-cost/variance adjustment documents, per-layer adjustments and immutable consumption allocations; adds supplier invoice-to-PO match/variance fields and triggers for proportional landed-cost consumption and returned cost layers.

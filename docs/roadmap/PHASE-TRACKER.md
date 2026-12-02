@@ -1814,3 +1814,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Annual close posts P&L balances to retained earnings before closing; drafts block close.
 - Migration/rollback, tenant RLS, permissions, APIs, Store Admin workflows, contract source and runbook added. Runtime, real bank file, accounting, typecheck/build and browser acceptance not run.
 - Next: P284 — inventory valuation/costing and landed-cost variance.
+
+
+## P284 — Inventory costing, landed costs and return COGS (source implementation delivered; validation pending)
+- Weighted-average valuation now aggregates batch and non-batch FIFO layers, including remaining cost adjustments and FX conversion.
+- Adds opening stock seeding, landed cost allocations, proportional cost-adjustment consumption, supplier invoice/PO variance match and apply, and POS return COGS reversal.
+- Adds RLS migration/rollback, finance APIs/permissions, Store Admin workflows, contract source and runbook. PostgreSQL, trigger ordering, RLS, concurrency, typecheck/build and browser acceptance were not run.
+- Section B P282–P284 source implementation complete; external/local acceptance remains.
