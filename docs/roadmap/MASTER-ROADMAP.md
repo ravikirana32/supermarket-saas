@@ -1569,3 +1569,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Source delivery includes Razorpay order initiation, tenant/store/terminal/bill-scoped idempotent attempts, signature-verified authorization evidence, attempt history and tenant-RLS hardware profiles with device-specific configuration allowlists.
 - Signature verification is authorization evidence only; existing signed settlement remains authoritative. Provider capture/status reconciliation and physical hardware qualification are not claimed.
 - P286: POS advanced workflows and offline operations. P287: procurement and supplier operations.
+
+
+## P286 — POS advanced workflows and offline operations (2026-12-02)
+- Added native Electron GST receipt PDF export with registered store address/GSTIN, item/taxable values, separate CGST/SGST/IGST/Cess, tender status, and totals. Pending-payment receipts are explicitly not labelled final tax invoices.
+- Existing offline cash reconciliation remains provisional-first and server-authoritative; existing exchange settlement and payment recovery services remain in use.
+- P287: procurement and supplier operations.

@@ -1,4 +1,4 @@
-import { app,BrowserWindow,ipcMain,safeStorage } from "electron";
+import { app,BrowserWindow,dialog,ipcMain,safeStorage } from "electron";
 import { randomUUID } from "node:crypto";
 import { readFile,writeFile,mkdir,open,rename,stat } from "node:fs/promises";
 import { execFile } from "node:child_process";
@@ -49,6 +49,32 @@ async function printReceipt(input:unknown){
  await win.loadURL("data:text/html;charset=utf-8,"+encodeURIComponent(html));
  return await new Promise((resolve,reject)=>win.webContents.print({silent:false,printBackground:true},(success,failureReason)=>{win.close();success?resolve({printed:true}):reject(new Error(failureReason||"PRINT_FAILED"));}));
 }
+
+async function exportReceiptPdf(input:unknown){
+ if(!input||typeof input!=="object")throw new Error("INVALID_RECEIPT_EXPORT");
+ const data=input as any,bill=data.bill,lines=data.lines,tenders=data.tenders;
+ if(!bill||typeof bill.bill_number!=="string"||!Array.isArray(lines)||lines.length>100||!Array.isArray(tenders)||tenders.length>20)throw new Error("INVALID_RECEIPT_EXPORT");
+ const escape=(v:unknown)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
+ const money=(v:unknown)=>{const n=BigInt(String(v??"0"));return (n/100n).toString()+"."+(n%100n).toString().padStart(2,"0");};
+ const rows=lines.map((line:any)=>"<tr><td>"+escape(line.product_name)+"</td><td>"+escape(line.sku)+"</td><td>"+escape(line.quantity)+"</td><td>"+money(line.taxable_minor)+"</td><td>"+money(line.cgst_minor)+"</td><td>"+money(line.sgst_minor)+"</td><td>"+money(line.igst_minor)+"</td><td>"+money(line.cess_minor)+"</td><td>"+money(line.total_minor)+"</td></tr>").join("");
+ const tenderRows=tenders.map((t:any)=>"<tr><td>"+escape(t.method)+"</td><td>"+escape(t.provider_code??"")+"</td><td>"+escape(t.status)+"</td><td>"+money(t.amount_minor)+"</td></tr>").join("");
+ const taxTotal=(key:string)=>lines.reduce((sum:bigint,line:any)=>sum+BigInt(String(line[key]??"0")),0n);
+ const address=[bill.line1,bill.line2,bill.city,bill.state_code,bill.postal_code].filter(Boolean).map(escape).join(", ");
+ const html=["<!doctype html><html><head><meta charset=\"utf-8\"><style>body{font:11px Arial,sans-serif;color:#111;margin:28px}h1{font-size:20px;margin:0 0 6px}h2{font-size:13px;margin:18px 0 6px}.grid{display:flex;justify-content:space-between;gap:20px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{padding:6px 5px;border-bottom:1px solid #ddd;text-align:left}th{background:#f1f1f1}.summary{margin-left:auto;width:280px}.summary td:last-child{text-align:right}.total{font-size:16px;font-weight:bold}.footer{margin-top:24px;text-align:center;color:#555}</style></head><body>",
+ "<div class=\"grid\"><div><h1>",escape(bill.store_name??"Store"),"</h1><div>",address,"</div><div>GSTIN: ",escape(bill.gstin??"Not configured"),"</div></div>",
+ "<div><h1>TAX INVOICE</h1><div>Invoice: ",escape(bill.bill_number),"</div><div>Date: ",escape(new Date(bill.created_at).toLocaleString()),"</div><div>Customer: ",escape(bill.customer_reference??"Walk-in"),"</div></div></div>",
+ "<h2>Item details</h2><table><thead><tr><th>Item</th><th>SKU</th><th>Qty</th><th>Taxable</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Cess</th><th>Total</th></tr></thead><tbody>",rows,"</tbody></table>",
+ "<h2>Payment details</h2><table><thead><tr><th>Method</th><th>Provider</th><th>Status</th><th>Amount (",escape(bill.currency_code),")</th></tr></thead><tbody>",tenderRows,"</tbody></table>",
+ "<table class=\"summary\"><tbody><tr><td>Subtotal</td><td>",money(bill.subtotal_minor),"</td></tr><tr><td>Discount</td><td>",money(bill.discount_minor),"</td></tr><tr><td>Taxable value</td><td>",money(bill.taxable_minor),"</td></tr><tr><td>CGST</td><td>",money(taxTotal("cgst_minor")),"</td></tr><tr><td>SGST</td><td>",money(taxTotal("sgst_minor")),"</td></tr><tr><td>IGST</td><td>",money(taxTotal("igst_minor")),"</td></tr><tr><td>Cess</td><td>",money(taxTotal("cess_minor")),"</td></tr><tr class=\"total\"><td>Total</td><td>",money(bill.total_minor)," ",escape(bill.currency_code),"</td></tr><tr><td>Paid</td><td>",money(bill.paid_minor),"</td></tr><tr><td>Balance</td><td>",money(bill.balance_minor),"</td></tr></tbody></table>",
+ "<div class=\"footer\">",bill.status==="posted"?"FINAL TAX INVOICE":"PAYMENT PENDING — NOT A FINAL TAX INVOICE","<br/>Thank you for shopping with us.</div></body></html>"].join("");
+ const suggested="Receipt-"+bill.bill_number.replace(/[^A-Za-z0-9._-]/g,"_")+".pdf";
+ const choice=await dialog.showSaveDialog({title:"Export GST receipt as PDF",defaultPath:suggested,filters:[{name:"PDF document",extensions:["pdf"]}]});
+ if(choice.canceled||!choice.filePath)return {saved:false,canceled:true};
+ const win=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
+ try{await win.loadURL("data:text/html;charset=utf-8,"+encodeURIComponent(html));const pdf=await win.webContents.printToPDF({pageSize:"A4",printBackground:true,margins:{top:0.35,bottom:0.35,left:0.35,right:0.35}});await writeFile(choice.filePath,pdf,{mode:0o600});return {saved:true,filePath:choice.filePath};}
+ finally{if(!win.isDestroyed())win.close();}
+}
+
 const deviceIdFile=()=>path.join(app.getPath("userData"),"device-id");
 async function getDeviceId(){
  const file=deviceIdFile();
@@ -226,6 +252,7 @@ ipcMain.handle("hardware:save",async(event,input:unknown)=>{
  await saveHardwareConfig(devices);return {saved:true,count:devices.length};
 });
 ipcMain.handle("hardware:print-receipt",async(event,input:unknown)=>{assertTrustedSender(event);return printReceipt(input);});
+ ipcMain.handle("hardware:export-receipt-pdf",async(event,input:unknown)=>{assertTrustedSender(event);return exportReceiptPdf(input);});
 ipcMain.handle("hardware:print-escpos",async(event,input:unknown)=>{assertTrustedSender(event);return printEscPosReceipt(input);});
 ipcMain.handle("hardware:kick-drawer",async(event)=>{assertTrustedSender(event);return kickCashDrawer();});
 ipcMain.handle("hardware:read-scale",async(event)=>{assertTrustedSender(event);return readScale();});

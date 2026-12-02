@@ -159,6 +159,15 @@ export function App(){
    setStatus("Receipt print dialog opened.");
   }catch(err){setStatus(`Receipt printing failed: ${String(err)}`);}
  }
+
+ async function exportCurrentReceiptPdf(){
+  if(!receipt)return;
+  try{
+   const result=await window.posBridge.exportReceiptPdf({bill:receipt.bill,lines:receipt.lines??[],tenders:receipt.tenders??[]});
+   setStatus(result.saved?"GST receipt PDF saved to "+result.filePath:"Receipt PDF export canceled.");
+  }catch(err){setStatus("GST receipt PDF export failed: "+String(err));}
+ }
+
  async function lookupBarcode(){
   const code=barcode.trim();if(!code)return;setQ(code);setBarcode("");
   try{
@@ -606,7 +615,7 @@ export function App(){
    {quotePreview&&<p className="success">Server quote · Discount {quotePreview.discountMinor} · Tax {quotePreview.taxMinor} · Pay {quotePreview.totalMinor} {quotePreview.currencyCode}</p>}
    <button onClick={checkout} disabled={!credential||!cart.length||!warehouseId||!stockLocationId||checkoutBusy}>{checkoutBusy?"Processing…":"Complete sale online"}</button>
    <button className="secondary" onClick={offlineCashCheckout} disabled={!credential||!cart.length||!warehouseId||!stockLocationId||!cashShiftId||offlineSaleBusy||!offlineSnapshot}>{offlineSaleBusy?"Queueing…":"Queue provisional offline cash sale"}</button>
-   {receipt&&<p className="success">Receipt: {receipt.bill.bill_number} · {receipt.receiptState}</p>}
+   {receipt&&<div className="actions"><p className="success">Receipt: {receipt.bill.bill_number} · {receipt.receiptState}</p><button className="secondary" onClick={exportCurrentReceiptPdf}>Export GST receipt PDF</button><button className="secondary" onClick={printCurrentReceipt}>Print receipt</button></div>}
   </section>
   <footer role="status">{status}</footer>
  </main>;

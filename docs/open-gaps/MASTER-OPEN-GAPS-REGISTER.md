@@ -1830,3 +1830,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added tenant-RLS hardware profile CRUD for printers, scanners, drawers, scales and payment terminals with device-specific configuration allowlists and private IPv4 printer validation.
 - GAP-100 / GAP-118 / GAP-120 advance only for source workflows implemented here. Provider capture/status reconciliation, vendor SDK pairing, printer health/HID, physical qualification and local runtime acceptance remain open. No global counts are recalculated and no gap is marked RESOLVED.
 - Typecheck/build, migration/rollback, PostgreSQL/RLS, concurrency, Razorpay sandbox, billing settlement E2E and physical hardware validation were not run; GitHub Actions remain manually disabled.
+
+
+## P286 implementation update — POS GST receipt PDF export (2026-12-02)
+- Added a sandboxed Electron PDF export action using the server-returned receipt snapshot. The document includes store registered address/GSTIN, bill/customer references, SKU/quantity, taxable value, separate CGST/SGST/IGST/Cess per line and aggregate tax totals, tenders, paid amount and balance.
+- Final-tax-invoice wording is emitted only for an authoritative posted bill; pending-payment bills are clearly marked not final. The renderer has no direct filesystem access; a trusted preload IPC invokes the native save dialog and writes the PDF with owner-only file permissions.
+- P286 source scope is advanced POS/offline. Existing server-side offline cash reconciliation checks snapshot expiry, store/terminal, cash shift, price/tax, stock and idempotent posting; existing exchange/payment recovery remains authoritative. No global gap count is recalculated and no gap is marked RESOLVED.
+- Typecheck/build, Electron packaging, actual PDF generation, local file-dialog/permissions, tax/legal review and offline concurrency/browser/device validation were not run; GitHub Actions remain manually disabled.

@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("posBridge",{
  listHardware:()=>ipcRenderer.invoke("hardware:list"),
  saveHardware:(devices)=>ipcRenderer.invoke("hardware:save",devices),
  printReceipt:(receipt)=>ipcRenderer.invoke("hardware:print-receipt",receipt),
+ exportReceiptPdf:(receipt)=>ipcRenderer.invoke("hardware:export-receipt-pdf",receipt),
  printEscPosReceipt:(receipt)=>ipcRenderer.invoke("hardware:print-escpos",receipt),
  kickCashDrawer:()=>ipcRenderer.invoke("hardware:kick-drawer"),
  readScale:()=>ipcRenderer.invoke("hardware:read-scale"),

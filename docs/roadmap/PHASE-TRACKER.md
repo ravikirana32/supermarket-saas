@@ -1826,3 +1826,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 | P285 | POS payment and hardware integrations | Source delivered - runtime/provider pending | Razorpay order adapter, idempotent attempt persistence, signature authorization, attempt history and tenant-RLS hardware profiles |
 | P286 | POS advanced workflows and offline operations | Planned | POS session lifecycle, offline SQLite integration, exchange/payment recovery, promotions and PDF/GST receipts |
 | P287 | Procurement and supplier operations | Planned | Supplier portal, document uploads, expiry automation, PO/GRN/invoice matching, rebates and delivery calendars |
+
+
+| P286 | POS advanced workflows and offline operations | Source delivered - runtime pending | Native GST receipt PDF export, component tax breakdown and explicit payment-pending/final invoice labeling; offline reconciliation and exchange/payment recovery foundations retained |
+| P287 | Procurement and supplier operations | Planned | Supplier portal, document uploads, expiry automation, PO/GRN/invoice matching, rebates and delivery calendars |

@@ -13,6 +13,7 @@ interface Window {
   listHardware:()=>Promise<HardwareDevice[]>;
   saveHardware:(devices:HardwareDevice[])=>Promise<{saved:boolean;count:number}>;
   printReceipt:(receipt:{title:string;lines:Array<{name:string;quantity:string;amount:string}>;footer?:string})=>Promise<{printed:boolean}>;
+  exportReceiptPdf:(receipt:{bill:any;lines:any[];tenders:any[]})=>Promise<{saved:boolean;canceled?:boolean;filePath?:string}>;
   printEscPosReceipt:(receipt:{title:string;lines:Array<{name:string;quantity:string;amount:string}>;footer?:string})=>Promise<{sentBytes:number;transport:string;printerId:string}>;
   kickCashDrawer:()=>Promise<{sentBytes:number;drawerId:string;pulseSent:boolean}>;
   readScale:()=>Promise<{deviceId:string;weightKg:number;unit:"kg";stable:boolean;sampleCount:number;raw:string;readAt:string}>;
