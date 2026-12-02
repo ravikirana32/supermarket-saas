@@ -1152,3 +1152,11 @@ P273 captures purchase-order unit cost at GRN receipt into FIFO layers, consumes
 - Source implementation delivered: signed payment-failure callback, normalized failure codes, event/payload/entity replay protection and terminal attempt handling.
 - Hosted checkout initiation remains open pending a concrete PSP adapter and credentials.
 - Runtime, migration, provider sandbox and browser validation remain pending.
+
+
+## P279 — SaaS subscription hosted checkout (source implementation delivered; validation pending)
+- Adds tenant-scoped hosted checkout session initiation/status APIs for subscription payment attempts using the established HMAC-signed adapter contract, provider idempotency, HTTPS origin allowlisting and bounded expiry.
+- Adds separate subscription callback/return configuration, durable session-attempt history, stale lease recovery and retry cooldown. Only signed provider confirmation settles invoices and posts platform ledger entries.
+- Migration/rollback, source contract and runbook added. Provider sandbox, credentials, PostgreSQL, concurrency, typecheck/build and browser acceptance remain deferred.
+- GAP-220 gains hosted-session source coverage; GAP-221 remains PARTIAL pending tenant billing portal/entitlement completion and external provider/statutory acceptance. GAP-226 remains OPEN for local runtime validation.
+- Next: P280 — subscription entitlement enforcement and tenant billing portal.

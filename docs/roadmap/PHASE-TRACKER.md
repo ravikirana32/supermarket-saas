@@ -1517,3 +1517,10 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Next: P278 — subscription payment checkout/recovery orchestration and payment-attempt lifecycle hardening.
 
 | P278 | Subscription payment failure lifecycle | Source delivered - runtime/provider pending | Signed payment failure callback, terminal attempt state and replay protection; hosted checkout adapter remains open |
+
+
+## P279 — SaaS subscription hosted checkout (source implementation delivered; validation pending)
+- Adds tenant-scoped hosted checkout initiation and status APIs for subscription payment attempts, HMAC signing, provider idempotency, HTTPS origin allowlisting, durable attempt history, stale lease recovery and retry cooldown.
+- Adds distinct subscription callback/return configuration. Signed provider confirmation remains the only settlement authority.
+- Migration/rollback, source contract and runbook added. Provider sandbox, database/runtime, typecheck/build and browser acceptance were not run.
+- Next: P280 — subscription entitlement enforcement and tenant billing portal.

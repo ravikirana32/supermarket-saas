@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+const env=read("backend/api/src/config/env.ts"),routes=read("backend/api/src/platform/commercialization-routes.ts");
+const service=read("backend/api/src/platform/subscription-payment-session-service.ts"),migration=read("database/migrations/202612020221-subscription-payment-sessions.sql");
+test("P279 requires distinct subscription callback and return URLs",()=>{for(const k of ["PAYMENT_ADAPTER_SUBSCRIPTION_RETURN_URL","PAYMENT_ADAPTER_SUBSCRIPTION_CALLBACK_URL"])assert.ok(env.includes(k));});
+test("P279 checkout binds tenant, signs requests and validates hosted URL",()=>{for(const s of ["i.tenant_id=:tenantId","createHmac(\"sha256\"","AbortSignal.timeout(10000)","allowedCheckoutOrigins.includes(url.origin)","SUBSCRIPTION_PAYMENT_SESSION_IN_PROGRESS","SUBSCRIPTION_PAYMENT_SESSION_RETRY_COOLDOWN"])assert.ok(service.includes(s),s);});
+test("P279 routes expose tenant-scoped session creation and status",()=>{assert.ok(routes.includes("/subscription/payment-attempts/:attemptId/session"));assert.ok(routes.includes("getSubscriptionPaymentSessionStatus"));});
+test("P279 persists provider session attempts and recovery metadata",()=>{for(const s of ["provider_session_id","session_request_started_at","session_retry_after","subscription_payment_session_attempts","UNIQUE(payment_attempt_id,attempt_number)"])assert.ok(migration.includes(s),s);});

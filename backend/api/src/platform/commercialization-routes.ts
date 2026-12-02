@@ -8,6 +8,7 @@ import { requireTenantPermission } from "../tenancy/authorization.js";
 import { env } from "../config/env.js";
 import { configurePlatformFinance, getPlatformFinanceConfiguration, upsertTenantBillingProfile, platformFinanceLedgerReport, listPlatformSubscriptionInvoices, createPlatformEInvoiceSubmission, listPlatformEInvoiceQueue, confirmPlatformEInvoiceSubmission, failPlatformEInvoiceSubmission } from "./finance-ledger-service.js";
 import { getSubscriptionBillingPreferences, setSubscriptionBillingPreferences, runSubscriptionBillingAutomation, getPlatformSubscriptionBillingOperations } from "./subscription-billing-service.js";
+import { createSubscriptionPaymentSession, getSubscriptionPaymentSessionStatus } from "./subscription-payment-session-service.js";
 import {
  listPlans,savePlan,getSubscription,recordUsage,usageSummary,createSubscriptionInvoice,platformCommercializationOverview,createCreditNote,
  createPaymentAttempt,confirmSubscriptionPayment,failSubscriptionPayment,confirmSubscriptionRefund,createSubscriptionRefundAttempt,failSubscriptionRefund,verifyProviderSignature,addTenantDomain,
@@ -215,6 +216,23 @@ tenantRouter.post("/subscription/usage-events",requireTenantPermission("subscrip
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(202).json({data:await recordUsage({tenantId:req.tenant!.tenantId,...p.data})});
  }catch(e){return next(e);}
+});
+tenantRouter.post("/subscription/payment-attempts/:attemptId/session",requireTenantPermission("subscription.payment.manage"),async(req,res,next)=>{
+ try{
+  if(!env.PAYMENT_ADAPTER_SESSION_URL||!env.PAYMENT_ADAPTER_PROVIDER_CODE||!env.PAYMENT_ADAPTER_SECRET||
+   !env.PAYMENT_ADAPTER_SUBSCRIPTION_RETURN_URL||!env.PAYMENT_ADAPTER_SUBSCRIPTION_CALLBACK_URL||!env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS)
+   return res.status(503).json({error:"SUBSCRIPTION_CHECKOUT_ADAPTER_NOT_CONFIGURED"});
+  const data=await createSubscriptionPaymentSession(req.tenant!.tenantId,req.params.attemptId,{
+   adapterUrl:env.PAYMENT_ADAPTER_SESSION_URL,providerCode:env.PAYMENT_ADAPTER_PROVIDER_CODE,secret:env.PAYMENT_ADAPTER_SECRET,
+   returnUrl:env.PAYMENT_ADAPTER_SUBSCRIPTION_RETURN_URL,callbackUrl:env.PAYMENT_ADAPTER_SUBSCRIPTION_CALLBACK_URL,
+   allowedCheckoutOrigins:env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS.split(",").map(x=>x.trim()).filter(Boolean)
+  });
+  return res.status(data.replayed?200:201).json({data});
+ }catch(e){return next(e);}
+});
+tenantRouter.get("/subscription/payment-attempts/:attemptId/session",requireTenantPermission("subscription.read"),async(req,res,next)=>{
+ try{return res.json({data:await getSubscriptionPaymentSessionStatus(req.tenant!.tenantId,req.params.attemptId)});}
+ catch(e){return next(e);}
 });
 tenantRouter.post("/subscription/payment-attempts",requireTenantPermission("subscription.payment.manage"),async(req,res,next)=>{
  try{

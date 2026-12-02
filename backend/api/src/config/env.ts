@@ -18,6 +18,8 @@ const schema = z.object({
   PAYMENT_ADAPTER_PROVIDER_CODE: z.string().trim().min(2).max(60).optional(),
   PAYMENT_ADAPTER_RETURN_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
   PAYMENT_ADAPTER_CALLBACK_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
+  PAYMENT_ADAPTER_SUBSCRIPTION_RETURN_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
+  PAYMENT_ADAPTER_SUBSCRIPTION_CALLBACK_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
   PAYMENT_ADAPTER_CHECKOUT_ORIGINS: z.string().optional(),
   REFUND_PROVIDER_ADAPTERS_JSON: z.string().optional(),
   REFUND_DISPUTE_WEBHOOK_SECRET: optionalSecret,
@@ -32,7 +34,7 @@ const schema = z.object({
   if(value.METRICS_ENABLED==='true'&&!value.METRICS_BEARER_TOKEN)ctx.addIssue({code:z.ZodIssueCode.custom,path:['METRICS_BEARER_TOKEN'],message:'METRICS_BEARER_TOKEN is required when metrics are enabled'});
   const sessionConfigured=Boolean(value.PAYMENT_ADAPTER_SESSION_URL);
   if(sessionConfigured){
-   for(const key of ['PAYMENT_ADAPTER_SECRET','PAYMENT_ADAPTER_PROVIDER_CODE','PAYMENT_ADAPTER_RETURN_URL','PAYMENT_ADAPTER_CALLBACK_URL','PAYMENT_ADAPTER_CHECKOUT_ORIGINS'] as const){
+   for(const key of ['PAYMENT_ADAPTER_SECRET','PAYMENT_ADAPTER_PROVIDER_CODE','PAYMENT_ADAPTER_RETURN_URL','PAYMENT_ADAPTER_CALLBACK_URL','PAYMENT_ADAPTER_CHECKOUT_ORIGINS','PAYMENT_ADAPTER_SUBSCRIPTION_RETURN_URL','PAYMENT_ADAPTER_SUBSCRIPTION_CALLBACK_URL'] as const){
     if(!value[key])ctx.addIssue({code:z.ZodIssueCode.custom,path:[key],message:key+' is required when payment session adapter is configured'});
    }
   }
@@ -43,7 +45,7 @@ const schema = z.object({
    }
   }
   if(value.NODE_ENV==='production'&&sessionConfigured){
-   for(const key of ['PAYMENT_ADAPTER_SESSION_URL','PAYMENT_ADAPTER_RETURN_URL','PAYMENT_ADAPTER_CALLBACK_URL'] as const){
+   for(const key of ['PAYMENT_ADAPTER_SESSION_URL','PAYMENT_ADAPTER_RETURN_URL','PAYMENT_ADAPTER_CALLBACK_URL','PAYMENT_ADAPTER_SUBSCRIPTION_RETURN_URL','PAYMENT_ADAPTER_SUBSCRIPTION_CALLBACK_URL'] as const){
     const raw=value[key];if(raw&&new URL(raw).protocol!=='https:')ctx.addIssue({code:z.ZodIssueCode.custom,path:[key],message:'Payment adapter URLs must use HTTPS in production'});
    }
   }

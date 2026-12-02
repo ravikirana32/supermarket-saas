@@ -1778,3 +1778,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P278 update — 2026-11-30
 - Payment failure callback and terminal attempt evidence delivered at source level. GAP-225 remains PARTIAL pending live provider settlement/statutory acceptance; GAP-226 remains OPEN pending runtime validation. Hosted checkout initiation remains open pending concrete PSP adapter configuration.
+
+
+## P279 implementation update — Subscription hosted checkout (2026-12-02)
+- Added tenant-scoped hosted checkout initiation/status APIs for subscription payment attempts. Adapter requests are HMAC-signed and idempotent; checkout URLs are HTTPS-origin allowlisted and expiry bounded. Session request attempts, stale lease recovery and retry cooldown are persisted.
+- Subscription callback/return URLs are configured separately from commerce checkout. Only the existing signed subscription confirmation callback can settle invoices and post platform finance ledger entries.
+- GAP-220 gains hosted-session source coverage; GAP-221 remains PARTIAL pending tenant billing portal/entitlement completion and external PSP/statutory acceptance. GAP-226 remains OPEN for local/runtime/database/browser validation. Historical classified counts are not recalculated.
+- Provider sandbox, credentials, migration/rollback, concurrency, typecheck/build and browser acceptance remain deferred.
