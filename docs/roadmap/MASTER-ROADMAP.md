@@ -1575,3 +1575,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added native Electron GST receipt PDF export with registered store address/GSTIN, item/taxable values, separate CGST/SGST/IGST/Cess, tender status, and totals. Pending-payment receipts are explicitly not labelled final tax invoices.
 - Existing offline cash reconciliation remains provisional-first and server-authoritative; existing exchange settlement and payment recovery services remain in use.
 - P287: procurement and supplier operations.
+
+
+## P287 — Procurement and supplier operations (2026-12-02)
+- Added tenant-scoped three-way PO/GRN/invoice matching with quantity/price variance and idempotency; timezone-aware supplier delivery calendars and supplier-portal booking; guarded booking lifecycle; supplier rebate agreements/accruals; document expiry notices and email outbox worker.
+- Added tenant RLS, composite foreign keys, delivery-window overlap guard, migration/rollback, contract tests and worker package command.
+- Remaining boundaries: supplier document binary upload/storage-provider signing, supplier ERP/EDI/carrier integrations, rebate settlement journal posting and all local runtime/provider acceptance.

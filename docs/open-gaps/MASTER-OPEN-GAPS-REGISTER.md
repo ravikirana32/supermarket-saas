@@ -1837,3 +1837,12 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Final-tax-invoice wording is emitted only for an authoritative posted bill; pending-payment bills are clearly marked not final. The renderer has no direct filesystem access; a trusted preload IPC invokes the native save dialog and writes the PDF with owner-only file permissions.
 - P286 source scope is advanced POS/offline. Existing server-side offline cash reconciliation checks snapshot expiry, store/terminal, cash shift, price/tax, stock and idempotent posting; existing exchange/payment recovery remains authoritative. No global gap count is recalculated and no gap is marked RESOLVED.
 - Typecheck/build, Electron packaging, actual PDF generation, local file-dialog/permissions, tax/legal review and offline concurrency/browser/device validation were not run; GitHub Actions remain manually disabled.
+
+
+## P287 implementation update — procurement and supplier operations (2026-12-02)
+- Three-way match links posted supplier invoice lines to received GRN lines and the same PO line, validates supplier/warehouse/variant and ordered/received/invoiced/matched quantities, computes price variance, serializes invoice-line matching and enforces idempotency.
+- Delivery calendar windows are timezone-aware, effective-dated, capacity-limited and protected against overlapping windows. PO-linked bookings have idempotency and guarded state transitions; supplier portal identity is checked against active supplier contacts before window listing/booking.
+- Rebate agreements support draft-to-active MFA-gated activation and accrual only when all invoice lines are three-way matched; percent/per-unit math is tested in source contracts and caps/minimums are enforced.
+- Document expiry notices cover 30/7/1 days, due-today and expired states, deduplicate per document/notice, queue email outbox messages for linked active supplier contacts and retry when no recipient existed initially. Worker command is registered.
+- Remaining open boundaries: actual object-store upload/signing for supplier document binaries, supplier ERP/EDI/carrier integrations, rebate settlement/journal posting and local worker/provider/runtime acceptance. No global gap count is recalculated and no gap is marked RESOLVED.
+- Typecheck/build, migration/rollback execution, PostgreSQL RLS, invoice/GRN/PO E2E, capacity concurrency, notification delivery and finance reconciliation were not run; GitHub Actions remain manually disabled.

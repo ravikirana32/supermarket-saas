@@ -1,0 +1,12 @@
+BEGIN;
+DROP TABLE IF EXISTS procurement.supplier_document_expiry_notices;
+DROP TABLE IF EXISTS procurement.supplier_invoice_receipt_matches;
+DROP TABLE IF EXISTS procurement.supplier_rebate_accruals;
+DROP TABLE IF EXISTS procurement.supplier_rebate_agreements;
+DROP TABLE IF EXISTS procurement.supplier_delivery_bookings;
+DROP TABLE IF EXISTS procurement.supplier_delivery_windows;
+DROP FUNCTION IF EXISTS procurement.guard_supplier_delivery_window_overlap_p287();
+DROP INDEX IF EXISTS finance.finance_supplier_invoice_line_id_tenant_uq;
+DROP INDEX IF EXISTS procurement.supplier_documents_id_tenant_uq;
+ALTER TABLE finance.supplier_invoice_lines DROP COLUMN IF EXISTS three_way_status,DROP COLUMN IF EXISTS invoice_quantity;
+COMMIT;

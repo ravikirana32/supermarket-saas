@@ -225,7 +225,8 @@
     "test:p271-pos-loyalty": "node --test ../../scripts/p271-pos-loyalty-checkout-contract.test.mjs",
     "test:p271-mobile-loyalty": "node --test ../../scripts/p271-mobile-loyalty-checkout-contract.test.mjs",
     "test:p271-loyalty-campaigns": "node --test ../../scripts/p271-loyalty-campaigns-contract.test.mjs",
-    "worker:finance-posting-outbox": "tsx scripts/finance-posting-outbox-worker.ts"
+    "worker:finance-posting-outbox": "tsx scripts/finance-posting-outbox-worker.ts",
+    "procurement:supplier-document-expiry-worker": "tsx scripts/supplier-document-expiry-worker.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

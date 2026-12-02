@@ -7,6 +7,8 @@ import {
   getSupplierPortalPurchaseOrder, respondToSupplierPortalPurchaseOrder
 } from "./supplier-portal-service.js";
 
+import { listSupplierPortalDeliveryWindows, bookSupplierPortalDelivery } from "./supplier-operations-service.js";
+
 export const supplierPortalRouter = Router();
 supplierPortalRouter.use(requireAuth, resolveTenantContext);
 
@@ -39,4 +41,16 @@ supplierPortalRouter.post("/procurement/supplier-portal/purchase-orders/:purchas
       purchaseOrderId: req.params.purchaseOrderId, ...parsed.data
     }) });
   } catch (error) { return next(error); }
+});
+
+supplierPortalRouter.get("/procurement/supplier-portal/purchase-orders/:purchaseOrderId/delivery-windows",async(req,res,next)=>{
+ try{return res.json({data:await listSupplierPortalDeliveryWindows(req.tenant!.tenantId,req.auth!.userId,req.params.purchaseOrderId)});}
+ catch(error){return next(error);}
+});
+supplierPortalRouter.post("/procurement/supplier-portal/purchase-orders/:purchaseOrderId/delivery-bookings",requireRecentMfa,async(req,res,next)=>{
+ try{
+  const parsed=z.object({windowId:z.string().uuid(),scheduledStart:z.string().datetime({offset:true}),scheduledEnd:z.string().datetime({offset:true}),idempotencyKey:z.string().min(12).max(120),reference:z.string().max(120).nullable().optional(),notes:z.string().max(500).nullable().optional()}).strict().safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:"VALIDATION_ERROR",details:parsed.error.flatten()});
+  return res.status(201).json({data:await bookSupplierPortalDelivery(req.tenant!.tenantId,req.auth!.userId,{purchaseOrderId:req.params.purchaseOrderId,...parsed.data})});
+ }catch(error){return next(error);}
 });

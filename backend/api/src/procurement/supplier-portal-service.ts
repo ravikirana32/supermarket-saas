@@ -73,7 +73,11 @@ export async function getSupplierPortalPurchaseOrder(tenantId: string, userId: s
       WHERE tenant_id=:tenantId AND purchase_order_id=:purchaseOrderId
       ORDER BY created_at DESC,id DESC`,
       { replacements: { tenantId, purchaseOrderId }, type: QueryTypes.SELECT, transaction });
-    return { ...headers[0], lines, responses };
+    const deliveryBookings = await sequelize.query<any>(`SELECT b.id,b.scheduled_start AS "scheduledStart",b.scheduled_end AS "scheduledEnd",b.status,b.reference,b.notes,w.start_time AS "windowStart",w.end_time AS "windowEnd",w.timezone
+      FROM procurement.supplier_delivery_bookings b JOIN procurement.supplier_delivery_windows w ON w.id=b.delivery_window_id AND w.tenant_id=b.tenant_id
+      WHERE b.tenant_id=:tenantId AND b.purchase_order_id=:purchaseOrderId ORDER BY b.scheduled_start DESC`,
+      { replacements: { tenantId, purchaseOrderId }, type: QueryTypes.SELECT, transaction });
+    return { ...headers[0], lines, responses, deliveryBookings };
   });
 }
 
