@@ -1785,3 +1785,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Subscription callback/return URLs are configured separately from commerce checkout. Only the existing signed subscription confirmation callback can settle invoices and post platform finance ledger entries.
 - GAP-220 gains hosted-session source coverage; GAP-221 remains PARTIAL pending tenant billing portal/entitlement completion and external PSP/statutory acceptance. GAP-226 remains OPEN for local/runtime/database/browser validation. Historical classified counts are not recalculated.
 - Provider sandbox, credentials, migration/rollback, concurrency, typecheck/build and browser acceptance remain deferred.
+
+
+## P280 implementation update — Subscription entitlement enforcement and tenant billing portal (2026-12-02)
+- Usage recording now checks exact tenant subscription entitlement and monthly limit transactionally, serializes concurrent usage for the same tenant/metric, checks idempotent replay before quota and rejects changed quantity under a reused idempotency key.
+- Added tenant-scoped subscription portal, invoice detail and payment-history APIs. Store Admin surfaces plan/status/period, monthly entitlement usage, invoice print/save-PDF and payment attempts; open invoices can initiate P279 hosted checkout.
+- GAP-219 advances at source level. GAP-221 remains PARTIAL pending broader billing operations and external PSP/statutory acceptance; GAP-226 remains OPEN pending local PostgreSQL/concurrency/typecheck/build/browser validation. Historical counts are not recalculated.
+- No database or provider runtime validation was run; GitHub Actions remain manually disabled.

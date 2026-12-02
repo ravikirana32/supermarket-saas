@@ -42,23 +42,31 @@ export async function getSubscription(tenantId:string){
  return {...rows[0],entitlements:ent};
 }
 export async function recordUsage(input:{tenantId:string;metric:string;quantity:number;idempotencyKey:string;metadata?:unknown}){
- if(!safeCode.test(input.metric)||!Number.isSafeInteger(input.quantity)||input.quantity<=0||input.quantity>1000000000)fail("INVALID_USAGE_EVENT",400);
- const entitlement=await sequelize.query<any>(`SELECT e.enabled,e.limit_value::text,
-   COALESCE((SELECT sum(u.quantity) FROM platform.tenant_usage_events u WHERE u.tenant_id=:tenantId
-    AND u.metric_code=:metric AND u.occurred_at>=date_trunc('month',now())),0)::text used
+ if(!safeCode.test(input.metric)||!Number.isSafeInteger(input.quantity)||input.quantity<=0||input.quantity>1000000000||input.idempotencyKey.trim().length<8)fail("INVALID_USAGE_EVENT",400);
+ return sequelize.transaction(async tx=>{
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtext(:key))",{replacements:{key:input.tenantId+":"+input.metric+":"+input.idempotencyKey},transaction:tx});
+  const prior=await sequelize.query<any>(`SELECT quantity FROM platform.tenant_usage_events
+   WHERE tenant_id=:tenantId AND metric_code=:metric AND idempotency_key=:key`,
+   {replacements:{tenantId:input.tenantId,metric:input.metric,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){if(Number(prior[0].quantity)!==input.quantity)fail("USAGE_IDEMPOTENCY_CONFLICT",409);return {recorded:false,replayed:true};}
+  const ent=await sequelize.query<any>(`SELECT s.id,s.status,s.grace_ends_at,e.enabled,e.limit_value::text
    FROM platform.tenant_subscriptions s JOIN platform.plan_entitlements e ON e.plan_id=s.plan_id AND e.feature_code=:metric
    WHERE s.tenant_id=:tenantId AND s.id=(SELECT id FROM platform.tenant_subscriptions WHERE tenant_id=:tenantId ORDER BY created_at DESC LIMIT 1)
-   AND s.status IN ('trialing','active')`,
-   {replacements:{tenantId:input.tenantId,metric:input.metric},type:QueryTypes.SELECT});
- if(entitlement.length){
-  if(!entitlement[0].enabled)fail("FEATURE_NOT_ENTITLED",403);
-  if(entitlement[0].limit_value!==null&&BigInt(entitlement[0].used)+BigInt(input.quantity)>BigInt(entitlement[0].limit_value))fail("PLAN_USAGE_LIMIT_EXCEEDED",403);
- }
- const rows=await sequelize.query<any>(`INSERT INTO platform.tenant_usage_events(tenant_id,metric_code,quantity,idempotency_key,metadata)
- VALUES(:tenantId,:metric,:quantity,:key,CAST(:metadata AS jsonb))
- ON CONFLICT(tenant_id,metric_code,idempotency_key) DO NOTHING RETURNING id`,
- {replacements:{tenantId:input.tenantId,metric:input.metric,quantity:input.quantity,key:input.idempotencyKey,metadata:JSON.stringify(input.metadata??{})},type:QueryTypes.SELECT});
- return {recorded:rows.length===1,replayed:rows.length===0};
+   AND s.status IN ('trialing','active','past_due') FOR UPDATE OF s`,
+   {replacements:{tenantId:input.tenantId,metric:input.metric},type:QueryTypes.SELECT,transaction:tx});
+  if(!ent.length||ent[0].status==="past_due"&&(!ent[0].grace_ends_at||new Date(ent[0].grace_ends_at).getTime()<Date.now()))fail("FEATURE_NOT_ENTITLED",403);
+  if(!ent[0].enabled)fail("FEATURE_NOT_ENTITLED",403);
+  if(ent[0].limit_value!==null){
+   const used=await sequelize.query<any>(`SELECT COALESCE(sum(quantity),0)::text used FROM platform.tenant_usage_events
+    WHERE tenant_id=:tenantId AND metric_code=:metric AND occurred_at>=date_trunc('month',now())`,
+    {replacements:{tenantId:input.tenantId,metric:input.metric},type:QueryTypes.SELECT,transaction:tx});
+   if(BigInt(used[0].used)+BigInt(input.quantity)>BigInt(ent[0].limit_value))fail("PLAN_USAGE_LIMIT_EXCEEDED",403);
+  }
+  await sequelize.query(`INSERT INTO platform.tenant_usage_events(tenant_id,metric_code,quantity,idempotency_key,metadata)
+   VALUES(:tenantId,:metric,:quantity,:key,CAST(:metadata AS jsonb))`,
+   {replacements:{tenantId:input.tenantId,metric:input.metric,quantity:input.quantity,key:input.idempotencyKey,metadata:JSON.stringify(input.metadata??{})},transaction:tx});
+  return {recorded:true,replayed:false};
+ });
 }
 export async function usageSummary(tenantId:string,from:Date,to:Date){
  if(!(from<to))fail("INVALID_USAGE_PERIOD",400);

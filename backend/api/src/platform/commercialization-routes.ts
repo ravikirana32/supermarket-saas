@@ -9,6 +9,7 @@ import { env } from "../config/env.js";
 import { configurePlatformFinance, getPlatformFinanceConfiguration, upsertTenantBillingProfile, platformFinanceLedgerReport, listPlatformSubscriptionInvoices, createPlatformEInvoiceSubmission, listPlatformEInvoiceQueue, confirmPlatformEInvoiceSubmission, failPlatformEInvoiceSubmission } from "./finance-ledger-service.js";
 import { getSubscriptionBillingPreferences, setSubscriptionBillingPreferences, runSubscriptionBillingAutomation, getPlatformSubscriptionBillingOperations } from "./subscription-billing-service.js";
 import { createSubscriptionPaymentSession, getSubscriptionPaymentSessionStatus } from "./subscription-payment-session-service.js";
+import { getTenantSubscriptionPaymentHistory, getTenantSubscriptionInvoiceDetail } from "./subscription-portal-service.js";
 import {
  listPlans,savePlan,getSubscription,recordUsage,usageSummary,createSubscriptionInvoice,platformCommercializationOverview,createCreditNote,
  createPaymentAttempt,confirmSubscriptionPayment,failSubscriptionPayment,confirmSubscriptionRefund,createSubscriptionRefundAttempt,failSubscriptionRefund,verifyProviderSignature,addTenantDomain,
@@ -187,6 +188,19 @@ commercializationRouter.post("/platform/invoices/:invoiceId/credit-notes",requir
 
 const tenantRouter=Router({mergeParams:true});
 tenantRouter.use(requireAuth,resolveTenantContext);
+tenantRouter.get("/subscription/portal",requireTenantPermission("subscription.read"),async(req,res,next)=>{
+ try{
+  const [subscription,limits,invoices,payments]=await Promise.all([
+   getSubscription(req.tenant!.tenantId),tenantUsageLimits(req.tenant!.tenantId),
+   listPlatformSubscriptionInvoices(req.tenant!.tenantId),getTenantSubscriptionPaymentHistory(req.tenant!.tenantId)
+  ]);
+  return res.json({data:{subscription,limits,invoices,payments,paymentConfig:{enabled:Boolean(env.PAYMENT_ADAPTER_SESSION_URL&&env.PAYMENT_ADAPTER_PROVIDER_CODE&&env.PAYMENT_ADAPTER_SECRET&&env.PAYMENT_ADAPTER_SUBSCRIPTION_RETURN_URL&&env.PAYMENT_ADAPTER_SUBSCRIPTION_CALLBACK_URL&&env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS),providerCode:env.PAYMENT_ADAPTER_PROVIDER_CODE??null}}});
+ }catch(e){return next(e);}
+});
+tenantRouter.get("/subscription/invoices/:invoiceId",requireTenantPermission("subscription.read"),async(req,res,next)=>{
+ try{return res.json({data:await getTenantSubscriptionInvoiceDetail(req.tenant!.tenantId,req.params.invoiceId)});}
+ catch(e){return next(e);}
+});
 tenantRouter.get("/subscription/invoices",requireTenantPermission("subscription.read"),async(req,res,next)=>{
  try{return res.json({data:await listPlatformSubscriptionInvoices(req.tenant!.tenantId)});}catch(e){return next(e);}
 });

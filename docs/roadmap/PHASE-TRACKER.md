@@ -1524,3 +1524,10 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Adds distinct subscription callback/return configuration. Signed provider confirmation remains the only settlement authority.
 - Migration/rollback, source contract and runbook added. Provider sandbox, database/runtime, typecheck/build and browser acceptance were not run.
 - Next: P280 — subscription entitlement enforcement and tenant billing portal.
+
+
+## P280 — Subscription entitlement enforcement and tenant billing portal (source implementation delivered; validation pending)
+- Usage events are idempotent and quota-checked in a serialized tenant/metric transaction; missing/disabled entitlements fail closed and monthly limits cannot be exceeded by concurrent writes.
+- Adds tenant subscription portal, invoice detail and payment history APIs. Store Admin shows plan/status/period, monthly usage, invoice print/save-PDF and payment attempts, with hosted checkout for open invoices.
+- Source contract and documentation added. PostgreSQL concurrency, typecheck/build, PSP and browser/printer acceptance were not run.
+- Next: P281 — platform finance/GST statutory integration and e-invoice lifecycle.

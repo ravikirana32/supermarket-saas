@@ -1160,3 +1160,11 @@ P273 captures purchase-order unit cost at GRN receipt into FIFO layers, consumes
 - Migration/rollback, source contract and runbook added. Provider sandbox, credentials, PostgreSQL, concurrency, typecheck/build and browser acceptance remain deferred.
 - GAP-220 gains hosted-session source coverage; GAP-221 remains PARTIAL pending tenant billing portal/entitlement completion and external provider/statutory acceptance. GAP-226 remains OPEN for local runtime validation.
 - Next: P280 — subscription entitlement enforcement and tenant billing portal.
+
+
+## P280 — Subscription entitlement enforcement and tenant billing portal (source implementation delivered; validation pending)
+- Usage recording now serializes per tenant/metric/idempotency key, checks replays before quota, rejects changed replay payloads, fails closed for missing/disabled entitlements and enforces monthly limits inside the transaction under the subscription row lock.
+- Adds tenant portal, invoice detail and payment history APIs. Store Admin subscription workspace surfaces current plan/status/period, entitlement usage, invoice print-to-PDF, payment attempts and hosted checkout for open invoices.
+- Migration not required; source contract and docs added. Database concurrency, typecheck/build, provider, browser and PDF printer acceptance remain deferred.
+- GAP-219 advances at source level; GAP-220 includes portal payment history and checkout entry; GAP-221 remains PARTIAL pending broader billing operations and external PSP/statutory acceptance. GAP-226 remains OPEN for runtime validation.
+- Next: P281 — platform finance/GST statutory integration and e-invoice lifecycle completion.
