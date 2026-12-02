@@ -1799,3 +1799,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Submitted IRNs are cancelled only after provider cancellation confirmation. Cancellation requests require a reason and idempotency key and create platform audit events.
 - Added GSTR-3B outward invoice less credit-note preparation summary and Superadmin visibility. Input tax credit, reverse-charge, exempt/zero-rated/non-GST classification and GSTN filing are explicitly unavailable; output is not a complete statutory return.
 - GAP-225 remains PARTIAL pending live IRP/GSP/GSTN connectivity, complete statutory source data, provider certification and tax/legal sign-off. GAP-226 remains OPEN for local PostgreSQL/runtime/typecheck/build/browser validation. Historical counts are not recalculated.
+
+
+## P282 implementation update — Store accounting workspace (2026-12-02)
+- Added Store Admin finance workspace over existing tenant-scoped finance APIs: initialization, chart of accounts, fiscal periods, manual journals, post/reversal, supplier invoice creation/payments, settlement batches/reconciliation and trial balance/financial/GST reports.
+- Added recent-MFA checks for journal posting/reversal, fiscal period close, supplier invoice payment and settlement reconciliation.
+- Existing P01/P29 finance schema and services reused; no new migration. GAP-202 (platform Superadmin finance UI) is separate and not altered. GAP-204/205 retain their advanced AP/bank-feed/dispute partials. Historical gap counts not recalculated.
+- Local database, role/permission/MFA, browser, typecheck/build and accounting reconciliation acceptance remain deferred.

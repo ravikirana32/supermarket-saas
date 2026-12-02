@@ -68,7 +68,7 @@ financeRouter.post("/finance/fiscal-periods",requireTenantPermission("finance.pe
   return res.status(201).json({data:await createFiscalPeriod(req.tenant!.tenantId,p.data)});
  }catch(e){return next(e);}
 });
-financeRouter.post("/finance/fiscal-periods/:periodId/close",requireTenantPermission("finance.period.manage"),async(req,res,next)=>{
+financeRouter.post("/finance/fiscal-periods/:periodId/close",requireTenantPermission("finance.period.manage"),requireRecentMfa,async(req,res,next)=>{
  try{return res.json({data:await closeFiscalPeriod(req.tenant!.tenantId,req.auth!.userId,req.params.periodId)});}catch(e){return next(e);}
 });
 financeRouter.post("/finance/journals",requireTenantPermission("finance.journal.manage"),async(req,res,next)=>{
@@ -87,10 +87,10 @@ financeRouter.patch("/finance/journals/:journalId",requireTenantPermission("fina
   return res.json({data:await updateDraftJournal(req.tenant!.tenantId,req.auth!.userId,req.params.journalId,p.data)});
  }catch(e){return next(e);}
 });
-financeRouter.post("/finance/journals/:journalId/post",requireTenantPermission("finance.journal.manage"),async(req,res,next)=>{
+financeRouter.post("/finance/journals/:journalId/post",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
  try{return res.json({data:await postJournal(req.tenant!.tenantId,req.auth!.userId,req.params.journalId)});}catch(e){return next(e);}
 });
-financeRouter.post("/finance/journals/:journalId/reverse",requireTenantPermission("finance.journal.manage"),async(req,res,next)=>{
+financeRouter.post("/finance/journals/:journalId/reverse",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
  try{const p=z.object({entryDate:z.string().date(),reason:z.string().trim().min(5).max(300)}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await reverseJournal(req.tenant!.tenantId,req.auth!.userId,req.params.journalId,p.data)});
@@ -153,7 +153,7 @@ financeRouter.post("/finance/supplier-invoices",requireTenantPermission("finance
   return res.status(201).json({data:await createSupplierInvoice(req.tenant!.tenantId,req.auth!.userId,p.data)});
  }catch(e){return next(e);}
 });
-financeRouter.post("/finance/supplier-invoices/:invoiceId/payments",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
+financeRouter.post("/finance/supplier-invoices/:invoiceId/payments",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
  try{const p=z.object({paymentDate:z.string().date(),amountMinor:z.string().regex(/^\d{1,14}$/),
   paymentAccountCode:z.string().min(2).max(24),reference:z.string().max(160).nullable().optional(),
   idempotencyKey:z.string().min(12).max(120)}).strict().safeParse(req.body);
@@ -179,7 +179,7 @@ financeRouter.post("/finance/settlements",requireTenantPermission("finance.settl
   return res.status(201).json({data:await createSettlement(req.tenant!.tenantId,req.auth!.userId,p.data)});
  }catch(e){return next(e);}
 });
-financeRouter.post("/finance/settlements/:batchId/reconcile",requireTenantPermission("finance.settlement.manage"),async(req,res,next)=>{
+financeRouter.post("/finance/settlements/:batchId/reconcile",requireTenantPermission("finance.settlement.manage"),requireRecentMfa,async(req,res,next)=>{
  try{return res.json({data:await reconcileSettlement(req.tenant!.tenantId,req.auth!.userId,req.params.batchId)});}catch(e){return next(e);}
 });
 financeRouter.post("/finance/inventory-valuations",requireTenantPermission("finance.valuation.manage"),async(req,res,next)=>{
