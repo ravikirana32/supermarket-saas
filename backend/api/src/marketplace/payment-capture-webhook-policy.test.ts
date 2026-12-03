@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {assessPaymentCapture} from "./payment-capture-webhook-policy.js";
+import {assessPaymentAttemptReuse,assessPaymentCapture} from "./payment-capture-webhook-policy.js";
 
 const base = {
   attemptStatus:"created",
@@ -25,4 +25,16 @@ describe("Razorpay marketplace capture attempt correlation",()=>{
     expect(assessPaymentCapture({...base,storedPaymentId:"pay_other"})).toEqual({status:"attention_required",reason:"PAYMENT_ID_CONFLICT"});
     expect(assessPaymentCapture({...base,incomingPaymentId:""})).toEqual({status:"invalid",reason:"PAYMENT_ID_INVALID"});
   });
+});
+
+describe("marketplace payment attempt retry policy",()=>{
+ const latest={idempotencyKey:"attempt-key-1",providerOrderId:"order_1",status:"failed"};
+ it("allows a new key after definitive failure",()=>expect(assessPaymentAttemptReuse(latest,"attempt-key-2")).toBe("create_new"));
+ it("does not create a second attempt for a replayed failed key",()=>expect(assessPaymentAttemptReuse(latest,"attempt-key-1")).toBe("failed_attempt_replay"));
+ it("replays the exact still-created attempt",()=>expect(assessPaymentAttemptReuse({...latest,status:"created"},"attempt-key-1")).toBe("replay"));
+ it("requires reconciliation for ambiguous or captured attempts",()=>{
+  expect(assessPaymentAttemptReuse({...latest,status:"outcome_unknown"},"attempt-key-1")).toBe("reconcile");
+  expect(assessPaymentAttemptReuse({...latest,status:"captured"},"attempt-key-1")).toBe("reconcile");
+ });
+ it("rejects a different key while a non-failed attempt is active",()=>expect(assessPaymentAttemptReuse({...latest,status:"created"},"attempt-key-2")).toBe("idempotency_conflict"));
 });
