@@ -2316,3 +2316,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P337 — Supplier debit claim tax mutability correction (2026-12-03)
 - Corrected the cumulative supplier debit claim tax accumulator to be mutable while computing the invoice-line cumulative rounding delta.
 - Added a focused arithmetic contract for split claims summing to the original input tax. Execution remains user-deferred.
+
+
+## P338 — Supplier debit-note claim database invariants (2026-12-03)
+- Added database constraints for claim status/settled amount consistency, immutable claim identity and allowed state transitions.
+- Added row-locking settlement overrun guard and append-only supplier credit-note settlement evidence. Migration/rollback delivered; PostgreSQL concurrency execution remains user-deferred.

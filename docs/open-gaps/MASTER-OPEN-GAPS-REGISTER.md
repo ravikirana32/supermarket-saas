@@ -2162,3 +2162,5 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - P336 corrects supplier debit-note claim cumulative value and GST caps across split GRN matches for a single invoice line. GAP-204 remains PARTIAL for approval workflows, statutory governance and runtime acceptance.
 
 - P337 corrects the supplier debit claim tax accumulator and adds a split-allocation rounding contract. GAP-204 remains PARTIAL pending approval workflow and runtime acceptance.
+
+- P338 adds database-level supplier debit-note claim transition/settlement invariants, concurrent over-settlement prevention and immutable settlement evidence. GAP-204 remains PARTIAL pending approval workflows and statutory/operational acceptance.

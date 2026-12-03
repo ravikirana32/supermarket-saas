@@ -1,0 +1,9 @@
+BEGIN;
+DROP TRIGGER IF EXISTS supplier_debit_claim_settlements_immutable_p338 ON finance.supplier_debit_note_claim_settlements;
+DROP FUNCTION IF EXISTS finance.reject_supplier_debit_claim_settlement_mutation_p338();
+DROP TRIGGER IF EXISTS supplier_debit_claim_settlement_guard_p338 ON finance.supplier_debit_note_claim_settlements;
+DROP FUNCTION IF EXISTS finance.guard_supplier_debit_claim_settlement_p338();
+DROP TRIGGER IF EXISTS supplier_debit_claim_transition_guard_p338 ON finance.supplier_debit_note_claims;
+DROP FUNCTION IF EXISTS finance.guard_supplier_debit_claim_transition_p338();
+ALTER TABLE finance.supplier_debit_note_claims DROP CONSTRAINT IF EXISTS supplier_debit_claim_settlement_state_ck;
+COMMIT;
