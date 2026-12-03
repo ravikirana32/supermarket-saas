@@ -74,3 +74,49 @@ export function assessTransferWebhookTransition(input: {
   }
   return { status: "accept", nextStatus: "failed", reversedMinor: current.toString() };
 }
+export type MarketplaceTransferSnapshotAssessment =
+  | { status: "accept" | "duplicate"; nextStatus: "created" | "pending" | "processed" | "failed" | "partially_reversed" | "reversed"; reversedMinor: string }
+  | { status: "conflict" | "invalid"; reason: "TRANSFER_SNAPSHOT_STATUS_INVALID" | "TRANSFER_SNAPSHOT_TOTAL_INVALID" | "TRANSFER_SNAPSHOT_TOTAL_STALE" | "TRANSFER_SNAPSHOT_CONTRADICTS_TERMINAL_STATE"; nextStatus: string; reversedMinor: string };
+
+/** Reconcile a provider transfer snapshot without losing previously confirmed reversal totals or terminal failures. */
+export function assessMarketplaceTransferSnapshot(input: {
+  currentStatus: string;
+  currentReversed: string;
+  transferAmount: string;
+  providerStatus: unknown;
+  providerReversed: unknown;
+}): MarketplaceTransferSnapshotAssessment {
+  const allowed = ["created", "pending", "processed", "failed", "partially_reversed", "reversed"];
+  if (typeof input.providerStatus !== "string" || !allowed.includes(input.providerStatus)) {
+    return { status: "invalid", reason: "TRANSFER_SNAPSHOT_STATUS_INVALID", nextStatus: input.currentStatus, reversedMinor: input.currentReversed };
+  }
+  if (!/^[0-9]+$/.test(input.currentReversed) || !/^[0-9]+$/.test(input.transferAmount) ||
+      (typeof input.providerReversed !== "number" && typeof input.providerReversed !== "string") ||
+      !/^[0-9]+$/.test(String(input.providerReversed))) {
+    return { status: "invalid", reason: "TRANSFER_SNAPSHOT_TOTAL_INVALID", nextStatus: input.currentStatus, reversedMinor: input.currentReversed };
+  }
+  const current = BigInt(input.currentReversed), amount = BigInt(input.transferAmount), incoming = BigInt(String(input.providerReversed));
+  if (amount <= 0n || current > amount || incoming > amount) {
+    return { status: "invalid", reason: "TRANSFER_SNAPSHOT_TOTAL_INVALID", nextStatus: input.currentStatus, reversedMinor: input.currentReversed };
+  }
+  if (incoming < current) {
+    return { status: "conflict", reason: "TRANSFER_SNAPSHOT_TOTAL_STALE", nextStatus: input.currentStatus, reversedMinor: input.currentReversed };
+  }
+  if (["partially_reversed", "reversed"].includes(input.providerStatus) && incoming === 0n) {
+    return { status: "invalid", reason: "TRANSFER_SNAPSHOT_TOTAL_INVALID", nextStatus: input.currentStatus, reversedMinor: input.currentReversed };
+  }
+  if (input.providerStatus === "failed" && incoming > 0n) {
+    return { status: "conflict", reason: "TRANSFER_SNAPSHOT_CONTRADICTS_TERMINAL_STATE", nextStatus: input.currentStatus, reversedMinor: input.currentReversed };
+  }
+  if (input.currentStatus === "failed" && input.providerStatus !== "failed") {
+    return { status: "conflict", reason: "TRANSFER_SNAPSHOT_CONTRADICTS_TERMINAL_STATE", nextStatus: input.currentStatus, reversedMinor: input.currentReversed };
+  }
+  if (["processed", "partially_reversed", "reversed"].includes(input.currentStatus) && input.providerStatus === "failed") {
+    return { status: "conflict", reason: "TRANSFER_SNAPSHOT_CONTRADICTS_TERMINAL_STATE", nextStatus: input.currentStatus, reversedMinor: input.currentReversed };
+  }
+  const nextStatus = incoming >= amount ? "reversed" : incoming > 0n ? "partially_reversed" : input.providerStatus as "created" | "pending" | "processed" | "failed";
+  if (nextStatus === input.currentStatus && incoming === current) {
+    return { status: "duplicate", nextStatus, reversedMinor: current.toString() };
+  }
+  return { status: "accept", nextStatus, reversedMinor: incoming.toString() };
+}
