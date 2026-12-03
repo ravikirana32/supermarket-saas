@@ -1979,3 +1979,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Fixed a source defect where signed transfer reversal webhooks could overwrite the stored cumulative reversal amount with an invalid or stale lower/higher value.
 - The webhook now validates the provider total against the transfer amount and last accepted total, flags invalid/missing totals for operator attention, ignores stale lower totals, and applies accepted totals monotonically.
 - Added focused source regression cases; they have not been executed. No global gap counts are recalculated and no gap is marked RESOLVED. Section D remains active pending full acceptance evidence.
+
+
+## P288 follow-up source audit — Razorpay webhook envelope (2026-12-03)
+- Fixed a source gap where an empty event ID could be written to the global webhook deduplication key and unsupported event types could reach marketplace event processing.
+- Webhook input now validates a bounded safe event ID, permits only subscribed event types, selects the matching payload entity family, and handles malformed JSON/missing entities without persisting an event.
+- Added focused source regression tests; not executed. No gap count recalculation or RESOLVED status is claimed.
