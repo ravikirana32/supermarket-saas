@@ -1,3 +1,8 @@
+## Section F — P357 implementation update — 2026-12-03
+- Added HMAC-SHA256 signed carrier webhook ingestion with raw-body signature verification, timing-safe comparison, configurable field mapping, idempotent event IDs and payload-conflict detection.
+- Provider updates advance per-pickup parent-run legs and shared run status. Provider-delivered is held as attention_required pending recipient proof; child tenant delivery records and POD gates are not bypassed.
+- GAP-198 remains PARTIAL pending named carrier qualification and child tenant delivery-state convergence. Local validation remains owner-deferred.
+
 ## Section F — P356 implementation and ten-phase audit — 2026-12-03
 - Added provider lookup reconciliation for ambiguous P355 multi-pickup dispatches. Lookup is HTTPS/same-origin, bounded, identity checked and idempotent; provider-reported delivery completion is held as attention_required pending recipient proof rather than falsely marked delivered.
 - P346–P355 audit: ten individual commits. GAP-198 advanced OPEN → PARTIAL; no new GAP is declared RESOLVED. Six test/build/device/browser-only gaps (138, 148, 160, 168, 179, 186) are reclassified DEFERRED for owner-local acceptance.

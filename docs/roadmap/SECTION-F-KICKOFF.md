@@ -134,3 +134,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - P346–P355 delivered ten separate commits spanning supplier finance/TDS, supplier portal, and multi-store delivery planning/dispatch. P356 adds ambiguous carrier outcome lookup reconciliation.
 - GAP-198 advanced to PARTIAL. Six validation-only gaps (138, 148, 160, 168, 179, 186) are owner-DEFERRED, not treated as functional blockers.
 - Outstanding functional work remains: carrier webhooks and per-store delivery convergence; named carrier integrations; marketplace seller settlement/chargeback; returns/exchanges; authoritative serviceability; statutory finance/reporting; and open platform capabilities.
+
+
+## P357 delivered scope
+- Signed carrier callbacks now update per-store pickup legs on the consolidated parent delivery run with immutable, idempotent event evidence.
+- Provider-delivered callbacks require recipient proof and do not complete child delivery records. Store-level delivery convergence and named carrier qualification remain.

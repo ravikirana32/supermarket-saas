@@ -1,8 +1,9 @@
 import {Router} from "express";
+import {createHmac,timingSafeEqual} from "node:crypto";
 import {z} from "zod";
 import {requireAuth} from "../auth/middleware.js";
 import {createMarketplaceCart,addMarketplaceCartLine,removeMarketplaceCartLine,createMarketplaceOrder,listMarketplaceOrders,getMarketplaceOrder,requestMarketplaceCancellation} from "./service.js";
-import {createMarketplaceDeliveryConsolidation,getMarketplaceDeliveryConsolidation,dispatchMarketplaceDeliveryRun,reconcileMarketplaceDeliveryRun} from "./parent-delivery-service.js";
+import {createMarketplaceDeliveryConsolidation,getMarketplaceDeliveryConsolidation,dispatchMarketplaceDeliveryRun,reconcileMarketplaceDeliveryRun,applyMarketplaceCarrierWebhook} from "./parent-delivery-service.js";
 
 export const marketplaceRouter=Router();
 const profile=z.object({displayName:z.string().trim().min(2).max(180),
@@ -14,6 +15,24 @@ const address=z.object({recipientName:z.string().trim().min(2).max(180),phone:z.
  postalCode:z.string().trim().min(4).max(12),countryCode:z.string().length(2).default("IN"),
  latitude:z.number().min(-90).max(90).nullable().optional(),longitude:z.number().min(-180).max(180).nullable().optional()
 }).refine(v=>(v.latitude==null)===(v.longitude==null),{message:"Latitude and longitude must be supplied together"});
+
+
+marketplaceRouter.post("/marketplace/carriers/:carrierCode/webhooks",async(req,res,next)=>{
+ try{
+  const raw=(req as typeof req & {rawBody?:Buffer}).rawBody;if(!raw)return res.status(400).json({error:"RAW_WEBHOOK_BODY_REQUIRED"});
+  const carrierCode=req.params.carrierCode,sig=String(req.header("x-carrier-signature")??"").replace(/^sha256=/,"");
+  if(!/^[A-Za-z0-9_-]{2,60}$/.test(carrierCode)||["__proto__","prototype","constructor"].includes(carrierCode)||!/^[a-f0-9]{64}$/i.test(sig))return res.status(401).json({error:"INVALID_MARKETPLACE_CARRIER_SIGNATURE"});
+  let secrets:any={},configs:any={};try{secrets=JSON.parse(process.env.MARKETPLACE_MULTI_PICKUP_CARRIER_WEBHOOK_SECRETS_JSON??"{}");configs=JSON.parse(process.env.MARKETPLACE_MULTI_PICKUP_CARRIERS_JSON??"{}");}catch{return res.status(503).json({error:"MARKETPLACE_CARRIER_WEBHOOK_CONFIGURATION_INVALID"});}
+  const secret=secrets[carrierCode];if(typeof secret!=="string"||!secret)return res.status(401).json({error:"MARKETPLACE_CARRIER_WEBHOOK_NOT_CONFIGURED"});
+  const expected=createHmac("sha256",secret).update(raw).digest(),given=Buffer.from(sig,"hex");if(expected.length!==given.length||!timingSafeEqual(expected,given))return res.status(401).json({error:"INVALID_MARKETPLACE_CARRIER_SIGNATURE"});
+  const map=configs[carrierCode]?.webhookFieldMap??{},field=(name:string,fallback:string)=>{const key=map[name]??fallback;return String(key).split(".").reduce((v:any,k:string)=>v&&typeof v==="object"?v[k]:undefined,req.body);};
+  const parsed=z.object({runId:z.string().uuid(),userId:z.string().uuid(),eventId:z.string().min(1).max(180),trackingCode:z.string().min(1).max(100),providerRunId:z.string().max(180).nullable().optional(),status:z.string().min(1).max(80),pickupReference:z.string().uuid().nullable().optional(),note:z.string().max(500).nullable().optional()}).strict().safeParse({
+   runId:field("runId","reference"),userId:field("userId","ownerUserId"),eventId:field("eventId","eventId"),trackingCode:field("trackingCode","trackingCode"),providerRunId:field("providerRunId","shipmentId")||null,status:field("status","status"),pickupReference:field("pickupReference","pickupReference")||null,note:field("note","note")||null
+  });
+  if(!parsed.success)return res.status(400).json({error:"INVALID_MARKETPLACE_CARRIER_WEBHOOK",details:parsed.error.flatten()});
+  return res.json({data:await applyMarketplaceCarrierWebhook(carrierCode,parsed.data)});
+ }catch(error){return next(error);}
+});
 
 marketplaceRouter.use(requireAuth);
 marketplaceRouter.post("/marketplace/carts",async(req,res,next)=>{
