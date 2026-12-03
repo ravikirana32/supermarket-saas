@@ -21,24 +21,8 @@ export function assessPaymentCapture(input: {
   if (input.anotherAttemptCaptured) return { status: "attention_required", reason: "ANOTHER_ATTEMPT_ALREADY_CAPTURED" };
   return { status: "accept" };
 }
-export type PaymentAttemptReuseDecision = "create_new" | "replay" | "reconcile" | "idempotency_conflict" | "failed_attempt_replay";
-
-/** Decide whether a parent checkout request may replay, reconcile or start a fresh attempt. */
-export function assessPaymentAttemptReuse(
-  latest: { idempotencyKey: string; providerOrderId: string | null; status: string } | null,
-  requestedIdempotencyKey: string,
-): PaymentAttemptReuseDecision {
-  if (!latest) return "create_new";
-  if (latest.status === "failed") {
-    return latest.idempotencyKey === requestedIdempotencyKey ? "failed_attempt_replay" : "create_new";
-  }
-  if (latest.idempotencyKey !== requestedIdempotencyKey) return "idempotency_conflict";
-  if (latest.status === "created" && latest.providerOrderId) return "replay";
-  if (["creating", "outcome_unknown", "captured"].includes(latest.status)) return "reconcile";
-  return "idempotency_conflict";
-}
 export type PaymentFailureAssessment =
-  | { status: "failed" | "duplicate" }
+  | { status: "recorded" | "duplicate" }
   | { status: "conflict"; reason: "PAYMENT_FAILURE_AFTER_CAPTURE" | "PAYMENT_FAILURE_ID_CONFLICT" }
   | { status: "invalid"; reason: "PAYMENT_ID_INVALID" | "PAYMENT_FAILURE_STATUS_INVALID" };
 
@@ -60,5 +44,5 @@ export function assessPaymentFailure(input: {
   if (input.attemptStatus === "failed") return input.storedPaymentId === input.incomingPaymentId
     ? { status: "duplicate" }
     : { status: "conflict", reason: "PAYMENT_FAILURE_ID_CONFLICT" };
-  return { status: "failed" };
+  return { status: "recorded" };
 }
