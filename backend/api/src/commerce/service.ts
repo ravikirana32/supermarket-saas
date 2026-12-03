@@ -331,7 +331,7 @@ async function findStockLocation(tenantId:string,storeId:string,variantIds:strin
  });
 }
 export async function quoteCartDelivery(tenantId:string,userId:string,input:{
- cartId:string;address:Address;paymentMethod:"online"|"cash_on_delivery";deliverySlotId?:string|null;
+ cartId:string;address:Address;paymentMethod:"online"|"cash_on_delivery";deliverySlotId?:string|null;channel?:"ecommerce"|"marketplace";
 }){
  const cart=await getCart(tenantId,userId,input.cartId);
  if(cart.status!=="active"||!cart.lines.length)throw fail("ACTIVE_NONEMPTY_CART_REQUIRED",409);
@@ -340,7 +340,7 @@ export async function quoteCartDelivery(tenantId:string,userId:string,input:{
  const destState=input.address.stateCode;
  let total=0n,tax=0n;
  for(const line of cart.lines){
-  const quote=await quotePrice(tenantId,{variantId:line.variantId,quantity:line.quantity,channel:"ecommerce",
+  const quote=await quotePrice(tenantId,{variantId:line.variantId,quantity:line.quantity,channel:input.channel??"ecommerce",
    storeId:cart.storeId,stateCode:destState,supplyInterstate:destState!==store.state_code});
   if(String(quote.currency_code).trim()!==String(store.currency_code).trim())throw fail("STORE_PRICE_CURRENCY_MISMATCH",409);
   total+=BigInt(quote.total_minor);tax+=BigInt(quote.tax_minor);

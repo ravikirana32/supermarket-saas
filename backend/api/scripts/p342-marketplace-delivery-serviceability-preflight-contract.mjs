@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const commerce=readFileSync(new URL("../src/commerce/service.ts",import.meta.url),"utf8");
+const marketplace=readFileSync(new URL("../src/marketplace/service.ts",import.meta.url),"utf8");
+assert.match(commerce,/channel\?:"ecommerce"\|"marketplace"/);
+assert.match(commerce,/channel:input\.channel\?\?"ecommerce"/);
+assert.match(marketplace,/import \{quoteCartDelivery\} from "\.\.\/commerce\/service\.js"/);
+assert.match(marketplace,/deliverySlotId:input\.deliverySlotId\?\?null/);
+assert.match(marketplace,/channel:"marketplace"/);
+assert.match(marketplace,/await quoteCartDelivery\(item\.tenantId,userId/);
+assert.match(marketplace,/if\(fulfilmentMethod==="delivery"\)\{/);
+console.log("P342 marketplace delivery serviceability preflight source contract passed");

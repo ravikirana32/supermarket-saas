@@ -2169,3 +2169,6 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 
 - P341 adds a parent-order delivery visibility rollup for marketplace orders, aggregating child-store delivery-leg status/counts, tracking codes and timestamps. It explicitly identifies that legs remain independent; no shared courier/route/ETA is claimed. GAP-183 and GAP-198 remain PARTIAL pending cross-store serviceability, single-courier orchestration, shared routing/ETA and operational acceptance.
+
+
+- P342 preflights every child store's marketplace delivery quote before creating a multi-store parent-order saga, validating each store's delivery availability, service zone, distance, COD, selected slot and tax prerequisites. The requested slot is now preserved from cart resolution into both preflight and checkout. GAP-183/GAP-198 remain PARTIAL pending shared fee calculation, single-courier dispatch and shared route/ETA.

@@ -4,6 +4,7 @@ import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {getCart,getOrCreateCart,addCartLine,updateCartLine,checkoutCart,cancelOrder,getCustomerOrder} from "../commerce/service.js";
 import {createOrderCancellationRequest} from "../commerce/cancellation-service.js";
+import {quoteCartDelivery} from "../commerce/service.js";
 
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
 type Address={recipientName:string;phone:string;line1:string;line2?:string|null;locality?:string|null;city:string;district?:string|null;stateCode:string;postalCode:string;countryCode?:string;latitude?:number|null;longitude?:number|null};
@@ -33,7 +34,7 @@ async function resolveMarketplaceCart(userId:string,input:CartInput){
   {replacements:{tenantId,storeId:cart.storeId},type:QueryTypes.SELECT,transaction:tx}));
  if(!stores.length||stores[0].storefront_status!=="published"||!stores[0].show_in_marketplace)throw fail("MARKETPLACE_STORE_NOT_AVAILABLE",404);
  if(!stores[0].accepting_orders)throw fail("STORE_NOT_ACCEPTING_ORDERS");
- return {tenantId,tenantSlug:tenants[0].slug,cart,store:stores[0],customerNote:input.customerNote??null};
+ return {tenantId,tenantSlug:tenants[0].slug,cart,store:stores[0],customerNote:input.customerNote??null,deliverySlotId:input.deliverySlotId??null};
 }
 
 export async function createMarketplaceCart(userId:string,tenantSlug:string,storeId:string,profile:Profile){
@@ -97,6 +98,14 @@ export async function createMarketplaceOrder(userId:string,input:{
  if(paymentMethod==="cash_on_delivery"&&fulfilmentMethod==="pickup")throw fail("CASH_ON_DELIVERY_REQUIRES_DELIVERY",400);
  if(paymentMethod==="online"&&input.providerCode?.trim()&&input.providerCode.trim().toLowerCase()!=="razorpay")throw fail("MARKETPLACE_PAYMENT_PROVIDER_MUST_BE_RAZORPAY",400);
  if(fulfilmentMethod==="delivery"&&!input.address)throw fail("MARKETPLACE_DELIVERY_ADDRESS_REQUIRED",400);
+ // Validate every child store's delivery profile, service zone, tax setup and requested slot
+ // before the parent saga creates any store order. Checkout repeats the quote and reserves capacity.
+ if(fulfilmentMethod==="delivery"){
+  for(const item of resolved){
+   await quoteCartDelivery(item.tenantId,userId,{cartId:item.cart.id,address:input.address!,
+    paymentMethod,deliverySlotId:item.deliverySlotId,channel:"marketplace"});
+  }
+ }
  const currency=(input.settlementCurrencyCode??[...currencies][0]).toUpperCase();
  let fxRates:any={};try{fxRates=JSON.parse(process.env.MARKETPLACE_FX_RATES_JSON??"{}");}catch{throw fail("MARKETPLACE_FX_CONFIGURATION_INVALID",503);}
  const fx=(source:string)=>{if(source===currency)return 1;const rate=Number(fxRates[source+":"+currency]);if(!Number.isFinite(rate)||rate<=0)throw fail("MARKETPLACE_FX_RATE_NOT_CONFIGURED",409);return rate;};

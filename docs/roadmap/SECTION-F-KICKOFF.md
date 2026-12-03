@@ -55,3 +55,11 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - The rollup explicitly reports that courier, shared route and shared ETA are not consolidated yet; existing store-owned delivery legs and authorization boundaries remain unchanged.
 - GAP-183/GAP-198 remain PARTIAL. This is a visibility foundation only; multi-store serviceability/fee aggregation, single-courier dispatch, shared route/ETA and cross-store operational orchestration remain functional work.
 - Local typecheck/build, tests, PostgreSQL/RLS and browser acceptance remain owner-deferred.
+
+
+## Section F — P342 implementation update — 2026-12-03
+- Added a marketplace-channel delivery quote preflight for every child-store cart before the parent order saga creates any child order.
+- Preflight validates each store's delivery enablement, service-zone match, maximum distance, COD policy, required slot, slot timing, delivery tax configuration and per-store fee calculation. Checkout repeats the authoritative quote and atomically reserves slot capacity.
+- Fixed propagation of each cart's requested delivery slot through marketplace cart resolution so both preflight and child checkout use the same selected slot.
+- GAP-183/GAP-198 remain PARTIAL: this prevents avoidable partial parent-order creation when one store cannot serve the address, but does not aggregate a shared delivery fee or dispatch a shared courier/route/ETA.
+- Local typecheck/build, tests, PostgreSQL/RLS, slot-race and browser acceptance remain owner-deferred.

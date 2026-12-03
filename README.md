@@ -277,3 +277,6 @@ P340 corrects priority/status column placement for twelve Section F gap rows; so
 
 
 P341 adds consolidated customer visibility for marketplace delivery legs across child stores, including tracking/status rollups while explicitly preserving the fact that courier dispatch, route and ETA are still independent per store. GAP-183/GAP-198 remain PARTIAL; see `docs/roadmap/SECTION-F-KICKOFF.md`.
+
+
+P342 validates delivery serviceability and the requested slot for every child store before creating a marketplace parent-order saga, reducing avoidable partial multi-store checkouts. Shared courier/route/ETA remain open under GAP-183/GAP-198.

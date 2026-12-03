@@ -2338,3 +2338,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Exposes store-leg counts, statuses, tracking codes and delivery timestamps without claiming a shared courier, route or ETA.
 - No cross-tenant delivery mutation or store ownership change is introduced. GAP-183/GAP-198 remain PARTIAL pending actual courier consolidation and serviceability orchestration.
 - Validation execution remains owner-deferred.
+
+
+## P342 — Marketplace multi-store delivery serviceability preflight (2026-12-03)
+- Added per-child-store delivery quote preflight before parent saga creation, using marketplace pricing channel and the exact requested delivery slot.
+- Validates service profile, address/zone/distance, COD, slot and delivery-tax prerequisites for every participating store. The existing checkout quote remains authoritative and performs the slot reservation.
+- GAP-183/GAP-198 remain PARTIAL; shared courier, route/ETA and consolidated fee orchestration are not delivered.
+- Validation execution remains owner-deferred.
