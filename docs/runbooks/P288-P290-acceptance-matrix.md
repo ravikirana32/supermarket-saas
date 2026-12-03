@@ -126,7 +126,7 @@ Section D exit requires source defects fixed and all applicable local/database/p
 
 
 ## 4.4 Payment capture attempt correlation
-- A signed `payment.captured`, `payment.failed` callback must resolve the exact persisted marketplace attempt by Razorpay order ID; it must not select an arbitrary attempt for the parent order.
+- A signed `payment.captured` or `payment.failed` callback must resolve the exact persisted marketplace attempt by Razorpay order ID; it must not select an arbitrary attempt for the parent order.
 - A capture after a failed attempt, a conflicting payment ID, or a capture when another attempt is already captured must be held for operator attention and must not mark child orders paid.
 - Duplicate capture callbacks for the same already-captured payment are idempotent. Verify late webhook delivery across retried checkout attempts and concurrent capture callbacks.
 - Focused policy tests are in `src/marketplace/payment-capture-webhook-policy.test.ts`; authored but not executed.
