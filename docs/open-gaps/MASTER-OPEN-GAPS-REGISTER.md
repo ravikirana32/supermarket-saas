@@ -314,7 +314,7 @@ P19 transport acceptance is not equivalent to business-event application. An eve
 | GAP-130 | High | PARTIAL | Storefront configuration and public browse APIs exist; store-admin visual configuration, preview and theme asset management remain. | P20 |
 | GAP-131 | High | OPEN | Product media object storage delivery, signed URLs/CDN, responsive image transformations and image moderation are not implemented. | P20 |
 | GAP-132 | High | PARTIAL | Authenticated customer profiles/server carts, local guest cart persistence and guest-to-authenticated cart merge at checkout are implemented in the web storefront. Guest server-cart tokens, guest checkout and full cart recovery across devices remain. | P258 |
-| GAP-133 | Critical | OPEN | Customer checkout, server order creation, idempotency, stock reservation, order lifecycle and payment integration are not implemented. | P21 |
+| GAP-133 | Critical | RESOLVED | P258+ deliver authenticated/guest server-priced checkout, idempotent order creation, stock reservation and order lifecycle. P298 adds direct Razorpay hosted checkout, signed callback/webhook settlement and provider-reference replay protection. Local provider/database/browser acceptance remains deferred. | P21/P258/P298 |
 | GAP-134 | High | PARTIAL | Delivery/pickup selection and delivery address snapshots are delivered; serviceability, fee calculation, pickup/delivery slots, capacity and cut-off policies remain. | P21/P28 |
 | GAP-135 | Medium | OPEN | Custom domain onboarding, DNS verification, SSL certificate lifecycle and tenant domain routing are not implemented. | P30 |
 | GAP-136 | Medium | PARTIAL | SEO title/description metadata exists; SSR/prerendering, canonical URLs, sitemap, robots policy and structured product data remain. | P20/P30 |
@@ -328,8 +328,8 @@ P20 storefront stock is informational and not reserved. The browser cart is tran
 
 | ID | Severity | Status | Gap | Target |
 |---|---|---|---|---|
-| GAP-139 | Critical | PARTIAL | Authenticated and guest OTP checkout create server-priced orders with stock reservation, verified contact and guest order tracking. P261/P264 add hosted payment sessions; P266 adds cancellation/return and full-refund workflows; P267 adds signed chargeback webhook ingestion, dispute evidence references and store/customer case views. Named PSP certification, partial refunds, return restocking, chargeback ledger posting, evidence file retention and full runtime acceptance remain. | P258/P261/P262/P264/P266/P267 |
-| GAP-140 | Critical | PARTIAL | Online payment attempt records and signed confirmation/failure callback exist; provider SDK/session/redirect initiation, refund and chargeback integration are not implemented. | P21/P29 |
+| GAP-139 | Critical | PARTIAL | Authenticated/guest checkout, OTP identity, stock reservation, cancellation/return and full-refund workflows are delivered. P298 adds named Razorpay Standard hosted Payment Links, signed callback/webhook settlement and provider-reference replay protection. Partial refunds, return restocking, chargeback ledger posting, evidence file retention, provider sandbox certification and runtime acceptance remain. | P258/P261/P262/P264/P266/P267/P298 |
+| GAP-140 | Critical | PARTIAL | Online payment attempts now support direct Razorpay hosted Payment Link creation, signed browser callback, signed payment_link.paid webhook, provider API re-fetch, captured amount/currency/session validation and duplicate-payment replay protection. Provider refund and chargeback automation plus sandbox/runtime acceptance remain. | P21/P29/P298 |
 | GAP-141 | High | PARTIAL | Shared server-side promotion calculation and coupon application are integrated into POS and mobile single-store ecommerce/marketplace checkout APIs; web storefront checkout UI and multi-store parent-order coupon allocation remain | GR-09 / GR-10 |
 | GAP-142 | High | OPEN | Delivery serviceability, delivery fee calculation, zones, pickup/delivery slot capacity, cutoff and holiday calendars are not implemented. | P21/P28 |
 | GAP-143 | High | OPEN | Reservation expiry worker, payment timeout reconciliation and automatic order cancellation/release are not implemented. | P21 |
@@ -393,7 +393,7 @@ P21 orders reserve inventory at checkout. Stock is issued only when the store ma
 |---|---|---|---|---|
 | GAP-175 | High | PARTIAL | Authenticated existing-account invitation linking is implemented with contact match and transactional membership/profile writes; database concurrency, RLS isolation, invitation replay and production identity verification tests remain | P26 / CI |
 | GAP-176 | High | PARTIAL | Common customer app now connects marketplace discovery to the existing single-store catalogue/cart/COD checkout/order tracking flow; web storefront checkout continuity and complete cross-client runtime verification remain | P26 |
-| GAP-177 | Critical | OPEN | Provider-specific PSP session creation, SDK/redirect/deep-link return, payment polling/reconciliation, refunds and chargebacks are not implemented; signed callback adapter alone is not a checkout session | P26 / P29 |
+| GAP-177 | Critical | PARTIAL | P298 adds direct Razorpay Standard Payment Link sessions for authenticated and guest checkout, hosted redirect, signed callback and webhook confirmation, provider fetch verification, local payment-status polling and retry recovery by unique reference. Automated provider refunds, chargebacks and scheduled reconciliation remain for P299. | P26/P29/P298 |
 | GAP-178 | High | OPEN | Authoritative delivery address validation, postal/geofence zones, fees, slots, capacity, cut-off and holiday enforcement remain; P25 discovery hints are informational only | P28 |
 | GAP-179 | High | OPEN | PostgreSQL invitation/linking concurrency and RLS, commerce checkout/idempotency/reservation, API integration, Expo build/device journey and end-to-end marketplace tests remain unexecuted | CI / release gate |
 
@@ -406,7 +406,7 @@ P26 does not enable online payment without a real PSP session integration and do
 |---|---|---|---|---|
 | GAP-180 | Critical | PARTIAL | Parent/child marketplace order saga and best-effort compensating cancellations are implemented; durable retry, outbox-driven recovery, stuck-preparing detection and operator reconciliation for failed compensation remain | P27 / P28 |
 | GAP-181 | High | PARTIAL | Customer app supports saved carts across stores, consolidated COD delivery checkout and parent/child order tracking; native build, accessibility, app-restart and full device E2E verification remain | P27 / CI |
-| GAP-182 | Critical | OPEN | Multi-store online payment allocation, one or more PSP sessions, split/partial capture, per-child payment state, refund allocation and chargeback reconciliation are not implemented | P27 / P29 |
+| GAP-182 | Critical | PARTIAL | P288 implements multi-store parent/child order allocations, seller Linked Account transfers, child payment state, refund correlation/reversal and reconciliation checkpoints. Partial capture and complete chargeback reconciliation remain. | P27/P29/P288 |
 | GAP-183 | High | OPEN | Delivery serviceability per store, multi-origin delivery fee aggregation, time-slot coordination, capacity, dispatch and shared tracking remain unavailable; P25 hints are not authoritative | P28 |
 | GAP-184 | Medium | OPEN | Parent orders require a single currency; exchange-rate sourcing, multi-currency totals, FX rounding and settlement accounting are not implemented | P27 / P29 |
 | GAP-185 | Medium | OPEN | Multi-store pickup orchestration, pickup slot coordination, store hand-off and COD pickup settlement are not supported | P27 / P28 |
@@ -2055,3 +2055,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - P295 closes GAP-173 with the shared indexed marketplace discovery projection and ranking analytics. P296 closes GAP-238 with referral caps, identity abuse checks, reward provenance and refund-safe clawbacks. P297 closes GAP-166 with export completion, auditable deletion workflow, legal/operational holds and retention redaction.
 - GAP-174 is DEFERRED by user instruction: source is delivered; migration/rollback, PostgreSQL/RLS, geo/query-plan/load and browser/mobile acceptance are owner-run local validation gates.
 - Latest register: 197 unique gap IDs — 63 OPEN, 93 PARTIAL, 38 RESOLVED, 3 DEFERRED. These statuses distinguish source gaps from deferred acceptance; they do not certify production readiness.
+
+
+## Section F — P298 implementation update — 2026-12-03
+- GAP-133 RESOLVED at source level: authenticated/guest order creation, idempotency, stock reservation, lifecycle and direct Razorpay Standard hosted checkout are present.
+- GAP-177 advances OPEN → PARTIAL. Razorpay Payment Link creation, signed callback/webhook, provider re-fetch, captured amount/currency/session validation and local payment status polling are implemented. Provider refund/chargeback automation and scheduled reconciliation remain.
+- GAP-139 and GAP-140 remain PARTIAL for refunds, chargeback ledger posting, return restocking, evidence retention and provider acceptance. GAP-182 remains PARTIAL for partial capture and full chargeback reconciliation; P288 source capabilities are retained.
+- Section F source register: 197 unique IDs — 60 OPEN, 95 PARTIAL, 39 RESOLVED, 3 DEFERRED. Validation statuses remain owner-deferred and are not production certification.

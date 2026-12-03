@@ -1,3 +1,10 @@
+## Section F — P298 implementation update — 2026-12-03
+- Added direct Razorpay Standard Payment Links for authenticated and guest single-store checkout. The generic hosted-session adapter remains supported.
+- Link creation uses per-session-attempt references and lookup recovery after unknown POST outcomes. Added signed Payment Link browser callback and payment_link.paid webhook; both fetch provider entities and verify captured payment identity, amount, currency and stored provider session before local settlement.
+- Added tenant/store-derived return routing, expired-link renewal, provider-reference replay protection and deployment configuration/feature flags. INR and full payment only in this phase.
+- GAP-133 resolved at source level; GAP-177 advances to PARTIAL. Provider refunds/chargebacks and scheduled reconciliation are P299 scope.
+- Test/live provider sandbox, migration/rollback, typecheck/build, automated tests and browser/mobile acceptance remain deferred by user instruction.
+
 ## Section E — P297 implementation update and closeout — 2026-12-03
 - Added a customer privacy request workflow: customer exports are expanded and marked completed with a SHA-256 fingerprint and summary; deletion requests are tenant-owner reviewed, hold-aware, auditable and idempotently gated by active orders/refunds.
 - Approved deletion pseudonymizes the tenant customer profile, removes saved addresses/preferences/push devices/verified notification contacts and verification challenges, redacts order address snapshots/customer notes and notification destinations, deactivates referral codes and retains statutory order/financial/consent history. The shared global identity account is deliberately retained.

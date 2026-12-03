@@ -1,8 +1,8 @@
 # Supermarket SaaS — Cumulative Development
 
-Current delivered cumulative source phase: **P297 — Customer Privacy Lifecycle and Retention**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
+Current delivered cumulative source phase: **P298 — Razorpay Standard Checkout**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
 
-**Current implementation scope: Section E P291–P297 source closeout.** Customer mobile, discovery, SaaS administration, retention analytics, marketplace discovery scalability, referral reward integrity and privacy lifecycle are implemented at source level. User-deferred migrations, builds, tests, PostgreSQL/RLS, provider, browser/mobile and device acceptance remain unverified. Section D acceptance is tracked separately in `docs/runbooks/P288-P290-acceptance-matrix.md`.
+**Current implementation scope: Section F P298 onward.** Section E P291–P297 source implementation is complete. P298 adds direct Razorpay Standard Payment Links for authenticated and guest checkout. Customer mobile, discovery, SaaS administration, retention analytics, marketplace discovery scalability, referral reward integrity and privacy lifecycle are implemented at source level. User-deferred migrations, builds, tests, PostgreSQL/RLS, provider, browser/mobile and device acceptance remain unverified. Section D acceptance is tracked separately in `docs/runbooks/P288-P290-acceptance-matrix.md`.
 
 See:
 - `P29-DELIVERY-REPORT.md`
@@ -13,7 +13,7 @@ See:
 
 Cumulative archives preserve previous phases. Source delivery does not imply runtime or production verification; consult each phase report.
 
-Current activity: Section E source implementation is complete through P297; Section F is the next implementation section. The master gap register distinguishes open/partial source work from user-deferred validation. Production remains RELEASE_BLOCKED until local builds/tests/migrations, PostgreSQL/RLS, provider, browser/mobile and operational acceptance are evidenced. GitHub Actions remain manually disabled.
+Current activity: Section E source implementation is complete through P297; Section F is active; P299 provider refunds/chargebacks is next. The master gap register distinguishes open/partial source work from user-deferred validation. Production remains RELEASE_BLOCKED until local builds/tests/migrations, PostgreSQL/RLS, provider, browser/mobile and operational acceptance are evidenced. GitHub Actions remain manually disabled.
 
 
 ## P19 — Offline synchronization

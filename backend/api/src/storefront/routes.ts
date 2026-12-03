@@ -80,17 +80,26 @@ storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest
   return res.json({data:await listAvailableDeliverySlots(ctx.tenantId,ctx.storeId,p.data.from,p.data.to)});
  }catch(e){return next(e);}
 });
+const razorpayGuestEnabled=()=>env.RAZORPAY_STANDARD_CHECKOUT_ENABLED==="true"&&Boolean(env.RAZORPAY_KEY_ID&&env.RAZORPAY_KEY_SECRET&&env.RAZORPAY_PAYMENT_RETURN_URL&&env.RAZORPAY_PAYMENT_CALLBACK_URL);
+const paymentAdapterGuestEnabled=()=>Boolean(env.PAYMENT_ADAPTER_SESSION_URL&&env.PAYMENT_ADAPTER_PROVIDER_CODE&&env.PAYMENT_ADAPTER_SECRET&&env.PAYMENT_ADAPTER_RETURN_URL&&env.PAYMENT_ADAPTER_CALLBACK_URL&&env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS);
 storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/payment/session-config",rateLimit({windowMs:60_000,max:60}),async(req,res,next)=>{
- try{const ctx=await guestContext(req);return res.json({data:{enabled:Boolean(ctx.deliveryEnabled&&env.PAYMENT_ADAPTER_SESSION_URL&&env.PAYMENT_ADAPTER_PROVIDER_CODE&&env.PAYMENT_ADAPTER_SECRET&&env.PAYMENT_ADAPTER_RETURN_URL&&env.PAYMENT_ADAPTER_CALLBACK_URL&&env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS),providerCode:env.PAYMENT_ADAPTER_PROVIDER_CODE??null}});}
+ try{const ctx=await guestContext(req),direct=razorpayGuestEnabled(),adapter=paymentAdapterGuestEnabled();
+  return res.json({data:{enabled:Boolean(ctx.deliveryEnabled&&(direct||adapter)),providerCode:direct?"razorpay":adapter?env.PAYMENT_ADAPTER_PROVIDER_CODE:null}});}
  catch(e){return next(e);}
 });
-
 storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/payments/:paymentId/session",rateLimit({windowMs:60_000,max:10}),async(req,res,next)=>{
  try{
   const id=z.string().uuid().safeParse(req.params.paymentId);if(!id.success)return res.status(400).json({error:"INVALID_PAYMENT_ID"});
   const ctx=await guestContext(req);const session=await guestSession(req,ctx);
-  if(!env.PAYMENT_ADAPTER_SESSION_URL||!env.PAYMENT_ADAPTER_PROVIDER_CODE||!env.PAYMENT_ADAPTER_SECRET||!env.PAYMENT_ADAPTER_RETURN_URL||!env.PAYMENT_ADAPTER_CALLBACK_URL||!env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS)return res.status(503).json({error:"PAYMENT_SESSION_ADAPTER_NOT_CONFIGURED"});
-  const result=await createGuestCommercePaymentSession(ctx.tenantId,session,id.data,{adapterUrl:env.PAYMENT_ADAPTER_SESSION_URL,providerCode:env.PAYMENT_ADAPTER_PROVIDER_CODE,secret:env.PAYMENT_ADAPTER_SECRET,returnUrl:env.PAYMENT_ADAPTER_RETURN_URL,callbackUrl:env.PAYMENT_ADAPTER_CALLBACK_URL,allowedCheckoutOrigins:env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS.split(",").map(x=>x.trim()).filter(Boolean)});
+  const direct=razorpayGuestEnabled(),adapter=paymentAdapterGuestEnabled();
+  if(!direct&&!adapter)return res.status(503).json({error:"PAYMENT_SESSION_PROVIDER_NOT_CONFIGURED"});
+  const config=direct?{adapterUrl:"",providerCode:"razorpay",secret:env.RAZORPAY_KEY_SECRET!,
+   returnUrl:env.RAZORPAY_PAYMENT_RETURN_URL!,callbackUrl:env.RAZORPAY_PAYMENT_CALLBACK_URL!,
+   allowedCheckoutOrigins:["https://rzp.io"]}:{adapterUrl:env.PAYMENT_ADAPTER_SESSION_URL!,
+   providerCode:env.PAYMENT_ADAPTER_PROVIDER_CODE!,secret:env.PAYMENT_ADAPTER_SECRET!,
+   returnUrl:env.PAYMENT_ADAPTER_RETURN_URL!,callbackUrl:env.PAYMENT_ADAPTER_CALLBACK_URL!,
+   allowedCheckoutOrigins:env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS!.split(",").map(x=>x.trim()).filter(Boolean)};
+  const result=await createGuestCommercePaymentSession(ctx.tenantId,session,id.data,config);
   return res.json({data:result});
  }catch(e){return next(e);}
 });
@@ -113,8 +122,12 @@ storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/gues
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   const ctx=await guestContext(req);if(!ctx.deliveryEnabled)return res.status(409).json({error:"GUEST_DELIVERY_CHECKOUT_NOT_ENABLED"});
   const session=await guestSession(req,ctx);
-  if(p.data.paymentMethod==="online"&&(!env.PAYMENT_ADAPTER_SESSION_URL||!env.PAYMENT_ADAPTER_PROVIDER_CODE||!env.PAYMENT_ADAPTER_SECRET||!env.PAYMENT_ADAPTER_RETURN_URL||!env.PAYMENT_ADAPTER_CALLBACK_URL||!env.PAYMENT_ADAPTER_CHECKOUT_ORIGINS))return res.status(503).json({error:"PAYMENT_SESSION_ADAPTER_NOT_CONFIGURED"});
-  if(p.data.paymentMethod==="online"&&p.data.providerCode!==env.PAYMENT_ADAPTER_PROVIDER_CODE)return res.status(400).json({error:"PAYMENT_PROVIDER_NOT_ALLOWED"});
+  if(p.data.paymentMethod==="online"){
+   const direct=razorpayGuestEnabled(),adapter=paymentAdapterGuestEnabled();
+   if(!direct&&!adapter)return res.status(503).json({error:"PAYMENT_SESSION_PROVIDER_NOT_CONFIGURED"});
+   const allowed=direct?"razorpay":env.PAYMENT_ADAPTER_PROVIDER_CODE;
+   if(p.data.providerCode!==allowed)return res.status(400).json({error:"PAYMENT_PROVIDER_NOT_ALLOWED"});
+  }
   const result=await guestCheckout(ctx.tenantId,ctx.storeId,session,{...p.data,deliverySlotId:p.data.deliverySlotId??null});
   return res.status(result.replayed?200:201).json({data:result});
  }catch(e){return next(e);}

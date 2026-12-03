@@ -21,6 +21,13 @@ const schema = z.object({
   PAYMENT_ADAPTER_SUBSCRIPTION_RETURN_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
   PAYMENT_ADAPTER_SUBSCRIPTION_CALLBACK_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
   PAYMENT_ADAPTER_CHECKOUT_ORIGINS: z.string().optional(),
+  RAZORPAY_STANDARD_CHECKOUT_ENABLED: z.enum(['true','false']).default('false'),
+  RAZORPAY_KEY_ID: z.string().trim().min(4).optional(),
+  RAZORPAY_KEY_SECRET: z.preprocess(value=>value===''?undefined:value,z.string().min(16).optional()),
+  RAZORPAY_WEBHOOK_SECRET: z.preprocess(value=>value===''?undefined:value,z.string().min(16).optional()),
+  RAZORPAY_PAYMENT_LINK_WEBHOOK_SECRET: z.preprocess(value=>value===''?undefined:value,z.string().min(16).optional()),
+  RAZORPAY_PAYMENT_RETURN_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
+  RAZORPAY_PAYMENT_CALLBACK_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
   REFUND_PROVIDER_ADAPTERS_JSON: z.string().optional(),
   PLATFORM_EINVOICE_ADAPTERS_JSON: z.string().optional(),
   REFUND_DISPUTE_WEBHOOK_SECRET: optionalSecret,
@@ -44,6 +51,16 @@ const schema = z.object({
   }
   if(value.METRICS_ENABLED==='true'&&!value.METRICS_BEARER_TOKEN)ctx.addIssue({code:z.ZodIssueCode.custom,path:['METRICS_BEARER_TOKEN'],message:'METRICS_BEARER_TOKEN is required when metrics are enabled'});
   const sessionConfigured=Boolean(value.PAYMENT_ADAPTER_SESSION_URL);
+  if(value.RAZORPAY_STANDARD_CHECKOUT_ENABLED==='true'){
+   for(const key of ['RAZORPAY_KEY_ID','RAZORPAY_KEY_SECRET','RAZORPAY_PAYMENT_LINK_WEBHOOK_SECRET','RAZORPAY_PAYMENT_RETURN_URL','RAZORPAY_PAYMENT_CALLBACK_URL'] as const){
+    if(!value[key])ctx.addIssue({code:z.ZodIssueCode.custom,path:[key],message:key+' is required when Razorpay Standard Checkout is enabled'});
+   }
+  }
+  if(value.NODE_ENV==='production'&&value.RAZORPAY_STANDARD_CHECKOUT_ENABLED==='true'){
+   for(const key of ['RAZORPAY_PAYMENT_RETURN_URL','RAZORPAY_PAYMENT_CALLBACK_URL'] as const){
+    const raw=value[key];if(raw&&new URL(raw).protocol!=='https:')ctx.addIssue({code:z.ZodIssueCode.custom,path:[key],message:'Razorpay URLs must use HTTPS in production'});
+   }
+  }
   if(sessionConfigured){
    for(const key of ['PAYMENT_ADAPTER_SECRET','PAYMENT_ADAPTER_PROVIDER_CODE','PAYMENT_ADAPTER_RETURN_URL','PAYMENT_ADAPTER_CALLBACK_URL','PAYMENT_ADAPTER_CHECKOUT_ORIGINS','PAYMENT_ADAPTER_SUBSCRIPTION_RETURN_URL','PAYMENT_ADAPTER_SUBSCRIPTION_CALLBACK_URL'] as const){
     if(!value[key])ctx.addIssue({code:z.ZodIssueCode.custom,path:[key],message:key+' is required when payment session adapter is configured'});

@@ -8,6 +8,7 @@ import {evaluatePromotion} from "../pricing/gr03-service.js";
 import {quoteDelivery,reserveDeliveryInTransaction,cancelDeliveryInTransaction} from "../delivery/service.js";
 import {accrueLoyaltyForCompletedOrderInTransaction,consumeLoyaltyPointsForOrderInTransaction,getLoyaltyRedemptionQuote,reverseLoyaltyRedemptionInTransaction} from "../loyalty/service.js";
 import {enqueueFinancePostingInTransaction} from "../finance/service.js";
+import {createRazorpayPaymentLink} from "./razorpay-payment-service.js";
 
 const hash=(v:string)=>createHash("sha256").update(v).digest("hex");
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
@@ -621,9 +622,12 @@ export async function createCommercePaymentSession(tenantId:string,userId:string
  const claim=await withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`SELECT p.id,p.provider_code,p.amount_minor,p.currency_code,p.status,
    p.provider_session_id,p.checkout_url,p.session_expires_at,p.session_attempt,p.session_request_started_at,
-   p.session_retry_after,o.id AS order_id,o.order_number,o.status AS order_status,o.expires_at AS order_expires_at,c.email,c.phone
+   p.session_retry_after,o.id AS order_id,o.order_number,o.status AS order_status,o.expires_at AS order_expires_at,c.display_name,c.email,c.phone,t.slug AS tenant_slug,s.code AS store_code,sf.slug AS storefront_slug
    FROM commerce.order_payments p JOIN commerce.orders o ON o.id=p.order_id AND o.tenant_id=p.tenant_id
    JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
+   JOIN tenant.tenants t ON t.id=o.tenant_id
+   JOIN store.stores s ON s.id=o.store_id AND s.tenant_id=o.tenant_id
+   JOIN commerce.storefronts sf ON sf.store_id=o.store_id AND sf.tenant_id=o.tenant_id
    WHERE p.tenant_id=:tenantId AND p.id=:paymentId AND c.user_id=:userId FOR UPDATE OF p,o`,
    {replacements:{tenantId,paymentId,userId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("ORDER_PAYMENT_NOT_FOUND",404);
@@ -633,9 +637,11 @@ export async function createCommercePaymentSession(tenantId:string,userId:string
   if(payment.order_expires_at&&new Date(payment.order_expires_at).getTime()<=Date.now())throw fail("ORDER_PAYMENT_DEADLINE_EXCEEDED",409);
   if(payment.provider_session_id&&payment.checkout_url&&payment.session_expires_at&&new Date(payment.session_expires_at).getTime()>Date.now()+15000)
    return {replayed:true,payment,attempt:Number(payment.session_attempt??1)};
+  let providerReferenceAttempt=Number(payment.session_attempt??0)+1;
   if(payment.session_request_started_at){
    if(Date.now()-new Date(payment.session_request_started_at).getTime()<30000)
     throw fail("PAYMENT_SESSION_REQUEST_IN_PROGRESS",409);
+   providerReferenceAttempt=Number(payment.session_attempt??0);
    await sequelize.query(`UPDATE commerce.order_payment_session_attempts SET status='failed',
     error_code='SESSION_REQUEST_LEASE_EXPIRED',completed_at=now(),updated_at=now()
     WHERE tenant_id=:tenantId AND payment_id=:paymentId AND attempt_number=:attempt AND status='requesting'`,
@@ -656,12 +662,12 @@ export async function createCommercePaymentSession(tenantId:string,userId:string
    (tenant_id,payment_id,attempt_number,status,idempotency_key,started_at)
    VALUES(:tenantId,:paymentId,:attempt,'requesting',:idempotencyKey,now())`,
    {replacements:{tenantId,paymentId,attempt,idempotencyKey},transaction:tx});
-  return {replayed:false,payment,attempt};
+  return {replayed:false,payment,attempt,providerReferenceAttempt};
  });
  if(claim.replayed){const p=claim.payment;return {paymentId,providerCode:p.provider_code,
   providerSessionId:p.provider_session_id,checkoutUrl:p.checkout_url,expiresAt:p.session_expires_at,
   attempt:claim.attempt,replayed:true};}
- const payment=claim.payment,attempt=claim.attempt,idempotencyKey="commerce-payment-session:"+paymentId+":"+attempt;
+ const payment=claim.payment,attempt=claim.attempt,providerReferenceAttempt=claim.providerReferenceAttempt??claim.attempt,idempotencyKey="commerce-payment-session:"+paymentId+":"+attempt;
  const failAttempt=async(code:string,statusCode=502):Promise<never>=>{
   await withTenantTransaction(tenantId,async tx=>{
    await sequelize.query(`UPDATE commerce.order_payments SET session_request_started_at=NULL,
@@ -675,18 +681,47 @@ export async function createCommercePaymentSession(tenantId:string,userId:string
   });
   throw fail(code,statusCode);
  };
- const returnUrl=new URL(config.returnUrl);returnUrl.searchParams.set("payment_id",paymentId);
- returnUrl.searchParams.set("order_id",payment.order_id);
- const payload={tenantId,paymentId,orderId:payment.order_id,orderNumber:payment.order_number,
-  providerCode:payment.provider_code,amountMinor:String(payment.amount_minor),currencyCode:String(payment.currency_code).trim(),
-  customer:{email:payment.email??null,phone:payment.phone??null},returnUrl:returnUrl.toString(),callbackUrl:config.callbackUrl};
- const raw=JSON.stringify(payload),signature=createHmac("sha256",config.secret).update(raw).digest("hex");
- let response:Response;
- try{response=await fetch(config.adapterUrl,{method:"POST",headers:{"content-type":"application/json","x-payment-signature":signature,
-  "idempotency-key":idempotencyKey},body:raw,signal:AbortSignal.timeout(10000)});}
- catch{return failAttempt("PAYMENT_SESSION_ADAPTER_UNAVAILABLE",502);}
- if(!response.ok)return failAttempt("PAYMENT_SESSION_ADAPTER_REJECTED",502);
- let result:any;try{result=await response.json();}catch{return failAttempt("PAYMENT_SESSION_ADAPTER_INVALID_RESPONSE",502);}
+ const returnUrl=new URL(config.returnUrl),isRazorpayDirect=payment.provider_code==="razorpay"&&!config.adapterUrl;
+ if(isRazorpayDirect){
+  if(!payment.tenant_slug||!payment.storefront_slug||!payment.store_code)throw fail("RAZORPAY_STOREFRONT_RETURN_CONTEXT_MISSING",409);
+  returnUrl.pathname="/"+[payment.tenant_slug,payment.storefront_slug,payment.store_code].map((v:string)=>encodeURIComponent(v)).join("/");
+  returnUrl.search="";returnUrl.hash="";
+ }
+ returnUrl.searchParams.set("payment_id",paymentId);returnUrl.searchParams.set("order_id",payment.order_id);
+ let result:any;
+ if(isRazorpayDirect){
+  const referenceId=paymentId.replace(/-/g,"").slice(0,32)+"-"+providerReferenceAttempt;
+  const linkInput={keyId:process.env.RAZORPAY_KEY_ID??"",keySecret:config.secret,tenantId,paymentId,referenceId,
+   orderId:payment.order_id,orderNumber:payment.order_number,amountMinor:String(payment.amount_minor),
+   currencyCode:String(payment.currency_code).trim(),customerName:String(payment.display_name??"Customer"),
+   customerEmail:payment.email??null,customerPhone:payment.phone??null,returnUrl:returnUrl.toString(),
+   callbackUrl:config.callbackUrl,idempotencyKey};
+  try{result=await createRazorpayPaymentLink(linkInput);}
+  catch(error:any){
+   if(error?.message==="RAZORPAY_PAYMENT_LINK_REFERENCE_EXPIRED"&&providerReferenceAttempt!==attempt){
+    const retryReferenceId=paymentId.replace(/-/g,"").slice(0,32)+"-"+attempt;
+    try{result=await createRazorpayPaymentLink({...linkInput,referenceId:retryReferenceId});}
+    catch(retryError:any){
+     if(retryError?.message==="RAZORPAY_PAYMENT_LINK_OUTCOME_UNKNOWN")throw fail("RAZORPAY_PAYMENT_LINK_OUTCOME_UNKNOWN",503);
+     return failAttempt(String(retryError?.message??"RAZORPAY_PAYMENT_LINK_CREATE_FAILED"),Number(retryError?.statusCode??502));
+    }
+   }else{
+    if(error?.message==="RAZORPAY_PAYMENT_LINK_OUTCOME_UNKNOWN")throw fail("RAZORPAY_PAYMENT_LINK_OUTCOME_UNKNOWN",503);
+    return failAttempt(String(error?.message??"RAZORPAY_PAYMENT_LINK_CREATE_FAILED"),Number(error?.statusCode??502));
+   }
+  }
+ }else{
+  const payload={tenantId,paymentId,orderId:payment.order_id,orderNumber:payment.order_number,
+   providerCode:payment.provider_code,amountMinor:String(payment.amount_minor),currencyCode:String(payment.currency_code).trim(),
+   customer:{email:payment.email??null,phone:payment.phone??null},returnUrl:returnUrl.toString(),callbackUrl:config.callbackUrl};
+  const raw=JSON.stringify(payload),signature=createHmac("sha256",config.secret).update(raw).digest("hex");
+  let response:Response;
+  try{response=await fetch(config.adapterUrl,{method:"POST",headers:{"content-type":"application/json","x-payment-signature":signature,
+   "idempotency-key":idempotencyKey},body:raw,signal:AbortSignal.timeout(10000)});}
+  catch{return failAttempt("PAYMENT_SESSION_ADAPTER_UNAVAILABLE",502);}
+  if(!response.ok)return failAttempt("PAYMENT_SESSION_ADAPTER_REJECTED",502);
+  try{result=await response.json();}catch{return failAttempt("PAYMENT_SESSION_ADAPTER_INVALID_RESPONSE",502);}
+ }
  const sessionId=typeof result?.sessionId==="string"?result.sessionId.trim():"";
  const checkoutUrl=typeof result?.checkoutUrl==="string"?result.checkoutUrl.trim():"";
  const expiresAt=typeof result?.expiresAt==="string"?result.expiresAt:"";
@@ -773,7 +808,7 @@ export async function expirePendingCommercePayments(batchSize=50){
 }
 
 export async function confirmOrderPayment(tenantId:string,input:{
- paymentId:string;providerCode:string;providerEventId:string;providerReference:string;amountMinor:string;currencyCode:string;payloadHash:string;success:boolean;
+ paymentId:string;providerCode:string;providerEventId:string;providerReference:string;amountMinor:string;currencyCode:string;payloadHash:string;success:boolean;providerSessionId?:string;
 }){
  return withTenantTransaction(tenantId,async tx=>{
   const payments=await sequelize.query<any>(`SELECT p.*,o.id AS order_id,o.customer_id,u.user_id AS user_id,o.order_number,o.status AS order_status,o.total_minor,o.currency_code AS order_currency
@@ -783,12 +818,21 @@ export async function confirmOrderPayment(tenantId:string,input:{
    {replacements:{tenantId,paymentId:input.paymentId},type:QueryTypes.SELECT,transaction:tx});
   if(!payments.length)throw fail("ORDER_PAYMENT_NOT_FOUND",404);
   const p=payments[0];
-  if(p.status==="confirmed")return {replayed:true,orderStatus:p.order_status};
+  if(input.providerSessionId&&p.provider_session_id!==input.providerSessionId)throw fail("ORDER_PAYMENT_PROVIDER_SESSION_MISMATCH",409);
+  if(p.status==="confirmed")return {replayed:true,orderStatus:p.order_status,paymentStatus:"paid"};
   if(!["pending","failed"].includes(p.status)||p.provider_code!==input.providerCode)
    throw fail("ORDER_PAYMENT_NOT_CONFIRMABLE");
   if(String(p.amount_minor)!==input.amountMinor||String(p.currency_code).trim()!==input.currencyCode.toUpperCase())
    throw fail("ORDER_PAYMENT_AMOUNT_OR_CURRENCY_MISMATCH");
   const lateSuccess=input.success&&p.order_status!=="awaiting_payment";
+  if(input.success){
+   const byReference=await sequelize.query<any>(`SELECT id FROM commerce.order_payment_events
+    WHERE tenant_id=:tenantId AND payment_id=:paymentId AND provider_code=:provider
+     AND provider_reference=:reference AND event_type='payment_confirmed' LIMIT 1`,
+    {replacements:{tenantId,paymentId:input.paymentId,provider:input.providerCode,reference:input.providerReference},
+     type:QueryTypes.SELECT,transaction:tx});
+   if(byReference.length)return {replayed:true,orderStatus:p.order_status,paymentStatus:p.status};
+  }
   const event=await sequelize.query<any>(`INSERT INTO commerce.order_payment_events(tenant_id,payment_id,provider_code,
    provider_event_id,provider_reference,event_type,payload_hash)
    VALUES(:tenantId,:paymentId,:provider,:eventId,:reference,:type,:hash)
@@ -796,7 +840,13 @@ export async function confirmOrderPayment(tenantId:string,input:{
    {replacements:{tenantId,paymentId:input.paymentId,provider:input.providerCode,eventId:input.providerEventId,
     reference:input.providerReference,type:input.success?"payment_confirmed":"payment_failed",hash:input.payloadHash},
     type:QueryTypes.SELECT,transaction:tx});
-  if(!event.length)throw fail("ORDER_PAYMENT_EVENT_ALREADY_PROCESSED");
+  if(!event.length){
+   const prior=await sequelize.query<any>(`SELECT payload_hash FROM commerce.order_payment_events
+    WHERE tenant_id=:tenantId AND provider_code=:provider AND provider_event_id=:eventId LIMIT 1`,
+    {replacements:{tenantId,provider:input.providerCode,eventId:input.providerEventId},type:QueryTypes.SELECT,transaction:tx});
+   if(prior.length&&prior[0].payload_hash===input.payloadHash)return {replayed:true,orderStatus:p.order_status,paymentStatus:p.payment_status};
+   throw fail(prior.length?"ORDER_PAYMENT_EVENT_ID_COLLISION":"ORDER_PAYMENT_EVENT_ALREADY_PROCESSED",409);
+  }
   if(lateSuccess){
    await sequelize.query(`UPDATE commerce.order_payments SET status='confirmed',provider_reference=:reference,updated_at=now()
     WHERE tenant_id=:tenantId AND id=:paymentId`,

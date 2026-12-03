@@ -1596,3 +1596,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P296 | Referral integrity and refund-safe rewards | Source delivered - runtime pending | Per-store referral caps, shared-contact abuse checks, minimum qualifying spend, reward provenance, refund clawbacks and analytics |
 
 | P297 | Customer privacy lifecycle and retention | Source delivered - runtime pending | Complete customer exports, reviewable deletion requests, legal holds, auditable pseudonymization, retention policy and scheduled notification redaction |
+
+| P298 | Razorpay Standard Checkout | Source delivered - runtime pending | Direct INR Payment Links for authenticated/guest checkout, signed callback/webhook, provider re-fetch and replay protection |
+| P299 | Provider refunds and chargeback settlement | Planned | Razorpay refund initiation/status webhooks, partial refund allocation, dispute ledger posting and evidence retention |
+| P300 | Marketplace saga crash recovery | Planned | Durable saga checkpoints, retry scheduling, compensation and operator recovery for split transfers/refunds |
+| P301 | Multi-store payment reconciliation | Planned | Partial capture policy, per-child settlement reconciliation and chargeback allocation |
