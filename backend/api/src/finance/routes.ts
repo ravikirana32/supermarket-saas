@@ -2,6 +2,7 @@ import {getFinancePostingOutboxSummary,reconcileFinancePostingSources,retryFinan
 import {createFinanceExchangeRate,listFinanceExchangeRates,previewFinanceFxConversion,importFinanceBankStatement,listFinanceBankStatements,listFinanceBankStatementLines,autoMatchFinanceBankStatement,manuallyMatchFinanceBankStatementLine} from "./bank-reconciliation-service.js";
 import {seedOpeningStockCosts,createLandedCost,listCostAdjustments,matchSupplierInvoiceLineToPurchaseOrder,listSupplierInvoiceCostVariances,applySupplierInvoiceCostVariance} from "./inventory-costing-service.js";
 import {Router} from "express";
+import {chargebackFinanceRouter} from "./chargeback-routes.js";
 import {z} from "zod";
 import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
 import {resolveTenantContext} from "../tenancy/context.js";
@@ -300,3 +301,5 @@ financeRouter.post("/finance/marketplace-commissions/:orderId/accrue",requireTen
  try{return res.status(201).json({data:await accrueMarketplaceCommission(req.tenant!.tenantId,req.auth!.userId,req.params.orderId)});}
  catch(e){return next(e);}
 });
+
+financeRouter.use(chargebackFinanceRouter);

@@ -12,6 +12,7 @@ import { retryLateCaptureRefund } from "./late-capture-refund-retry-service.js";
 import { importProviderSettlementStatement,getProviderSettlementBatch,reconcileProviderSettlementStatement,resolveProviderSettlementEntry } from "./provider-settlement-service.js";
 import { parseProviderSettlementStatement } from "./provider-settlement-adapters.js";
 import { uploadRefundDisputeEvidence, listRefundDisputeEvidenceFiles } from "./refund-dispute-evidence-storage.js";
+import {getRefundDisputeEvidenceRetention,updateRefundDisputeEvidenceRetentionPolicy,setRefundDisputeEvidenceLegalHold,processRefundDisputeEvidenceRetention} from "./refund-dispute-evidence-retention-service.js";
 import { issueCustomerCreditNote, listCustomerCreditNotes } from "./customer-credit-service.js";
 import { submitRefundDisputeEvidence, listRefundDisputeEvidenceSubmissions, listRefundDisputeEvidenceSubmissionEvents, reconcileRefundDisputeEvidenceSubmission, getRefundDisputeEvidenceDownloadUrl } from "./refund-dispute-evidence-submission.js";
 import { scheduleRefundRetry,listRefundRetryJobs,listRefundRetryJobEvents,requeueRefundRetryJob,reconcileRefundRetryJob,createRefundDispute,transitionRefundDispute,listRefundDisputes,syncRefundDisputeProviderSnapshot,appendRefundDisputeEvidence,listRefundDisputeEvents,generateRefundDisputeDeadlineAlerts,listRefundDisputeDeadlineAlerts,acknowledgeRefundDisputeDeadlineAlert } from "./refund-recovery-service.js";
@@ -478,4 +479,17 @@ billingAdvancedRouter.get("/billing/refund-disputes/:disputeId/events",
   if(!id.success)return res.status(400).json({error:"INVALID_DISPUTE_ID"});
   return res.json({data:await listRefundDisputeEvents(req.tenant!.tenantId,id.data)});
  }catch(e){return next(e);}
+});
+
+billingAdvancedRouter.get("/billing/refund-disputes/evidence-retention",requireTenantPermission("billing.refund.dispute.evidence.retention.manage"),async(req,res,next)=>{
+ try{return res.json({data:await getRefundDisputeEvidenceRetention(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+billingAdvancedRouter.put("/billing/refund-disputes/evidence-retention/policy",requireRecentMfa,requireTenantPermission("billing.refund.dispute.evidence.retention.manage"),async(req,res,next)=>{
+ try{const p=z.object({retentionDays:z.number().int().min(30).max(3650),note:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await updateRefundDisputeEvidenceRetentionPolicy(req.tenant!.tenantId,req.auth!.userId,p.data)});}catch(e){return next(e);}
+});
+billingAdvancedRouter.post("/billing/refund-disputes/:disputeId/evidence/legal-hold",requireRecentMfa,requireTenantPermission("billing.refund.dispute.evidence.retention.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.disputeId),p=z.object({held:z.boolean(),note:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await setRefundDisputeEvidenceLegalHold(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});}catch(e){return next(e);}
+});
+billingAdvancedRouter.post("/billing/refund-disputes/evidence-retention/process",requireRecentMfa,requireTenantPermission("billing.refund.dispute.evidence.retention.manage"),async(req,res,next)=>{
+ try{const p=z.object({limit:z.number().int().min(1).max(100).default(25)}).strict().safeParse(req.body??{});if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await processRefundDisputeEvidenceRetention(req.tenant!.tenantId,p.data.limit)});}catch(e){return next(e);}
 });

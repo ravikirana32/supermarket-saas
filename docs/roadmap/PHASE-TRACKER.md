@@ -1,3 +1,9 @@
+## Section F — P300 implementation update — 2026-12-03
+- Added idempotent commerce chargeback posting outbox and immutable chargeback subledger, including a migration backfill for existing disputes and known won/lost outcomes. Dispute open reserves PSP clearing against chargeback receivable; provider-confirmed wins release the reserve; provider-confirmed losses post chargeback expense. Terminal outcomes are mutually exclusive and pending finance setup remains recoverable.
+- Added tenant-configured evidence retention, dispute-level legal holds, append-only lifecycle audit, exact SHA-256/object-key-bound storage deletion contract and MFA-protected operator processing. No retention policy is assumed; physical deletion is only recorded after exact gateway confirmation.
+- GAP-139/GAP-140/GAP-147/GAP-153/GAP-177/GAP-211 remain PARTIAL for remaining refund/return, provider, broader accounting and deferred acceptance scope. P300 closes the chargeback ledger/evidence-retention source slice only.
+- Typecheck/build, tests, migration/rollback, PostgreSQL/RLS/concurrency, storage integration and browser acceptance remain deferred by user instruction.
+
 ## Section F — P299 implementation update — 2026-12-03
 - Added direct Razorpay Standard refund dispatch for captured INR payments using stable local refund UUID idempotency, provider payment preflight and tenant/store/refund correlation notes.
 - Added signed refund.processed/refund.failed webhook verification with provider refund/payment re-fetch and exact payment/refund identity, amount and currency checks.

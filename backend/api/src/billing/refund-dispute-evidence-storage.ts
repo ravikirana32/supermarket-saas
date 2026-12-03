@@ -103,3 +103,17 @@ export async function listRefundDisputeEvidenceFiles(tenantId: string, disputeId
       { replacements: { tenantId, disputeId }, type: QueryTypes.SELECT, transaction: tx });
   });
 }
+
+
+/** Exact-object deletion is idempotent and requires the storage gateway to echo the object identity. */
+export async function deleteStoredEvidenceObject(objectKey:string,sha256:string,idempotencyKey:string){
+ if(!env.REFUND_DISPUTE_EVIDENCE_STORAGE_URL||!env.REFUND_DISPUTE_EVIDENCE_STORAGE_TOKEN)fail("REFUND_DISPUTE_EVIDENCE_STORAGE_NOT_CONFIGURED",503);
+ if(!objectKey.startsWith("tenants/")||!/^[a-f0-9]{64}$/.test(sha256)||idempotencyKey.length<24)fail("INVALID_DISPUTE_EVIDENCE_DELETE_IDENTITY",400);
+ const base=new URL(env.REFUND_DISPUTE_EVIDENCE_STORAGE_URL);
+ if(base.protocol!=="https:"&&!(env.NODE_ENV==="development"&&["localhost","127.0.0.1"].includes(base.hostname)))fail("DISPUTE_EVIDENCE_STORAGE_MUST_USE_HTTPS",503);
+ const response=await fetch(new URL("/objects/delete",base),{method:"POST",redirect:"error",signal:AbortSignal.timeout(15000),headers:{"content-type":"application/json",authorization:"Bearer "+env.REFUND_DISPUTE_EVIDENCE_STORAGE_TOKEN,"idempotency-key":idempotencyKey},body:JSON.stringify({objectKey,sha256})});
+ if(!response.ok){await response.body?.cancel().catch(()=>undefined);fail("DISPUTE_EVIDENCE_STORAGE_DELETE_REJECTED",502);}
+ let body:Record<string,unknown>;try{body=await readBoundedStorageJsonObject(response,8192);}catch{fail("DISPUTE_EVIDENCE_STORAGE_DELETE_RESPONSE_INVALID",502);}
+ if(body.deleted!==true||body.objectKey!==objectKey||body.sha256!==sha256)fail("DISPUTE_EVIDENCE_STORAGE_DELETE_IDENTITY_MISMATCH",502);
+ return {deleted:true,objectKey,sha256};
+}

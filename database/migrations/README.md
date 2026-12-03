@@ -170,3 +170,6 @@ Apply 202611300220-subscription-payment-failure-lifecycle.sql after P277. It ret
 
 
 - P289 adds no database migration. Delivery route planning reads the existing `delivery.deliveries.address_snapshot` GPS coordinates and remains a preview-only operation; apply driver assignments through the existing authorized assignment API after operator review.
+
+
+- 202612030015-commerce-chargeback-ledger-evidence-retention.sql (P300): adds an idempotent commerce chargeback posting outbox and immutable financial subledger, tenant-configured evidence-retention policy and file lifecycle, dispute-level legal holds, append-only lifecycle audit and MFA-protected retention controls. The configured storage gateway must implement HTTPS POST /objects/delete, accept {objectKey,sha256} with a stable idempotency-key, and return {deleted:true,objectKey,sha256}. No evidence is deleted until an explicit tenant policy exists, the dispute is terminal, no legal hold or ambiguous provider submission exists, and the gateway confirms exact deletion. Finance must be initialized with a matching open fiscal period before chargeback outbox items can post; otherwise they remain pending for reconciliation.

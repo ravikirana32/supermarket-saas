@@ -1,0 +1,38 @@
+import {QueryTypes} from "sequelize";
+import {sequelize} from "../db/index.js";
+import {withTenantTransaction} from "../tenancy/context.js";
+import {createJournalInTransaction} from "./service.js";
+const fail=(code:string,statusCode=409)=>Object.assign(new Error(code),{statusCode});
+type EventType="reserve"|"won_release"|"lost_writeoff";
+const posting=(type:EventType)=>type==="reserve"?{debit:"1110",credit:"1020",description:"Reserve PSP chargeback receivable"}:type==="won_release"?{debit:"1020",credit:"1110",description:"Release won PSP chargeback reserve"}:{debit:"5800",credit:"1110",description:"Recognize lost PSP chargeback expense"};
+export async function enqueueCommerceChargebackPostings(tx:any,tenantId:string,disputeId:string,status:string){
+ const rows=await sequelize.query<any>('SELECT amount_minor::text AS amount_minor,currency_code FROM commerce.order_disputes WHERE tenant_id=:tenantId AND id=:disputeId FOR SHARE',{replacements:{tenantId,disputeId},type:QueryTypes.SELECT,transaction:tx});
+ if(!rows.length)fail("ORDER_DISPUTE_NOT_FOUND",404);const d=rows[0];
+ await sequelize.query("INSERT INTO finance.chargeback_posting_outbox(tenant_id,dispute_id,event_type,amount_minor,currency_code) VALUES(:tenantId,:disputeId,'reserve',:amount,:currency) ON CONFLICT(tenant_id,dispute_id,event_type) DO NOTHING",{replacements:{tenantId,disputeId,amount:d.amount_minor,currency:String(d.currency_code).trim().toUpperCase()},transaction:tx});
+ if(status==="won"||status==="lost"){
+  const eventType=status==="won"?"won_release":"lost_writeoff",opposite=status==="won"?"lost_writeoff":"won_release";
+  const conflicts=await sequelize.query<any>('SELECT id FROM finance.chargeback_posting_outbox WHERE tenant_id=:tenantId AND dispute_id=:disputeId AND event_type=:opposite',{replacements:{tenantId,disputeId,opposite},type:QueryTypes.SELECT,transaction:tx});
+  if(conflicts.length)fail("CHARGEBACK_TERMINAL_FINANCIAL_OUTCOME_CONFLICT");
+  await sequelize.query("INSERT INTO finance.chargeback_posting_outbox(tenant_id,dispute_id,event_type,amount_minor,currency_code) VALUES(:tenantId,:disputeId,:eventType,:amount,:currency) ON CONFLICT(tenant_id,dispute_id,event_type) DO NOTHING",{replacements:{tenantId,disputeId,eventType,amount:d.amount_minor,currency:String(d.currency_code).trim().toUpperCase()},transaction:tx});
+ }
+}
+export async function processCommerceChargebackPostingOutbox(tenantId:string,limit=100){
+ const ids=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id FROM finance.chargeback_posting_outbox WHERE tenant_id=:tenantId AND status='pending' ORDER BY CASE event_type WHEN 'reserve' THEN 0 ELSE 1 END,created_at,id LIMIT :limit",{replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
+ let posted=0,blocked=0,failed=0;
+ for(const item of ids){try{
+  const result=await withTenantTransaction(tenantId,async tx=>{
+   const rows=await sequelize.query<any>('SELECT o.*,d.store_id,d.provider_dispute_id FROM finance.chargeback_posting_outbox o JOIN commerce.order_disputes d ON d.id=o.dispute_id AND d.tenant_id=o.tenant_id WHERE o.tenant_id=:tenantId AND o.id=:id FOR UPDATE OF o',{replacements:{tenantId,id:item.id},type:QueryTypes.SELECT,transaction:tx});
+   if(!rows.length||rows[0].status==="posted")return "skipped";const row=rows[0];
+   if(row.event_type!=="reserve"){const prior=await sequelize.query<any>("SELECT status FROM finance.chargeback_posting_outbox WHERE tenant_id=:tenantId AND dispute_id=:disputeId AND event_type='reserve'",{replacements:{tenantId,disputeId:row.dispute_id},type:QueryTypes.SELECT,transaction:tx});if(!prior.length||prior[0].status!=="posted")return "blocked";}
+   const cfg=posting(row.event_type as EventType),dates=await sequelize.query<any>("SELECT CURRENT_DATE::text AS date",{type:QueryTypes.SELECT,transaction:tx});
+   const journal=await createJournalInTransaction(tx,tenantId,null,{entryDate:dates[0].date,description:"Chargeback "+row.event_type+" - "+row.provider_dispute_id,reference:row.provider_dispute_id,sourceType:"commerce_chargeback",sourceId:row.id,currencyCode:String(row.currency_code).trim().toUpperCase(),post:true,lines:[{accountCode:cfg.debit,storeId:row.store_id,description:cfg.description,debitMinor:String(row.amount_minor),creditMinor:"0"},{accountCode:cfg.credit,storeId:row.store_id,description:cfg.description,debitMinor:"0",creditMinor:String(row.amount_minor)}]});
+   await sequelize.query("INSERT INTO finance.chargeback_ledger(tenant_id,outbox_id,dispute_id,event_type,amount_minor,currency_code,debit_account_code,credit_account_code,journal_entry_id) VALUES(:tenantId,:outboxId,:disputeId,:eventType,:amount,:currency,:debit,:credit,:journalId)",{replacements:{tenantId,outboxId:row.id,disputeId:row.dispute_id,eventType:row.event_type,amount:row.amount_minor,currency:String(row.currency_code).trim().toUpperCase(),debit:cfg.debit,credit:cfg.credit,journalId:journal.id},transaction:tx});
+   await sequelize.query("UPDATE finance.chargeback_posting_outbox SET status='posted',journal_entry_id=:journalId,posted_at=now(),updated_at=now(),attempts=attempts+1,last_error=NULL WHERE tenant_id=:tenantId AND id=:id",{replacements:{tenantId,journalId:journal.id,id:row.id},transaction:tx});return "posted";
+  });
+  if(result==="posted")posted++;else if(result==="blocked")blocked++;
+ }catch(error){failed++;const message=error instanceof Error?error.message:"CHARGEBACK_POSTING_FAILED";await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE finance.chargeback_posting_outbox SET attempts=attempts+1,last_error=:error,updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND status='pending'",{replacements:{tenantId,id:item.id,error:message.replace(/[\u0000-\u001f\u007f]/g," ").slice(0,240)},transaction:tx}));}}
+ return {examined:ids.length,posted,blocked,failed};
+}
+export async function listCommerceChargebackPostings(tenantId:string,limit=100){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>('SELECT o.id,o.dispute_id AS "disputeId",d.provider_code AS "providerCode",d.provider_dispute_id AS "providerDisputeId",d.order_id AS "orderId",d.store_id AS "storeId",o.event_type AS "eventType",o.amount_minor::text AS "amountMinor",o.currency_code AS "currencyCode",o.status,o.attempts,o.last_error AS "lastError",o.journal_entry_id AS "journalEntryId",o.created_at AS "createdAt",o.posted_at AS "postedAt" FROM finance.chargeback_posting_outbox o JOIN commerce.order_disputes d ON d.id=o.dispute_id AND d.tenant_id=o.tenant_id WHERE o.tenant_id=:tenantId ORDER BY o.created_at DESC,o.id LIMIT :limit',{replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
+}

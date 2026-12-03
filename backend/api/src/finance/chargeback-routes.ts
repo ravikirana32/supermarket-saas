@@ -1,0 +1,10 @@
+import {Router} from "express";
+import {z} from "zod";
+import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
+import {resolveTenantContext} from "../tenancy/context.js";
+import {requireTenantPermission} from "../tenancy/authorization.js";
+import {listCommerceChargebackPostings,processCommerceChargebackPostingOutbox} from "./chargeback-service.js";
+export const chargebackFinanceRouter=Router();
+chargebackFinanceRouter.use(requireAuth,resolveTenantContext);
+chargebackFinanceRouter.get("/finance/chargebacks",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{try{return res.json({data:await listCommerceChargebackPostings(req.tenant!.tenantId,100)});}catch(e){return next(e);}});
+chargebackFinanceRouter.post("/finance/chargebacks/reconcile",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{try{const p=z.object({limit:z.number().int().min(1).max(500).default(100)}).strict().safeParse(req.body??{});if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await processCommerceChargebackPostingOutbox(req.tenant!.tenantId,p.data.limit)});}catch(e){return next(e);}});

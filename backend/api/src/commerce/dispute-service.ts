@@ -4,6 +4,7 @@ import {withTenantTransaction} from "../tenancy/context.js";
 import {queueCustomerOrderNotificationInTransaction} from "./service.js";
 import {mapProviderDisputeStatus,type ProviderDisputeSnapshotStatus} from "../billing/refund-dispute-sync-contract.js";
 import {canTransitionRefundDispute,type RefundDisputeStatus} from "../billing/refund-recovery-contract.js";
+import {enqueueCommerceChargebackPostings,processCommerceChargebackPostingOutbox} from "../finance/chargeback-service.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode})};
 
@@ -13,7 +14,7 @@ export async function syncCommerceOrderDisputeWebhook(tenantId:string,input:{
  evidenceDueAt?:string|null;occurredAt:string;payloadHash:string;
 }){
  if(!/^[1-9][0-9]{0,17}$/.test(input.amountMinor)||!(/^[A-Z]{3}$/i.test(input.currencyCode)))fail("INVALID_ORDER_DISPUTE_AMOUNT_OR_CURRENCY",400);
- return withTenantTransaction(tenantId,async tx=>{
+ const result=await withTenantTransaction(tenantId,async tx=>{
   const payments=await sequelize.query<any>(`
    SELECT p.id AS "paymentId",p.amount_minor::text AS "paymentAmountMinor",p.currency_code AS "paymentCurrency",
     p.provider_code AS "providerCode",p.provider_reference AS "providerReference",o.id AS "orderId",
@@ -83,6 +84,7 @@ export async function syncCommerceOrderDisputeWebhook(tenantId:string,input:{
     last_provider_event_at=:occurredAt,updated_at=now() WHERE tenant_id=:tenantId AND id=:id`,
     {replacements:{tenantId,id:dispute.id,due:input.evidenceDueAt??null,occurredAt:input.occurredAt},transaction:tx});
   }
+  await enqueueCommerceChargebackPostings(tx,tenantId,dispute.id,status);
   if(created||dispute.status!==status){
    await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId:payment.userId,customerId:payment.customerId,
     orderId:payment.orderId,orderNumber:payment.orderNumber,status:"payment_dispute_"+status,
@@ -90,6 +92,8 @@ export async function syncCommerceOrderDisputeWebhook(tenantId:string,input:{
   }
   return {replayed:false,created,disputeId:dispute.id,status};
  });
+ try{if(!result.replayed)await processCommerceChargebackPostingOutbox(tenantId,50);}catch{/* Durable chargeback postings remain pending for finance reconciliation. */}
+ return result;
 }
 
 export async function listStoreOrderDisputes(tenantId:string,storeId:string,status?:string){

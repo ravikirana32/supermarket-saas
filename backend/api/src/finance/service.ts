@@ -8,7 +8,7 @@ import {evaluatePosSettlementJournal} from "./pos-settlement-journal-contract.js
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
 const DEFAULT_ACCOUNTS=[
  ["1000","Cash on hand","asset","debit"],["1010","Bank accounts","asset","debit"],
- ["1020","Payment processor clearing","asset","debit"],["1030","Cash-on-delivery clearing","asset","debit"],["1100","Trade receivables","asset","debit"],["1200","Inventory asset","asset","debit"],
+ ["1020","Payment processor clearing","asset","debit"],["1030","Cash-on-delivery clearing","asset","debit"],["1100","Trade receivables","asset","debit"],["1110","Chargeback receivable","asset","debit"],["1200","Inventory asset","asset","debit"],
  ["1300","Input GST credit","asset","debit"],["1310","Input CGST credit","asset","debit"],
  ["1320","Input SGST credit","asset","debit"],["1330","Input IGST credit","asset","debit"],["1340","Input cess credit","asset","debit"],
  ["1400","Supplier advances","asset","debit"],
@@ -19,7 +19,7 @@ const DEFAULT_ACCOUNTS=[
  ["3000","Owner capital","equity","credit"],["3100","Retained earnings","equity","credit"],
  ["4000","Retail sales revenue","revenue","credit"],["4010","Delivery revenue","revenue","credit"],
  ["4100","Marketplace commission income","revenue","credit"],["4200","Sales returns and allowances","revenue","debit"],
- ["5000","Cost of goods sold","expense","debit"],["5100","Purchases and stock adjustments","expense","debit"],
+ ["5000","Cost of goods sold","expense","debit"],["5100","Purchases and stock adjustments","expense","debit"],["5800","Chargeback loss expense","expense","debit"],
  ["5200","Payment processing fees","expense","debit"],["5300","Delivery operating expense","expense","debit"],
  ["5400","Inventory shrinkage","expense","debit"],["5500","General operating expenses","expense","debit"],
  ["5600","Marketplace commission expense","expense","debit"],["5700","Realized foreign exchange loss","expense","debit"],["4210","Realized foreign exchange gain","revenue","credit"]

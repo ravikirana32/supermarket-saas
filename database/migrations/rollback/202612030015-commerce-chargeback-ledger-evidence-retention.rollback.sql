@@ -1,0 +1,17 @@
+BEGIN;
+DROP TRIGGER IF EXISTS refund_dispute_evidence_retention_insert ON billing.refund_dispute_evidence_files;
+DROP FUNCTION IF EXISTS billing.create_refund_dispute_evidence_retention_record();
+DROP TRIGGER IF EXISTS refund_dispute_evidence_lifecycle_events_append_only ON billing.refund_dispute_evidence_lifecycle_events;
+DROP FUNCTION IF EXISTS billing.reject_refund_dispute_evidence_lifecycle_event_mutation();
+DROP TABLE IF EXISTS billing.refund_dispute_evidence_lifecycle_events;
+DROP INDEX IF EXISTS billing.refund_dispute_evidence_one_active_hold_idx;
+DROP TABLE IF EXISTS billing.refund_dispute_evidence_legal_holds;
+DROP TABLE IF EXISTS billing.refund_dispute_evidence_retention;
+DROP TABLE IF EXISTS billing.refund_dispute_evidence_retention_policies;
+ALTER TABLE billing.refund_dispute_evidence_files DROP CONSTRAINT IF EXISTS refund_dispute_evidence_files_id_tenant_unique;
+DROP POLICY IF EXISTS chargeback_ledger_tenant_policy ON finance.chargeback_ledger;ALTER TABLE finance.chargeback_ledger DISABLE ROW LEVEL SECURITY;
+DROP TRIGGER IF EXISTS chargeback_ledger_append_only ON finance.chargeback_ledger;DROP FUNCTION IF EXISTS finance.reject_chargeback_ledger_mutation();DROP TABLE IF EXISTS finance.chargeback_ledger;
+DROP POLICY IF EXISTS chargeback_posting_outbox_tenant_policy ON finance.chargeback_posting_outbox;ALTER TABLE finance.chargeback_posting_outbox DISABLE ROW LEVEL SECURITY;DROP TABLE IF EXISTS finance.chargeback_posting_outbox;
+DELETE FROM identity.role_permissions WHERE permission_id IN(SELECT id FROM identity.permissions WHERE code='billing.refund.dispute.evidence.retention.manage');
+DELETE FROM identity.permissions WHERE code='billing.refund.dispute.evidence.retention.manage';
+COMMIT;

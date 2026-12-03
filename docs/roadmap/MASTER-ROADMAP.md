@@ -1602,3 +1602,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P300 | Chargeback ledger and evidence lifecycle | Planned | Dispute-to-finance journal posting, reversals, evidence file retention and operator review |
 | P301 | Marketplace saga crash recovery | Planned | Durable saga checkpoints, retry scheduling, compensation and operator recovery for split transfers/refunds |
 | P302 | Multi-store payment reconciliation | Planned | Partial capture policy, per-child settlement reconciliation and chargeback allocation |
+
+
+| P300 | Chargeback ledger and dispute evidence lifecycle | Source delivered - runtime pending | Idempotent chargeback journal postings, immutable subledger, tenant retention policy, legal holds and verified object deletion lifecycle |

@@ -142,7 +142,56 @@ export default function RefundDisputesPanel({ request, setError, setNotice }: Pr
     finally { setBusy(false); }
   };
 
+
+  const configureEvidenceRetention = async () => {
+    const raw = window.prompt("Tenant-approved evidence retention days (30–3650). Confirm legal/accounting requirements before setting this policy.");
+    if (!raw) return;
+    const days = Number(raw);
+    if (!Number.isInteger(days) || days < 30 || days > 3650) { setError("Retention days must be an integer from 30 to 3650."); return; }
+    const note = window.prompt("Audit note for the retention policy change (minimum 8 characters).");
+    if (!note || note.trim().length < 8) return;
+    setBusy(true);
+    try { await request("/billing/refund-disputes/evidence-retention/policy", "PUT", { retentionDays: days, note: note.trim() }); setNotice("Evidence retention policy saved and existing retention dates recalculated."); }
+    catch (error) { setError(error instanceof Error ? error.message : "Unable to update evidence retention policy"); }
+    finally { setBusy(false); }
+  };
+  const loadEvidenceRetention = async () => {
+    setBusy(true);
+    try {
+      const result = await request("/billing/refund-disputes/evidence-retention") as Row;
+      const summary = (result.summary ?? {}) as Row;
+      const policy = (result.policy ?? {}) as Row;
+      setNotice("Evidence retention policy: " + text(policy.retentionDays, "not configured") + " days. Files: " + text(summary.total, "0") + "; retained " + text(summary.retained, "0") + "; delete pending " + text(summary.delete_pending, "0") + "; failed " + text(summary.delete_failed, "0") + "; deleted " + text(summary.deleted, "0") + "; legal holds " + text(summary.legal_hold_count, "0") + ".");
+    } catch (error) { setError(error instanceof Error ? error.message : "Unable to load evidence retention status"); }
+    finally { setBusy(false); }
+  };
+  const processEvidenceRetention = async () => {
+    if (!window.confirm("Process expired evidence? Only terminal disputes without active legal holds or ambiguous provider submissions are eligible, and the storage gateway must confirm exact object deletion.")) return;
+    setBusy(true);
+    try { const result = await request("/billing/refund-disputes/evidence-retention/process", "POST", { limit: 25 }) as Row; setNotice("Evidence retention: " + text(result.deleted, "0") + " deleted, " + text(result.failed, "0") + " failed, " + text(result.skipped, "0") + " skipped."); }
+    catch (error) { setError(error instanceof Error ? error.message : "Evidence retention processing failed"); }
+    finally { setBusy(false); }
+  };
+  const setSelectedLegalHold = async (held: boolean) => {
+    if (!selected) return;
+    const note = window.prompt(held ? "Reason for placing the legal hold." : "Reason for releasing the legal hold.");
+    if (!note || note.trim().length < 8) return;
+    setBusy(true);
+    try { await request("/billing/refund-disputes/" + encodeURIComponent(String(selected.id)) + "/evidence/legal-hold", "POST", { held, note: note.trim() }); setNotice(held ? "Legal hold placed on dispute evidence." : "Legal hold released; retention schedule remains in force."); }
+    catch (error) { setError(error instanceof Error ? error.message : "Unable to change legal hold"); }
+    finally { setBusy(false); }
+  };
   return <>
+    <section className="panel">
+      <h2>Evidence retention governance</h2>
+      <p>Configure the tenant-approved retention period, place or release legal holds, and process expired files. Physical deletion requires exact confirmation from the configured storage gateway.</p>
+      <div className="actions">
+        <button className="secondary" disabled={busy} onClick={loadEvidenceRetention}>View retention status</button>
+        <button className="secondary" disabled={busy} onClick={configureEvidenceRetention}>Configure retention policy</button>
+        <button className="secondary" disabled={busy} onClick={processEvidenceRetention}>Process eligible expired evidence</button>
+        {selected && <><button className="secondary" disabled={busy} onClick={() => setSelectedLegalHold(true)}>Place legal hold</button><button className="secondary" disabled={busy} onClick={() => setSelectedLegalHold(false)}>Release legal hold</button></>}
+      </div>
+    </section>
     <section className="panel">
       <h2>Refund dispute operations</h2>
       <p>Manage provider disputes, evidence files, submission status, provider synchronization and response deadlines. Provider evidence acceptance does not mean the dispute was won or a refund was financially confirmed.</p>
