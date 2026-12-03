@@ -21,7 +21,7 @@
 - **P289 source:** operator-controlled dispatch board, workload-aware driver ordering, route preview and manual assignment/reassignment are delivered. Traffic-aware routing and shift-calendar automation are future enhancements, not evidence of provider/device acceptance.
 - **P290 source:** recipient OTP/POD, carrier booking/tracking/label adapter, unknown-outcome reconciliation, normalized signed carrier webhooks, background/offline GPS buffering and duplicate-event protection are present in source.
 - Earlier interim notes below that describe later-delivered capabilities as still-open source gaps are historical snapshots. Later closeout addenda supersede them. Provider, database, runtime and device acceptance remains NOT VERIFIED.
-- Razorpay webhook subscriptions must include `payment.captured`, `refund.processed`, `refund.failed`, `transfer.processed`, `transfer.failed` and `transfer.reversed`.
+- Razorpay webhook subscriptions must include `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed`, `transfer.processed`, `transfer.failed` and `transfer.reversed`.
 - The cumulative transfer-reversal accounting correction and focused regression tests are committed; the tests have not been executed.
 - No P288/P289/P290 phase is production-certified. Do not start P291 or Section E until every applicable acceptance gate has evidence.
 
