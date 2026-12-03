@@ -1,3 +1,10 @@
+
+### P288 payment failure and retry webhook closeout
+- Added signed Razorpay payment.failed handling. It resolves the exact parent payment attempt by provider order ID, verifies amount/currency/payment ID and only marks a non-captured matching attempt failed.
+- Exact repeated failure callbacks are idempotent. A failure after capture or conflicting payment identity is recorded for operator attention without downgrading the captured attempt.
+- This enables the migration 009 retry lifecycle: a customer may start a fresh attempt with a new idempotency key after definitive failure; late capture from the old failed attempt remains blocked from settling child orders.
+- Added payment.failed to the supported webhook envelope, focused policy coverage and the Razorpay setup/acceptance checklist. Tests are authored but not executed; provider sandbox acceptance remains pending.
+
 ## Section D P288–P290 consolidated source closeout — 2026-12-03
 - Consolidated closeout scope covers P288 marketplace/Razorpay, P289 dispatch and P290 carrier/driver workflows. P289 source capabilities were reviewed; this phase adds no new dispatch feature claim beyond the existing route preview, driver assignment/reassignment and dispatch board implementation.
 - P288 hardening: transfer webhooks and polling now correlate exact transfer ID, source payment, Linked Account, amount, INR currency and parent/child/store/user metadata; contradictory or stale terminal transfer events cannot silently downgrade accepted states.
