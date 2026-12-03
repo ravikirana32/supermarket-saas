@@ -190,3 +190,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P367 delivered scope
 - Store admins can publish dated pickup windows; marketplace customers can retrieve available windows per child store, and plan creation validates the selected windows.
 - Atomic slot capacity holds/releases and customer mobile selection remain.
+
+
+## P368 delivered scope
+- Multi-store pickup now reserves each store's published slot capacity atomically, compensates partial reservations on failure and releases capacity when an eligible plan is cancelled before store preparation.
+- Customer mobile slot selection and travel-time route optimization remain.

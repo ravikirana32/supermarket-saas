@@ -1,3 +1,7 @@
+## Section F — P368 implementation update — 2026-12-03
+- Added atomic per-store pickup-window capacity reservation with row locking, partial multi-store compensation and safe customer cancellation that releases slot capacity. Cancelled plans can be replanned with a new idempotency key.
+- GAP-185 remains PARTIAL pending customer mobile slot selection and multi-store route-time optimization. Local validation remains owner-deferred.
+
 ## Section F — P367 implementation update — 2026-12-03
 - Added store-published dated pickup windows with capacity, store-admin list/create/cancel endpoints and a marketplace per-store pickup availability API. Parent pickup-plan creation now requires an active published window.
 - GAP-185 remains PARTIAL pending atomic capacity reservation/release, customer mobile slot selection and pickup route optimization. Local validation remains owner-deferred.

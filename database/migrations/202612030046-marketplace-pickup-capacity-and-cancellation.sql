@@ -1,0 +1,16 @@
+BEGIN;
+ALTER TABLE marketplace.parent_order_pickup_runs ADD COLUMN cancelled_at TIMESTAMPTZ;
+ALTER TABLE marketplace.parent_order_pickup_runs DROP CONSTRAINT parent_order_pickup_runs_parent_order_id_user_id_key;
+CREATE UNIQUE INDEX parent_order_pickup_runs_active_order_unique ON marketplace.parent_order_pickup_runs(parent_order_id,user_id) WHERE status<>'cancelled';
+ALTER TABLE marketplace.parent_order_pickup_legs ADD COLUMN pickup_slot_window_id UUID;
+ALTER TABLE marketplace.parent_order_pickup_legs ADD COLUMN cancelled_at TIMESTAMPTZ;
+ALTER TABLE marketplace.parent_order_pickup_legs DROP CONSTRAINT parent_order_pickup_legs_status_check;
+ALTER TABLE marketplace.parent_order_pickup_legs ADD CONSTRAINT parent_order_pickup_legs_status_check CHECK(status IN ('scheduled','ready_for_pickup','collected','attention_required','cancelled'));
+ALTER TABLE marketplace.parent_order_pickup_legs ADD CONSTRAINT parent_order_pickup_legs_slot_window_fk FOREIGN KEY(pickup_slot_window_id,tenant_id,store_id) REFERENCES store.pickup_slot_windows(id,tenant_id,store_id) ON DELETE RESTRICT;
+ALTER TABLE commerce.marketplace_pickup_legs ADD COLUMN pickup_slot_window_id UUID;
+ALTER TABLE commerce.marketplace_pickup_legs ADD COLUMN cancelled_at TIMESTAMPTZ;
+ALTER TABLE commerce.marketplace_pickup_legs DROP CONSTRAINT marketplace_pickup_legs_status_check;
+ALTER TABLE commerce.marketplace_pickup_legs ADD CONSTRAINT marketplace_pickup_legs_status_check CHECK(status IN ('scheduled','ready_for_pickup','collected','attention_required','cancelled'));
+ALTER TABLE commerce.marketplace_pickup_legs ADD CONSTRAINT marketplace_pickup_legs_slot_window_fk FOREIGN KEY(pickup_slot_window_id,tenant_id,store_id) REFERENCES store.pickup_slot_windows(id,tenant_id,store_id) ON DELETE RESTRICT;
+CREATE INDEX marketplace_pickup_legs_slot_window_idx ON commerce.marketplace_pickup_legs(tenant_id,pickup_slot_window_id);
+COMMIT;

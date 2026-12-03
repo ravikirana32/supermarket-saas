@@ -7,6 +7,8 @@ const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{st
 function withUserTransaction<T>(userId:string,work:(tx:any)=>Promise<T>){return sequelize.transaction(async tx=>{await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId},transaction:tx});return work(tx);});}
 async function syncParent(leg:any){
  return withUserTransaction(leg.parentUserId,async tx=>{
+  const parentRun=await sequelize.query<any>("SELECT status FROM marketplace.parent_order_pickup_runs WHERE id=:runId AND user_id=:userId FOR UPDATE",{replacements:{runId:leg.parentRunId,userId:leg.parentUserId},type:QueryTypes.SELECT,transaction:tx});
+  if(!parentRun.length||parentRun[0].status==="cancelled")throw fail("MARKETPLACE_PICKUP_PLAN_CANCELLED",409);
   const before=await sequelize.query<any>("SELECT status,cod_status,cod_collected_minor::text AS cod_collected_minor,cod_reference FROM marketplace.parent_order_pickup_legs WHERE id=:parentLegId AND run_id=:parentRunId AND parent_order_id=:parentOrderId AND user_id=:parentUserId AND tenant_id=:tenantId AND store_id=:storeId FOR UPDATE",
    {replacements:{parentLegId:leg.parentLegId,parentRunId:leg.parentRunId,parentOrderId:leg.parentOrderId,parentUserId:leg.parentUserId,tenantId:leg.tenantId,storeId:leg.storeId},type:QueryTypes.SELECT,transaction:tx});
   if(!before.length)throw fail("MARKETPLACE_PICKUP_PARENT_LEG_NOT_FOUND",404);

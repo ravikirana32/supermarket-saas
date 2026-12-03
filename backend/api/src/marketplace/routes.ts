@@ -4,7 +4,7 @@ import {z} from "zod";
 import {requireAuth} from "../auth/middleware.js";
 import {createMarketplaceCart,addMarketplaceCartLine,removeMarketplaceCartLine,createMarketplaceOrder,listMarketplaceOrders,getMarketplaceOrder,requestMarketplaceCancellation} from "./service.js";
 import {createMarketplaceDeliveryConsolidation,getMarketplaceDeliveryConsolidation,dispatchMarketplaceDeliveryRun,reconcileMarketplaceDeliveryRun,applyMarketplaceCarrierWebhook} from "./parent-delivery-service.js";
-import {createMarketplacePickupConsolidation,getMarketplacePickupConsolidation} from "./parent-pickup-service.js";
+import {createMarketplacePickupConsolidation,getMarketplacePickupConsolidation,cancelMarketplacePickupConsolidation} from "./parent-pickup-service.js";
 import {getMarketplacePickupAvailability} from "../commerce/store-pickup-availability-service.js";
 
 export const marketplaceRouter=Router();
@@ -82,6 +82,9 @@ marketplaceRouter.post("/marketplace/orders/:parentOrderId/pickup-consolidation"
  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
  return res.status(201).json({data:await createMarketplacePickupConsolidation(req.auth!.userId,id.data,p.data.idempotencyKey,p.data.slots)});
  }catch(e){return next(e);}
+});
+marketplaceRouter.post("/marketplace/orders/:parentOrderId/pickup-consolidation/cancel",async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.parentOrderId);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await cancelMarketplacePickupConsolidation(req.auth!.userId,id.data)});}catch(e){return next(e);}
 });
 marketplaceRouter.get("/marketplace/orders/:parentOrderId/pickup-availability",async(req,res,next)=>{
  try{const id=z.string().uuid().safeParse(req.params.parentOrderId);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await getMarketplacePickupAvailability(req.auth!.userId,id.data)});}catch(e){return next(e);}
