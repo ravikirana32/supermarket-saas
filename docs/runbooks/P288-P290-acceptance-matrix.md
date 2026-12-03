@@ -26,7 +26,6 @@ Apply migrations in order using the repository migration runner:
 4. `202612030006-delivery-gps-idempotency.sql`
 5. `202612030007-marketplace-transfer-reversal-ledger.sql`
 6. `202612030008-marketplace-reconciliation-checkpoint.sql`
-7. `202612030009-marketplace-payment-attempt-retries.sql`
 
 Command: `pnpm --dir backend/api db:migrate`
 
@@ -162,7 +161,7 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - Focused policy tests are in `src/marketplace/refund-webhook-policy.test.ts`; authored but not executed.
 
 ## 4.7 Failed checkout retry
-- After a definitive failed payment attempt, a customer may create a new Razorpay order using a new idempotency key. The previous attempt remains immutable history.
-- Concurrent attempts for the same parent order must be serialized; at most one creating/created/outcome-unknown/captured attempt may exist.
-- Reusing the failed attempt's original idempotency key must not create a second provider order. Ambiguous and captured attempts require reconciliation rather than a new attempt.
+- After a payment.failed event, the parent payment attempt remains active because Razorpay Order status remains created/attempted until capture. The customer retries against the same provider order and same idempotency key.
+- The local parent order continues to own one provider order; repeated retries must reuse that exact provider order and idempotency key.
+- A payment.failed callback must not mark the local parent-order attempt terminal. A later capture for the same Razorpay Order must still be accepted; a failure callback after capture must not downgrade it.
 - Migration `202612030009-marketplace-payment-attempt-retries.sql` and rollback add the partial unique active-attempt index. Validate repeated failure/retry, simultaneous retry requests and late capture from an older failed attempt.
