@@ -1833,3 +1833,19 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 | P286 | POS advanced workflows and offline operations | Source delivered - runtime pending | Native GST receipt PDF export, component tax breakdown and explicit payment-pending/final invoice labeling; offline reconciliation and exchange/payment recovery foundations retained |
 | P287 | Procurement and supplier operations | Source delivered - worker/runtime pending | Three-way PO/GRN/invoice matching, timezone-aware delivery calendars and supplier-portal booking, rebate agreements/accruals, document expiry email reminders and scheduled worker; binary upload provider, settlement journal and external integrations remain open |
+
+
+## P289 implementation update — Delivery dispatch planning and workload visibility (2026-12-03)
+- Added a tenant/store-scoped route-plan preview API for eligible queued/assigned/accepted delivery stops. It validates every requested stop, requires valid GPS coordinates from the persisted address snapshot, and computes a deterministic nearest-neighbour route with great-circle distance and sequence numbers. Preview is non-mutating; it never silently changes driver assignments or delivery states.
+- Store driver listing now includes active delivery workload and queued/failed work counts, ordered by current workload to support fair manual dispatch and reassignment decisions.
+- Fixed the existing delivery router's missing imports for `listStoreDrivers` and `closeDeliverySlot`, which previously caused route handlers to reference undefined symbols.
+- Source contract coverage added for route ordering and empty routes. No schema migration required.
+- P289 remains PARTIAL: a full Store Admin dispatch board, background traffic-aware routing, driver shift/availability capacity, and atomic automated multi-driver dispatch still require implementation. P290 GPS/POD/carrier integrations and P291 customer mobile completion remain untouched.
+- Local PostgreSQL, API typecheck/build, browser UI and route accuracy acceptance are deferred; no runtime validation is claimed.
+
+
+## P289 implementation update — Store Admin dispatch board (2026-12-03)
+- Added a Delivery dispatch workspace to Store Admin with store-scoped delivery loading, status filtering, queue metrics, active driver workload, manual assignment/reassignment for eligible queued/assigned/failed deliveries, and route-preview visualization.
+- Dispatcher supplies the origin coordinate; preview shows straight-line great-circle estimates and does not mutate assignments. Assignment uses the existing permission-protected service.
+- P289 source scope is complete for operator-controlled dispatch, workload visibility, route preview and assignment/reassignment. Traffic-aware provider routing and shift-calendar automation are future enhancements; local validation remains deferred.
+- P290 is next; P291 remains not started. Local build/typecheck, API integration, PostgreSQL/RLS and browser acceptance are deferred.

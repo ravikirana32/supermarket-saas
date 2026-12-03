@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {calculateDistanceKm,matchDeliveryZone,calculateDeliveryFee} from "./service.js";
+import {calculateDistanceKm,matchDeliveryZone,calculateDeliveryFee,optimizeDeliveryStops} from "./service.js";
 
 describe("P28 delivery platform rules",()=>{
  it("calculates geodesic distance in kilometres",()=>{
@@ -26,5 +26,18 @@ describe("P28 delivery platform rules",()=>{
  });
  it("rejects per-kilometre fees without a verified distance",()=>{
   expect(()=>calculateDeliveryFee({baseFeeMinor:"100",perKmFeeMinor:"20",freeThresholdMinor:null,itemsSubtotalMinor:"5000",distanceKm:null})).toThrow("DELIVERY_DISTANCE_REQUIRED_FOR_FEE");
+ });
+});
+
+describe("P289 delivery route planning",()=>{
+ it("orders stops by nearest-neighbour distance without mutating input",()=>{
+  const input=[{id:"b",latitude:12.98,longitude:77.60},{id:"a",latitude:12.95,longitude:77.59}];
+  const result=optimizeDeliveryStops({latitude:12.9716,longitude:77.5946},input);
+  expect(result.stops.map(x=>x.id)).toEqual(["b","a"]);
+  expect(result.stops.map(x=>x.sequence)).toEqual([1,2]);
+  expect(result.totalDistanceKm).toBeGreaterThan(0);expect(input[0].id).toBe("b");
+ });
+ it("returns an empty route with zero distance",()=>{
+  expect(optimizeDeliveryStops({latitude:12.97,longitude:77.59},[])).toMatchObject({stops:[],totalDistanceKm:0});
  });
 });

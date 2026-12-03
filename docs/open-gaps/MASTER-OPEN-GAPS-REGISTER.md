@@ -1846,3 +1846,13 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Document expiry notices cover 30/7/1 days, due-today and expired states, deduplicate per document/notice, queue email outbox messages for linked active supplier contacts and retry when no recipient existed initially. Worker command is registered.
 - Remaining open boundaries: actual object-store upload/signing for supplier document binaries, supplier ERP/EDI/carrier integrations, rebate settlement/journal posting and local worker/provider/runtime acceptance. No global gap count is recalculated and no gap is marked RESOLVED.
 - Typecheck/build, migration/rollback execution, PostgreSQL RLS, invoice/GRN/PO E2E, capacity concurrency, notification delivery and finance reconciliation were not run; GitHub Actions remain manually disabled.
+
+
+## P289 implementation update — Delivery dispatch planning (2026-12-03)
+- Added scoped route-plan preview with strict delivery eligibility, persisted GPS-coordinate validation, deterministic nearest-neighbour ordering and total great-circle distance. Added driver workload counts to the store driver API and corrected missing delivery service imports.
+- This is a source-level advancement only. Traffic-aware route optimization, driver shifts/capacity, full dispatch UI, atomic auto-dispatch and local validation remain open. No global gap counts are recalculated and no gap is marked RESOLVED.
+
+
+## P289 implementation update — Store Admin dispatch board (2026-12-03)
+- Added Store Admin delivery dispatch UI for store-scoped queue, status filters, driver workload, assignment/reassignment and route preview. Assignment remains server-authorized and route preview is explicitly non-mutating.
+- P289 operator-controlled dispatch source scope is complete. Traffic-aware provider routing and shift-calendar automation are future enhancements; local validation remains deferred. No global gap counts are recalculated and no gap is marked RESOLVED.

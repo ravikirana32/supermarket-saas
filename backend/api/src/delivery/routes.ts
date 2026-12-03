@@ -7,7 +7,7 @@ import {requireStorePermission} from "../stores/authorization.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
 import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,
  listAvailableDeliverySlots,quoteDelivery,listStoreDeliveries,assignDeliveryDriver,transitionDelivery,
- getCustomerDelivery,getDriverDeliveries} from "./service.js";
+ getCustomerDelivery,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot} from "./service.js";
 
 export const deliveryRouter=Router();
 const profileSchema=z.object({
@@ -66,6 +66,16 @@ deliveryRouter.get("/stores/:storeId/delivery/drivers",resolveStoreContext,requi
 deliveryRouter.post("/stores/:storeId/delivery/slots/:slotId/close",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{return res.json({data:await closeDeliverySlot(req.tenant!.tenantId,req.store!.id,req.params.slotId)});}catch(e){return next(e);}
 });
+
+deliveryRouter.post("/stores/:storeId/delivery/route-plan",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const p=z.object({deliveryIds:z.array(z.string().uuid()).min(1).max(100),
+  startLatitude:z.number().min(-90).max(90),startLongitude:z.number().min(-180).max(180)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await getDeliveryRoutePlan(req.tenant!.tenantId,req.store!.id,p.data.deliveryIds,
+   {latitude:p.data.startLatitude,longitude:p.data.startLongitude})});
+ }catch(e){return next(e);}
+});
+
 deliveryRouter.get("/stores/:storeId/deliveries",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{const p=z.object({status:z.enum(["queued","assigned","accepted","picked_up","in_transit","delivered","failed","returned","cancelled"]).optional()}).safeParse(req.query);
  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});

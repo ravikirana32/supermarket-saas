@@ -27,6 +27,17 @@ export function calculateDeliveryFee(input:{baseFeeMinor:string|number;perKmFeeM
  if(BigInt(input.perKmFeeMinor)>0n&&input.distanceKm===null)throw fail("DELIVERY_DISTANCE_REQUIRED_FOR_FEE",422);
  return (BigInt(input.baseFeeMinor)+BigInt(input.perKmFeeMinor)*BigInt(input.distanceKm===null?0:Math.ceil(input.distanceKm))).toString();
 }
+
+export type DeliveryRouteStop={id:string;latitude:number;longitude:number};
+export function optimizeDeliveryStops(start:{latitude:number;longitude:number},stops:DeliveryRouteStop[]){
+ const remaining=[...stops],ordered:DeliveryRouteStop[]=[];let current=start,totalDistanceKm=0;
+ while(remaining.length){let bestIndex=0,bestDistance=Number.POSITIVE_INFINITY;
+  for(let i=0;i<remaining.length;i++){const stop=remaining[i],distance=calculateDistanceKm(current.latitude,current.longitude,stop.latitude,stop.longitude);
+   if(distance<bestDistance){bestDistance=distance;bestIndex=i;}}
+  const [next]=remaining.splice(bestIndex,1);totalDistanceKm+=bestDistance;ordered.push(next);current=next;}
+ return {stops:ordered.map((stop,index)=>({...stop,sequence:index+1})),totalDistanceKm:Number(totalDistanceKm.toFixed(2)),method:"nearest-neighbour-great-circle"};
+}
+
 type Address={recipientName:string;phone:string;line1:string;line2?:string|null;locality?:string|null;city:string;district?:string|null;stateCode:string;postalCode:string;countryCode?:string;latitude?:number|null;longitude?:number|null};
 
 export async function getDeliveryConfiguration(tenantId:string,storeId:string){
@@ -144,10 +155,14 @@ export async function closeDeliverySlot(tenantId:string,storeId:string,slotId:st
  });
 }
 export async function listStoreDrivers(tenantId:string,storeId:string){
- return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT u.id AS "userId",u.display_name AS "displayName",u.email,u.phone
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT u.id AS "userId",u.display_name AS "displayName",u.email,u.phone,
+  COUNT(d.id) FILTER (WHERE d.status IN ('assigned','accepted','picked_up','in_transit'))::int AS "activeDeliveryCount",
+  COUNT(d.id) FILTER (WHERE d.status IN ('queued','failed'))::int AS "availableQueueCount"
   FROM store.store_memberships sm JOIN identity.users u ON u.id=sm.user_id
+  LEFT JOIN delivery.deliveries d ON d.tenant_id=sm.tenant_id AND d.store_id=sm.store_id AND d.assigned_driver_user_id=u.id
   WHERE sm.tenant_id=:tenantId AND sm.store_id=:storeId AND sm.status='active'
-  ORDER BY u.display_name`,{replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx}));
+  GROUP BY u.id,u.display_name,u.email,u.phone ORDER BY "activeDeliveryCount",u.display_name`,
+  {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx}));
 }
 
 export async function listAvailableDeliverySlots(tenantId:string,storeId:string,from:string,to:string){
@@ -281,6 +296,28 @@ export async function listStoreDeliveries(tenantId:string,storeId:string,status?
   ORDER BY d.created_at DESC LIMIT 200`,
   {replacements:{tenantId,storeId,status:status??null},type:QueryTypes.SELECT,transaction:tx}));
 }
+
+export async function getDeliveryRoutePlan(tenantId:string,storeId:string,deliveryIds:string[],start:{latitude:number;longitude:number}){
+ if(!deliveryIds.length||deliveryIds.length>100)throw fail("DELIVERY_ROUTE_STOP_COUNT_INVALID",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT id,status,address_snapshot AS address
+   FROM delivery.deliveries WHERE tenant_id=:tenantId AND store_id=:storeId AND id IN (:deliveryIds)
+    AND status IN ('queued','assigned','accepted') ORDER BY created_at FOR UPDATE`,
+   {replacements:{tenantId,storeId,deliveryIds},type:QueryTypes.SELECT,transaction:tx});
+  if(rows.length!==new Set(deliveryIds).size)throw fail("DELIVERY_ROUTE_CONTAINS_UNKNOWN_OR_INELIGIBLE_STOP",409);
+  const stops=rows.map(row=>{
+   const address=typeof row.address==="string"?JSON.parse(row.address):row.address;
+   const latitude=Number(address?.latitude??address?.coordinates?.latitude);
+   const longitude=Number(address?.longitude??address?.coordinates?.longitude);
+   if(!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180)
+    throw fail("DELIVERY_ROUTE_STOP_MISSING_VALID_GPS_COORDINATES",422);
+   return {id:row.id,latitude,longitude,status:row.status};
+  });
+  const optimized=optimizeDeliveryStops(start,stops);
+  return {...optimized,storeId,stopCount:stops.length,generatedAt:new Date().toISOString(),isPreview:true};
+ });
+}
+
 export async function assignDeliveryDriver(tenantId:string,storeId:string,deliveryId:string,driverUserId:string,actorUserId:string){
  return withTenantTransaction(tenantId,async tx=>{
   const member=await sequelize.query<any>(`SELECT 1 FROM store.store_memberships WHERE tenant_id=:tenantId

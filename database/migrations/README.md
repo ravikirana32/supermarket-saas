@@ -167,3 +167,6 @@ Apply 202611300220-subscription-payment-failure-lifecycle.sql after P277. It ret
 - Forward migration: `202612020224-inventory-costing-variance.sql`
 - Rollback: `rollback/202612020224-inventory-costing-variance.rollback.sql`
 - Adds opening cost documents, landed-cost/variance adjustment documents, per-layer adjustments and immutable consumption allocations; adds supplier invoice-to-PO match/variance fields and triggers for proportional landed-cost consumption and returned cost layers.
+
+
+- P289 adds no database migration. Delivery route planning reads the existing `delivery.deliveries.address_snapshot` GPS coordinates and remains a preview-only operation; apply driver assignments through the existing authorized assignment API after operator review.
