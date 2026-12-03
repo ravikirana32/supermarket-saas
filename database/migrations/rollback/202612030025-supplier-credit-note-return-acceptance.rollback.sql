@@ -1,0 +1,6 @@
+BEGIN;
+DROP INDEX IF EXISTS finance.supplier_credit_note_return_receipt_idx;
+ALTER TABLE finance.supplier_credit_note_lines DROP CONSTRAINT IF EXISTS supplier_credit_note_return_receipt_line_fk;
+ALTER TABLE finance.supplier_credit_note_lines DROP COLUMN IF EXISTS supplier_return_receipt_line_id;
+DROP INDEX IF EXISTS procurement.supplier_return_receipt_lines_id_tenant_uq;
+COMMIT;

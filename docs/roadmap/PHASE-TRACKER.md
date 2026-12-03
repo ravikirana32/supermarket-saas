@@ -2237,3 +2237,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Posted balanced journals reverse the original expense/asset and input GST, debit trade payables, and classify excess credit on already-paid invoices as supplier advances. Original invoice FX snapshot is used.
 - Added idempotency, immutable tenant-RLS credit note headers/lines and updated supplier payment balance calculations to deduct posted credits from invoice-currency and functional-currency outstanding balances.
 - Migration/rollback and source implementation delivered; local PostgreSQL/RLS/concurrency/build/test acceptance remains user-deferred.
+
+
+## P324 — Supplier credit note acceptance evidence (2026-12-03)
+- Tightened P323 credit-note issuance: each credit allocation now requires P320 supplier-return receipt evidence showing supplier acceptance of the returned quantity; the accepted return item must match the original GRN match variant and supplier identity.
+- Cumulative credit quantities are capped against both the matched GRN quantity and supplier-accepted return quantity. Immutable credit-note lines retain the supplier-return receipt-line evidence under a tenant-composite FK.
+- API request schema, migration/rollback and tracker/gap documentation updated. Local PostgreSQL/RLS/build/test acceptance remains deferred.

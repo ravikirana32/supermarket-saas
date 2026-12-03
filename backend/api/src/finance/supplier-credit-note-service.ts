@@ -12,14 +12,14 @@ const functional=(amount:bigint,rate:string)=>{
  const [w,f=""]=rate.split("."),den=10n**BigInt(f.length),num=BigInt(w)*den+BigInt(f||"0");
  return round(amount*num,den);
 };
-type Allocation={matchId:string;quantity:string};
+type Allocation={matchId:string;supplierReturnReceiptLineId:string;quantity:string};
 export async function issueSupplierCreditNote(tenantId:string,userId:string,input:{
  invoiceId:string;creditNoteNumber:string;creditDate:string;reason:string;idempotencyKey:string;allocations:Allocation[];
 }){
  if(!/^[A-Za-z0-9._:-]{12,120}$/.test(input.idempotencyKey))fail("SUPPLIER_CREDIT_IDEMPOTENCY_KEY_INVALID",400);
  if(!input.reason.trim()||input.reason.trim().length<5)fail("SUPPLIER_CREDIT_REASON_REQUIRED",400);
  if(!input.allocations.length||input.allocations.length>100)fail("SUPPLIER_CREDIT_ALLOCATIONS_REQUIRED",400);
- if(new Set(input.allocations.map(x=>x.matchId)).size!==input.allocations.length)fail("SUPPLIER_CREDIT_DUPLICATE_MATCH",400);
+ if(new Set(input.allocations.map(x=>x.matchId)).size!==input.allocations.length||new Set(input.allocations.map(x=>x.supplierReturnReceiptLineId)).size!==input.allocations.length)fail("SUPPLIER_CREDIT_DUPLICATE_MATCH",400);
  const allocations=[...input.allocations].sort((a,b)=>a.matchId.localeCompare(b.matchId));
  const fingerprint=hash({...input,allocations});
  return withTenantTransaction(tenantId,async tx=>{
@@ -61,6 +61,29 @@ export async function issueSupplierCreditNote(tenantId:string,userId:string,inpu
     {replacements:{tenantId,matchId:allocation.matchId,invoiceId:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
    if(!rows.length)fail("SUPPLIER_GRN_MATCH_NOT_FOUND_FOR_INVOICE",404);
    const m=rows[0];
+   const returnEvidence=await sequelize.query<any>(`SELECT srl.id,srl.variant_id,srrl.accepted_quantity::text,
+    sr.status AS return_status,sr.supplier_id,srr.outcome,grn.variant_id AS grn_variant_id
+    FROM procurement.supplier_return_receipt_lines srrl
+    JOIN procurement.supplier_return_receipts srr ON srr.id=srrl.receipt_id AND srr.tenant_id=srrl.tenant_id
+    JOIN procurement.supplier_returns sr ON sr.id=srr.return_id AND sr.tenant_id=srr.tenant_id
+    JOIN procurement.supplier_return_lines srl ON srl.id=srrl.return_line_id AND srl.tenant_id=srrl.tenant_id
+    JOIN procurement.supplier_invoice_receipt_matches irm ON irm.id=:matchId AND irm.tenant_id=srrl.tenant_id
+    JOIN warehouse_ops.receipt_lines grn ON grn.id=irm.receipt_line_id AND grn.tenant_id=irm.tenant_id
+    WHERE srrl.tenant_id=:tenantId AND srrl.id=:returnReceiptLineId
+    FOR SHARE OF srrl,srr,sr,srl,irm,grn`,
+    {replacements:{tenantId,matchId:allocation.matchId,returnReceiptLineId:allocation.supplierReturnReceiptLineId},
+     type:QueryTypes.SELECT,transaction:tx});
+   if(!returnEvidence.length||returnEvidence[0].return_status!=="received_by_supplier"||
+     !["accepted","partially_accepted"].includes(returnEvidence[0].outcome)||
+     String(returnEvidence[0].supplier_id)!==String(invoice.supplier_id)||
+     String(returnEvidence[0].variant_id)!==String(returnEvidence[0].grn_variant_id))
+    fail("SUPPLIER_CREDIT_REQUIRES_ACCEPTED_RETURN_RECEIPT_FOR_MATCHED_ITEM",409);
+   const priorReturnCredits=await sequelize.query<any>(`SELECT COALESCE(sum(credited_quantity),0)::numeric(18,3)::text quantity
+    FROM finance.supplier_credit_note_lines WHERE tenant_id=:tenantId
+     AND supplier_return_receipt_line_id=:returnReceiptLineId`,
+    {replacements:{tenantId,returnReceiptLineId:allocation.supplierReturnReceiptLineId},type:QueryTypes.SELECT,transaction:tx});
+   if(milli(String(priorReturnCredits[0].quantity))+quantity>milli(String(returnEvidence[0].accepted_quantity)))
+    fail("SUPPLIER_CREDIT_EXCEEDS_SUPPLIER_ACCEPTED_RETURN_QUANTITY",409);
    const credited=await sequelize.query<any>(`SELECT COALESCE(sum(credited_quantity),0)::numeric(18,3)::text quantity,
     COALESCE(sum(taxable_minor),0)::text taxable,COALESCE(sum(tax_minor),0)::text tax
     FROM finance.supplier_credit_note_lines WHERE tenant_id=:tenantId AND match_id=:matchId`,
@@ -95,7 +118,7 @@ export async function issueSupplierCreditNote(tenantId:string,userId:string,inpu
    journalLines.push({accountCode:m.account_code,debitMinor:"0",creditMinor:functionalTaxable.toString(),description:"Supplier return credit against original invoice expense or asset"});
    journalLines.push(...taxLines);
    taxableTotal+=taxable;taxTotal+=tax;functionalCreditTotal+=functionalTaxable+functionalTax;
-   prepared.push({matchId:allocation.matchId,invoiceLineId:m.invoice_line_id,receiptMatchId:m.id,
+   prepared.push({matchId:allocation.matchId,invoiceLineId:m.invoice_line_id,receiptMatchId:m.id,supplierReturnReceiptLineId:allocation.supplierReturnReceiptLineId,
     quantity:allocation.quantity,taxable:taxable.toString(),tax:tax.toString()});
   }
   const total=taxableTotal+taxTotal;
@@ -124,9 +147,9 @@ export async function issueSupplierCreditNote(tenantId:string,userId:string,inpu
     functional:functionalCreditTotal.toString(),reason:input.reason.trim(),key:input.idempotencyKey,fingerprint,userId},
     type:QueryTypes.SELECT,transaction:tx});
   for(const p of prepared)await sequelize.query(`INSERT INTO finance.supplier_credit_note_lines
-   (tenant_id,credit_note_id,invoice_line_id,receipt_match_id,credited_quantity,taxable_minor,tax_minor)
-   VALUES(:tenantId,:noteId,:invoiceLineId,:matchId,:quantity,:taxable,:tax)`,
-   {replacements:{tenantId,noteId:note[0].id,invoiceLineId:p.invoiceLineId,matchId:p.receiptMatchId,
+   (tenant_id,credit_note_id,invoice_line_id,receipt_match_id,supplier_return_receipt_line_id,credited_quantity,taxable_minor,tax_minor)
+   VALUES(:tenantId,:noteId,:invoiceLineId,:matchId,:returnReceiptLineId,:quantity,:taxable,:tax)`,
+   {replacements:{tenantId,noteId:note[0].id,invoiceLineId:p.invoiceLineId,matchId:p.receiptMatchId,returnReceiptLineId:p.supplierReturnReceiptLineId,
     quantity:p.quantity,taxable:p.taxable,tax:p.tax},transaction:tx});
   const journal=await createJournalInTransaction(tx,tenantId,userId,{entryDate:input.creditDate,
    description:"Supplier credit note "+input.creditNoteNumber,reference:input.creditNoteNumber,
