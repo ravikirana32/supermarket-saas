@@ -1985,3 +1985,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Fixed a source gap where an empty event ID could be written to the global webhook deduplication key and unsupported event types could reach marketplace event processing.
 - Webhook input now validates a bounded safe event ID, permits only subscribed event types, selects the matching payload entity family, and handles malformed JSON/missing entities without persisting an event.
 - Added focused source regression tests; not executed. No gap count recalculation or RESOLVED status is claimed.
+
+
+## P290 follow-up source audit — OTP/POD completion authority (2026-12-03)
+- Closed a source-level security gap: generic delivery transitions and carrier delivered webhooks could bypass the recipient OTP/POD completion path.
+- Only OTP-verified POD may now complete a delivery; carrier delivered notifications are recorded as awaiting recipient proof and do not update delivery status.
+- Added focused policy regression coverage; not executed. No global gap count recalculation or RESOLVED status is claimed.
