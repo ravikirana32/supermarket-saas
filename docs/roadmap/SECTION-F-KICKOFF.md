@@ -200,3 +200,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P369 delivered scope
 - Store admins can manage pickup windows in the dispatch view. Customers can select a published pickup slot for every child store, confirm the plan, see pickup codes/COD due and cancel before stores begin preparation.
 - Road travel-time optimization and dynamic pickup sequencing remain.
+
+
+## P370 delivered scope
+- Multi-store pickup route order now uses configured road travel-time matrices and respects published pickup windows. Route estimates and explicit fallback reasons are persisted with the pickup run.
+- Live traffic, missed-slot rerouting and customer-defined starting point remain. Local validation remains owner-deferred.

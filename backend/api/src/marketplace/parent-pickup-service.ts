@@ -10,8 +10,38 @@ function pickupSecret(){const value=(process.env.MARKETPLACE_PICKUP_CODE_SECRET?
 function pickupCode(secret:string,userId:string,runId:string,legId:string){return createHmac("sha256",secret).update(userId+":"+runId+":"+legId).digest("hex").slice(0,8).toUpperCase();}
 function withUserTransaction<T>(userId:string,work:(tx:any)=>Promise<T>){return sequelize.transaction(async tx=>{await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId},transaction:tx});return work(tx);});}
 function slotMillis(slot:Slot){const start=new Date(slot.slotStartsAt).getTime(),end=new Date(slot.slotEndsAt).getTime();if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end-start<15*60000||end-start>120*60000)throw fail("MARKETPLACE_PICKUP_SLOT_DURATION_INVALID",400);if(start<Date.now()+5*60000||start>Date.now()+7*86400000)throw fail("MARKETPLACE_PICKUP_SLOT_OUTSIDE_BOOKING_WINDOW",400);return {start,end};}
+
+type PickupRoutePlan={source:"road_route_optimized"|"slot_sequence";distanceMeters:number|null;durationSeconds:number|null;warning:string|null;legs:Array<{childOrderId:string;sequenceNumber:number;travelDistanceMeters:number|null;travelDurationSeconds:number|null;estimatedArrivalAt:string}>};
+async function optimizePickupStops(details:any[]):Promise<{ordered:any[];route:PickupRoutePlan}>{
+ const chronological=[...details].sort((a,b)=>new Date(a.slot.slotStartsAt).getTime()-new Date(b.slot.slotStartsAt).getTime());
+ const provider=(process.env.DELIVERY_ROUTING_PROVIDER_URL??"").trim();
+ const coordinates=chronological.every(x=>x.pickupAddress?.latitude!==null&&x.pickupAddress?.latitude!==undefined&&x.pickupAddress?.longitude!==null&&x.pickupAddress?.longitude!==undefined&&Number.isFinite(Number(x.pickupAddress.latitude))&&Number.isFinite(Number(x.pickupAddress.longitude)));
+ if(!provider||!coordinates)return {ordered:chronological,route:{source:"slot_sequence",distanceMeters:null,durationSeconds:null,warning:!provider?"Road routing provider is not configured; slots remain in chronological order.":"One or more stores lack valid GPS coordinates; slots remain in chronological order.",legs:chronological.map((x,i)=>({childOrderId:x.order_id,sequenceNumber:i+1,travelDistanceMeters:null,travelDurationSeconds:null,estimatedArrivalAt:x.slot.slotStartsAt}))}};
+ if(!/^https:\/\//i.test(provider)&&!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(provider))throw fail("MARKETPLACE_PICKUP_ROUTING_PROVIDER_MUST_USE_HTTPS",503);
+ const coords=chronological.map(x=>String(Number(x.pickupAddress.longitude))+","+String(Number(x.pickupAddress.latitude))).join(";");
+ let response:Response;
+ try{response=await fetch(provider.replace(/\/$/,"")+"/table/v1/driving/"+coords+"?annotations=duration,distance",{headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});}
+ catch{throw fail("MARKETPLACE_PICKUP_ROUTING_PROVIDER_UNAVAILABLE",502);}
+ if(!response.ok)throw fail("MARKETPLACE_PICKUP_ROUTING_PROVIDER_FAILED",502);
+ let body:any;try{body=await response.json();}catch{throw fail("MARKETPLACE_PICKUP_ROUTING_RESPONSE_INVALID",502);}
+ const n=chronological.length,durations=body?.durations,distances=body?.distances;
+ if(body?.code!=="Ok"||!Array.isArray(durations)||!Array.isArray(distances)||durations.length!==n||distances.length!==n||durations.some((row:any)=>!Array.isArray(row)||row.length!==n)||distances.some((row:any)=>!Array.isArray(row)||row.length!==n))throw fail("MARKETPLACE_PICKUP_ROUTING_MATRIX_INVALID",502);
+ if(durations.some((row:any)=>row.some((v:any)=>v!==null&&(!Number.isFinite(v)||v<0)))||distances.some((row:any)=>row.some((v:any)=>v!==null&&(!Number.isFinite(v)||v<0))))throw fail("MARKETPLACE_PICKUP_ROUTING_MATRIX_INVALID",502);
+ // Keep the earliest published window as the fixed first stop; choose the shortest feasible road-time next stop.
+ const remaining=new Set(Array.from({length:n-1},(_,i)=>i+1)),order=[0],legs:any[]=[];
+ let current=0,arrival=new Date(chronological[0].slot.slotStartsAt).getTime(),totalDistance=0,totalDuration=0;
+ legs.push({childOrderId:chronological[0].order_id,sequenceNumber:1,travelDistanceMeters:0,travelDurationSeconds:0,estimatedArrivalAt:new Date(arrival).toISOString()});
+ while(remaining.size){
+  const candidates=[...remaining].map(index=>{const travel=durations[current][index],distance=distances[current][index],slot=chronological[index].slot;const eta=arrival+10*60000+(travel??Number.POSITIVE_INFINITY)*1000;const planned=Math.max(eta,new Date(slot.slotStartsAt).getTime());return {index,travel,distance,eta:planned,feasible:travel!==null&&distance!==null&&planned<=new Date(slot.slotEndsAt).getTime()};}).filter(x=>x.feasible).sort((a,b)=>a.travel!-b.travel!||a.distance!-b.distance!);
+  if(!candidates.length){return {ordered:chronological,route:{source:"slot_sequence",distanceMeters:null,durationSeconds:null,warning:"Road route could not satisfy every published pickup window; chronological slot order retained.",legs:chronological.map((x,i)=>({childOrderId:x.order_id,sequenceNumber:i+1,travelDistanceMeters:null,travelDurationSeconds:null,estimatedArrivalAt:x.slot.slotStartsAt}))}};}
+  const next=candidates[0];order.push(next.index);remaining.delete(next.index);totalDistance+=next.distance!;totalDuration+=next.travel!;
+  arrival=next.eta;legs.push({childOrderId:chronological[next.index].order_id,sequenceNumber:order.length,travelDistanceMeters:Math.round(next.distance!),travelDurationSeconds:Math.round(next.travel!),estimatedArrivalAt:new Date(arrival).toISOString()});current=next.index;
+ }
+ return {ordered:order.map(i=>chronological[i]),route:{source:"road_route_optimized",distanceMeters:Math.round(totalDistance),durationSeconds:Math.round(totalDuration),warning:null,legs}};
+}
+
 async function loadPickupPlan(tx:any,userId:string,parentOrderId:string,secret:string){
- const runs=await sequelize.query<any>("SELECT id,parent_order_id AS \"parentOrderId\",status,idempotency_key AS \"idempotencyKey\",request_fingerprint AS fingerprint,pickup_count AS \"pickupCount\",created_at AS \"createdAt\" FROM marketplace.parent_order_pickup_runs WHERE user_id=:userId AND parent_order_id=:parentOrderId ORDER BY created_at DESC LIMIT 1",
+ const runs=await sequelize.query<any>("SELECT id,parent_order_id AS \"parentOrderId\",status,idempotency_key AS \"idempotencyKey\",request_fingerprint AS fingerprint,pickup_count AS \"pickupCount\",route_source AS \"routeSource\",route_distance_meters AS \"routeDistanceMeters\",route_duration_seconds AS \"routeDurationSeconds\",route_warning AS \"routeWarning\",route_plan AS \"routePlan\",created_at AS \"createdAt\" FROM marketplace.parent_order_pickup_runs WHERE user_id=:userId AND parent_order_id=:parentOrderId ORDER BY created_at DESC LIMIT 1",
   {replacements:{userId,parentOrderId},type:QueryTypes.SELECT,transaction:tx});
  if(!runs.length)return null;const run=runs[0];
  const legs=await sequelize.query<any>("SELECT id,tenant_id AS \"tenantId\",store_id AS \"storeId\",child_order_id AS \"childOrderId\",sequence_number AS \"sequenceNumber\",store_name AS \"storeName\",pickup_address AS \"pickupAddress\",pickup_slot_window_id AS \"pickupSlotWindowId\",slot_starts_at AS \"slotStartsAt\",slot_ends_at AS \"slotEndsAt\",status,cod_amount_minor AS \"codAmountMinor\",currency_code AS \"currencyCode\",cod_status AS \"codStatus\",cod_collected_minor AS \"codCollectedMinor\",cod_reference AS \"codReference\",ready_at AS \"readyAt\",collected_at AS \"collectedAt\" FROM marketplace.parent_order_pickup_legs WHERE run_id=:runId AND user_id=:userId ORDER BY sequence_number",
@@ -79,11 +109,12 @@ export async function createMarketplacePickupConsolidation(userId:string,parentO
   const cod=["cod","cash_on_delivery"].includes(String(rows[0].paymentMethod).toLowerCase());
   details.push({...child,...rows[0],sequence_number:windows.findIndex(x=>x.slot.childOrderId===child.order_id)+1,slot,pickupSlotWindowId,codAmountMinor:cod?String(rows[0].totalMinor):"0",codStatus:cod?"pending":"not_required"});
  }
+ const optimized=await optimizePickupStops(details);details.splice(0,details.length,...optimized.ordered);details.forEach((item,index)=>item.sequence_number=index+1);
  const created=await withUserTransaction(userId,async tx=>{
   const prior=await loadPickupPlan(tx,userId,parentOrderId,secret);
   if(prior&&prior.status!=="cancelled"){if(prior.fingerprint!==fingerprint)throw fail("MARKETPLACE_PICKUP_CONSOLIDATION_ALREADY_CREATED",409);return {plan:prior,replayed:true};}
-  const runRows=await sequelize.query<any>("INSERT INTO marketplace.parent_order_pickup_runs(parent_order_id,user_id,status,idempotency_key,request_fingerprint,pickup_count) VALUES(:parentOrderId,:userId,'scheduled',:key,:fingerprint,:count) RETURNING id,status",
-   {replacements:{parentOrderId,userId,key:idempotencyKey,fingerprint,count:details.length},type:QueryTypes.SELECT,transaction:tx});
+  const runRows=await sequelize.query<any>("INSERT INTO marketplace.parent_order_pickup_runs(parent_order_id,user_id,status,idempotency_key,request_fingerprint,pickup_count,route_source,route_distance_meters,route_duration_seconds,route_warning,route_plan) VALUES(:parentOrderId,:userId,'scheduled',:key,:fingerprint,:count,:routeSource,:routeDistance,:routeDuration,:routeWarning,CAST(:routePlan AS jsonb)) RETURNING id,status",
+   {replacements:{parentOrderId,userId,key:idempotencyKey,fingerprint,count:details.length,routeSource:optimized.route.source,routeDistance:optimized.route.distanceMeters,routeDuration:optimized.route.durationSeconds,routeWarning:optimized.route.warning,routePlan:JSON.stringify(optimized.route)},type:QueryTypes.SELECT,transaction:tx});
   const run=runRows[0];
   for(const item of details){
    const legId=randomUUID(),code=pickupCode(secret,userId,run.id,legId);
@@ -91,7 +122,7 @@ export async function createMarketplacePickupConsolidation(userId:string,parentO
     {replacements:{id:legId,runId:run.id,parentOrderId,userId,tenantId:item.tenant_id,storeId:item.store_id,childOrderId:item.order_id,sequence:item.sequence_number,storeName:item.store_name,address:JSON.stringify(item.pickupAddress),windowId:item.pickupSlotWindowId,slotStart:item.slot.slotStartsAt,slotEnd:item.slot.slotEndsAt,codeHash:createHash("sha256").update(code).digest("hex"),codAmount:item.codAmountMinor,currency:item.currencyCode,codStatus:item.codStatus},transaction:tx});
   }
   await sequelize.query("INSERT INTO marketplace.parent_order_pickup_run_events(run_id,parent_order_id,user_id,event_type,metadata) VALUES(:runId,:parentOrderId,:userId,'pickup_plan_created',CAST(:metadata AS jsonb))",
-   {replacements:{runId:run.id,parentOrderId,userId,metadata:JSON.stringify({pickupCount:details.length,travelBufferMinutes:30})},transaction:tx});
+   {replacements:{runId:run.id,parentOrderId,userId,metadata:JSON.stringify({pickupCount:details.length,travelBufferMinutes:30,routeSource:optimized.route.source,distanceMeters:optimized.route.distanceMeters,durationSeconds:optimized.route.durationSeconds,warning:optimized.route.warning,sequence:optimized.route.legs})},transaction:tx});
   return {plan:await loadPickupPlan(tx,userId,parentOrderId,secret),replayed:false};
  });
  await syncMarketplacePickupPlanToStoreTenants(userId,created.plan);return {...created.plan,replayed:created.replayed};

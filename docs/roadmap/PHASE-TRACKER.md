@@ -1,3 +1,8 @@
+## Section F — P370 implementation update — 2026-12-03
+- Added road-aware multi-store pickup sequencing through the configured OSRM-compatible routing table API. The earliest pickup window anchors the route; subsequent stores are ordered by shortest feasible road duration while respecting published time windows.
+- Persisted route source, total road distance/duration, per-stop arrival estimates and fallback warning. Missing provider/GPS uses chronological slots without fabricated metrics; infeasible road sequence falls back with an explicit warning.
+- GAP-185 remains PARTIAL for live traffic, dynamic rerouting and customer-selected start point. Local validation remains owner-deferred.
+
 ## Section F — P369 implementation update — 2026-12-03
 - Wired Store Admin pickup-window publishing/list/cancellation and customer mobile multi-store pickup availability, per-store slot selection, plan confirmation, pickup-code/COD display and pre-preparation cancellation. Availability is limited to pickup fulfilment orders.
 - GAP-185 remains PARTIAL pending road travel-time optimization and dynamic pickup stop sequencing. Local validation remains owner-deferred.

@@ -1629,3 +1629,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P309 | Recurring delivery slot calendar and holiday closures | Source delivered - runtime pending | Weekly store-timezone slot templates, recurring generation, booking cutoff and tenant-scoped holiday/closure dates |
+
+
+| P370 | Road-aware multi-store pickup sequencing | Source delivered - runtime pending | OSRM-compatible road matrix, time-window-aware stop order, per-stop arrival estimates and truthful fallback |
