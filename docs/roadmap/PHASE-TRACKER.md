@@ -2015,3 +2015,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - New OTP issuance now expires previous `sent`, `sending` and `locked` challenges. SMS completion can activate only a challenge that remains in `sending`; a late provider response cannot reactivate an expired/superseded OTP.
 - SMS failure updates are conditional on the challenge still being in `sending`, preserving the superseded/expired state. Added focused challenge-state policy coverage.
 - Tests/build, SMS provider delayed-response simulation and database concurrency acceptance were not run. Section D remains active; P291/Section E remain blocked.
+
+
+## P290 follow-up source audit — concurrent carrier webhook deduplication (2026-12-03)
+- Carrier webhook processing now acquires a transaction-scoped advisory lock keyed by tenant, carrier and event ID before checking the deduplication ledger. Concurrent deliveries of the same event are serialized so the second request sees and returns the first persisted outcome rather than racing into a unique-key insert failure.
+- Conflicting payload reuse remains rejected by the existing payload hash check. Database concurrency/provider retry acceptance was not run; Section D remains active and P291/Section E remain blocked.
