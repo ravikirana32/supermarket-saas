@@ -230,13 +230,12 @@ async function ensureMarketplaceTransferReversal(input:{userId:string;parentOrde
   await userTx(userId,tx=>sequelize.query("UPDATE marketplace.parent_payment_transfers SET reversed_minor=GREATEST(reversed_minor,:reversed::bigint),status=CASE WHEN :reversed::bigint>=amount_minor THEN 'reversed' ELSE 'partially_reversed' END,updated_at=now() WHERE id=:id",{replacements:{reversed:providerReversed,id:transfer.id},transaction:tx}));
   transfer.reversed_minor=providerReversed;
  }
- if(BigInt(providerReversed)>=BigInt(transfer.amount_minor))fail("MARKETPLACE_TRANSFER_HAS_NO_REMAINING_REVERSAL_BALANCE",409);
  const rows=await userTx(userId,tx=>sequelize.query<any>("SELECT id,status,amount_minor::text,transfer_reversed_before_minor::text,provider_reversal_id FROM marketplace.parent_payment_transfer_reversals WHERE refund_id=:r AND transfer_row_id=:t AND user_id=:u FOR UPDATE",{replacements:{r:refundId,t:transfer.id,u:userId},type:QueryTypes.SELECT,transaction:tx}));
  let row=rows[0];
  if(row&&row.status==="confirmed")return {status:"confirmed",replayed:true};
  if(row&&row.status==="failed")fail("MARKETPLACE_TRANSFER_REVERSAL_FAILED_REQUIRES_MANUAL_REVIEW",409);
  if(row&&BigInt(row.amount_minor)!==amount)fail("MARKETPLACE_TRANSFER_REVERSAL_AMOUNT_CONFLICT",409);
- if(!row){const created=await userTx(userId,tx=>sequelize.query<any>("INSERT INTO marketplace.parent_payment_transfer_reversals(parent_order_id,user_id,refund_id,transfer_row_id,idempotency_key,amount_minor,transfer_reversed_before_minor,status) VALUES(:p,:u,:r,:t,:key,:amount,:before,'creating') RETURNING id,status",{replacements:{p:parentOrderId,u:userId,r:refundId,t:transfer.id,key:"mkt-reverse-"+refundId+"-"+transfer.id,amount:amount.toString(),before:providerReversed},type:QueryTypes.SELECT,transaction:tx}));row=created[0];}
+ if(!row){if(BigInt(providerReversed)>=BigInt(transfer.amount_minor))fail("MARKETPLACE_TRANSFER_HAS_NO_REMAINING_REVERSAL_BALANCE",409);const created=await userTx(userId,tx=>sequelize.query<any>("INSERT INTO marketplace.parent_payment_transfer_reversals(parent_order_id,user_id,refund_id,transfer_row_id,idempotency_key,amount_minor,transfer_reversed_before_minor,status) VALUES(:p,:u,:r,:t,:key,:amount,:before,'creating') RETURNING id,status",{replacements:{p:parentOrderId,u:userId,r:refundId,t:transfer.id,key:"mkt-reverse-"+refundId+"-"+transfer.id,amount:amount.toString(),before:providerReversed},type:QueryTypes.SELECT,transaction:tx}));row=created[0];}
  const list=await api("/v1/transfers/"+encodeURIComponent(transfer.transfer_id)+"/reversals?count=100","GET");
  const matches=(list.items??[]).filter((v:any)=>(v.notes?.parentRefundId===refundId||v.notes?.refundId===refundId)&&v.notes?.transferRowId===transfer.id);
  if(matches.length>1)fail("MARKETPLACE_TRANSFER_REVERSAL_PROVIDER_COLLISION",409);
