@@ -2305,3 +2305,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added supplier debit-note claims against posted invoices, P322 GRN matches and P320 supplier-accepted return receipt lines. Claim values derive from invoice price/tax and accepted quantities are reserved across active claims.
 - Added supplier acknowledgement/rejection, partial/full settlement by linking incoming posted supplier credit notes, append-only claim events, tenant RLS, idempotency and MFA-gated actions. Credit-note journal remains the sole AP/GST posting source to avoid duplicate accounting.
 - Added migration/rollback and Store Admin-compatible APIs. Local migration/RLS/concurrency/build/test and supplier operational acceptance remain deferred.
+
+
+## P336 — Supplier debit-note claim allocation correction (2026-12-03)
+- Debit-note claim value caps now aggregate across all GRN matches for the same original invoice line, preventing split-receipt overclaim.
+- Input-tax amount uses cumulative proportional rounding deltas across active claims, preventing repeated small claims from exceeding original invoice-line GST.
+- Runtime database/build/test acceptance remains deferred.

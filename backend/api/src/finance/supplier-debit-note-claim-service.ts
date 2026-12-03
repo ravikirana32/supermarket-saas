@@ -68,12 +68,17 @@ export async function createSupplierDebitNoteClaim(tenantId:string,userId:string
    const originalTaxable=BigInt(matches[0].taxable_minor),originalTax=BigInt(matches[0].tax_minor);
    const tax=round(taxable*originalTax,originalTaxable);
    if(taxable<=0n||taxable>originalTaxable)fail("SUPPLIER_DEBIT_CLAIM_VALUE_INVALID",409);
-   const previousValue=await sequelize.query<any>(`SELECT COALESCE(sum(l.taxable_minor),0)::text taxable
+   const previousValue=await sequelize.query<any>(`SELECT COALESCE(sum(l.taxable_minor),0)::text taxable,
+    COALESCE(sum(l.tax_minor),0)::text tax
     FROM finance.supplier_debit_note_claim_lines l JOIN finance.supplier_debit_note_claims c
      ON c.id=l.claim_id AND c.tenant_id=l.tenant_id
-    WHERE l.tenant_id=:tenantId AND l.match_id=:matchId AND c.status<>'rejected'`,
-    {replacements:{tenantId,matchId:a.matchId},type:QueryTypes.SELECT,transaction:tx});
-   if(BigInt(previousValue[0].taxable)+taxable>originalTaxable)fail("SUPPLIER_DEBIT_CLAIM_EXCEEDS_INVOICE_LINE_VALUE",409);
+    WHERE l.tenant_id=:tenantId AND l.invoice_line_id=:invoiceLineId AND c.status<>'rejected'`,
+    {replacements:{tenantId,invoiceLineId:matches[0].invoice_line_id},type:QueryTypes.SELECT,transaction:tx});
+   const priorTaxable=BigInt(previousValue[0].taxable),priorTax=BigInt(previousValue[0].tax);
+   if(priorTaxable+taxable>originalTaxable)fail("SUPPLIER_DEBIT_CLAIM_EXCEEDS_INVOICE_LINE_VALUE",409);
+   const cumulativeTax=round((priorTaxable+taxable)*originalTax,originalTaxable);
+   tax=cumulativeTax-priorTax;
+   if(tax<0n||priorTax+tax>originalTax)fail("SUPPLIER_DEBIT_CLAIM_TAX_ALLOCATION_INVALID",409);
    total+=taxable+tax;prepared.push({matchId:a.matchId,returnLineId:a.supplierReturnReceiptLineId,
     invoiceLineId:matches[0].invoice_line_id,quantity:a.quantity,taxable:taxable.toString(),tax:tax.toString()});
   }
