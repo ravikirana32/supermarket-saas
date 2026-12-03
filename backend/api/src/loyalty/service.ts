@@ -1069,3 +1069,69 @@ export async function getLoyaltyCampaignAnalytics(tenantId:string,storeId:string
   return {storeId,period:{from,to},ledgerByType:ledger,redemptions:redemptions[0],referrals:referrals[0],expiry:expiry[0],campaigns:campaigns[0]};
  });
 }
+
+export async function getCustomerRetentionAnalytics(tenantId:string,storeId:string,from:string,to:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const stores=await sequelize.query<any>(`SELECT id FROM store.stores WHERE tenant_id=:tenantId AND id=:storeId AND status='active'`,
+   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!stores.length)throw fail("ACTIVE_STORE_NOT_FOUND",404);
+  const replacements={tenantId,storeId,from,to};
+  const [summary,cohorts,segments]=await Promise.all([
+   sequelize.query<any>(`WITH customer_rollup AS (
+    SELECT customer_id,count(*)::int AS order_count,min(placed_at) AS first_order,max(placed_at) AS last_order,
+     COALESCE(sum(total_minor),0)::numeric AS spend_minor
+    FROM commerce.orders WHERE tenant_id=:tenantId AND store_id=:storeId AND status='completed'
+     AND payment_status='paid' AND placed_at<CAST(:to AS timestamptz) GROUP BY customer_id
+   )
+   SELECT count(*)::int AS "newCustomers",
+    count(*) FILTER(WHERE order_count>=2)::int AS "repeatCustomers",
+    CASE WHEN count(*)=0 THEN 0 ELSE round(10000.0*count(*) FILTER(WHERE order_count>=2)/count(*))::int END AS "repeatRateBps",
+    COALESCE(sum(order_count),0)::int AS "completedOrders",
+    COALESCE(sum(spend_minor),0)::text AS "cohortRevenueMinor",
+    COALESCE(sum(spend_minor) FILTER(WHERE order_count>=2),0)::text AS "repeatCustomerRevenueMinor",
+    COALESCE(avg(order_count),0)::numeric(12,2)::text AS "ordersPerCustomer"
+   FROM customer_rollup WHERE first_order>=CAST(:from AS timestamptz) AND first_order<CAST(:to AS timestamptz)`,
+   {replacements,type:QueryTypes.SELECT,transaction:tx}),
+   sequelize.query<any>(`WITH completed_orders AS (
+    SELECT customer_id,placed_at,total_minor FROM commerce.orders
+    WHERE tenant_id=:tenantId AND store_id=:storeId AND status='completed' AND payment_status='paid'
+     AND placed_at<CAST(:to AS timestamptz)
+   ),first_orders AS (
+    SELECT customer_id,min(placed_at) AS first_order FROM completed_orders GROUP BY customer_id
+   ),cohort_activity AS (
+    SELECT date_trunc('month',f.first_order) AS cohort_month,
+     date_trunc('month',o.placed_at) AS activity_month,count(DISTINCT o.customer_id)::int AS active_customers,
+     count(*)::int AS order_count,COALESCE(sum(o.total_minor),0)::text AS revenue_minor
+    FROM completed_orders o JOIN first_orders f ON f.customer_id=o.customer_id
+    WHERE f.first_order>=CAST(:from AS timestamptz) AND f.first_order<CAST(:to AS timestamptz)
+     AND o.placed_at>=f.first_order
+    GROUP BY 1,2
+   )
+   SELECT to_char(cohort_month,'YYYY-MM') AS "cohortMonth",
+    ((extract(year FROM activity_month)-extract(year FROM cohort_month))*12+
+      extract(month FROM activity_month)-extract(month FROM cohort_month))::int AS "monthOffset",
+    active_customers AS "activeCustomers",order_count AS "orders",revenue_minor AS "revenueMinor"
+   FROM cohort_activity ORDER BY cohort_month,activity_month`,
+   {replacements,type:QueryTypes.SELECT,transaction:tx}),
+   sequelize.query<any>(`WITH customer_rollup AS (
+    SELECT customer_id,count(*)::int AS order_count,max(placed_at) AS last_order,
+     COALESCE(sum(total_minor),0)::numeric AS spend_minor
+    FROM commerce.orders WHERE tenant_id=:tenantId AND store_id=:storeId AND status='completed'
+     AND payment_status='paid' AND placed_at<CAST(:to AS timestamptz) GROUP BY customer_id
+   ),classified AS (
+    SELECT CASE
+     WHEN last_order>=CAST(:to AS timestamptz)-interval '30 days' AND order_count>=3 THEN 'champions'
+     WHEN last_order>=CAST(:to AS timestamptz)-interval '30 days' AND order_count>=2 THEN 'loyal'
+     WHEN last_order>=CAST(:to AS timestamptz)-interval '30 days' THEN 'new_or_recent'
+     WHEN last_order>=CAST(:to AS timestamptz)-interval '90 days' AND order_count>=2 THEN 'at_risk'
+     ELSE 'lapsed' END AS segment,order_count,spend_minor FROM customer_rollup
+   )
+   SELECT segment,count(*)::int AS customers,COALESCE(sum(order_count),0)::int AS "completedOrders",
+    COALESCE(sum(spend_minor),0)::text AS "revenueMinor"
+   FROM classified GROUP BY segment ORDER BY segment`,
+   {replacements,type:QueryTypes.SELECT,transaction:tx})
+  ]);
+  return {storeId,period:{from,to},summary:summary[0]??{},cohorts,segments,
+   definitions:{cohort:"month of first completed, paid ecommerce order within the selected period",repeat:"at least two completed, paid orders by period end",segments:"recency/frequency buckets from completed, paid ecommerce orders; no customer-identifying fields returned"}};
+ });
+}

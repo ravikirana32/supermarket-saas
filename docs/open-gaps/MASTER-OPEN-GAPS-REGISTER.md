@@ -1736,7 +1736,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - GitHub Actions remains manually disabled. P268 source contract tests are wired but not executed; migration, TypeScript, RLS, PostgreSQL and browser E2E are pending.
 | GAP-237 | High | PARTIAL | Store-scoped loyalty programmes, customer accounts, immutable ledger, MFA-protected adjustments, ecommerce/POS/mobile accrual and redemption, FIFO point lots, expiry, unpaid-cancellation reversal and cumulative ecommerce/POS partial-refund restoration are implemented. Multi-store wallet consolidation and local runtime/database/cross-channel acceptance remain. | P268/P269/P270/P271 |
 | GAP-238 | Medium | PARTIAL | Store-specific referral codes, verified authenticated/guest code application, self-referral and existing-customer guards, and idempotent two-sided reward after the referred customer's first paid completed order are implemented. Device-level abuse scoring, reward reversal on refunds, campaign caps/analytics and multi-level referral controls remain. | P269/P270 |
-| GAP-239 | Medium | PARTIAL | Configurable point expiry, FIFO unexpired balance calculation, batch expiry ledger entries, ecommerce/POS redemption restoration, campaign CRUD, five audience segments, award accrual/caps, store-admin campaign UI, aggregate net campaign reporting and proportional campaign-award clawback for confirmed ecommerce/POS refunds are implemented. Outstanding spent-point liability blocks redemption and offsets future earnings; expired points are waived, and already-offset earnings are not clawed back twice. PostgreSQL/RLS, concurrency, provider and cross-channel acceptance remain pending. | P270/P271 |
+| GAP-239 | Medium | RESOLVED | Configurable point expiry, FIFO unexpired balance calculation, batch expiry ledger entries, ecommerce/POS redemption restoration, campaign CRUD, five audience segments, award accrual/caps, store-admin campaign UI, aggregate campaign reporting, proportional campaign-award clawback for confirmed refunds, and P294 completed-order cohort/retention and recency-frequency reporting are implemented. PostgreSQL/RLS, concurrency, provider and cross-channel acceptance remain separately deferred as validation work. | P270/P271/P294 |
 
 
 ## P269 implementation update — loyalty referrals
@@ -2029,3 +2029,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - **GAP-224 RESOLVED at source:** Superadmin now provides consolidated tenant lifecycle, subscription plan change, usage/entitlement, platform finance/invoice and operational dashboard workflows.
 - Tenant suspend/close controls retain the existing per-tenant session revocation behavior. Plan changes use existing proration, credit-note and signed payment confirmation paths.
 - Local API/UI builds, migration/runtime, permission/RLS and browser acceptance remain deferred; no production certification is claimed.
+
+
+## Section E P294 gap disposition — 2026-12-03
+- **GAP-239 RESOLVED at source:** loyalty expiry, redemption restoration, campaign lifecycle/award caps, refund clawback and aggregate reporting are implemented; P294 adds repeat-purchase cohorts and recency/frequency segments.
+- **GAP-238 remains PARTIAL:** referral attribution and reward issuance are implemented; device-level abuse scoring and advanced multi-level referral controls remain separate open enhancements.
+- Retention analytics are aggregate-only and limited to completed, paid ecommerce orders; POS cross-channel customer identity consolidation and multi-store wallet consolidation remain out of scope.
