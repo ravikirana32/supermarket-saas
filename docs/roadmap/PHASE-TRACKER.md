@@ -1,3 +1,9 @@
+## Section F — P314 implementation update — 2026-12-03
+- Added hashed, single-use store driver invitations for existing active tenant members, with expiry, pending-invite replacement and revocation.
+- Added authenticated invite acceptance with user binding, active tenant/store checks, idempotent store membership activation and driver profile creation.
+- Added Store Admin invitation/profile list endpoints, RLS-backed schema, migration/rollback and a contract probe.
+- Invitation token is returned once for secure delivery; outbound email/SMS is not claimed. Recurring shift templates remain.
+
 ## Section F — P313 implementation update — 2026-12-03
 - Added an RLS-protected Superadmin legacy saga review queue for P301 missing-context failures, with recorded child/step counts and previous review disposition.
 - Added MFA-protected, idempotent escalation and terminal-failure disposition. Terminal closure requires zero recorded child orders and saga steps plus explicit operator attestation that external reconciliation found no orphan child order.

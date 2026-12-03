@@ -235,7 +235,8 @@
     "commerce:razorpay-payment-link-reconciliation-worker": "tsx scripts/commerce-razorpay-payment-link-reconciliation-worker.ts",
     "test:p311-razorpay-payment-link-reconciliation-contract": "node ../../scripts/p311-commerce-razorpay-reconciliation-contract.mjs",
     "test:p312-marketplace-partial-capture-contract": "node ../../scripts/p312-marketplace-partial-capture-contract.mjs",
-    "test:p313-marketplace-legacy-saga-review-contract": "node ../../scripts/p313-marketplace-legacy-saga-review-contract.mjs"
+    "test:p313-marketplace-legacy-saga-review-contract": "node ../../scripts/p313-marketplace-legacy-saga-review-contract.mjs",
+    "test:p314-driver-onboarding-contract": "node ../../scripts/p314-driver-onboarding-contract.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

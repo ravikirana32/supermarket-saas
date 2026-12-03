@@ -1,0 +1,15 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const migration=readFileSync(new URL("../database/migrations/202612030020-delivery-driver-onboarding.sql",import.meta.url),"utf8");
+const service=readFileSync(new URL("../backend/api/src/delivery/driver-onboarding-service.ts",import.meta.url),"utf8");
+const routes=readFileSync(new URL("../backend/api/src/delivery/routes.ts",import.meta.url),"utf8");
+assert.match(migration,/FORCE ROW LEVEL SECURITY/);
+assert.match(migration,/token_hash CHAR\(64\)/);
+assert.match(migration,/driver_invitation_one_pending_idx/);
+assert.match(service,/randomBytes\(32\)/);
+assert.match(service,/createHash\("sha256"\)/);
+assert.match(service,/DRIVER_INVITATION_USER_MISMATCH/);
+assert.match(service,/DRIVER_TENANT_MEMBERSHIP_NOT_ACTIVE/);
+assert.match(routes,/driver\/invitations\/accept/);
+assert.match(routes,/requireStorePermission\("delivery.manage"\)/);
+console.log("P314 driver onboarding contract passed");

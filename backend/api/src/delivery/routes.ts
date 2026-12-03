@@ -7,6 +7,7 @@ import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
 import {createCarrierShipment,reconcileCarrierShipment,refreshCarrierTracking,getCarrierLabel,normalizeCarrierWebhook,applyCarrierDeliveryWebhook} from "./carrier-adapter.js";
+import {createDriverInvitation,listDriverInvitations,revokeDriverInvitation,acceptDriverInvitation,listStoreDriverProfiles} from "./driver-onboarding-service.js";
 import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,generateRecurringDeliverySlots,listDeliveryBlackoutDates,createDeliveryBlackoutDate,deleteDeliveryBlackoutDate,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
  listAvailableDeliverySlots,quoteDelivery,listStoreDeliveries,assignDeliveryDriver,transitionDelivery,listDriverAvailability,createDriverAvailability,setDriverAvailabilityStatus,
  getCustomerDelivery,getCustomerDeliveryEvidence,createCustomerDeliveryDispute,listStoreDeliveryDisputes,reviewStoreDeliveryDispute,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot,recordDriverLocation,issueDeliveryProofOtp,submitDeliveryProof,getCustomerDeliveryProofPhoto,getDeliveryLabelData} from "./service.js";
@@ -36,6 +37,27 @@ const zoneSchema=z.object({name:z.string().trim().min(2).max(120),stateCode:z.st
  if(v.polygonGeoJson){for(let r=0;r<v.polygonGeoJson.coordinates.length;r++){const ring=v.polygonGeoJson.coordinates[r];if(ring.length<4||ring[0][0]!==ring[ring.length-1][0]||ring[0][1]!==ring[ring.length-1][1])ctx.addIssue({code:z.ZodIssueCode.custom,path:["polygonGeoJson","coordinates",r],message:"Every polygon ring must contain at least four points and be closed"});}}
 }).strict();
 deliveryRouter.use("/stores",requireAuth,resolveTenantContext);
+
+deliveryRouter.post("/stores/:storeId/delivery/drivers/invitations",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({inviteeUserId:z.string().uuid(),expiresInHours:z.number().int().min(1).max(168).default(72)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createDriverInvitation(req.tenant!.tenantId,req.store!.id,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+deliveryRouter.get("/stores/:storeId/delivery/drivers/invitations",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listDriverInvitations(req.tenant!.tenantId,req.store!.id)});}catch(e){return next(e);}
+});
+deliveryRouter.get("/stores/:storeId/delivery/drivers/profiles",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listStoreDriverProfiles(req.tenant!.tenantId,req.store!.id)});}catch(e){return next(e);}
+});
+deliveryRouter.delete("/stores/:storeId/delivery/drivers/invitations/:invitationId",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.invitationId);if(!id.success)return res.status(400).json({error:"INVALID_INVITATION_ID"});return res.json({data:await revokeDriverInvitation(req.tenant!.tenantId,req.store!.id,id.data)});}catch(e){return next(e);}
+});
+deliveryRouter.post("/driver/invitations/accept",requireAuth,resolveTenantContext,async(req,res,next)=>{
+ try{const p=z.object({token:z.string().min(40).max(60)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await acceptDriverInvitation(req.tenant!.tenantId,req.auth!.userId,p.data.token)});}catch(e){return next(e);}
+});
+
 deliveryRouter.get("/stores/:storeId/delivery/config",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{return res.json({data:await getDeliveryConfiguration(req.tenant!.tenantId,req.store!.id)});}catch(e){return next(e);}
 });
