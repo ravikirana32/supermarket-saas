@@ -1,3 +1,11 @@
+## Section E — P297 implementation update and closeout — 2026-12-03
+- Added a customer privacy request workflow: customer exports are expanded and marked completed with a SHA-256 fingerprint and summary; deletion requests are tenant-owner reviewed, hold-aware, auditable and idempotently gated by active orders/refunds.
+- Approved deletion pseudonymizes the tenant customer profile, removes saved addresses/preferences/push devices/verified notification contacts and verification challenges, redacts order address snapshots/customer notes and notification destinations, deactivates referral codes and retains statutory order/financial/consent history. The shared global identity account is deliberately retained.
+- Added tenant-owner privacy request/hold/retention administration in Store Admin, append-only request events, legal/financial/dispute/operational holds, configurable notification retention and a scheduled retention worker.
+- GAP-166 is resolved at source level. GAP-174 is classified DEFERRED for user-run local acceptance. P291–P297 source implementation scope is complete; production certification is not claimed.
+- P296 follow-up: marketplace parent refund confirmation now also invokes child-order referral reward clawback.
+- Typecheck/build, automated tests, migrations/rollback, PostgreSQL/RLS/concurrency, browser/mobile and legal-policy sign-off remain deferred/external.
+
 ## Section E — P296 implementation update — 2026-12-03
 - Added per-store referral invitation and reward caps, minimum qualifying spend, self/shared-contact identity checks, immutable referral reward-to-ledger/point-lot provenance, and proportional idempotent clawbacks for confirmed partial/full refunds.
 - Both provider-confirmed and manually evidenced ecommerce refund paths invoke referral reward clawback in the same transaction. Unavailable points are recovered from the source lot; already-spent points become loyalty clawback debt.

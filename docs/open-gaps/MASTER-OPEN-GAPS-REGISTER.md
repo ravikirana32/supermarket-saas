@@ -371,7 +371,7 @@ P21 orders reserve inventory at checkout. Stock is issued only when the store ma
 | GAP-163 | High | PARTIAL | Customer invite acceptance, tenant membership, least-privilege customer role and authenticated existing-account linking are implemented; admin invitation UX and invitation delivery remain | P24 / P30 |
 | GAP-164 | High | PARTIAL | Password reset token issue/consume and session revocation are implemented; secure notification worker, email/SMS provider, abuse monitoring and recovery verification remain | P24 / P30 |
 | GAP-165 | Medium | PARTIAL | Profile and address CRUD APIs/UI are implemented; address geocoding, serviceability validation, multiple address selection at checkout and default-address UX polish remain | P24 / P25 |
-| GAP-166 | Medium | PARTIAL | Versioned consent records, preferences, data export and deletion request are implemented; legal policy review, retention schedule, deletion workflow and auditable completion remain | P24 / P30 |
+| GAP-166 | Medium | RESOLVED | P297 completes customer export tracking, deletion approval/rejection, legal/financial/operational holds, tenant-scoped PII pseudonymization, append-only request audit and scheduled notification payload/destination redaction. Legal policy sign-off and owner-run validation remain external acceptance gates. | P24 / P297 |
 | GAP-167 | Medium | OPEN | Push device-token registration, Expo push provider, delivery worker, retries and order lifecycle notifications are not implemented | P24 / P30 |
 | GAP-168 | High | OPEN | PostgreSQL migration apply/rollback, cross-tenant isolation, invitation replay, reset-token expiry/reuse, address ownership and mobile end-to-end tests remain unexecuted | CI / release gate |
 
@@ -384,7 +384,7 @@ P21 orders reserve inventory at checkout. Stock is issued only when the store ma
 | GAP-171 | Medium | PARTIAL | Published store operating-hour summaries and current-open calculation are exposed; store-hours CRUD, holiday overrides, special closures and overnight-hour semantics remain incomplete | P25 / P30 |
 | GAP-172 | High | OPEN | Store address geocoding, coordinate validation, customer location permission flow and verified distance accuracy have not been implemented or tested | P25 / P28 |
 | GAP-173 | Medium | RESOLVED | P295 replaces sequential tenant scans with a shared denormalized full-text/filter projection, source-table synchronization, daily impressions/clicks and click-through ranking. Load/query-plan validation remains deferred under GAP-174. | P25 / P295 |
-| GAP-174 | High | OPEN | PostgreSQL discovery migration, cross-tenant public listing, tenant RLS, geo-distance, postal/service-area filters and mobile discovery E2E tests remain unexecuted | CI / release gate |
+| GAP-174 | High | DEFERRED | P295 source implementation is delivered. User has deferred migration/rollback, PostgreSQL/RLS, geo-filter/query-plan/load and browser/mobile E2E acceptance to the local validation window. This is not a source implementation gap. | Owner validation / release gate |
 
 
 ## P26 — Marketplace Ordering gaps (added 2026-11-25)
@@ -2048,3 +2048,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Provider-confirmed and manually evidenced refunds invoke the same transaction-scoped clawback. Available points are recovered; points already spent become explicit loyalty clawback debt. Referral analytics distinguish pending, rejected, partially reversed and fully reversed rewards.
 - Device fingerprinting and multi-level referral trees are not claimed. Device-level scoring requires a privacy-reviewed identity and retention design and remains a future enhancement.
 - P295 follow-up fixes cross-tenant impression aggregation and store-row trigger ID resolution. Local validation remains owner-deferred.
+
+
+## Section E closeout — P291–P297 — 2026-12-03
+- P291–P294 delivered customer mobile lifecycle, store discovery/engagement, SaaS administration and retention reporting.
+- P295 closes GAP-173 with the shared indexed marketplace discovery projection and ranking analytics. P296 closes GAP-238 with referral caps, identity abuse checks, reward provenance and refund-safe clawbacks. P297 closes GAP-166 with export completion, auditable deletion workflow, legal/operational holds and retention redaction.
+- GAP-174 is DEFERRED by user instruction: source is delivered; migration/rollback, PostgreSQL/RLS, geo/query-plan/load and browser/mobile acceptance are owner-run local validation gates.
+- Latest register: 197 unique gap IDs — 63 OPEN, 93 PARTIAL, 38 RESOLVED, 3 DEFERRED. These statuses distinguish source gaps from deferred acceptance; they do not certify production readiness.

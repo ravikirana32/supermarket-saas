@@ -3,6 +3,7 @@ import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {assessTransferReversalSnapshot,assessTransferReversalTotal} from "./transfer-reversal-accounting.js";
+import {reverseLoyaltyReferralRewardsForConfirmedRefundInTransaction} from "../loyalty/service.js";
 import {validateRazorpayWebhookEnvelope} from "./razorpay-webhook-contract.js";
 import {assessRefundWebhook} from "./refund-webhook-policy.js";
 import {assessPaymentCapture,assessPaymentFailure} from "./payment-capture-webhook-policy.js";
@@ -240,7 +241,18 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
     await sequelize.query("UPDATE marketplace.parent_order_refund_cases SET status='refunded',updated_at=now() WHERE id=:caseId",{replacements:{caseId:refund.refund_case_id},transaction:tx});
     await sequelize.query("UPDATE marketplace.parent_order_refund_children SET status='refunded',updated_at=now() WHERE refund_case_id=:caseId",{replacements:{caseId:refund.refund_case_id},transaction:tx});
     const mappings=await sequelize.query<any>("SELECT tenant_id,order_id,cancellation_request_id FROM marketplace.parent_order_refund_children WHERE refund_case_id=:caseId",{replacements:{caseId:refund.refund_case_id},type:QueryTypes.SELECT,transaction:tx});
-    for(const m of mappings){await sequelize.query("SELECT set_config('app.tenant_id',:t,true)",{replacements:{t:m.tenant_id},transaction:tx});await sequelize.query("UPDATE commerce.order_refunds SET status='confirmed',confirmed_at=now(),updated_at=now() WHERE tenant_id=:t AND cancellation_request_id=:requestId AND status='manual_review'",{replacements:{t:m.tenant_id,requestId:m.cancellation_request_id},transaction:tx});await sequelize.query("UPDATE commerce.order_cancellation_requests SET status='refunded',updated_at=now() WHERE tenant_id=:t AND id=:requestId AND status='manual_refund_review'",{replacements:{t:m.tenant_id,requestId:m.cancellation_request_id},transaction:tx});}
+    for(const m of mappings){
+ await sequelize.query("SELECT set_config('app.tenant_id',:t,true)",{replacements:{t:m.tenant_id},transaction:tx});
+ const confirmedRefunds=await sequelize.query<any>("UPDATE commerce.order_refunds SET status='confirmed',confirmed_at=now(),updated_at=now() WHERE tenant_id=:t AND cancellation_request_id=:requestId AND status='manual_review' RETURNING id,order_id,amount_minor::text AS amount",{replacements:{t:m.tenant_id,requestId:m.cancellation_request_id},type:QueryTypes.SELECT,transaction:tx});
+ for(const childRefund of confirmedRefunds){
+  const [orderTotals,refundTotals]=await Promise.all([
+   sequelize.query<any>("SELECT total_minor::text AS total FROM commerce.orders WHERE tenant_id=:t AND id=:orderId",{replacements:{t:m.tenant_id,orderId:childRefund.order_id},type:QueryTypes.SELECT,transaction:tx}),
+   sequelize.query<any>("SELECT COALESCE(SUM(amount_minor),0)::text AS total FROM commerce.order_refunds WHERE tenant_id=:t AND order_id=:orderId AND status='confirmed'",{replacements:{t:m.tenant_id,orderId:childRefund.order_id},type:QueryTypes.SELECT,transaction:tx})
+  ]);
+  if(orderTotals.length)await reverseLoyaltyReferralRewardsForConfirmedRefundInTransaction(tx,m.tenant_id,childRefund.order_id,childRefund.id,String(orderTotals[0].total),String(refundTotals[0]?.total??"0"));
+ }
+ await sequelize.query("UPDATE commerce.order_cancellation_requests SET status='refunded',updated_at=now() WHERE tenant_id=:t AND id=:requestId AND status='manual_refund_review'",{replacements:{t:m.tenant_id,requestId:m.cancellation_request_id},transaction:tx});
+}
     const parentAmount=await sequelize.query<any>("SELECT total_minor::text AS total FROM marketplace.parent_orders WHERE id=:p AND user_id=:u",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
     const refundedTotal=await sequelize.query<any>("SELECT COALESCE(sum(amount_minor),0)::text AS total FROM marketplace.parent_payment_refunds WHERE parent_order_id=:p AND user_id=:u AND status='confirmed'",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
     await sequelize.query("UPDATE marketplace.parent_orders SET status=:status,updated_at=now() WHERE id=:p AND user_id=:u",{replacements:{status:BigInt(refundedTotal[0]?.total??"0")>=BigInt(parentAmount[0]?.total??"0")?"refunded":"partially_refunded",p:parentOrderId,u:userId},transaction:tx});

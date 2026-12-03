@@ -1,8 +1,8 @@
 # Supermarket SaaS — Cumulative Development
 
-Current delivered cumulative source phase: **P290 — Carrier and Driver Operations**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
+Current delivered cumulative source phase: **P297 — Customer Privacy Lifecycle and Retention**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
 
-**Current active scope: P288–P290 acceptance closure.** P288 marketplace/Razorpay, P289 dispatch and P290 carrier/driver source work is present, but provider, database, runtime, browser/mobile and real-device acceptance remains unverified. Do not start P291 or Section E until the complete acceptance matrix is evidenced in `docs/runbooks/P288-P290-acceptance-matrix.md`.
+**Current implementation scope: Section E P291–P297 source closeout.** Customer mobile, discovery, SaaS administration, retention analytics, marketplace discovery scalability, referral reward integrity and privacy lifecycle are implemented at source level. User-deferred migrations, builds, tests, PostgreSQL/RLS, provider, browser/mobile and device acceptance remain unverified. Section D acceptance is tracked separately in `docs/runbooks/P288-P290-acceptance-matrix.md`.
 
 See:
 - `P29-DELIVERY-REPORT.md`
@@ -13,7 +13,7 @@ See:
 
 Cumulative archives preserve previous phases. Source delivery does not imply runtime or production verification; consult each phase report.
 
-Current activity: complete and evidence P288–P290 acceptance gates. Production remains RELEASE_BLOCKED. GitHub Actions are manually disabled; source contract tests are authored but have not been executed. Runtime, dependency installation, database migrations, provider delivery and E2E remain separate validation gates.
+Current activity: Section E source implementation is complete through P297; Section F is the next implementation section. The master gap register distinguishes open/partial source work from user-deferred validation. Production remains RELEASE_BLOCKED until local builds/tests/migrations, PostgreSQL/RLS, provider, browser/mobile and operational acceptance are evidenced. GitHub Actions remain manually disabled.
 
 
 ## P19 — Offline synchronization
