@@ -143,7 +143,7 @@ return <main className="shell"><header><div><p className="eyebrow">SUPERMARKET S
  <div className="actions"><button disabled={busy||!storeId} onClick={saveDiscovery}>Save discovery profile</button><button className="secondary" disabled={busy||!storeId} onClick={loadDiscovery}>Discard local changes</button></div>
 </section>
 </>}
-{view==="delivery"&&<><DeliverySetupPanel storeId={storeId} request={request} busy={busy} setError={setError} setNotice={setNotice}/>
+{view==="delivery"&&<><DeliverySetupPanel storeId={storeId} request={request} busy={busy} setError={setError} setNotice={setNotice}/><DeliveryDispatchPlanPanel storeId={storeId} deliveries={deliveries} startLatitude={dispatchStartLatitude} startLongitude={dispatchStartLongitude} request={request} busy={busy} onApplied={()=>void loadDispatch()} setError={setError} setNotice={setNotice}/>
 <section className="panel">
  <div className="section-head"><div><h2>Delivery dispatch board</h2><p>Tenant/store scoped delivery queue, driver workload and manual assignment.</p></div><button disabled={busy||!storeId} onClick={loadDispatch}>Refresh board</button></div>
  <div className="fields">

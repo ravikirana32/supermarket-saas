@@ -533,3 +533,119 @@ export async function setDriverAvailabilityStatus(tenantId:string,storeId:string
   return rows[0];
  });
 }
+
+export async function buildDeliveryDispatchPlan(tenantId:string,storeId:string,deliveryIds:string[],start:{latitude:number;longitude:number}){
+ if(!deliveryIds.length||deliveryIds.length>100||new Set(deliveryIds).size!==deliveryIds.length)throw fail("DELIVERY_DISPATCH_PLAN_STOP_COUNT_INVALID",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT d.id,d.status,d.address_snapshot AS address,d.slot_id,
+   sl.starts_at AS "scheduledAt",o.order_number AS "orderNumber"
+   FROM delivery.deliveries d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+   LEFT JOIN delivery.delivery_slots sl ON sl.id=d.slot_id AND sl.tenant_id=d.tenant_id
+   WHERE d.tenant_id=:tenantId AND d.store_id=:storeId AND d.id IN (:deliveryIds)
+    AND d.status IN ('queued','assigned','failed') ORDER BY d.created_at,d.id`,
+   {replacements:{tenantId,storeId,deliveryIds},type:QueryTypes.SELECT,transaction:tx});
+  if(rows.length!==deliveryIds.length)throw fail("DELIVERY_DISPATCH_PLAN_CONTAINS_UNKNOWN_OR_INELIGIBLE_STOP",409);
+  const drivers=await sequelize.query<any>(`SELECT u.id AS "driverUserId",u.display_name AS "driverName",u.email,
+   COUNT(d.id) FILTER(WHERE d.status IN ('assigned','accepted','picked_up','in_transit'))::int AS "activeDeliveryCount"
+   FROM store.store_memberships sm JOIN identity.users u ON u.id=sm.user_id
+   LEFT JOIN delivery.deliveries d ON d.tenant_id=sm.tenant_id AND d.store_id=sm.store_id AND d.assigned_driver_user_id=u.id
+   WHERE sm.tenant_id=:tenantId AND sm.store_id=:storeId AND sm.status='active'
+   GROUP BY u.id,u.display_name,u.email ORDER BY "activeDeliveryCount",u.display_name`,
+   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!drivers.length)throw fail("DELIVERY_DISPATCH_NO_ACTIVE_DRIVERS",409);
+  const scheduleRows=await sequelize.query<any>(`SELECT driver_user_id AS "driverUserId",starts_at AS "startsAt",
+   ends_at AS "endsAt",status FROM delivery.driver_availability_windows
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND starts_at<:maxTime AND ends_at>:minTime`,
+   {replacements:{tenantId,storeId,minTime:new Date(Math.min(...rows.map(r=>new Date(r.scheduledAt??Date.now()).getTime()))-86400000),
+    maxTime:new Date(Math.max(...rows.map(r=>new Date(r.scheduledAt??Date.now()).getTime()))+86400000)},
+    type:QueryTypes.SELECT,transaction:tx});
+  const scheduleDrivers=await sequelize.query<any>(`SELECT DISTINCT driver_user_id AS "driverUserId" FROM delivery.driver_availability_windows
+  WHERE tenant_id=:tenantId AND store_id=:storeId`,
+  {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  const configuredSchedules=new Set<string>(scheduleDrivers.map(r=>r.driverUserId));
+  const scheduleMap=new Map<string,any[]>();
+  for(const window of scheduleRows){const list=scheduleMap.get(window.driverUserId)??[];list.push(window);scheduleMap.set(window.driverUserId,list);}
+  const stops=rows.map(row=>{
+   const address=typeof row.address==="string"?JSON.parse(row.address):row.address;
+   const latitude=Number(address?.latitude??address?.coordinates?.latitude),longitude=Number(address?.longitude??address?.coordinates?.longitude);
+   if(!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180)
+    throw fail("DELIVERY_DISPATCH_STOP_MISSING_VALID_GPS_COORDINATES",422);
+   return {id:row.id,orderNumber:row.orderNumber,status:row.status,latitude,longitude,scheduledAt:row.scheduledAt??new Date()};
+  });
+  const buckets=new Map<string,any[]>(),lastStop=new Map<string,{latitude:number;longitude:number}>();
+  const driverById=new Map(drivers.map(d=>[d.driverUserId,d]));
+  const projected=new Map(drivers.map(d=>[d.driverUserId,Number(d.activeDeliveryCount??0)]));
+  const ordered=[...stops].sort((a,b)=>calculateDistanceKm(start.latitude,start.longitude,a.latitude,a.longitude)-
+   calculateDistanceKm(start.latitude,start.longitude,b.latitude,b.longitude)||a.id.localeCompare(b.id));
+  for(const stop of ordered){
+   const eligible=drivers.filter(driver=>{
+    const windows=scheduleMap.get(driver.driverUserId)??[];
+    if(!configuredSchedules.has(driver.driverUserId))return true;
+    return windows.some(w=>w.status==="available"&&new Date(w.startsAt)<=new Date(stop.scheduledAt)&&new Date(w.endsAt)>new Date(stop.scheduledAt));
+   });
+   if(!eligible.length)throw fail("DELIVERY_DISPATCH_NO_AVAILABLE_DRIVER_FOR_STOP",409);
+   eligible.sort((a,b)=>{
+    const load=(projected.get(a.driverUserId)??0)-(projected.get(b.driverUserId)??0);
+    if(load)return load;
+    const ap=lastStop.get(a.driverUserId)??start,bp=lastStop.get(b.driverUserId)??start;
+    return calculateDistanceKm(ap.latitude,ap.longitude,stop.latitude,stop.longitude)-
+     calculateDistanceKm(bp.latitude,bp.longitude,stop.latitude,stop.longitude)||
+     String(a.driverName??a.email).localeCompare(String(b.driverName??b.email));
+   });
+   const chosen=eligible[0],bucket=buckets.get(chosen.driverUserId)??[];
+   bucket.push(stop);buckets.set(chosen.driverUserId,bucket);
+   projected.set(chosen.driverUserId,(projected.get(chosen.driverUserId)??0)+1);
+   lastStop.set(chosen.driverUserId,{latitude:stop.latitude,longitude:stop.longitude});
+  }
+  const routes=drivers.filter(d=>buckets.has(d.driverUserId)).map(driver=>{
+   const route=optimizeDeliveryStops(start,buckets.get(driver.driverUserId)!.map(s=>({id:s.id,latitude:s.latitude,longitude:s.longitude})));
+   return {driverUserId:driver.driverUserId,driverName:driver.driverName??driver.email,
+    existingActiveDeliveries:Number(driver.activeDeliveryCount??0),proposedStopCount:route.stopCount??route.stops.length,
+    totalDistanceKm:route.totalDistanceKm,stops:route.stops.map(stop=>({...stop,
+     orderNumber:stops.find(s=>s.id===stop.id)?.orderNumber??null,status:stops.find(s=>s.id===stop.id)?.status??null}))};
+  });
+  const assignments=routes.flatMap(route=>route.stops.map(stop=>({deliveryId:stop.id,driverUserId:route.driverUserId,
+   sequence:stop.sequence,orderNumber:stop.orderNumber})));
+  return {storeId,generatedAt:new Date().toISOString(),method:"workload-balanced-nearest-neighbour-preview",
+   isPreview:true,stopCount:assignments.length,drivers:routes,assignments};
+ });
+}
+
+export async function applyDeliveryDispatchPlan(tenantId:string,storeId:string,actorUserId:string,
+ assignments:Array<{deliveryId:string;driverUserId:string}>){
+ if(!assignments.length||assignments.length>100||new Set(assignments.map(x=>x.deliveryId)).size!==assignments.length)
+  throw fail("DELIVERY_DISPATCH_PLAN_ASSIGNMENTS_INVALID",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const deliveryIds=assignments.map(x=>x.deliveryId),driverIds=[...new Set(assignments.map(x=>x.driverUserId))];
+  const rows=await sequelize.query<any>(`SELECT d.id,d.status,sl.starts_at AS "scheduledAt"
+   FROM delivery.deliveries d LEFT JOIN delivery.delivery_slots sl ON sl.id=d.slot_id AND sl.tenant_id=d.tenant_id
+   WHERE d.tenant_id=:tenantId AND d.store_id=:storeId AND d.id IN (:deliveryIds) FOR UPDATE OF d`,
+   {replacements:{tenantId,storeId,deliveryIds},type:QueryTypes.SELECT,transaction:tx});
+  if(rows.length!==assignments.length||rows.some(r=>!["queued","assigned","failed"].includes(r.status)))
+   throw fail("DELIVERY_DISPATCH_PLAN_STALE_OR_INELIGIBLE",409);
+  const members=await sequelize.query<any>(`SELECT user_id FROM store.store_memberships
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND status='active' AND user_id IN (:driverIds) FOR UPDATE`,
+   {replacements:{tenantId,storeId,driverIds},type:QueryTypes.SELECT,transaction:tx});
+  if(members.length!==driverIds.length)throw fail("DELIVERY_DISPATCH_DRIVER_NOT_ACTIVE_MEMBER",403);
+  for(const assignment of assignments){
+   const delivery=rows.find(r=>r.id===assignment.deliveryId)!;
+   const schedule=await sequelize.query<any>(`SELECT EXISTS(SELECT 1 FROM delivery.driver_availability_windows
+    WHERE tenant_id=:tenantId AND store_id=:storeId AND driver_user_id=:driverId) AS "hasSchedule",
+    EXISTS(SELECT 1 FROM delivery.driver_availability_windows WHERE tenant_id=:tenantId AND store_id=:storeId
+     AND driver_user_id=:driverId AND status='available' AND starts_at<=:scheduledAt AND ends_at>:scheduledAt) AS available`,
+    {replacements:{tenantId,storeId,driverId:assignment.driverUserId,scheduledAt:delivery.scheduledAt??new Date()},
+     type:QueryTypes.SELECT,transaction:tx});
+   if(schedule[0]?.hasSchedule&&!schedule[0]?.available)throw fail("DELIVERY_DRIVER_NOT_AVAILABLE_FOR_SCHEDULED_WINDOW",409);
+  }
+  for(const assignment of assignments){
+   const delivery=rows.find(r=>r.id===assignment.deliveryId)!;
+   await sequelize.query(`UPDATE delivery.deliveries SET assigned_driver_user_id=:driverId,assigned_at=now(),
+    status='assigned',failure_reason=NULL,updated_at=now() WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:deliveryId`,
+    {replacements:{tenantId,storeId,deliveryId:assignment.deliveryId,driverId:assignment.driverUserId},transaction:tx});
+   await sequelize.query(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,note,actor_user_id)
+    VALUES(:tenantId,:deliveryId,'driver_assigned',:from,'assigned','workload_balanced_dispatch_plan',:actor)`,
+    {replacements:{tenantId,deliveryId:assignment.deliveryId,from:delivery.status,actor:actorUserId},transaction:tx});
+  }
+  return {assignedCount:assignments.length,driverCount:driverIds.length,deliveryIds};
+ });
+}

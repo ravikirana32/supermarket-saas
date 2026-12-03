@@ -1617,3 +1617,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P305 | Polygon delivery service zones | Source delivered - runtime pending | Optional GeoJSON Polygon service zones, closed-ring validation, point-in-polygon checkout matching and Store Admin editor |
+
+
+| P306 | Workload-balanced multi-driver dispatch | Source delivered - runtime pending | Multi-driver workload-balanced stop allocation, schedule-aware preview, nearest-neighbour per-driver routes and atomic confirmed assignment |

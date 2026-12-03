@@ -1,3 +1,9 @@
+## Section F — P306 implementation update — 2026-12-03
+- Added workload-balanced multi-driver dispatch planning for eligible queued/assigned/failed deliveries, honoring configured availability windows and sequencing each driver's stops with nearest-neighbour great-circle distance.
+- Added a preview/confirm Store Admin flow and atomic apply endpoint. Apply revalidates delivery status, active store membership and schedule availability for the complete batch before changing assignments.
+- GAP-194 advances OPEN → PARTIAL. Traffic-aware routing/live ETA and continuous dynamic reassignment remain open.
+- Typecheck/build, automated tests, PostgreSQL transaction/concurrency and browser acceptance remain owner-deferred.
+
 ## Section F — P305 implementation update — 2026-12-03
 - Added optional Polygon GeoJSON service-zone persistence, closed-ring/coordinate validation, point-in-polygon checkout matching and exclusion-hole support. Existing city/postal/radius matching remains supported.
 - Added a Store Admin polygon GeoJSON editor to service-zone create/edit. Checkout remains authoritative for serviceability.
