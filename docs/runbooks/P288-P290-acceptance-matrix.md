@@ -94,3 +94,10 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - `transfer.reversed` must include a valid cumulative `amount_reversed` value. Missing, malformed or above-transfer totals are retained for operator attention without overwriting the stored aggregate.
 - A webhook carrying a lower cumulative total than the already accepted aggregate is treated as stale/out-of-order; the stored total is not reduced. A failed-transfer event still moves the transfer to operator attention.
 - The focused snapshot regression cases are in `src/marketplace/transfer-reversal-accounting.test.ts`. They are authored but not executed; sandbox delivery ordering and database behavior remain acceptance gates.
+
+
+## 4.2 Razorpay webhook envelope validation
+- Reject missing, whitespace-padded, malformed or oversized event IDs before persistence so unrelated events cannot share an empty deduplication key.
+- Accept only the six subscribed event types and select the matching payload entity for that event family.
+- Invalid JSON, unsupported event types and missing/wrong-family entities must return a client error without creating a webhook ledger row.
+- Focused contract tests are in `src/marketplace/razorpay-webhook-contract.test.ts`. They are authored but not executed.

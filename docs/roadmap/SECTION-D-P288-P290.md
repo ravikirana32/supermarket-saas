@@ -140,3 +140,9 @@ The remaining blockers are acceptance evidence, not a reason to start P291: appl
 - Source audit found that `transfer.reversed` webhook handling trusted `amount_reversed` without checking it against the transfer amount or the previously stored cumulative total. A malformed or out-of-order event could therefore corrupt the aggregate used by refund safety checks.
 - Added a shared snapshot assessment. The webhook now rejects missing/malformed/above-transfer totals into `attention_required` without changing the aggregate, ignores stale lower totals without rolling the aggregate backwards, and updates accepted totals monotonically with `GREATEST`.
 - Added regression cases for monotonic acceptance, stale events, over-transfer totals and malformed minor units. Tests are authored only; execution, Razorpay sandbox, PostgreSQL and end-to-end acceptance remain pending.
+
+
+## P288 Razorpay webhook envelope contract hardening (2026-12-03)
+- Reject malformed/missing event IDs and unsupported event types before writing the webhook deduplication ledger. This prevents missing IDs from colliding on a shared empty ledger key.
+- Bind payload entity selection to the event family (payment, refund or transfer), return a controlled 400 for malformed JSON and reject missing/non-object entities.
+- Added focused pure contract tests. Execution and provider sandbox acceptance remain pending.

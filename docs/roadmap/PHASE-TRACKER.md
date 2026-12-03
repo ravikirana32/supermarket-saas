@@ -1975,3 +1975,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Corrected the signed transfer webhook path to validate cumulative `amount_reversed` against the original transfer amount and previously accepted aggregate.
 - Missing or invalid reversal totals are flagged for operator attention without changing the aggregate; out-of-order lower totals are ignored; accepted totals update monotonically.
 - Added focused source regression tests. No tests/build/database/provider acceptance is claimed; Section D remains active and P291/Section E remain blocked.
+
+
+## P288 follow-up source audit — Razorpay webhook envelope (2026-12-03)
+- Added pre-persistence validation for the Razorpay event ID and supported event discriminator; entity selection now follows the event family and malformed JSON is handled as a client error.
+- Regression tests authored but not executed. Section D acceptance remains active; P291/Section E remain blocked.

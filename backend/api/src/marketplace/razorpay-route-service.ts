@@ -3,6 +3,7 @@ import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {assessTransferReversalSnapshot,assessTransferReversalTotal} from "./transfer-reversal-accounting.js";
+import {validateRazorpayWebhookEnvelope} from "./razorpay-webhook-contract.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
 const credentials=()=>{const keyId=process.env.RAZORPAY_KEY_ID?.trim(),keySecret=process.env.RAZORPAY_KEY_SECRET?.trim();if(!keyId||!keySecret)fail("RAZORPAY_NOT_CONFIGURED",503);return {keyId:keyId!,keySecret:keySecret!};};
@@ -76,8 +77,14 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
  if(!/^[a-f0-9]{64}$/i.test(signature))fail("RAZORPAY_WEBHOOK_SIGNATURE_REQUIRED",401);
  const expected=createHmac("sha256",secret).update(raw).digest(),given=Buffer.from(signature,"hex");
  if(expected.length!==given.length||!timingSafeEqual(expected,given))fail("RAZORPAY_WEBHOOK_SIGNATURE_INVALID",401);
- const body:any=JSON.parse(raw.toString("utf8"));const event=String(body.event??"");const entity=body.payload?.payment?.entity??body.payload?.refund?.entity??body.payload?.transfer?.entity;
- if(!entity)fail("RAZORPAY_WEBHOOK_ENTITY_MISSING",400);
+ let body:any;try{body=JSON.parse(raw.toString("utf8"));}catch{fail("RAZORPAY_WEBHOOK_JSON_INVALID",400);}
+ const event=String(body?.event??"");
+ const envelope=validateRazorpayWebhookEnvelope(eventId,event);
+ if(envelope!=="valid")fail(envelope==="INVALID_EVENT_ID"?"RAZORPAY_WEBHOOK_EVENT_ID_INVALID":"RAZORPAY_WEBHOOK_EVENT_UNSUPPORTED",400);
+ const entity=event==="payment.captured"?body.payload?.payment?.entity:
+  event==="refund.processed"||event==="refund.failed"?body.payload?.refund?.entity:
+  body.payload?.transfer?.entity;
+ if(!entity||typeof entity!=="object"||Array.isArray(entity))fail("RAZORPAY_WEBHOOK_ENTITY_MISSING",400);
  const notes=entity.notes??{};let parentOrderId=String(notes.parentOrderId??"");let userId=String(notes.userId??"");
  if(!/^[0-9a-f-]{36}$/i.test(parentOrderId)||!/^[0-9a-f-]{36}$/i.test(userId)){
   const providerOrderId=String(entity.order_id??"");const providerPaymentId=String(entity.payment_id??"");
