@@ -1,3 +1,13 @@
+## Section D P288–P290 consolidated source closeout — 2026-12-03
+- Consolidated closeout scope covers P288 marketplace/Razorpay, P289 dispatch and P290 carrier/driver workflows. P289 source capabilities were reviewed; this phase adds no new dispatch feature claim beyond the existing route preview, driver assignment/reassignment and dispatch board implementation.
+- P288 hardening: transfer webhooks and polling now correlate exact transfer ID, source payment, Linked Account, amount, INR currency and parent/child/store/user metadata; contradictory or stale terminal transfer events cannot silently downgrade accepted states.
+- P288 hardening: reversal execution verifies the provider transfer and cumulative reversed balance before creating/replaying a reversal; provider-verified cumulative totals are used as the baseline and confirmed reversals remain idempotent.
+- P288 hardening: refund polling now requires exact refund ID/note, payment ID, amount and INR currency before confirming/failing a local refund; mismatches remain operator-attention cases.
+- P288 checkout retry: a definitive failed attempt may be retried with a new idempotency key while a partial unique index permits only one active/captured attempt per parent order. Older failed attempts remain in history; late capture conflicts remain guarded.
+- Migration 009 and rollback are added. The acceptance matrix now includes transfer identity/state ordering, refund polling identity, failed-checkout retry, and the new focused transfer policy test.
+- Source changes are grouped in one Section D closeout squash commit. Unit tests are authored, not executed; local migrations/rollback, API/mobile builds, PostgreSQL RLS/concurrency, Razorpay Route, SMS/carrier sandboxes, physical Android/iOS and browser/mobile E2E remain unverified.
+- Section D is implementation-complete at source level but NOT acceptance-verified or production-certified. P291/Section E remains blocked until the acceptance matrix has recorded evidence and owner/date for every applicable gate.
+
 ## Current Section D acceptance status — 2026-12-03
 - **Active scope:** P288–P290 only. P291 and Section E have NOT started and remain blocked until the acceptance matrix in `docs/runbooks/P288-P290-acceptance-matrix.md` is completed with evidence.
 - **P288 source:** Razorpay Route parent-order checkout, seller Linked Account allocation snapshots, commission, signed capture/refund/transfer webhook handling, parent refund-case correlation, seller transfer reversal ledger, reconciliation and customer marketplace discovery/cart/order/cancellation flows are present in source. Seller approval remains mandatory before platform refund execution.
