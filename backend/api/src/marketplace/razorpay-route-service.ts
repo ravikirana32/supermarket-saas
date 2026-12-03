@@ -154,7 +154,7 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
     const reversal=assessMarketplaceTransferSnapshot({currentStatus:String(priorTransfer[0]?.status??"pending"),currentReversed:String(priorTransfer[0]?.reversed_minor??"0"),transferAmount:String(item.amount),providerStatus:found.status,providerReversed:reversedValue});
     if(reversal.status==="conflict"||reversal.status==="invalid"){mismatch=true;continue;}
     const transferStatus=reversal.nextStatus;
-    if(!["created","pending","processed","failed","partially_reversed","reversed"].includes(String(found.status)))mismatch=true;
+    if(found.status==="failed"||!["created","pending","processed","partially_reversed","reversed"].includes(String(found.status)))mismatch=true;
     await sequelize.query(`INSERT INTO marketplace.parent_payment_transfers(attempt_id,parent_order_id,user_id,parent_child_id,razorpay_account_id,amount_minor,commission_minor,transfer_id,reversed_minor,status)
      VALUES(:attempt,:parent,:u,:child,:account,:amount,:commission,:transfer,:reversed,:transferStatus)
      ON CONFLICT(attempt_id,parent_child_id) DO UPDATE SET transfer_id=EXCLUDED.transfer_id,reversed_minor=GREATEST(parent_payment_transfers.reversed_minor,EXCLUDED.reversed_minor),status=EXCLUDED.status,updated_at=now()` ,
