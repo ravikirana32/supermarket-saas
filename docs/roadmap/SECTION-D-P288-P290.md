@@ -121,3 +121,16 @@
 
 ## Carrier ambiguous-create safety note
 - Any timeout, network exception, malformed success response or ambiguous provider response after the carrier create request starts is persisted as `outcome_unknown`, not `failed`. The next attempt must perform provider reference lookup or use the same provider-confirmed idempotency key. It must not issue a new uncorrelated shipment booking.
+
+
+## P288/P290 cumulative transfer-reversal acceptance correction (2026-12-03)
+- Code audit found that the operator/scheduled reconciliation path compared Razorpay's cumulative `amount_reversed` with only the current reversal-row amount. That incorrectly rejects valid later partial reversals after an earlier reversal has already been confirmed.
+- Both synchronous refund execution and provider reconciliation now share one pure accounting rule: the provider cumulative reversed amount cannot exceed the original transfer amount, and the current reversal is confirmed only when the provider total reaches `transfer_reversed_before_minor + reversal amount`.
+- Added focused unit coverage for first and subsequent partial reversals, pending provider totals, transfer-limit overflow and invalid minor-unit values.
+- This is a source-level correction. The unit test, TypeScript build, PostgreSQL migrations/RLS, Razorpay sandbox, refund concurrency and end-to-end acceptance have not been executed here and remain deferred.
+
+
+## Section D source closeout and acceptance boundary (2026-12-03)
+The current source status at the top of the phase tracker and master gap register supersedes the interim snapshots in this document. Later commits deliver the Razorpay Route parent payment/refund path, customer multi-store storefront and parent-order experience, provider reversal recovery, carrier unknown-outcome lookup/reconciliation, offline GPS queue/replay and carrier webhook normalization.
+
+The remaining blockers are acceptance evidence, not a reason to start P291: apply and roll back migrations 003–008; execute API/mobile builds and typechecks; run focused unit and integration tests; verify PostgreSQL RLS/tenant isolation/concurrency; activate Razorpay Route and onboard linked accounts; configure and verify all Razorpay payment/refund/transfer webhook events; run Razorpay, SMS and carrier sandboxes; certify Android/iOS background GPS; and complete browser/mobile end-to-end flows. Track each item in `docs/runbooks/P288-P290-acceptance-matrix.md`.

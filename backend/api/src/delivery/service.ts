@@ -1,4 +1,5 @@
-import {randomBytes,createHash,createHmac,randomInt} from "node:crypto";
+import {randomBytes,createHash,createHmac,randomInt,timingSafeEqual} from "node:crypto";
+import {assessDeliveryOtpIssuePolicy} from "./otp-issue-policy.js";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
@@ -415,12 +416,24 @@ export async function recordDriverLocation(t:string,u:string,d:string,i:{latitud
 export async function issueDeliveryProofOtp(t:string,u:string,d:string){
  const deliveries=await withTenantTransaction(t,tx=>sequelize.query<any>("SELECT recipient_phone,status FROM delivery.deliveries WHERE tenant_id=:t AND id=:d AND assigned_driver_user_id=:u FOR UPDATE",{replacements:{t,d,u},type:QueryTypes.SELECT,transaction:tx}));
  if(!deliveries.length)throw fail("DELIVERY_NOT_ASSIGNED_TO_DRIVER",403);if(deliveries[0].status!=="in_transit")throw fail("DELIVERY_MUST_BE_IN_TRANSIT_FOR_OTP",409);
- const phone=String(deliveries[0].recipient_phone??"").trim();if(phone.length<7)throw fail("DELIVERY_RECIPIENT_PHONE_MISSING",422);
+ let phone=String(deliveries[0].recipient_phone??"").trim();if(phone.length<7)throw fail("DELIVERY_RECIPIENT_PHONE_MISSING",422);
  let cfg:any={};try{cfg=JSON.parse(process.env.DELIVERY_OTP_SMS_ADAPTER_JSON??"{}");}catch{throw fail("DELIVERY_OTP_SMS_CONFIGURATION_INVALID",503);}
  const adapter=cfg[t],hashSecret=process.env.DELIVERY_OTP_HASH_SECRET;if(!hashSecret)throw fail("DELIVERY_OTP_HASH_SECRET_NOT_CONFIGURED",503);
  if(!adapter?.endpoint||!adapter?.apiKey||!String(adapter.endpoint).startsWith("https://"))throw fail("DELIVERY_OTP_SMS_PROVIDER_NOT_CONFIGURED",503);
  const code=String(randomInt(0,1000000)).padStart(6,"0"),digest=createHmac("sha256",hashSecret).update(t+":"+d+":"+code).digest("hex");
- const challenge=await withTenantTransaction(t,async tx=>{await sequelize.query("UPDATE delivery.delivery_proof_challenges SET status='expired',updated_at=now() WHERE tenant_id=:t AND delivery_id=:d AND status='sent'",{replacements:{t,d},transaction:tx});const rows=await sequelize.query<any>("INSERT INTO delivery.delivery_proof_challenges(tenant_id,delivery_id,driver_user_id,recipient_phone,code_hash,status,expires_at) VALUES(:t,:d,:u,:phone,:hash,'sending',now()+interval '5 minutes') RETURNING id",{replacements:{t,d,u,phone,hash:digest},type:QueryTypes.SELECT,transaction:tx});return rows[0].id;});
+ const challenge=await withTenantTransaction(t,async tx=>{
+  const current=await sequelize.query<any>("SELECT recipient_phone,status FROM delivery.deliveries WHERE tenant_id=:t AND id=:d AND assigned_driver_user_id=:u FOR UPDATE",{replacements:{t,d,u},type:QueryTypes.SELECT,transaction:tx});
+  if(!current.length)throw fail("DELIVERY_NOT_ASSIGNED_TO_DRIVER",403);
+  if(current[0].status!=="in_transit")throw fail("DELIVERY_MUST_BE_IN_TRANSIT_FOR_OTP",409);
+  phone=String(current[0].recipient_phone??"").trim();if(phone.length<7)throw fail("DELIVERY_RECIPIENT_PHONE_MISSING",422);
+  const quota=await sequelize.query<any>("SELECT count(*)::int AS issue_count,EXTRACT(EPOCH FROM (now()-max(created_at)))::int AS seconds_since_last FROM delivery.delivery_proof_challenges WHERE tenant_id=:t AND delivery_id=:d AND driver_user_id=:u AND created_at>=now()-interval '1 hour'",{replacements:{t,d,u},type:QueryTypes.SELECT,transaction:tx});
+  const decision=assessDeliveryOtpIssuePolicy(Number(quota[0]?.issue_count??0),quota[0]?.seconds_since_last==null?null:Number(quota[0].seconds_since_last));
+  if(decision==="hourly_limit")throw fail("DELIVERY_OTP_ISSUE_LIMIT_EXCEEDED",429);
+  if(decision==="cooldown")throw fail("DELIVERY_OTP_RESEND_TOO_SOON",429);
+  await sequelize.query("UPDATE delivery.delivery_proof_challenges SET status='expired',updated_at=now() WHERE tenant_id=:t AND delivery_id=:d AND status='sent'",{replacements:{t,d},transaction:tx});
+  const rows=await sequelize.query<any>("INSERT INTO delivery.delivery_proof_challenges(tenant_id,delivery_id,driver_user_id,recipient_phone,code_hash,status,expires_at) VALUES(:t,:d,:u,:phone,:hash,'sending',now()+interval '5 minutes') RETURNING id",{replacements:{t,d,u,phone,hash:digest},type:QueryTypes.SELECT,transaction:tx});
+  return rows[0].id;
+});
  try{const response=await fetch(adapter.endpoint,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+adapter.apiKey},body:JSON.stringify({to:phone,template:"delivery-proof-otp",variables:{code,minutes:5}}),signal:AbortSignal.timeout(10000)});if(!response.ok)throw new Error("SMS_PROVIDER_HTTP_"+response.status);await withTenantTransaction(t,tx=>sequelize.query("UPDATE delivery.delivery_proof_challenges SET status='sent',sent_at=now(),updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{t,id:challenge},transaction:tx}));return {challengeId:challenge,expiresInSeconds:300,recipientPhoneMasked:phone.replace(/.(?=.{4})/g,"*")};}
  catch{await withTenantTransaction(t,tx=>sequelize.query("UPDATE delivery.delivery_proof_challenges SET status='failed',updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{t,id:challenge},transaction:tx}));throw fail("DELIVERY_OTP_SEND_FAILED",502);}
 }
@@ -429,10 +442,10 @@ export async function submitDeliveryProof(t:string,u:string,d:string,i:{recipien
  const result=await withTenantTransaction(t,async tx=>{
   const r=await sequelize.query<any>("SELECT order_id,status FROM delivery.deliveries WHERE tenant_id=:t AND id=:d AND assigned_driver_user_id=:u FOR UPDATE",{replacements:{t,d,u},type:QueryTypes.SELECT,transaction:tx});
   if(!r.length)throw fail("DELIVERY_NOT_ASSIGNED_TO_DRIVER",403);if(r[0].status!=="in_transit")throw fail("DELIVERY_MUST_BE_IN_TRANSIT_FOR_PROOF",409);
-  const c=await sequelize.query<any>("SELECT id,code_hash,attempt_count FROM delivery.delivery_proof_challenges WHERE tenant_id=:t AND delivery_id=:d AND driver_user_id=:u AND status='sent' AND expires_at>now() ORDER BY sent_at DESC LIMIT 1 FOR UPDATE",{replacements:{t,d,u},type:QueryTypes.SELECT,transaction:tx});
-  if(!c.length)return {error:"DELIVERY_OTP_REQUIRED_OR_EXPIRED"};if(c[0].attempt_count>=5)return {error:"DELIVERY_OTP_ATTEMPTS_EXCEEDED"};
+  const c=await sequelize.query<any>("SELECT id,code_hash,attempt_count,status FROM delivery.delivery_proof_challenges WHERE tenant_id=:t AND delivery_id=:d AND driver_user_id=:u AND status IN ('sent','locked') AND expires_at>now() ORDER BY sent_at DESC LIMIT 1 FOR UPDATE",{replacements:{t,d,u},type:QueryTypes.SELECT,transaction:tx});
+  if(!c.length)return {error:"DELIVERY_OTP_REQUIRED_OR_EXPIRED"};if(c[0].status==="locked"||c[0].attempt_count>=5)return {error:"DELIVERY_OTP_ATTEMPTS_EXCEEDED"};
   const digest=createHmac("sha256",hashSecret).update(t+":"+d+":"+i.otpCode).digest("hex");
-  if(digest!==c[0].code_hash){await sequelize.query("UPDATE delivery.delivery_proof_challenges SET attempt_count=attempt_count+1,status=CASE WHEN attempt_count+1>=5 THEN 'locked' ELSE status END,updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{t,id:c[0].id},transaction:tx});return {error:"DELIVERY_OTP_INVALID"};}
+  const expected=Buffer.from(String(c[0].code_hash).trim(),"hex"),provided=Buffer.from(digest,"hex");if(expected.length!==provided.length||!timingSafeEqual(expected,provided)){await sequelize.query("UPDATE delivery.delivery_proof_challenges SET attempt_count=attempt_count+1,status=CASE WHEN attempt_count+1>=5 THEN 'locked' ELSE status END,updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{t,id:c[0].id},transaction:tx});return {error:"DELIVERY_OTP_INVALID"};}
   const o=await sequelize.query<any>("SELECT status FROM commerce.orders WHERE tenant_id=:t AND id=:o",{replacements:{t,o:r[0].order_id},type:QueryTypes.SELECT,transaction:tx});if(!o.length||o[0].status!=="out_for_delivery")throw fail("STORE_MUST_MARK_ORDER_OUT_FOR_DELIVERY_FIRST",409);
   await sequelize.query("UPDATE delivery.delivery_proof_challenges SET status='consumed',consumed_at=now(),updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{t,id:c[0].id},transaction:tx});
   await sequelize.query("INSERT INTO delivery.delivery_proofs(tenant_id,delivery_id,driver_user_id,recipient_name,signature_text,photo_mime,photo_bytes) VALUES(:t,:d,:u,:r,:s,:m,:b)",{replacements:{t,d,u,r:i.recipientName.trim(),s:i.signatureText.trim(),m:photo?.mimeType??null,b:photo?.bytes??null},transaction:tx});

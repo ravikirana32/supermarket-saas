@@ -1,6 +1,8 @@
 # Supermarket SaaS — Cumulative Development
 
-Current delivered cumulative source phase: **P267 — Commerce Chargebacks and Dispute Case Management**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
+Current delivered cumulative source phase: **P290 — Carrier and Driver Operations**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
+
+**Current active scope: P288–P290 acceptance closure.** P288 marketplace/Razorpay, P289 dispatch and P290 carrier/driver source work is present, but provider, database, runtime, browser/mobile and real-device acceptance remains unverified. Do not start P291 or Section E until the complete acceptance matrix is evidenced in `docs/runbooks/P288-P290-acceptance-matrix.md`.
 
 See:
 - `P29-DELIVERY-REPORT.md`
@@ -11,7 +13,7 @@ See:
 
 Cumulative archives preserve previous phases. Source delivery does not imply runtime or production verification; consult each phase report.
 
-Next activity: **P268 — Customer Loyalty and Retention**. Current classified gap inventory: 180 IDs (63 OPEN, 83 PARTIAL, 32 RESOLVED, 2 DEFERRED; 148 outstanding) plus 19 narrative-only references requiring classification. Production remains RELEASE_BLOCKED. GitHub Actions are manually disabled; source contract tests are configured but have not been executed. Runtime, dependency installation, database migrations, provider delivery and E2E remain separate validation gates.
+Current activity: complete and evidence P288–P290 acceptance gates. Production remains RELEASE_BLOCKED. GitHub Actions are manually disabled; source contract tests are authored but have not been executed. Runtime, dependency installation, database migrations, provider delivery and E2E remain separate validation gates.
 
 
 ## P19 — Offline synchronization

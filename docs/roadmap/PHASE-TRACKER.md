@@ -1,3 +1,13 @@
+## Current Section D acceptance status — 2026-12-03
+- **Active scope:** P288–P290 only. P291 and Section E have NOT started and remain blocked until the acceptance matrix in `docs/runbooks/P288-P290-acceptance-matrix.md` is completed with evidence.
+- **P288 source:** Razorpay Route parent-order checkout, seller Linked Account allocation snapshots, commission, signed capture/refund/transfer webhook handling, parent refund-case correlation, seller transfer reversal ledger, reconciliation and customer marketplace discovery/cart/order/cancellation flows are present in source. Seller approval remains mandatory before platform refund execution.
+- **P289 source:** operator-controlled dispatch board, workload-aware driver ordering, route preview and manual assignment/reassignment are delivered. Traffic-aware routing and shift-calendar automation are future enhancements, not evidence of provider/device acceptance.
+- **P290 source:** recipient OTP/POD, carrier booking/tracking/label adapter, unknown-outcome reconciliation, normalized signed carrier webhooks, background/offline GPS buffering and duplicate-event protection are present in source.
+- Earlier interim notes below that describe later-delivered capabilities as still-open source gaps are historical snapshots. Later closeout addenda supersede them. Provider, database, runtime and device acceptance remains NOT VERIFIED.
+- Razorpay webhook subscriptions must include `payment.captured`, `refund.processed`, `refund.failed`, `transfer.processed`, `transfer.failed` and `transfer.reversed`.
+- The cumulative transfer-reversal accounting correction and focused regression tests are committed; the tests have not been executed.
+- No P288/P289/P290 phase is production-certified. Do not start P291 or Section E until every applicable acceptance gate has evidence.
+
 ## P288/P290 remediation update (2026-12-03)
 - P290 source: recipient OTP challenge with HMAC digest, five-minute expiry, five-attempt lockout and one-time verification; delivery POD endpoint now requires OTP.
 - P290 mobile: Expo background location task, active-delivery scoping, OS background permission and Android foreground-service notification.

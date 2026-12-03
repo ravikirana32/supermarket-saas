@@ -2,6 +2,7 @@ import {createHmac,timingSafeEqual,createHash} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
+import {assessTransferReversalTotal} from "./transfer-reversal-accounting.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
 const credentials=()=>{const keyId=process.env.RAZORPAY_KEY_ID?.trim(),keySecret=process.env.RAZORPAY_KEY_SECRET?.trim();if(!keyId||!keySecret)fail("RAZORPAY_NOT_CONFIGURED",503);return {keyId:keyId!,keySecret:keySecret!};};
@@ -159,7 +160,7 @@ async function ensureMarketplaceTransferReversal(input:{userId:string;parentOrde
  if(!response?.id)fail("MARKETPLACE_TRANSFER_REVERSAL_PROVIDER_ID_MISSING",502);
  let status=response.status==="processed"||response.status==="reversed"?"confirmed":response.status==="failed"?"failed":"pending";
  let providerReversed:string|null=null;
- if(status==="confirmed"){const providerTransfer=await api("/v1/transfers/"+encodeURIComponent(transfer.transfer_id),"GET");if(providerTransfer.amount_reversed==null)fail("RAZORPAY_TRANSFER_REVERSAL_TOTAL_UNAVAILABLE",502);providerReversed=String(providerTransfer.amount_reversed);if(BigInt(providerReversed)>BigInt(transfer.amount_minor))fail("RAZORPAY_TRANSFER_REVERSAL_TOTAL_EXCEEDS_TRANSFER",409);if(BigInt(providerReversed)<BigInt(row.transfer_reversed_before_minor)+amount)status="pending";}
+ if(status==="confirmed"){const providerTransfer=await api("/v1/transfers/"+encodeURIComponent(transfer.transfer_id),"GET");if(providerTransfer.amount_reversed==null)fail("RAZORPAY_TRANSFER_REVERSAL_TOTAL_UNAVAILABLE",502);providerReversed=String(providerTransfer.amount_reversed);const assessment=assessTransferReversalTotal({providerAmountReversed:providerReversed,transferAmount:String(transfer.amount_minor),reversedBefore:String(row.transfer_reversed_before_minor),reversalAmount:amount.toString()});if(assessment.status==="invalid")fail(assessment.reason==="PROVIDER_TOTAL_EXCEEDS_TRANSFER"?"RAZORPAY_TRANSFER_REVERSAL_TOTAL_EXCEEDS_TRANSFER":"RAZORPAY_TRANSFER_REVERSAL_TOTAL_INVALID",409);if(assessment.status==="pending")status="pending";}
  await userTx(userId,async tx=>{
   const changed=await sequelize.query<any>("UPDATE marketplace.parent_payment_transfer_reversals SET provider_reversal_id=COALESCE(provider_reversal_id,:rid),status=:status,provider_response=CAST(:response AS jsonb),failure_code=CASE WHEN :status='failed' THEN 'PROVIDER_REVERSAL_FAILED' ELSE NULL END,updated_at=now() WHERE id=:id AND status<>'confirmed' RETURNING amount_minor::text",{replacements:{rid:response.id,status,response:JSON.stringify({id:response.id,status:response.status,amount:response.amount,amountReversed:providerReversed}),id:row.id},type:QueryTypes.SELECT,transaction:tx});
   if(status==="confirmed"&&changed.length)await sequelize.query("UPDATE marketplace.parent_payment_transfers SET reversed_minor=GREATEST(reversed_minor,LEAST(amount_minor,:reversed::bigint)),status=CASE WHEN GREATEST(reversed_minor,LEAST(amount_minor,:reversed::bigint))>=amount_minor THEN 'reversed' ELSE 'partially_reversed' END,updated_at=now() WHERE id=:id",{replacements:{reversed:providerReversed,id:transfer.id},transaction:tx});

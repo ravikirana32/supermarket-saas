@@ -110,3 +110,17 @@ Configure \`DELIVERY_OTP_HASH_SECRET\`, tenant SMS adapter JSON, carrier adapter
 
 ## Carrier ambiguous-create safety note
 - Any timeout, network exception, malformed success response or ambiguous provider response after the carrier create request starts is persisted as `outcome_unknown`, not `failed`. The next attempt must perform provider reference lookup or use the same provider-confirmed idempotency key. It must not issue a new uncorrelated shipment booking.
+
+
+## Required Razorpay webhook subscriptions
+Register all event types consumed by the application:
+- `payment.captured`
+- `refund.processed`
+- `refund.failed`
+- `transfer.processed`
+- `transfer.failed`
+- `transfer.reversed`
+
+The endpoint must receive the exact raw request body and Razorpay signature header. Verify each event in sandbox, including duplicate delivery and out-of-order transfer/refund events. Do not mark a transfer or refund settled from a browser callback; signed provider events and provider reconciliation remain authoritative.
+
+See `docs/runbooks/P288-P290-acceptance-matrix.md` for the complete release-blocking acceptance checklist.

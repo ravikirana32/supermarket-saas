@@ -1,0 +1,90 @@
+# P288–P290 acceptance matrix
+
+Status: **ACTIVE — NOT ACCEPTANCE VERIFIED**  
+Scope: P288 marketplace/Razorpay, P289 dispatch, P290 carrier/driver.  
+Rule: Do not start P291 or Section E until every applicable gate below has recorded evidence and an owner/date.
+
+## 1. Source-level delivery
+
+| Area | Source capability | Current evidence/status |
+|---|---|---|
+| P288 checkout | Razorpay Route parent order, INR settlement, seller Linked Account transfers, commission snapshots and idempotent payment attempt | Source present; provider acceptance pending |
+| P288 refunds | Store-approved refund aggregation, seller transfer reversals, parent Razorpay refund, durable reversal ledger and reconciliation | Source present; sandbox/concurrency acceptance pending |
+| P288 customer UX | Marketplace store discovery, multi-store carts, checkout, order detail and idempotent cancellation/refund requests | Source present; browser/mobile acceptance pending |
+| P289 dispatch | Route preview, workload-aware driver ordering, dispatch board, manual assignment/reassignment | Source present; browser/API acceptance pending |
+| P290 OTP/POD | HMAC-digested OTP, five-minute expiry, five-attempt lockout, one-time verification before delivery completion | Source present; SMS and negative-path acceptance pending |
+| P290 carrier | Shipment create/tracking/label, stable reference, unknown-outcome lookup/reconcile, signed normalized webhooks | Source present; each configured carrier sandbox pending |
+| P290 GPS | Background location, SecureStore offline queue, replay, 24-hour expiry, 500-point cap and server idempotency | Source present; real-device acceptance pending |
+| Razorpay reversal fix | Cumulative provider reversal amount checked against original transfer total and pre-reversal baseline | Source correction committed; regression test authored, not executed |
+
+## 2. Required database acceptance
+
+Apply migrations in order using the repository migration runner:
+1. `202612030003-delivery-proof-recipient-otp.sql`
+2. `202612030004-marketplace-parent-refund-correlation.sql`
+3. `202612030005-marketplace-razorpay-route.sql`
+4. `202612030006-delivery-gps-idempotency.sql`
+5. `202612030007-marketplace-transfer-reversal-ledger.sql`
+6. `202612030008-marketplace-reconciliation-checkpoint.sql`
+
+Command: `pnpm --dir backend/api db:migrate`
+
+Verify clean apply, idempotent rerun, rollback in reverse order in a disposable database, forced RLS, tenant/user isolation, FK integrity, unique idempotency constraints and concurrent partial-refund reservation. Never run rollback against production data.
+
+## 3. API build and regression acceptance
+
+Run:
+- `pnpm --dir backend/api typecheck`
+- `pnpm --dir backend/api build`
+- `pnpm --dir backend/api exec vitest run src/marketplace/transfer-reversal-accounting.test.ts`
+- `pnpm --dir backend/api test`
+
+Also build Store Admin, Storefront, Superadmin and Driver Mobile using their documented workspace scripts. Record command, environment, exit code and sanitized log artifact. GitHub Actions are manually disabled; an empty commit-status list is not a passing CI result.
+
+## 4. Razorpay Route acceptance
+
+Required server-side secrets: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`.
+
+Prerequisites: activate Route for the platform merchant; complete seller KYC/onboarding and map real Linked Account IDs; assign `platform.marketplace.route.read` and `platform.marketplace.route.manage` to authorized roles.
+
+Register `/api/marketplace/razorpay/webhook` for:
+- `payment.captured`
+- `refund.processed`
+- `refund.failed`
+- `transfer.processed`
+- `transfer.failed`
+- `transfer.reversed`
+
+Verify exact parent amount/currency/receipt and seller transfer allocation; duplicate webhook delivery and event-ID/payload collision; missed capture and ambiguous order recovery without replacement order creation; missing/extra/failed/delayed/mismatched transfers; full and multiple partial refunds; transfer reversal timeout, delayed confirmation, duplicate/out-of-order webhook and prior partial reversal baseline; concurrent refund attempts. Refund must remain blocked while any expected transfer is failed, unknown, unsettled or mismatched. Parent refund is confirmed only from signed provider terminal event/reconciliation.
+
+## 5. Reconciliation worker
+
+Command: `pnpm --dir backend/api run marketplace:razorpay-reconciliation-worker`
+
+Verify one-shot mode, polling bounds, checkpoint behavior, process restart, multiple-worker contention, stale records, provider timeout and no duplicate payment/reversal/refund creation. Production operation requires a supervised worker using the same database and Razorpay secrets as the API.
+
+## 6. OTP/SMS acceptance
+
+Required: `DELIVERY_OTP_HASH_SECRET`, `DELIVERY_OTP_SMS_ADAPTER_JSON`.
+
+Verify provider delivery, 60-second resend cooldown, maximum five issues per delivery per rolling hour, wrong/expired OTP, five-attempt lockout, replay, duplicate request, unauthorized delivery, OTP not returned in API/mobile responses and delivery completion blocked until successful verification. Run `pnpm --dir backend/api exec vitest run src/delivery/otp-issue-policy.test.ts`.
+
+## 7. Carrier acceptance
+
+Required: `DELIVERY_CARRIER_ADAPTERS_JSON`, `DELIVERY_CARRIER_WEBHOOK_SECRETS_JSON`.
+
+For each actual carrier, populate official API base URL, authentication, shipment create, tracking, label support, idempotency capability, reference lookup path, webhook field map and provider status map. Verify webhook HMAC before normalization, duplicate event handling, unknown status behavior, unknown-create recovery, label origin/content-type/size limits and no duplicate shipment booking. Example field names are not a production carrier contract.
+
+## 8. Driver mobile acceptance
+
+On supported physical Android and iOS devices verify foreground/background permission grant, denial and revocation; Android foreground-service notification; OS background task execution; app termination/restart; offline/online replay; 24-hour expiry; 500-point cap; duplicate suppression; tenant/delivery isolation; timestamp accuracy; tracking only active assigned deliveries; OTP/POD and photo/signature evidence lifecycle.
+
+## 9. End-to-end and security acceptance
+
+Verify customer sign-in and basket across 2–10 eligible stores; server-side price/tax/stock checks; delivery/pickup and Razorpay payment; child orders settle only after signed parent capture; parent/child status, delivery tracking and cancellation/refund lifecycle; store approvals and Superadmin MFA/permissions; cross-tenant denial for APIs/carts/orders/GPS/carrier/refunds; browser/mobile retries, refresh, offline and partial-failure idempotency.
+
+## 10. Evidence and exit criteria
+
+For every gate attach command/provider/device, environment, date, result, sanitized logs/screenshots and responsible operator. Never attach API secrets, OTP values, personal customer data or bank/KYC documents to repository evidence.
+
+Section D exit requires source defects fixed and all applicable local/database/provider/device/E2E acceptance rows verified, with roadmap, phase tracker and master gap register reconciled. Until then, Section D remains active and Section E remains blocked.
