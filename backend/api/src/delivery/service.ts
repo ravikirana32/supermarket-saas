@@ -46,6 +46,56 @@ export function optimizeDeliveryStops(start:{latitude:number;longitude:number},s
  return {stops:ordered.map((stop,index)=>({...stop,sequence:index+1})),totalDistanceKm:Number(totalDistanceKm.toFixed(2)),method:"nearest-neighbour-great-circle"};
 }
 
+
+type RoadMatrix={distanceMeters:number[][];durationSeconds:number[][]};
+async function loadRoadMatrix(points:Array<{latitude:number;longitude:number}>):Promise<{matrix:RoadMatrix|null;warning:string|null}>{
+ const base=process.env.DELIVERY_ROUTING_PROVIDER_URL?.trim().replace(/\/$/,"");
+ if(!base)return {matrix:null,warning:"ROUTING_PROVIDER_NOT_CONFIGURED"};
+ if(points.length<2||points.length>100)return {matrix:null,warning:"ROUTING_PROVIDER_POINT_LIMIT"};
+ try{
+  const parsed=new URL(base);
+  if(!["https:","http:"].includes(parsed.protocol)||(parsed.protocol==="http:"&&!["localhost","127.0.0.1","osrm"].includes(parsed.hostname)))
+   return {matrix:null,warning:"ROUTING_PROVIDER_URL_MUST_USE_HTTPS"};
+  const coordinates=points.map(p=>`${p.longitude.toFixed(7)},${p.latitude.toFixed(7)}`).join(";");
+  const url=base+`/table/v1/driving/${coordinates}?annotations=distance,duration`;
+  const response=await fetch(url,{headers:{accept:"application/json"},signal:AbortSignal.timeout(12000)});
+  if(!response.ok)return {matrix:null,warning:"ROUTING_PROVIDER_HTTP_ERROR"};
+  const payload:any=await response.json();
+  if(payload.code!=="Ok"||!Array.isArray(payload.distances)||!Array.isArray(payload.durations)||
+   payload.distances.length!==points.length||payload.durations.length!==points.length||
+   payload.distances.some((row:any)=>!Array.isArray(row)||row.length!==points.length)||
+   payload.durations.some((row:any)=>!Array.isArray(row)||row.length!==points.length))
+   return {matrix:null,warning:"ROUTING_PROVIDER_MATRIX_INVALID"};
+  return {matrix:{distanceMeters:payload.distances,durationSeconds:payload.durations},warning:null};
+ }catch{return {matrix:null,warning:"ROUTING_PROVIDER_UNAVAILABLE"};}
+}
+function optimizeStopsWithRoadMatrix(stops:DeliveryRouteStop[],matrix:RoadMatrix){
+ const remaining=stops.map((stop,index)=>({stop,index:index+1})),ordered:any[]=[];
+ let current=0,totalDistance=0,totalDuration=0;
+ while(remaining.length){
+  let best=-1,bestDuration=Number.POSITIVE_INFINITY,bestDistance=Number.POSITIVE_INFINITY;
+  for(let i=0;i<remaining.length;i++){
+   const candidate=remaining[i],duration=matrix.durationSeconds[current]?.[candidate.index],distance=matrix.distanceMeters[current]?.[candidate.index];
+   if(!Number.isFinite(duration)||!Number.isFinite(distance))continue;
+   if(duration<bestDuration||(duration===bestDuration&&distance<bestDistance)){best=i;bestDuration=duration;bestDistance=distance;}
+  }
+  if(best<0)return null;
+  const [next]=remaining.splice(best,1);totalDuration+=bestDuration;totalDistance+=bestDistance;
+  ordered.push({...next.stop,sequence:ordered.length+1,legDistanceKm:Number((bestDistance/1000).toFixed(2)),legDurationSeconds:Math.round(bestDuration)});
+  current=next.index;
+ }
+ return {stops:ordered,totalDistanceKm:Number((totalDistance/1000).toFixed(2)),totalDurationSeconds:Math.round(totalDuration),method:"osrm-road-duration"};
+}
+async function buildRoadAwareRoute(start:{latitude:number;longitude:number},stops:DeliveryRouteStop[]){
+ const loaded=await loadRoadMatrix([start,...stops]);
+ if(loaded.matrix){
+  const optimized=optimizeStopsWithRoadMatrix(stops,loaded.matrix);
+  if(optimized)return {...optimized,routingProvider:"configured-road-routing",routingWarning:null};
+  return {...optimizeDeliveryStops(start,stops),totalDurationSeconds:null,routingProvider:"straight-line-fallback",routingWarning:"ROUTING_PROVIDER_UNREACHABLE_MATRIX"};
+ }
+ return {...optimizeDeliveryStops(start,stops),totalDurationSeconds:null,routingProvider:"straight-line-fallback",routingWarning:loaded.warning};
+}
+
 type Address={recipientName:string;phone:string;line1:string;line2?:string|null;locality?:string|null;city:string;district?:string|null;stateCode:string;postalCode:string;countryCode?:string;latitude?:number|null;longitude?:number|null};
 
 export async function getDeliveryConfiguration(tenantId:string,storeId:string){
@@ -325,7 +375,7 @@ export async function getDeliveryRoutePlan(tenantId:string,storeId:string,delive
     throw fail("DELIVERY_ROUTE_STOP_MISSING_VALID_GPS_COORDINATES",422);
    return {id:row.id,latitude,longitude,status:row.status};
   });
-  const optimized=optimizeDeliveryStops(start,stops);
+  const optimized=await buildRoadAwareRoute(start,stops);
   return {...optimized,storeId,stopCount:stops.length,generatedAt:new Date().toISOString(),isPreview:true};
  });
 }
@@ -564,8 +614,8 @@ export async function buildDeliveryDispatchPlan(tenantId:string,storeId:string,d
   const buckets=new Map<string,any[]>(),lastStop=new Map<string,{latitude:number;longitude:number}>();
   const driverById=new Map(drivers.map(d=>[d.driverUserId,d]));
   const projected=new Map(drivers.map(d=>[d.driverUserId,Number(d.activeDeliveryCount??0)]));
-  const ordered=[...stops].sort((a,b)=>calculateDistanceKm(start.latitude,start.longitude,a.latitude,a.longitude)-
-   calculateDistanceKm(start.latitude,start.longitude,b.latitude,b.longitude)||a.id.localeCompare(b.id));
+  const globalRoadRoute=await buildRoadAwareRoute(start,stops);
+  const ordered=globalRoadRoute.stops.map((stop:any)=>stops.find(s=>s.id===stop.id)!).filter(Boolean);
   for(const stop of ordered){
    const eligible=drivers.filter(driver=>{
     const windows=scheduleMap.get(driver.driverUserId)??[];
@@ -586,16 +636,21 @@ export async function buildDeliveryDispatchPlan(tenantId:string,storeId:string,d
    projected.set(chosen.driverUserId,(projected.get(chosen.driverUserId)??0)+1);
    lastStop.set(chosen.driverUserId,{latitude:stop.latitude,longitude:stop.longitude});
   }
-  const routes=drivers.filter(d=>buckets.has(d.driverUserId)).map(driver=>{
-   const route=optimizeDeliveryStops(start,buckets.get(driver.driverUserId)!.map(s=>({id:s.id,latitude:s.latitude,longitude:s.longitude})));
-   return {driverUserId:driver.driverUserId,driverName:driver.driverName??driver.email,
-    existingActiveDeliveries:Number(driver.activeDeliveryCount??0),proposedStopCount:route.stopCount??route.stops.length,
-    totalDistanceKm:route.totalDistanceKm,stops:route.stops.map(stop=>({...stop,
-     orderNumber:stops.find(s=>s.id===stop.id)?.orderNumber??null,status:stops.find(s=>s.id===stop.id)?.status??null}))};
-  });
+  const routes=[];
+  for(const driver of drivers.filter(d=>buckets.has(d.driverUserId))){
+   const route=await buildRoadAwareRoute(start,buckets.get(driver.driverUserId)!.map(s=>({id:s.id,latitude:s.latitude,longitude:s.longitude})));
+   routes.push({driverUserId:driver.driverUserId,driverName:driver.driverName??driver.email,
+    existingActiveDeliveries:Number(driver.activeDeliveryCount??0),proposedStopCount:route.stops.length,
+    totalDistanceKm:route.totalDistanceKm,totalDurationSeconds:route.totalDurationSeconds,
+    routingProvider:route.routingProvider,routingWarning:route.routingWarning,
+    stops:route.stops.map((stop:any)=>({...stop,orderNumber:stops.find(s=>s.id===stop.id)?.orderNumber??null,
+     status:stops.find(s=>s.id===stop.id)?.status??null}))});
+  }
   const assignments=routes.flatMap(route=>route.stops.map(stop=>({deliveryId:stop.id,driverUserId:route.driverUserId,
    sequence:stop.sequence,orderNumber:stop.orderNumber})));
-  return {storeId,generatedAt:new Date().toISOString(),method:"workload-balanced-nearest-neighbour-preview",
+  const roadAware=globalRoadRoute.routingProvider==="configured-road-routing"||routes.some((r:any)=>r.routingProvider==="configured-road-routing");
+  return {storeId,generatedAt:new Date().toISOString(),method:roadAware?"workload-balanced-road-aware-preview":"workload-balanced-nearest-neighbour-fallback",
+   routingProvider:roadAware?"configured-road-routing":"straight-line-fallback",routingWarning:globalRoadRoute.routingWarning,
    isPreview:true,stopCount:assignments.length,drivers:routes,assignments};
  });
 }

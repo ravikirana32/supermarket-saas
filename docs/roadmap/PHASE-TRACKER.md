@@ -1,3 +1,10 @@
+## Section F — P318 implementation update — 2026-12-03
+- Added optional OSRM-compatible road matrix integration configured by `DELIVERY_ROUTING_PROVIDER_URL`; only validated GPS coordinates are sent.
+- Route previews use road duration with distance tie-breaks for stop ordering and report per-leg/total distance and estimated duration.
+- Multi-driver dispatch retains workload/schedule balancing and road-orders each driver's proposed route; provider limits, invalid/unreachable matrices and missing configuration are surfaced with explicit straight-line fallback.
+- Updated Store Admin preview with routing mode and estimated minutes; documented provider URL configuration in `backend/api/.env.example`.
+- Live traffic and dynamic reassignment remain outstanding. Provider/network, builds/tests and browser acceptance are deferred.
+
 ## Section F — P317 implementation update — 2026-12-03
 - Added Store Admin Leaflet map editor with click-to-add vertices, outer/hole ring closure, undo, clear and multiple polygon areas.
 - Saves a single area as Polygon and multiple areas as MultiPolygon; raw GeoJSON remains available for advanced editing.

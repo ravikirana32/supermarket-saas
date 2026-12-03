@@ -1,0 +1,15 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const service=readFileSync(new URL("../backend/api/src/delivery/service.ts",import.meta.url),"utf8");
+const ui=readFileSync(new URL("../apps/store-admin/src/DeliveryDispatchPlanPanel.tsx",import.meta.url),"utf8");
+const env=readFileSync(new URL("../backend/api/.env.example",import.meta.url),"utf8");
+assert.match(service,/DELIVERY_ROUTING_PROVIDER_URL/);
+assert.match(service,/table\/v1\/driving/);
+assert.match(service,/durationSeconds/);
+assert.match(service,/straight-line-fallback/);
+assert.match(service,/ROUTING_PROVIDER_UNAVAILABLE/);
+assert.match(service,/globalRoadRoute\.routingProvider/);
+assert.match(ui,/routingProvider/);
+assert.match(ui,/estimated/);
+assert.match(env,/DELIVERY_ROUTING_PROVIDER_URL/);
+console.log("P318 road-aware delivery routing contract passed");
