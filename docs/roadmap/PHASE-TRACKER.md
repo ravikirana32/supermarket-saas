@@ -1980,3 +1980,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P288 follow-up source audit — Razorpay webhook envelope (2026-12-03)
 - Added pre-persistence validation for the Razorpay event ID and supported event discriminator; entity selection now follows the event family and malformed JSON is handled as a client error.
 - Regression tests authored but not executed. Section D acceptance remains active; P291/Section E remain blocked.
+
+
+## P290 follow-up source audit — OTP/POD completion authority (2026-12-03)
+- Prevented generic operator/driver transitions from setting delivery status to delivered without OTP-verified POD.
+- Carrier delivered webhooks are retained in the carrier event ledger as awaiting_recipient_proof and no longer complete delivery directly.
+- Regression tests authored but not executed. P288–P290 acceptance remains active.

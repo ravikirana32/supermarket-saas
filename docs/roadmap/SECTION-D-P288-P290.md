@@ -146,3 +146,9 @@ The remaining blockers are acceptance evidence, not a reason to start P291: appl
 - Reject malformed/missing event IDs and unsupported event types before writing the webhook deduplication ledger. This prevents missing IDs from colliding on a shared empty ledger key.
 - Bind payload entity selection to the event family (payment, refund or transfer), return a controlled 400 for malformed JSON and reject missing/non-object entities.
 - Added focused pure contract tests. Execution and provider sandbox acceptance remain pending.
+
+
+## P290 delivery completion proof enforcement (2026-12-03)
+- Source audit found carrier webhooks and the generic delivery transition service could mark a delivery delivered without passing through recipient OTP/POD.
+- Generic status transitions now reject the terminal delivered state. Carrier delivered events are persisted as awaiting_recipient_proof without changing delivery status or delivered timestamp. The existing OTP-verified POD endpoint remains the only completion path.
+- Added focused policy tests; execution, carrier sandbox and real-device acceptance remain pending.
