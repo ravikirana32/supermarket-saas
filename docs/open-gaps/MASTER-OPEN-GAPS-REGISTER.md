@@ -6,7 +6,7 @@
 - Added payment.failed to the supported webhook envelope, focused policy coverage and the Razorpay setup/acceptance checklist. Tests are authored but not executed; provider sandbox acceptance remains pending.
 
 ## Section D P288–P290 consolidated source closeout — 2026-12-03
-- P288 source hardening added exact seller-transfer identity correlation, stale/contradictory transfer terminal-state protection, provider-verified transfer reversal baselines, exact refund polling identity checks and safe retry on the same Razorpay Order after failed payment events.
+- P288 source hardening added exact seller-transfer identity correlation across capture, webhook and polling; stale/contradictory transfer terminal-state protection; provider-verified cumulative reversal persistence; exact refund polling identity checks; and safe retry on the same Razorpay Order after failed payment events.
 - Payment.failed events are recorded without closing the Razorpay order, so payment retries continue against the same provider order and do not create a second parent payment attempt.
 - P289 dispatch and P290 carrier/driver source capabilities are retained; P290 source includes OTP/POD, carrier unknown-outcome recovery, webhook signature/envelope validation, GPS offline replay and duplicate suppression.
 - Focused regression tests and acceptance instructions are added. They are authored but not executed. Local build/typecheck, database migration/RLS/concurrency, Razorpay/SMS/carrier sandbox, real-device and browser/mobile E2E remain acceptance gates.
