@@ -1,3 +1,7 @@
+## Section F — P351 implementation update — 2026-12-03
+- Repaired the P349 Accounting workspace JSX insertion boundary and completed the Store Admin lower/nil TDS certificate workbench with pending-record creation and independent MFA verification actions.
+- Certificate status is loaded alongside payment approvals and TDS rules. Browser/build/typecheck and role/MFA acceptance remain owner-deferred.
+
 ## Section F — P350 implementation update — 2026-12-03
 - Added supplier lower/nil TDS certificate records with pending → independently MFA-verified → revoked lifecycle, validity, optional cumulative taxable-base cap, evidence reference and append-only events.
 - Rule-backed maker-checker payment approval applies a verified certificate's authorized rate and cap; threshold accumulation is now section-specific and uses recorded taxable base. GAP-204 remains PARTIAL for supplier portal intake, issuer verification, PAN classification and statutory reporting.

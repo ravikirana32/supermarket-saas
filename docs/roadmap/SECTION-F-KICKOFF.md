@@ -114,3 +114,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P349 delivered scope
 - Store Admin now exposes the supplier payment maker-checker queue and effective-dated TDS rule creation/listing. Rule-backed payment initiation selects a configured rule ID and the server owns the calculation.
 - Corrected replay fingerprinting and zero-taxable threshold behavior. Lower/nil certificates, PAN classification, supplier portal and statutory reporting remain open.
+
+
+## P351 delivered scope
+- Store Admin Accounting now includes the lower/nil TDS certificate creation and independent verification workbench alongside supplier payment approvals and TDS rules. Runtime/browser validation remains owner-deferred.
