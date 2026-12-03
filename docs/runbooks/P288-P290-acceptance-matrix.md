@@ -145,9 +145,9 @@ Section D exit requires source defects fixed and all applicable local/database/p
 
 
 ## 4.4 Payment failure and retry lifecycle
-- Subscribe to `payment.failed`. A signed failure callback must match the exact persisted Razorpay order ID, amount, INR currency and payment ID before the attempt becomes failed.
+- Subscribe to `payment.failed`. A signed failure callback must match the exact persisted Razorpay order ID, amount, INR currency and payment ID before a payment-level failure event is recorded; it must not terminalize the Razorpay Order-level attempt.
 - Exact repeated failure callbacks are idempotent. A payment.failed callback records the failed payment entity but does not terminalize the Razorpay Order-level attempt. A later payment.captured callback for another payment entity on the same order must still be accepted. A failure callback after capture must not downgrade the captured attempt.
-- Verify a late capture for an older failed attempt is held for operator attention and cannot settle the parent or child orders. Focused policy coverage is in `src/marketplace/payment-capture-webhook-policy.test.ts`; authored but not executed.
+- Verify a later capture from a different payment entity on the same still-open Razorpay Order is accepted and settles once. Verify a failure callback delivered after capture is retained for attention without downgrading the captured attempt. Focused policy coverage is in `src/marketplace/payment-capture-webhook-policy.test.ts`; authored but not executed.
 
 ## 4.5 Transfer webhook identity and terminal-state integrity
 - For every transfer callback, match the Razorpay transfer ID, source payment ID, seller Linked Account, exact minor-unit amount, INR currency, parent order, child order, customer user and store notes to the persisted allocation before updating transfer state.
