@@ -155,7 +155,7 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
     if(reversal.status==="conflict"||reversal.status==="invalid"){mismatch=true;continue;}
     const transferStatus=reversal.nextStatus;
     if(!["created","pending","processed","failed","partially_reversed","reversed"].includes(String(found.status)))mismatch=true;
-    if(found.status==="failed")await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_failed",m:JSON.stringify({transferId:found.id,parentChildId:item.parentChildId,providerPaymentId:entity.id})},transaction:tx});
+    if(found.status==="failed")await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_failed",m:JSON.stringify({parentChildId:item.parentChildId,state:"failed"})},transaction:tx});
     await sequelize.query(`INSERT INTO marketplace.parent_payment_transfers(attempt_id,parent_order_id,user_id,parent_child_id,razorpay_account_id,amount_minor,commission_minor,transfer_id,reversed_minor,status)
      VALUES(:attempt,:parent,:u,:child,:account,:amount,:commission,:transfer,:reversed,:transferStatus)
      ON CONFLICT(attempt_id,parent_child_id) DO UPDATE SET transfer_id=EXCLUDED.transfer_id,reversed_minor=GREATEST(parent_payment_transfers.reversed_minor,EXCLUDED.reversed_minor),status=EXCLUDED.status,updated_at=now()` ,
@@ -217,7 +217,7 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
    }
    if(transition.status==="duplicate")return {processed:true,event,duplicate:true,transferStatus:transition.nextStatus};
    await sequelize.query("UPDATE marketplace.parent_payment_transfers SET reversed_minor=GREATEST(reversed_minor,:reversed::bigint),status=:status,updated_at=now() WHERE id=:id",{replacements:{reversed:transition.reversedMinor,status:transition.nextStatus,id:transfer.id},transaction:tx});
-   if(transition.nextStatus==="failed")await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:transfer.parent_order_id,u:userId,event:"marketplace_route_transfer_failed",m:JSON.stringify({transferId:entity.id,parentChildId:transfer.parent_child_id,eventId})},transaction:tx});
+   if(transition.nextStatus==="failed")await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:transfer.parent_order_id,u:userId,event:"marketplace_route_transfer_failed",m:JSON.stringify({parentChildId:transfer.parent_child_id,state:"failed"})},transaction:tx});
    return {processed:true,event,transferStatus:transition.nextStatus};
   }
   if(event==="refund.processed"||event==="refund.failed"){
