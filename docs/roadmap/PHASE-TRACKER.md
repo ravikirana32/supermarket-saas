@@ -2299,3 +2299,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P334 — Carrier empty error-response compatibility (2026-12-03)
 - Allows empty non-2xx carrier responses to be classified by HTTP status (including 404 lookup misses and deterministic 4xx rejections); successful responses still require a bounded JSON object.
 - Preserves rejection of malformed/oversized non-empty bodies and ambiguous outcome reconciliation. Runtime carrier contract acceptance remains deferred.
+
+
+## P335 — Supplier debit-note claim lifecycle (2026-12-03)
+- Added supplier debit-note claims against posted invoices, P322 GRN matches and P320 supplier-accepted return receipt lines. Claim values derive from invoice price/tax and accepted quantities are reserved across active claims.
+- Added supplier acknowledgement/rejection, partial/full settlement by linking incoming posted supplier credit notes, append-only claim events, tenant RLS, idempotency and MFA-gated actions. Credit-note journal remains the sole AP/GST posting source to avoid duplicate accounting.
+- Added migration/rollback and Store Admin-compatible APIs. Local migration/RLS/concurrency/build/test and supplier operational acceptance remain deferred.

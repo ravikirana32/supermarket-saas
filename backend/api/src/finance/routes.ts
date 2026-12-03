@@ -4,6 +4,7 @@ import {seedOpeningStockCosts,createLandedCost,listCostAdjustments,matchSupplier
 import {Router} from "express";
 import {chargebackFinanceRouter} from "./chargeback-routes.js";
 import {issueSupplierCreditNote,listSupplierCreditNotes} from "./supplier-credit-note-service.js";
+import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
 import {z} from "zod";
 import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
 import {resolveTenantContext} from "../tenancy/context.js";
@@ -227,6 +228,29 @@ financeRouter.post("/finance/supplier-invoices/:invoiceId/credit-notes",requireT
   allocations:z.array(z.object({matchId:z.string().uuid(),supplierReturnReceiptLineId:z.string().uuid(),quantity:z.string().regex(/^\\d{1,12}(\\.\\d{1,3})?$/)}).strict()).min(1).max(100)}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await issueSupplierCreditNote(req.tenant!.tenantId,req.auth!.userId,{...p.data,invoiceId:req.params.invoiceId})});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-invoices/:invoiceId/debit-note-claims",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({claimNumber:z.string().trim().min(1).max(100),claimDate:z.string().date(),reason:z.string().trim().min(5).max(500),
+  idempotencyKey:z.string().min(12).max(120),allocations:z.array(z.object({matchId:z.string().uuid(),
+   supplierReturnReceiptLineId:z.string().uuid(),quantity:z.string().regex(/^\\d{1,12}(\\.\\d{1,3})?$/)}).strict()).min(1).max(100)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createSupplierDebitNoteClaim(req.tenant!.tenantId,req.auth!.userId,{...p.data,invoiceId:req.params.invoiceId})});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/supplier-invoices/:invoiceId/debit-note-claims",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listSupplierDebitNoteClaims(req.tenant!.tenantId,req.params.invoiceId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-debit-note-claims/:claimId/response",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({decision:z.enum(["acknowledge","reject"]),note:z.string().trim().min(5).max(500),reference:z.string().max(160).nullable().optional()}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await respondToSupplierDebitNoteClaim(req.tenant!.tenantId,req.auth!.userId,req.params.claimId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-debit-note-claims/:claimId/settlements",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({creditNoteId:z.string().uuid(),idempotencyKey:z.string().min(12).max(120),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await settleSupplierDebitNoteClaim(req.tenant!.tenantId,req.auth!.userId,req.params.claimId,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/supplier-invoices/:invoiceId/credit-notes",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{

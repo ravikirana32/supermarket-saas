@@ -1,0 +1,10 @@
+BEGIN;
+DROP TRIGGER IF EXISTS supplier_debit_claim_events_immutable_p335 ON finance.supplier_debit_note_claim_events;
+DROP TRIGGER IF EXISTS supplier_debit_claim_lines_immutable_p335 ON finance.supplier_debit_note_claim_lines;
+DROP FUNCTION IF EXISTS finance.reject_supplier_debit_claim_evidence_mutation_p335();
+DROP TABLE IF EXISTS finance.supplier_debit_note_claim_events;
+DROP TABLE IF EXISTS finance.supplier_debit_note_claim_settlements;
+DROP TABLE IF EXISTS finance.supplier_debit_note_claim_lines;
+DROP TABLE IF EXISTS finance.supplier_debit_note_claims;
+DROP INDEX IF EXISTS procurement.supplier_invoice_receipt_matches_id_tenant_uq;
+COMMIT;
