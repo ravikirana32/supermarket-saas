@@ -42,6 +42,11 @@ Run:
 
 Also build Store Admin, Storefront, Superadmin and Driver Mobile using their documented workspace scripts. Record command, environment, exit code and sanitized log artifact. GitHub Actions are manually disabled; an empty commit-status list is not a passing CI result.
 
+## 3.5 Customer marketplace order and refund history
+- As the authenticated customer, open a multi-store parent order and verify per-store child order status, delivery/tracking details, cancellation/refund case status and reason, each store's cancellation approval status, and parent payment-refund amount/status.
+- Verify the order detail and refund history are scoped to the owning customer under forced user RLS; a different customer cannot retrieve the parent order, refund cases, child requests or payment refund records.
+- Submit a cancellation/refund request, refresh the order detail, and verify the persisted case/request status is shown without exposing provider credentials or raw webhook payloads.
+
 ## 4. Razorpay Route acceptance
 
 Required server-side secrets: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`.
@@ -144,30 +149,26 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - The route serializes event processing with a transaction-scoped advisory lock. Database concurrency/provider retry acceptance remains pending.
 
 
-## 4.4 Payment failure and retry lifecycle
+## 4.5 Payment failure event and same-order retry
 - Subscribe to `payment.failed`. A signed failure callback must match the exact persisted Razorpay order ID, amount, INR currency and payment ID before a payment-level failure event is recorded; it must not terminalize the Razorpay Order-level attempt.
 - Exact repeated failure callbacks are idempotent. A payment.failed callback records the failed payment entity but does not terminalize the Razorpay Order-level attempt. A later payment.captured callback for another payment entity on the same order must still be accepted. A failure callback after capture must not downgrade the captured attempt.
 - Verify a later capture from a different payment entity on the same still-open Razorpay Order is accepted and settles once. Verify a failure callback delivered after capture is retained for attention without downgrading the captured attempt. Focused policy coverage is in `src/marketplace/payment-capture-webhook-policy.test.ts`; authored but not executed.
 
-## 4.5 Transfer webhook identity and terminal-state integrity
+## 4.6 Transfer webhook identity and terminal-state integrity
 - For every transfer callback, match the Razorpay transfer ID, source payment ID, seller Linked Account, exact minor-unit amount, INR currency, parent order, child order, customer user and store notes to the persisted allocation before updating transfer state.
 - A delayed `transfer.processed` must not resurrect a failed/attention-required transfer or downgrade a partial/full reversal. A delayed `transfer.failed` must not overwrite a previously processed/reversed transfer; retain an unresolved reconciliation event for operator review.
 - `transfer.reversed` must contain a valid cumulative reversal total. Accept only monotonic totals within the original transfer amount.
 - The same exact allocation policy is used by capture reconciliation, reversal recovery and transfer webhooks. Focused tests are in `src/marketplace/transfer-webhook-policy.test.ts`; authored but not executed.
 - Capture webhook and polling reconciliation must persist Razorpay's cumulative `amount_reversed` into the transfer ledger monotonically; they must not reset a partial/full reversal to zero. A definitively failed transfer is recorded as a seller-transfer failure event, counts as reconciled with no seller funds to reverse, and must not block a valid parent customer refund when the exact provider identity is confirmed. A failed event contradicting a prior processed/reversed state remains unresolved and blocks refund execution.
 
-## 4.6 Refund reconciliation identity
+## 4.7 Refund reconciliation identity
 - Provider polling must match exactly one refund by local parent refund ID and provider refund ID, amount, payment ID and INR currency before changing local refund/case/parent totals.
 - Missing, duplicate or mismatched provider records remain `attention_required`; polling must not confirm a refund solely because a matching note or provider ID exists.
 - Focused policy tests are in `src/marketplace/refund-webhook-policy.test.ts`; authored but not executed.
 
-## 4.7 Failed checkout retry
+## 4.8 Same-order payment retry behavior
 - After a payment.failed event, the parent payment attempt remains active because Razorpay Order status remains created/attempted until capture. The customer retries against the same provider order and same idempotency key.
 - The local parent order continues to own one provider order; repeated retries must reuse that exact provider order and idempotency key.
 - A payment.failed callback must not mark the local parent-order attempt terminal. A later capture for the same Razorpay Order must still be accepted; a failure callback after capture must not downgrade it.
 - No additional migration is required for payment.failed event recording; validate repeated payment.failed callbacks, retries on the same Razorpay Order, subsequent capture, and out-of-order failure after capture.
 
-## 3.5 Customer marketplace order and refund history
-- As the authenticated customer, open a multi-store parent order and verify per-store child order status, delivery/tracking details, cancellation/refund case status and reason, each store's cancellation approval status, and parent payment-refund amount/status.
-- Verify the order detail and refund history are scoped to the owning customer under forced user RLS; a different customer cannot retrieve the parent order, refund cases, child requests or payment refund records.
-- Submit a cancellation/refund request, refresh the order detail, and verify the persisted case/request status is shown without exposing provider credentials or raw webhook payloads.
