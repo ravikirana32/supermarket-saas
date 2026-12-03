@@ -1,3 +1,9 @@
+## Section F — P303 implementation update — 2026-12-03
+- Added Store Admin delivery profile editing, service-zone create/edit/enable/disable, delivery-slot generation, date-range listing and slot closure.
+- Integrated the setup workspace with the existing dispatch board and reused the tenant/store-scoped `delivery.manage` APIs. No migration or permission bypass was introduced.
+- GAP-191 advances OPEN → PARTIAL; remaining driver onboarding/availability, polygon zones, shift calendars and notification workflows remain.
+- Typecheck/build, automated tests and browser validation remain owner-deferred.
+
 ## Section F — P302 implementation update — 2026-12-03
 - Added a read-only cross-store marketplace operations API with bounded search/pagination, parent/child order references, saga checkpoint state, recent append-only events and aggregate status counts.
 - Added SELECT-only platform-permission-gated RLS visibility for parent marketplace records and P301 saga context/checkpoints. Extended the existing Superadmin Marketplace Route workspace with the operational list and detail view.

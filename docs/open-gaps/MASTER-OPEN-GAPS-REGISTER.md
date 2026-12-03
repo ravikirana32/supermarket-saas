@@ -423,7 +423,7 @@ P27 explicitly rejects mixed currencies and restricts multi-store checkout to CO
 |---|---|---|---|---|
 | GAP-189 | Critical | PARTIAL | Delivery schema, serviceability, fee calculation, slot capacity reservation and lifecycle source are implemented; PostgreSQL migration/RLS, checkout transaction, concurrency and failure-injection tests remain unexecuted | CI / release gate |
 | GAP-190 | High | PARTIAL | Customer mobile supports optional GPS, slot selection, fee preview and tracking in source; Expo dependency installation, native permissions, device GPS accuracy and checkout E2E remain unverified | P28 / CI |
-| GAP-191 | High | OPEN | Store delivery configuration, zones, slots, driver assignment and delivery operations are API-only; admin dashboard/UI and role-aware workflows remain | P28 / P30 |
+| GAP-191 | High | PARTIAL | P303 adds Store Admin delivery profile, city/postal/radius service-zone CRUD and enable/disable controls, slot generation/listing/closure and integrates them with the existing delivery dispatch/driver assignment workspace. Driver onboarding/availability scheduling, polygon geofences, shift-calendar workflows, automated notifications and broader operational acceptance remain | P28 / P30 / P303 |
 | GAP-192 | High | OPEN | No dedicated driver mobile app, driver onboarding, availability/shift management, offline driver workflow or background location tracking | P28 / P30 |
 | GAP-193 | Medium | OPEN | Service zones support city, postal code and circular radius; arbitrary polygon/geofence editing, boundary validation and map drawing remain | P28 |
 | GAP-194 | High | OPEN | Driver dispatch is manual; route optimization, multi-stop sequencing, workload balancing and dynamic reassignment automation remain | P28 / P30 |
@@ -2089,3 +2089,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - GAP-188 RESOLVED at source level: Superadmin can search marketplace parent orders and inspect store child references, saga checkpoint states and recent append-only events. Customer address/profile data and provider secrets are excluded.
 - Read visibility requires persisted `platform.marketplace.route.read` permission through SELECT-only RLS policy extensions; customer write ownership policies remain unchanged.
 - Migration/rollback, PostgreSQL RLS, API authorization, build/test and browser acceptance remain deferred under the user's local validation instruction.
+
+
+## P303 — Store delivery configuration workspace — 2026-12-03
+- GAP-191 advances OPEN → PARTIAL. Store Admin now configures delivery fees, COD, service limits, tax-code reference, slot policy, service zones and delivery-slot generation/closure. Existing dispatch, driver assignment and route preview are integrated in the same workspace.
+- Driver onboarding/availability schedules, polygon geofences, shift-calendar automation, notification workflows and owner-deferred build/browser acceptance remain outstanding.

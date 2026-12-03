@@ -1608,3 +1608,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P302 | Cross-store marketplace operations console | Source delivered - runtime pending | Read-only platform support view for parent marketplace orders, child-store references, saga checkpoints and event history with SELECT-only permission-gated RLS visibility |
+
+
+| P303 | Store delivery configuration workspace | Source delivered - runtime pending | Store Admin delivery fee/COD profile, city/postal/radius service zones, slot generation/closure integrated with existing dispatch operations |
