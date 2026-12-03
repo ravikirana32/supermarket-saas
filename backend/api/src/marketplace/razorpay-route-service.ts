@@ -6,7 +6,7 @@ import {assessTransferReversalSnapshot,assessTransferReversalTotal} from "./tran
 import {validateRazorpayWebhookEnvelope} from "./razorpay-webhook-contract.js";
 import {assessRefundWebhook} from "./refund-webhook-policy.js";
 import {assessPaymentCapture,assessPaymentFailure} from "./payment-capture-webhook-policy.js";
-import {assessTransferWebhookTransition,matchesMarketplaceTransfer} from "./transfer-webhook-policy.js";
+import {assessMarketplaceTransferSnapshot,assessTransferWebhookTransition,matchesMarketplaceTransfer} from "./transfer-webhook-policy.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
 const credentials=()=>{const keyId=process.env.RAZORPAY_KEY_ID?.trim(),keySecret=process.env.RAZORPAY_KEY_SECRET?.trim();if(!keyId||!keySecret)fail("RAZORPAY_NOT_CONFIGURED",503);return {keyId:keyId!,keySecret:keySecret!};};
@@ -141,15 +141,24 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
    const snapshot=expectedSnapshot[0].allocation_snapshot??[];
    const expected=snapshot.filter((x:any)=>BigInt(x.amount)>0n),actual=transfers.items??[];
    let mismatch=actual.length!==expected.length;
-   for(const item of expected){const matches=actual.filter((v:any)=>matchesMarketplaceTransfer({
+   for(const item of expected){
+    const matches=actual.filter((v:any)=>matchesMarketplaceTransfer({
      transferId:v.id,expectedTransferId:null,sourcePaymentId:v.source,expectedPaymentId:String(entity.id),
      recipient:v.recipient,expectedRecipient:String(item.account),amount:v.amount,expectedAmount:String(item.amount),
      currency:v.currency,notes:v.notes,expectedNotes:{parentOrderId,parentChildId:String(item.parentChildId),userId,storeId:String(item.storeId)}
-    }));if(matches.length!==1){mismatch=true;continue;}const found=matches[0];if(!["created","pending","processed","partially_reversed","reversed"].includes(String(found.status)))mismatch=true;
-    await sequelize.query(`INSERT INTO marketplace.parent_payment_transfers(attempt_id,parent_order_id,user_id,parent_child_id,razorpay_account_id,amount_minor,commission_minor,transfer_id,status)
-     VALUES(:attempt,:parent,:u,:child,:account,:amount,:commission,:transfer,:transferStatus)
-     ON CONFLICT(attempt_id,parent_child_id) DO UPDATE SET transfer_id=EXCLUDED.transfer_id,status=EXCLUDED.status,updated_at=now()` ,
-     {replacements:{attempt:attempt.id,parent:parentOrderId,u:userId,child:item.parentChildId,account:item.account,amount:item.amount,commission:item.commission,transfer:found.id,transferStatus:["created","pending","processed","failed"].includes(found.status)?found.status:"attention_required"},transaction:tx});
+    }));
+    if(matches.length!==1){mismatch=true;continue;}
+    const found=matches[0];
+    const priorTransfer=await sequelize.query<any>("SELECT reversed_minor::text,status FROM marketplace.parent_payment_transfers WHERE attempt_id=:attempt AND parent_child_id=:child FOR UPDATE",{replacements:{attempt:attempt.id,child:item.parentChildId},type:QueryTypes.SELECT,transaction:tx});
+    const reversedValue=found.amount_reversed??0;
+    const reversal=assessMarketplaceTransferSnapshot({currentStatus:String(priorTransfer[0]?.status??"pending"),currentReversed:String(priorTransfer[0]?.reversed_minor??"0"),transferAmount:String(item.amount),providerStatus:found.status,providerReversed:reversedValue});
+    if(reversal.status==="conflict"||reversal.status==="invalid"){mismatch=true;continue;}
+    const transferStatus=reversal.nextStatus;
+    if(!["created","pending","processed","failed","partially_reversed","reversed"].includes(String(found.status)))mismatch=true;
+    await sequelize.query(`INSERT INTO marketplace.parent_payment_transfers(attempt_id,parent_order_id,user_id,parent_child_id,razorpay_account_id,amount_minor,commission_minor,transfer_id,reversed_minor,status)
+     VALUES(:attempt,:parent,:u,:child,:account,:amount,:commission,:transfer,:reversed,:transferStatus)
+     ON CONFLICT(attempt_id,parent_child_id) DO UPDATE SET transfer_id=EXCLUDED.transfer_id,reversed_minor=GREATEST(marketplace.parent_payment_transfers.reversed_minor,EXCLUDED.reversed_minor),status=EXCLUDED.status,updated_at=now()` ,
+     {replacements:{attempt:attempt.id,parent:parentOrderId,u:userId,child:item.parentChildId,account:item.account,amount:item.amount,commission:item.commission,transfer:found.id,reversed:reversal.reversedMinor,transferStatus},transaction:tx});
    }
    await sequelize.query("UPDATE marketplace.parent_orders SET status='paid',updated_at=now() WHERE id=:p AND user_id=:u",{replacements:{p:parentOrderId,u:userId},transaction:tx});
    const children=await sequelize.query<any>("SELECT tenant_id,order_id FROM marketplace.parent_order_children WHERE parent_order_id=:p AND user_id=:u",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
