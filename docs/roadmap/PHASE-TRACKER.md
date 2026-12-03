@@ -1,3 +1,9 @@
+## Section F — P301 implementation update — 2026-12-03
+- Added persisted parent checkout context and per-child saga checkpoints, including cart identity, tenant/store, fulfilment data, currency/FX snapshot, stable sequence and idempotency identity.
+- Child creation now has a lease and retry schedule. The recovery worker replays the same child idempotency key to resolve crashes between child checkout and parent-child linking, then finalizes the parent only when every step is linked.
+- Failed parent sagas retry child cancellation; ambiguous child outcomes are retained in manual review rather than silently dropped. Added a bounded worker and MFA-protected Superadmin recovery action.
+- GAP-187 advances OPEN → PARTIAL at source level. Legacy preparing parents without a P301 context are flagged for manual attention. Local migrations, builds, tests, RLS/concurrency and runtime acceptance remain deferred.
+
 ## Section F — P300 implementation update — 2026-12-03
 - Added idempotent commerce chargeback posting outbox and immutable chargeback subledger, including a migration backfill for existing disputes and known won/lost outcomes. Dispute open reserves PSP clearing against chargeback receivable; provider-confirmed wins release the reserve; provider-confirmed losses post chargeback expense. Terminal outcomes are mutually exclusive and pending finance setup remains recoverable.
 - Added tenant-configured evidence retention, dispute-level legal holds, append-only lifecycle audit, exact SHA-256/object-key-bound storage deletion contract and MFA-protected operator processing. No retention policy is assumed; physical deletion is only recorded after exact gateway confirmation.

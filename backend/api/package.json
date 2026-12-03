@@ -229,7 +229,8 @@
     "worker:finance-posting-outbox": "tsx scripts/finance-posting-outbox-worker.ts",
     "procurement:supplier-document-expiry-worker": "tsx scripts/supplier-document-expiry-worker.ts",
     "marketplace:saga-recovery-worker": "tsx scripts/marketplace-saga-recovery-worker.ts",
-    "commerce:customer-privacy-retention-worker": "tsx scripts/customer-privacy-retention-worker.ts"
+    "commerce:customer-privacy-retention-worker": "tsx scripts/customer-privacy-retention-worker.ts",
+    "test:p301-marketplace-saga-recovery-contract": "node --test ../../scripts/p301-marketplace-saga-recovery-contract.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

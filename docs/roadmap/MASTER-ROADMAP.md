@@ -1600,7 +1600,7 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P298 | Razorpay Standard Checkout | Source delivered - runtime pending | Direct INR Payment Links for authenticated/guest checkout, signed callback/webhook, provider re-fetch and replay protection |
 | P299 | Razorpay refund dispatch and reconciliation | Source delivered - runtime pending | Idempotent INR refund initiation, signed processed/failed webhooks, provider verification, unknown-outcome reconciliation and Store Admin retry controls |
 | P300 | Chargeback ledger and evidence lifecycle | Planned | Dispute-to-finance journal posting, reversals, evidence file retention and operator review |
-| P301 | Marketplace saga crash recovery | Planned | Durable saga checkpoints, retry scheduling, compensation and operator recovery for split transfers/refunds |
+| P301 | Marketplace saga crash recovery | Source delivered - runtime pending | Persisted parent checkout context, leased child checkpoints, stable idempotent replay, stale preparing-parent recovery, compensation retries and operator recovery |
 | P302 | Multi-store payment reconciliation | Planned | Partial capture policy, per-child settlement reconciliation and chargeback allocation |
 
 

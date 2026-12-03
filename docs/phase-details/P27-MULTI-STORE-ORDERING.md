@@ -50,7 +50,7 @@ Parent-order list/detail returns parent totals and per-store child order status/
 - Pickup is not supported in a multi-store parent checkout.
 - All participating stores must use the same currency; no FX conversion or consolidated multi-currency total.
 - Delivery fees remain zero under P21. P25 service-area hints remain informational; P28 must provide authoritative delivery zones, fees, slots, capacity, allocation and tracking.
-- Parent/child creation spans tenant transactions and is a saga, not a distributed ACID transaction. Compensation is best effort; automated retry/reconciliation and stale `preparing` parent recovery remain open.
+- Parent/child creation spans tenant transactions and is a saga, not a distributed ACID transaction. P301 persists request context and per-child checkpoints before execution, leases child creation with stable idempotency keys, resumes stale `preparing` parents, and retries compensation. Unknown child outcomes are preserved in a manual-review state rather than assumed absent.
 - Store staff continue processing child orders independently. A cross-store parent order operations console is not included.
 
 ## Migration

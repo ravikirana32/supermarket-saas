@@ -4,6 +4,7 @@ import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
 import {requirePlatformPermission} from "../platform/authorization.js";
 import {configureRouteAccount,executeMarketplaceParentRefund} from "./razorpay-route-service.js";
 import {reconcileMarketplaceRazorpayOrder} from "./razorpay-reconciliation-service.js";
+import {runMarketplaceSagaRecovery} from "./service.js";
 import {sequelize} from "../db/index.js";
 import {QueryTypes} from "sequelize";
 
@@ -20,4 +21,8 @@ marketplaceRouteAdminRouter.post("/platform/marketplace/orders/:parentOrderId/re
 });
 marketplaceRouteAdminRouter.post("/platform/marketplace/orders/:parentOrderId/razorpay/reconcile",requireRecentMfa,requirePlatformPermission("platform.marketplace.route.manage"),async(req,res,next)=>{
  try{const id=z.string().uuid().safeParse(req.params.parentOrderId),p=z.object({userId:z.string().uuid()}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await reconcileMarketplaceRazorpayOrder(p.data.userId,id.data,req.auth!.userId)});}catch(e){return next(e);}
+});
+
+marketplaceRouteAdminRouter.post("/platform/marketplace/sagas/reconcile",requireRecentMfa,requirePlatformPermission("platform.marketplace.route.manage"),async(req,res,next)=>{
+ try{const p=z.object({limit:z.number().int().min(1).max(100).default(25)}).strict().safeParse(req.body??{});if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await runMarketplaceSagaRecovery(p.data.limit)});}catch(e){return next(e);}
 });

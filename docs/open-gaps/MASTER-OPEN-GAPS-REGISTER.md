@@ -411,7 +411,7 @@ P26 does not enable online payment without a real PSP session integration and do
 | GAP-184 | Medium | OPEN | Parent orders require a single currency; exchange-rate sourcing, multi-currency totals, FX rounding and settlement accounting are not implemented | P27 / P29 |
 | GAP-185 | Medium | OPEN | Multi-store pickup orchestration, pickup slot coordination, store hand-off and COD pickup settlement are not supported | P27 / P28 |
 | GAP-186 | Critical | OPEN | Parent/child migration apply/rollback, user RLS, cross-tenant membership isolation, concurrent idempotency, stock reservation and compensation failure-injection tests have not been executed | CI / release gate |
-| GAP-187 | High | OPEN | Parent-order creation is a multi-tenant saga; process-crash recovery for `preparing` parents, durable orchestration/outbox, automated compensation retries and reconciliation worker remain | P27 / P30 |
+| GAP-187 | High | PARTIAL | P301 adds persisted checkout context and per-child saga checkpoints, leased idempotent child replay, stale `preparing` parent recovery, retry scheduling, compensation retries and Superadmin recovery. Legacy preparing parents without a persisted P301 context remain manual-review cases; local worker/runtime/RLS/concurrency acceptance remains deferred | P27 / P301 |
 | GAP-188 | Medium | OPEN | Store staff see their own child orders in the existing store queue; a parent marketplace order reference, cross-store support view and marketplace operations console are not implemented | P27 / P30 |
 
 P27 explicitly rejects mixed currencies and restricts multi-store checkout to COD delivery. It does not claim atomic distributed transactions: child orders commit in tenant transactions and compensation is best-effort. Any failed compensation is persisted as `compensation_required=true` for follow-up.
@@ -2076,3 +2076,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Stored billing refund-dispute evidence receives retention records only under an explicit tenant policy. Legal holds and append-only lifecycle events are supported. Deletion requires terminal dispute, expired policy, no active hold/in-flight or ambiguous provider submission, and exact HTTPS storage-gateway confirmation bound to object key, SHA-256 and stable idempotency.
 - GAP-139, GAP-140, GAP-147, GAP-153, GAP-177 and GAP-211 remain PARTIAL; P300 closes their chargeback accounting/evidence-retention source slice, not remaining refund/return/provider/accounting/runtime residuals.
 - Local migration/rollback, builds, tests, PostgreSQL/RLS/concurrency, finance posting, storage integration and browser acceptance remain deferred by user instruction.
+
+
+## P301 — Marketplace saga crash recovery — 2026-12-03
+- Added persisted checkout context and per-child saga checkpoints before multi-tenant child creation. Checkpoints include stable cart/tenant/store identity, delivery and profile snapshot, payment/fulfilment mode, settlement currency and FX rate/source.
+- Child creation is leased and replayed with the same idempotency key. A crash after child checkout but before parent-child linking can be recovered without creating a second child order; parent totals/status are finalized only after all checkpoints are linked.
+- Failed sagas retry cancellation compensation. Ambiguous unlinked child outcomes are replayed to recover identity; if still unresolved they are placed in manual review. A bounded worker and MFA-protected platform recovery action are provided.
+- GAP-187 advances OPEN → PARTIAL. Legacy preparing parents created before P301 without persisted context require manual attention; local migrations, builds, tests, PostgreSQL RLS/concurrency and runtime acceptance remain deferred.
