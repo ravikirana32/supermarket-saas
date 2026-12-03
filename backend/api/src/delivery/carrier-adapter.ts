@@ -18,12 +18,30 @@ function config(tenantId:string,carrierCode:string):CarrierConfig{
 }
 function safeUrl(value:string,base:string){let u:URL;try{u=new URL(value,base);}catch{throw fail("CARRIER_INVALID_LABEL_URL",502);}
  if(u.protocol!=="https:"||u.username||u.password||u.origin!==new URL(base).origin)throw fail("CARRIER_UNTRUSTED_LABEL_URL",502);return u.toString();}
+async function readBoundedBytes(response:Response,limit:number){
+ const length=Number(response.headers.get("content-length")??"0");
+ if(Number.isFinite(length)&&length>limit)throw fail("CARRIER_RESPONSE_TOO_LARGE",502);
+ if(!response.body)return new Uint8Array();
+ const reader=response.body.getReader(),chunks:Uint8Array[]=[];let total=0;
+ try{while(true){const next=await reader.read();if(next.done)break;total+=next.value.byteLength;
+  if(total>limit){await reader.cancel();throw fail("CARRIER_RESPONSE_TOO_LARGE",502);}chunks.push(next.value);}}
+ finally{reader.releaseLock();}
+ const merged=new Uint8Array(total);let offset=0;for(const chunk of chunks){merged.set(chunk,offset);offset+=chunk.byteLength;}
+ return merged;
+}
+async function readBoundedJson(response:Response,limit=65536){
+ const bytes=await readBoundedBytes(response,limit);if(!bytes.byteLength)throw fail("CARRIER_RESPONSE_BODY_REQUIRED",502);
+ let value:any;try{value=JSON.parse(new TextDecoder().decode(bytes));}catch{throw fail("CARRIER_RESPONSE_JSON_INVALID",502);}
+ if(!value||typeof value!=="object"||Array.isArray(value))throw fail("CARRIER_RESPONSE_OBJECT_REQUIRED",502);
+ return value;
+}
+function ambiguousCarrierStatus(status:number){return status===408||status===409||status===425||status===429||status>=500||status<200;}
 async function request(c:CarrierConfig,path:string,method:"POST"|"GET",body?:unknown,key?:string){
- const url=new URL(path.replace(/^\//,""),c.baseUrl+"/");
+ const url=new URL(path.replace(/^\\//,""),c.baseUrl+"/");
  if(url.origin!==new URL(c.baseUrl).origin)throw fail("CARRIER_ENDPOINT_ORIGIN_MISMATCH",502);
  const response=await fetch(url,{method,headers:{"accept":"application/json","authorization":"Bearer "+c.apiKey,...(body?{"content-type":"application/json"}:{}),...(key?{"idempotency-key":key}:{}),...(c.headers??{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});
- let data:any=null;try{data=await response.json();}catch{}
- return {status:response.status,ok:response.ok,data};
+ const data=await readBoundedJson(response);
+ return {status:response.status,ok:response.ok,ambiguous:ambiguousCarrierStatus(response.status),data};
 }
 export async function reconcileCarrierShipment(tenantId:string,storeId:string,shipmentId:string){
  const row=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,delivery_id,status,idempotency_key,provider_shipment_id FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
@@ -83,8 +101,15 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
   const result=await request(c,"shipments","POST",{reference:claim.shipment.idempotency_key,orderNumber:d.orderNumber,
    trackingCode:d.trackingCode,recipient:{name:d.recipientName,phone:d.recipientPhone,address:addr},metadata:{tenantId,deliveryId}},claim.key);
   if(!result.ok){
+   if(!result.ambiguous){
+    providerRequestStarted=false;
+    await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE delivery.carrier_shipments SET status='failed',
+     last_http_status=:status,last_error='CARRIER_SHIPMENT_CREATE_REJECTED',updated_at=now() WHERE tenant_id=:t AND id=:id`,
+     {replacements:{t:tenantId,id:claim.shipment.id,status:result.status},transaction:tx}));
+    throw fail("CARRIER_SHIPMENT_CREATE_REJECTED",422);
+   }
    await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE delivery.carrier_shipments SET status='outcome_unknown',
-    last_http_status=:status,last_error='CARRIER_CREATE_REJECTED_OR_UNKNOWN',updated_at=now() WHERE tenant_id=:t AND id=:id`,
+    last_http_status=:status,last_error='CARRIER_SHIPMENT_CREATE_OUTCOME_UNKNOWN',updated_at=now() WHERE tenant_id=:t AND id=:id`,
     {replacements:{t:tenantId,id:claim.shipment.id,status:result.status},transaction:tx}));
    throw fail("CARRIER_SHIPMENT_CREATE_OUTCOME_UNKNOWN",502);
   }
@@ -134,7 +159,7 @@ export async function getCarrierLabel(tenantId:string,storeId:string,shipmentId:
  if(!response.ok)throw fail("CARRIER_LABEL_DOWNLOAD_FAILED",502);
  const type=response.headers.get("content-type")??"";
  if(!["application/pdf","image/png","image/jpeg"].some(x=>type.includes(x)))throw fail("CARRIER_LABEL_CONTENT_TYPE_INVALID",502);
- const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length>5*1024*1024)throw fail("CARRIER_LABEL_TOO_LARGE",502);
+ const bytes=Buffer.from(await readBoundedBytes(response,5*1024*1024));
  return {bytes,contentType:type};
 }
 function readCarrierField(payload:any,path:string){return path.split(".").reduce((value,key)=>value==null?undefined:value[key],payload);}

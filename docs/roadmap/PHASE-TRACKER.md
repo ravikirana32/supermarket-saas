@@ -2288,3 +2288,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Audited Section F finance, commerce and delivery gap rows against delivered P189/P214/P273/P283/P298–P331 source changes.
 - Corrected eleven gap descriptions/statuses to PARTIAL where source implementations now exist, without marking any gap RESOLVED or recalculating global counts.
 - Updated Section F kickoff with P303–P331 scope and an explicit prioritized residual list. Section F remains in progress.
+
+
+## P333 — Carrier adapter response and outcome hardening (2026-12-03)
+- Added streamed bounded JSON response parsing (64 KiB), strict object-body validation and bounded carrier label streaming (5 MiB).
+- Classified deterministic 4xx shipment-creation rejection separately from ambiguous 408/409/425/429/5xx outcomes, preserving reconciliation for ambiguous provider outcomes.
+- Added carrier response/outcome contract coverage. Named carrier connectors, rate shopping, carrier settlement and runtime provider acceptance remain outstanding.
