@@ -1913,13 +1913,13 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P288/P290 follow-up recovery controls
 - Added a recent-MFA Superadmin Razorpay reconciliation endpoint for ambiguous order creation, missed capture callbacks and provider refund terminal-state recovery. Exact provider matching prevents replacement-order creation.
 - Payment reconciliation validates order amount/currency/receipt, discovers a single captured payment, matches seller transfers by exact transfer ID, source payment, Linked Account, amount, INR currency and parent/child/store/user notes, and persists cumulative reversal totals monotonically.
-- The customer-facing multi-store marketplace, carrier unknown-create lookup, offline GPS buffering/replay and provider reversal ambiguity recovery were completed in later P288/P290 source updates below and the consolidated closeout addendum above. Local/provider/device validation and external onboarding remain deferred. Section E stays blocked pending acceptance evidence.
+- The customer-facing multi-store marketplace, customer cancellation/refund history and per-store approval/refund status, carrier unknown-create lookup, offline GPS buffering/replay and provider reversal ambiguity recovery were completed in later P288/P290 source updates below and the consolidated closeout addendum above. Local/provider/device validation and external onboarding remain deferred. Section E stays blocked pending acceptance evidence.
 
 
 ## P288 customer multi-store storefront
 - Added the `/marketplace` storefront experience: discovery, product browsing, multi-tenant customer carts, multi-store parent checkout, delivery/pickup, COD/online payment selection, Razorpay Checkout launch and marketplace order history.
 - Added customer-scoped marketplace cart endpoints. They provision tenant-scoped commerce customers/carts for an authenticated marketplace shopper without requiring a seller tenant staff membership, while retaining store publication/marketplace visibility and cart ownership checks.
-- Checkout and payment idempotency keys are retained across browser-session retries. Later P288/P290 updates add carrier unknown-create lookup, GPS offline queue/replay and provider reversal ambiguity recovery. Detailed customer refund/order UX and validation/provider/device certification remain deferred as separate follow-up/acceptance work.
+- Checkout and payment idempotency keys are retained across browser-session retries. Later P288/P290 updates add carrier unknown-create lookup, GPS offline queue/replay and provider reversal ambiguity recovery. Customer order detail now exposes per-store fulfilment, cancellation/refund case history, store approval status and payment refund status. Local validation and provider/device certification remain deferred.
 
 
 ## P290 carrier and driver recovery controls
