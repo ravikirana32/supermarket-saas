@@ -17,7 +17,7 @@ BEGIN
  END IF;
  IF NOT (
    (OLD.status='issued' AND NEW.status IN ('acknowledged','rejected')) OR
-   (OLD.status='acknowledged' AND NEW.status='partially_settled') OR
+   (OLD.status='acknowledged' AND NEW.status IN ('partially_settled','settled')) OR
    (OLD.status='partially_settled' AND NEW.status IN ('partially_settled','settled'))
   ) THEN RAISE EXCEPTION 'supplier debit note claim transition is invalid'; END IF;
  IF NEW.settled_minor<OLD.settled_minor OR NEW.settled_minor>NEW.total_minor THEN

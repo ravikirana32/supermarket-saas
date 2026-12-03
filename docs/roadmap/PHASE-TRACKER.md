@@ -2321,3 +2321,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P338 — Supplier debit-note claim database invariants (2026-12-03)
 - Added database constraints for claim status/settled amount consistency, immutable claim identity and allowed state transitions.
 - Added row-locking settlement overrun guard and append-only supplier credit-note settlement evidence. Migration/rollback delivered; PostgreSQL concurrency execution remains user-deferred.
+
+
+## P339 — Supplier debit claim full-settlement transition (2026-12-03)
+- Corrected the P338 state-transition guard to allow acknowledged→settled when one incoming supplier credit note fully settles the claim; partial settlement transitions remain unchanged.
+- Migration source updated; runtime database acceptance remains deferred.
