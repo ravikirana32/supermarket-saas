@@ -1,3 +1,7 @@
+## Section E — P292 implementation update — 2026-12-03
+- Added Store Admin discovery profile workspace for marketplace visibility, accepting-orders state, featured placement, category codes, service cities/postal codes, delivery radius and pickup/delivery instructions.
+- Uses the existing authenticated tenant/store-scoped discovery API and preserves checkout as the authoritative serviceability decision. GAP-169 admin UI source gap is closed; high-scale cross-tenant search indexing and runtime validation remain separate.
+
 ## Section E — P291 implementation update — 2026-12-03
 - P291 adds customer push-device lifecycle APIs, Expo push outbox enqueue/delivery, explicit mobile push opt-in/out, and on-device reverse geocoding for saved-address entry. Existing profile, consent, privacy export/deletion request, and verified email/SMS flows are preserved.
 - Local builds, tests, migrations/rollback, PostgreSQL/RLS, Expo provider and physical-device acceptance are deferred by user instruction and are not represented as passed.
@@ -20,7 +24,7 @@
 - Section D source implementation is complete under the user's agreed criteria. Local typecheck/build, tests, migrations, PostgreSQL/RLS, provider sandbox and device validation are deferred and do not block Section E. Production certification remains separate.
 
 ## Current Section D acceptance status — 2026-12-03
-- **Active scope:** Section E P291–P294 is authorized. Section D local validation remains deferred and is not a blocker for source implementation.
+- **Active scope:** Section E P291–P294 is authorized. P291 and P292 source implementation delivered; Section D local validation remains deferred and is not a blocker for source implementation.
 - **P288 source:** Razorpay Route parent-order checkout, seller Linked Account allocation snapshots, commission, signed capture/refund/transfer webhook handling, parent refund-case correlation, seller transfer reversal ledger, reconciliation and customer marketplace discovery/cart/order/cancellation flows are present in source. Seller approval remains mandatory before platform refund execution.
 - **P289 source:** operator-controlled dispatch board, workload-aware driver ordering, route preview and manual assignment/reassignment are delivered. Traffic-aware routing and shift-calendar automation are future enhancements, not evidence of provider/device acceptance.
 - **P290 source:** recipient OTP/POD, carrier booking/tracking/label adapter, unknown-outcome reconciliation, normalized signed carrier webhooks, background/offline GPS buffering and duplicate-event protection are present in source.
