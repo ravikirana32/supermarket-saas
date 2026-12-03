@@ -2,6 +2,7 @@ import {Router} from "express";
 import {z} from "zod";
 import {requireAuth} from "../auth/middleware.js";
 import {createMarketplaceCart,addMarketplaceCartLine,removeMarketplaceCartLine,createMarketplaceOrder,listMarketplaceOrders,getMarketplaceOrder,requestMarketplaceCancellation} from "./service.js";
+import {createMarketplaceDeliveryConsolidation,getMarketplaceDeliveryConsolidation} from "./parent-delivery-service.js";
 
 export const marketplaceRouter=Router();
 const profile=z.object({displayName:z.string().trim().min(2).max(180),
@@ -53,4 +54,17 @@ marketplaceRouter.get("/marketplace/orders/:parentOrderId",async(req,res,next)=>
 
 marketplaceRouter.post("/marketplace/orders/:parentOrderId/cancellations",async(req,res,next)=>{
  try{const p=z.object({idempotencyKey:z.string().min(12).max(120),reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.status(202).json({data:await requestMarketplaceCancellation(req.auth!.userId,req.params.parentOrderId,p.data)});}catch(e){return next(e);}
+});
+
+marketplaceRouter.post("/marketplace/orders/:parentOrderId/delivery-consolidation",async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.parentOrderId),p=z.object({idempotencyKey:z.string().trim().min(12).max(120)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const result=await createMarketplaceDeliveryConsolidation(req.auth!.userId,id.data,p.data.idempotencyKey);
+  return res.status(result.replayed?200:201).json({data:result});
+ }catch(e){return next(e);}
+});
+marketplaceRouter.get("/marketplace/orders/:parentOrderId/delivery-consolidation",async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.parentOrderId);if(!id.success)return res.status(400).json({error:"INVALID_MARKETPLACE_ORDER_ID"});
+  return res.json({data:await getMarketplaceDeliveryConsolidation(req.auth!.userId,id.data)});
+ }catch(e){return next(e);}
 });

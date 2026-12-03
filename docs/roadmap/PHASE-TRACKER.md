@@ -1,3 +1,8 @@
+## Section F — P354 implementation update — 2026-12-03
+- Added customer-owned consolidated parent delivery runs with one pickup leg per child store, pickup address snapshots, destination snapshot and coordinated slot revalidation.
+- Road-route preview and ETA are calculated only with complete GPS coordinates and a configured routing provider; otherwise route metrics remain null and the run is explicitly slot-sequence only.
+- GAP-198 advances OPEN → PARTIAL. Actual single-courier booking/dispatch and carrier tracking convergence remain. Local validation remains owner-deferred.
+
 ## Section F — P353 implementation update — 2026-12-03
 - Added a dedicated supplier portal React/Vite workspace with tenant-scoped authentication/MFA, purchase-order accept/reject, and supplier-owned TDS certificate listing/submission.
 - Certificate submissions remain pending until finance verification; binary upload/storage and issuer signature verification remain open. Local dependency/build/browser acceptance remains owner-deferred.

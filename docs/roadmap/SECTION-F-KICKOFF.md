@@ -118,3 +118,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 ## P351 delivered scope
 - Store Admin Accounting now includes the lower/nil TDS certificate creation and independent verification workbench alongside supplier payment approvals and TDS rules. Runtime/browser validation remains owner-deferred.
+
+
+## P354 delivered scope
+- Multi-store parent delivery now has a tenant-safe consolidated route-plan model with child pickup legs, destination, slot-window revalidation and optional provider-backed road-route preview/ETA.
+- This does not yet book a courier or update child delivery states. GAP-198 is PARTIAL until a multi-pickup carrier connector and tracking convergence are delivered.
