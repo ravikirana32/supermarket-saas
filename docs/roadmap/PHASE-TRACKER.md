@@ -1991,3 +1991,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P290 follow-up source audit — carrier webhook envelope (2026-12-03)
 - Validate carrier event IDs and normalized tracking/status fields before deduplication ledger writes.
 - Signature verification must remain over the exact raw request body before payload normalization. Tests authored but not executed.
+
+
+## P290 follow-up source audit — exact raw carrier HMAC input (2026-12-03)
+- Carrier webhook ingestion now requires the original Express-captured request bytes and fails closed when `rawBody` is absent; reconstructed `JSON.stringify(req.body)` is no longer accepted as a signature input.
+- HMAC verification remains timing-safe and precedes carrier payload normalization. Carrier codes are bounded/prototype-name guarded and webhook secrets must be non-empty strings.
+- Focused route/runtime verification is not executed. Section D acceptance remains active; P291/Section E remain blocked.
