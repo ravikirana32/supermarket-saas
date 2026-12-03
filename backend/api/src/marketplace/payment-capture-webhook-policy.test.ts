@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {assessPaymentCapture} from "./payment-capture-webhook-policy.js";
+import {assessPaymentCapture,assessPaymentFailure} from "./payment-capture-webhook-policy.js";
 
 const base = {
   attemptStatus:"created",
@@ -25,4 +25,17 @@ describe("Razorpay marketplace capture attempt correlation",()=>{
     expect(assessPaymentCapture({...base,storedPaymentId:"pay_other"})).toEqual({status:"attention_required",reason:"PAYMENT_ID_CONFLICT"});
     expect(assessPaymentCapture({...base,incomingPaymentId:""})).toEqual({status:"invalid",reason:"PAYMENT_ID_INVALID"});
   });
+});
+
+
+describe("Razorpay marketplace payment failure policy",()=>{
+ it("records a failed payment without terminalizing the parent order attempt",()=>{
+  expect(assessPaymentFailure({attemptStatus:"created",storedPaymentId:null,incomingPaymentId:"pay_123",providerStatus:"failed"})).toEqual({status:"recorded"});
+ });
+ it("treats a duplicate failure callback as idempotent when the same payment is already recorded",()=>expect(assessPaymentFailure({attemptStatus:"failed",storedPaymentId:"pay_123",incomingPaymentId:"pay_123",providerStatus:"failed"})).toEqual({status:"duplicate"}));
+ it("does not downgrade a captured payment",()=>expect(assessPaymentFailure({attemptStatus:"captured",storedPaymentId:"pay_123",incomingPaymentId:"pay_123",providerStatus:"failed"})).toMatchObject({status:"conflict",reason:"PAYMENT_FAILURE_AFTER_CAPTURE"}));
+ it("rejects conflicting payment identity and invalid status",()=>{
+  expect(assessPaymentFailure({attemptStatus:"created",storedPaymentId:"pay_old",incomingPaymentId:"pay_new",providerStatus:"failed"}).status).toBe("conflict");
+  expect(assessPaymentFailure({attemptStatus:"created",storedPaymentId:null,incomingPaymentId:"pay_123",providerStatus:"captured"}).status).toBe("invalid");
+ });
 });

@@ -33,7 +33,7 @@ Configure \`DELIVERY_OTP_HASH_SECRET\`, tenant SMS adapter JSON, carrier adapter
 ## Customer multi-store storefront
 - Open `/marketplace` in the storefront application. Customers can discover public marketplace stores, browse each store's catalogue and add items into one cross-store cart.
 - The marketplace cart APIs are authenticated: `POST /api/marketplace/carts`, `POST /api/marketplace/carts/:cartId/lines`, and `POST /api/marketplace/carts/:cartId/lines/:lineId/remove`. The cart belongs to the authenticated customer and each cart is tenant/store scoped.
-- Parent checkout: `POST /api/marketplace/orders` accepts 2-10 carts. For online payment, the storefront calls the Razorpay parent-order endpoint and opens Razorpay Checkout. The signed webhook remains the source of truth for capture and store-order confirmation.
+- Parent checkout: `POST /api/marketplace/orders` accepts 2-10 carts. For online payment, the storefront calls the Razorpay parent-order endpoint and opens Razorpay Checkout. Signed payment.captured and payment.failed webhooks are the source of truth for payment outcome events. A payment.failed event does not terminalize the Razorpay Order; a later payment.captured event for another payment entity on that order can settle it, while a failure delivered after capture cannot downgrade it.
 
 
 ## P290 carrier and driver recovery controls
@@ -84,7 +84,7 @@ Configure \`DELIVERY_OTP_HASH_SECRET\`, tenant SMS adapter JSON, carrier adapter
 
 ## Transfer settlement and mismatch guard
 - Payment capture does not make seller transfers immediately refundable. Parent refund execution requires every expected seller transfer to be present and in a settled (`processed`, `partially_reversed` or `reversed`) state.
-- Any exact-recipient/amount/currency mismatch or failed/unknown transfer status creates an unresolved marketplace transfer-reconciliation event. Refund execution is blocked until Superadmin reconciliation resolves the event and confirms all expected transfers.
+- Exact-recipient/amount/currency or parent-child identity mismatches and ambiguous/unknown transfer states create unresolved marketplace transfer-reconciliation events and block refunds. A provider-confirmed failed transfer is recorded separately, is not treated as paid to the seller, and is skipped during reversal; a contradictory failure after processed/reversed remains blocked.
 - Reconciliation resolves old mismatch events only after a complete exact provider match; repeated webhook delivery is idempotent.
 
 
@@ -114,7 +114,7 @@ Configure \`DELIVERY_OTP_HASH_SECRET\`, tenant SMS adapter JSON, carrier adapter
 
 ## Required Razorpay webhook subscriptions
 Register all event types consumed by the application:
-- `payment.captured`
+- `payment.captured`, `payment.failed`
 - `refund.processed`
 - `refund.failed`
 - `transfer.processed`

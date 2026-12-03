@@ -1,10 +1,27 @@
+
+### P288 payment failure and retry webhook closeout
+- Added signed Razorpay payment.failed handling. It resolves the exact parent payment attempt by provider order ID and verifies amount, INR currency and payment ID before recording a payment-level failure event. It does not mark the Razorpay Order-level attempt terminal.
+- Exact repeated failure callbacks are idempotent. A failure after capture or conflicting payment identity is recorded for operator attention without downgrading the captured attempt; later payment attempts on the same order remain eligible for capture.
+- Customers retry against the same Razorpay Order and local idempotency key. A later payment.captured event for a new payment entity on that order remains eligible to settle the parent and child orders.
+- Added payment.failed to the supported webhook envelope, focused policy coverage and the Razorpay setup/acceptance checklist. Tests are authored but not executed; provider sandbox acceptance remains pending.
+
+## Section D P288–P290 consolidated source closeout — 2026-12-03
+- Consolidated closeout scope covers P288 marketplace/Razorpay, P289 dispatch and P290 carrier/driver workflows. P289 source capabilities were reviewed; this phase adds no new dispatch feature claim beyond the existing route preview, driver assignment/reassignment and dispatch board implementation.
+- P288 hardening: transfer webhooks, capture callbacks and polling now correlate exact transfer ID, source payment, Linked Account, amount, INR currency and parent/child/store/user metadata; cumulative reversal totals are persisted monotonically across all paths. Definitively failed transfers are surfaced separately and do not require seller reversal before a valid customer refund; contradictory or stale terminal events remain blocked for operator review.
+- P288 hardening: reversal execution verifies the provider transfer and cumulative reversed balance before creating/replaying a reversal; provider-verified cumulative totals are used as the baseline and confirmed reversals remain idempotent.
+- P288 hardening: refund polling now requires exact refund ID/note, payment ID, amount and INR currency before confirming/failing a local refund; mismatches remain operator-attention cases.
+- P288 checkout retry: Razorpay payment.failed callbacks are recorded as payment-level events without terminalizing the parent-order attempt. Customers retry against the same provider order and idempotency key; a later capture for that order remains valid, while a failure after capture cannot downgrade it.
+- The acceptance matrix now includes transfer identity/state ordering, refund polling identity, same-order payment retry, and the focused transfer policy test.
+- Source changes are grouped in one Section D closeout squash commit. Unit tests are authored, not executed; local migrations/rollback, API/mobile builds, PostgreSQL RLS/concurrency, Razorpay Route, SMS/carrier sandboxes, physical Android/iOS and browser/mobile E2E remain unverified.
+- Section D is implementation-complete at source level but NOT acceptance-verified or production-certified. P291/Section E remains blocked until the acceptance matrix has recorded evidence and owner/date for every applicable gate.
+
 ## Current Section D acceptance status — 2026-12-03
 - **Active scope:** P288–P290 only. P291 and Section E have NOT started and remain blocked until the acceptance matrix in `docs/runbooks/P288-P290-acceptance-matrix.md` is completed with evidence.
 - **P288 source:** Razorpay Route parent-order checkout, seller Linked Account allocation snapshots, commission, signed capture/refund/transfer webhook handling, parent refund-case correlation, seller transfer reversal ledger, reconciliation and customer marketplace discovery/cart/order/cancellation flows are present in source. Seller approval remains mandatory before platform refund execution.
 - **P289 source:** operator-controlled dispatch board, workload-aware driver ordering, route preview and manual assignment/reassignment are delivered. Traffic-aware routing and shift-calendar automation are future enhancements, not evidence of provider/device acceptance.
 - **P290 source:** recipient OTP/POD, carrier booking/tracking/label adapter, unknown-outcome reconciliation, normalized signed carrier webhooks, background/offline GPS buffering and duplicate-event protection are present in source.
 - Earlier interim notes below that describe later-delivered capabilities as still-open source gaps are historical snapshots. Later closeout addenda supersede them. Provider, database, runtime and device acceptance remains NOT VERIFIED.
-- Razorpay webhook subscriptions must include `payment.captured`, `refund.processed`, `refund.failed`, `transfer.processed`, `transfer.failed` and `transfer.reversed`.
+- Razorpay webhook subscriptions must include `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed`, `transfer.processed`, `transfer.failed` and `transfer.reversed`.
 - The cumulative transfer-reversal accounting correction and focused regression tests are committed; the tests have not been executed.
 - No P288/P289/P290 phase is production-certified. Do not start P291 or Section E until every applicable acceptance gate has evidence.
 
@@ -15,7 +32,7 @@
 - P288 now persists a parent refund case and correlates each store cancellation request to its parent child order; store approval/refund confirmation remains authoritative and atomic parent PSP refund is still open. Online checkout still uses separate child payment sessions; aggregated PSP split settlement requires a named PSP integration.
 
 ## P277 implementation update — Subscription refund failure recovery (2026-11-29)
-- Added signed provider failure callback handling for subscription refunds, machine-readable failure codes, failed timestamps and immutable audit history. Failed attempts release their reserved credit-note amount so an operator can create a new attempt with a new idempotency key.
+- Added signed provider failure callback handling for subscription refunds, machine-readable failure codes, failed timestamps and immutable audit history. Failed attempts release their reserved credit-note amount so an operator can create a subsequent payment attempt on the same Razorpay Order.
 - Refund callback replay protection now binds provider event ID + payload hash + refund attempt entity. Exact duplicate delivery is idempotent; payload/entity collisions and conflicting terminal states are rejected. Finance invoice details expose provider, reference, failure code and callback timestamps; Superadmin shows refund status and failure details.
 - GAP-225 remains PARTIAL: refund failure recovery is source-implemented, while live provider transport/credentials, statutory filing, e-invoice cancellation and tax/legal sign-off remain. GAP-226 remains OPEN pending local/runtime/DB/browser validation. Register counts unchanged: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding.
 - Typecheck/build, migration/rollback, provider sandbox, concurrent webhook replay and refund retry acceptance were not run. GitHub Actions remain manually disabled.
@@ -1895,14 +1912,14 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P288/P290 follow-up recovery controls
 - Added a recent-MFA Superadmin Razorpay reconciliation endpoint for ambiguous order creation, missed capture callbacks and provider refund terminal-state recovery. Exact provider matching prevents replacement-order creation.
-- Payment reconciliation validates order amount/currency/receipt, discovers a single captured payment, matches seller transfers by linked account + exact amount + currency, and settles child orders only after capture. Mismatches remain operator-attention events.
-- Remaining source gaps: customer-facing multi-store storefront discovery/cart/checkout/order flow; carrier unknown-create lookup where provider supports reference lookup; offline GPS buffering/replay; provider reversal ambiguity recovery. Local/provider/device validation and external onboarding remain deferred. Section E stays blocked.
+- Payment reconciliation validates order amount/currency/receipt, discovers a single captured payment, matches seller transfers by exact transfer ID, source payment, Linked Account, amount, INR currency and parent/child/store/user notes, and persists cumulative reversal totals monotonically.
+- The customer-facing multi-store marketplace, customer cancellation/refund history and per-store approval/refund status, carrier unknown-create lookup, offline GPS buffering/replay and provider reversal ambiguity recovery were completed in later P288/P290 source updates below and the consolidated closeout addendum above. Local/provider/device validation and external onboarding remain deferred. Section E stays blocked pending acceptance evidence.
 
 
 ## P288 customer multi-store storefront
 - Added the `/marketplace` storefront experience: discovery, product browsing, multi-tenant customer carts, multi-store parent checkout, delivery/pickup, COD/online payment selection, Razorpay Checkout launch and marketplace order history.
 - Added customer-scoped marketplace cart endpoints. They provision tenant-scoped commerce customers/carts for an authenticated marketplace shopper without requiring a seller tenant staff membership, while retaining store publication/marketplace visibility and cart ownership checks.
-- Checkout and payment idempotency keys are retained across browser-session retries. Remaining source gaps are carrier unknown-create lookup, GPS offline queue/replay, provider reversal ambiguity and detailed refund/order UX; validation and external provider/device certification remain deferred.
+- Checkout and payment idempotency keys are retained across browser-session retries. Later P288/P290 updates add carrier unknown-create lookup, GPS offline queue/replay and provider reversal ambiguity recovery. Customer order detail now exposes per-store fulfilment, cancellation/refund case history, store approval status and payment refund status. Local validation and provider/device certification remain deferred.
 
 
 ## P290 carrier and driver recovery controls
@@ -1929,8 +1946,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P288 parent transfer-reversal recovery
 - Added durable reversal ledger rows per refund case and seller transfer, with stable idempotency keys, provider reversal IDs, status and response evidence.
-- Superadmin payment reconciliation now recovers provider reversal outcomes by exact parent refund and transfer identifiers, validates amount, and updates aggregate reversed amounts only once after confirmation. Existing refund execution resumes the same ledger rows and provider idempotency keys.
-- Migration: `202612030007-marketplace-transfer-reversal-ledger.sql`. Remaining source work is provider-specific acceptance; Section E remains blocked.
+- Superadmin payment reconciliation recovers provider reversal outcomes by exact parent refund and transfer identifiers, validates amount, and updates aggregate reversed amounts only once after confirmation. Capture callbacks, transfer webhooks and polling also persist the provider cumulative reversal total monotonically. Existing refund execution resumes the same ledger rows and provider idempotency keys.
+- Migration: `202612030007-marketplace-transfer-reversal-ledger.sql`. Remaining work is local/provider/device acceptance; Section E remains blocked.
 
 
 ## P288 reversal ledger safety and concurrency

@@ -39,3 +39,24 @@ export function assessRefundWebhook(input: {
   }
   return { status: input.event === "refund.processed" ? "confirmed" : "failed" };
 }
+/** Require a reconciliation result to identify the exact refund, payment, amount and settlement currency. */
+export function matchesMarketplaceRefund(input: {
+  providerRefundId: unknown;
+  expectedProviderRefundId: string | null;
+  notes: unknown;
+  expectedRefundId: string;
+  providerAmount: unknown;
+  expectedAmount: string;
+  providerPaymentId: unknown;
+  expectedPaymentId: string;
+  currency: unknown;
+}): boolean {
+  if (typeof input.providerRefundId !== "string" || !/^rfnd_[A-Za-z0-9]+$/.test(input.providerRefundId)) return false;
+  if (input.expectedProviderRefundId && input.providerRefundId !== input.expectedProviderRefundId) return false;
+  if (!input.notes || typeof input.notes !== "object" || Array.isArray(input.notes) ||
+      (input.notes as Record<string, unknown>).parentRefundId !== input.expectedRefundId) return false;
+  if (typeof input.providerAmount !== "number" && typeof input.providerAmount !== "string") return false;
+  if (!/^[0-9]+$/.test(String(input.providerAmount)) || String(input.providerAmount) !== input.expectedAmount) return false;
+  if (typeof input.providerPaymentId !== "string" || input.providerPaymentId !== input.expectedPaymentId) return false;
+  return typeof input.currency === "string" && input.currency.toUpperCase() === "INR";
+}
