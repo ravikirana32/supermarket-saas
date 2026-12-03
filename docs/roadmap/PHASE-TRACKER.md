@@ -1986,3 +1986,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Prevented generic operator/driver transitions from setting delivery status to delivered without OTP-verified POD.
 - Carrier delivered webhooks are retained in the carrier event ledger as awaiting_recipient_proof and no longer complete delivery directly.
 - Regression tests authored but not executed. P288–P290 acceptance remains active.
+
+
+## P290 follow-up source audit — carrier webhook envelope (2026-12-03)
+- Validate carrier event IDs and normalized tracking/status fields before deduplication ledger writes.
+- Signature verification must remain over the exact raw request body before payload normalization. Tests authored but not executed.

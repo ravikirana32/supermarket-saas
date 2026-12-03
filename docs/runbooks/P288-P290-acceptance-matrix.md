@@ -108,3 +108,10 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - A carrier webhook reporting delivered is recorded as awaiting_recipient_proof and must not change the delivery state or set delivered_at.
 - Verify carrier delivered-before-driver-proof, duplicate delivered events, proof submission after carrier delivered status, and that no store/operator transition bypasses recipient OTP.
 - Focused policy tests are in src/delivery/delivery-completion-policy.test.ts; authored but not executed.
+
+
+## 7.1 Carrier webhook envelope validation
+- Reject missing, malformed, whitespace-padded or oversized carrier event IDs before using them as tenant/carrier deduplication keys.
+- Reject empty, padded or oversized tracking codes/status strings before event persistence.
+- Verify the provider signature over the exact raw body before normalization, then validate the normalized envelope before database writes.
+- Focused tests are in src/delivery/carrier-webhook-contract.test.ts; authored but not executed.

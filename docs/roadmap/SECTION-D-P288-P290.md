@@ -152,3 +152,9 @@ The remaining blockers are acceptance evidence, not a reason to start P291: appl
 - Source audit found carrier webhooks and the generic delivery transition service could mark a delivery delivered without passing through recipient OTP/POD.
 - Generic status transitions now reject the terminal delivered state. Carrier delivered events are persisted as awaiting_recipient_proof without changing delivery status or delivered timestamp. The existing OTP-verified POD endpoint remains the only completion path.
 - Added focused policy tests; execution, carrier sandbox and real-device acceptance remain pending.
+
+
+## P290 carrier webhook envelope validation (2026-12-03)
+- Added bounded event ID, tracking code and status validation before carrier webhook deduplication/persistence. This prevents empty event IDs from collapsing into the same tenant/carrier ledger key.
+- Raw-body signature verification remains the route-level prerequisite; normalized payload validation now runs before database writes.
+- Focused contract tests are authored but not executed; carrier sandbox acceptance remains pending.
