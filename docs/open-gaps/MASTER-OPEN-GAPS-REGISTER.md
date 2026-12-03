@@ -1991,3 +1991,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Closed a source-level security gap: generic delivery transitions and carrier delivered webhooks could bypass the recipient OTP/POD completion path.
 - Only OTP-verified POD may now complete a delivery; carrier delivered notifications are recorded as awaiting recipient proof and do not update delivery status.
 - Added focused policy regression coverage; not executed. No global gap count recalculation or RESOLVED status is claimed.
+
+
+## P290 follow-up source audit — carrier webhook envelope (2026-12-03)
+- Added bounded event ID, tracking code and status validation before carrier webhook persistence, preventing empty/invalid event identifiers from being used as deduplication keys.
+- The provider signature must be checked against the exact raw request body before normalization. Added focused contract tests; not executed. No gap count recalculation or RESOLVED status is claimed.
