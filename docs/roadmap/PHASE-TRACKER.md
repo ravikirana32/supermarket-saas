@@ -2217,3 +2217,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P290 follow-up source audit — concurrent carrier webhook deduplication (2026-12-03)
 - Carrier webhook processing now acquires a transaction-scoped advisory lock keyed by tenant, carrier and event ID before checking the deduplication ledger. Concurrent deliveries of the same event are serialized so the second request sees and returns the first persisted outcome rather than racing into a unique-key insert failure.
 - Conflicting payload reuse remains rejected by the existing payload hash check. Database concurrency/provider retry acceptance was not run; Section D remains active and P291/Section E remain blocked.
+
+
+## P321 — Exact supplier invoice / PO / GRN matching (2026-12-03)
+- Hardened supplier invoice line matching with integer-only decimal arithmetic for PO unit-price conversion, invoice extended value and signed price variance; removed floating-point Number conversions from quantity aggregation and PO price conversion.
+- Prevents rematching an already-linked invoice line to a different PO line; exact same request is replay-safe. Match updates are conditional and report a conflict if a concurrent writer wins.
+- Retains supplier/currency/status checks, cumulative invoice match quantity cap against received PO quantity, and exact invoice taxable-line value verification.
+- Added arithmetic contract tests for half-up conversion, positive/negative variance and invalid input. Tests and database concurrency remain user-deferred; GAP-204 remains PARTIAL pending full GRN-level allocation and credit-note workflows.

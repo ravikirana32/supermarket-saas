@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {calculateTaxMinor,calculateCommissionMinor,calculateValuationMinor,quantityToMilli,assertBalancedJournal} from "./calculations.js";
+import {calculateTaxMinor,calculateCommissionMinor,calculateValuationMinor,quantityToMilli,assertBalancedJournal,decimalMajorToMinor,calculateSupplierInvoiceMatch} from "./calculations.js";
 
 describe("P29 finance arithmetic contracts",()=>{
  it("rounds GST in minor currency units without floating point",()=>{
@@ -19,5 +19,20 @@ describe("P29 finance arithmetic contracts",()=>{
   expect(assertBalancedJournal([{debitMinor:"1250",creditMinor:"0"},{debitMinor:"0",creditMinor:"1250"}])).toBe("1250");
   expect(()=>assertBalancedJournal([{debitMinor:"100",creditMinor:"0"},{debitMinor:"0",creditMinor:"99"}])).toThrow("JOURNAL_NOT_BALANCED");
   expect(()=>assertBalancedJournal([{debitMinor:"100",creditMinor:"100"},{debitMinor:"0",creditMinor:"0"}])).toThrow();
+ });
+});
+
+describe("P321 supplier invoice matching arithmetic",()=>{
+ it("converts decimal major-currency unit prices to minor units without floating point",()=>{
+  expect(decimalMajorToMinor("12.34")).toBe(1234n);
+  expect(decimalMajorToMinor("12.3456")).toBe(1235n);
+  expect(decimalMajorToMinor("0.0049")).toBe(0n);
+  expect(()=>decimalMajorToMinor("-1.00")).toThrow("INVALID_MAJOR_CURRENCY_AMOUNT");
+ });
+ it("calculates exact invoice line value and signed price variance",()=>{
+  expect(calculateSupplierInvoiceMatch(2500n,1200n,1000n)).toEqual({invoiceLineValueMinor:"3000",varianceMinor:"500"});
+  expect(calculateSupplierInvoiceMatch(1250n,999n,1000n)).toEqual({invoiceLineValueMinor:"1249",varianceMinor:"-1"});
+  expect(calculateSupplierInvoiceMatch(1000n,1000n,1000n)).toEqual({invoiceLineValueMinor:"1000",varianceMinor:"0"});
+  expect(()=>calculateSupplierInvoiceMatch(0n,100n,100n)).toThrow("INVALID_SUPPLIER_INVOICE_MATCH_INPUT");
  });
 });

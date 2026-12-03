@@ -3,6 +3,7 @@ import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {createJournalInTransaction} from "./service.js";
+import {calculateSupplierInvoiceMatch,decimalMajorToMinor} from "./calculations.js";
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
 const hash=(v:unknown)=>createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const milliAny=(v:string)=>{if(!/^\d{1,12}(\.\d{1,3})?$/.test(v))fail("INVALID_COST_QUANTITY",400);const [w,f=""]=v.split(".");return BigInt(w)*1000n+BigInt((f+"000").slice(0,3));};
@@ -89,21 +90,63 @@ export async function listCostAdjustments(tenantId:string){
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT d.id,d.document_reference AS document_reference,d.source_type,d.currency_code,d.total_minor::text,d.status,d.created_at,COUNT(a.id)::int allocation_count FROM inventory.cost_adjustment_documents d LEFT JOIN inventory.cost_layer_adjustments a ON a.document_id=d.id AND a.tenant_id=d.tenant_id WHERE d.tenant_id=:tenantId GROUP BY d.id ORDER BY d.created_at DESC LIMIT 200",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
 }
 export async function matchSupplierInvoiceLineToPurchaseOrder(tenantId:string,input:{invoiceId:string;invoiceLineId:string;purchaseOrderLineId:string;quantity:string;invoiceUnitPriceMinor:string}){
- const q=milli(input.quantity),price=BigInt(input.invoiceUnitPriceMinor);if(!/^\d{1,14}$/.test(input.invoiceUnitPriceMinor)||price<0n)fail("INVALID_INVOICE_UNIT_PRICE",400);
+ const q=milli(input.quantity);
+ if(!/^\\d{1,14}$/.test(input.invoiceUnitPriceMinor))fail("INVALID_INVOICE_UNIT_PRICE",400);
+ const invoicePrice=BigInt(input.invoiceUnitPriceMinor);
  return withTenantTransaction(tenantId,async tx=>{
-  const rows=await sequelize.query<any>("SELECT i.id invoice_id,i.supplier_id,i.currency_code,i.status,l.id line_id,l.taxable_minor::text taxable_minor FROM finance.supplier_invoices i JOIN finance.supplier_invoice_lines l ON l.invoice_id=i.id AND l.tenant_id=i.tenant_id WHERE i.tenant_id=:tenantId AND i.id=:invoiceId AND l.id=:lineId FOR UPDATE OF i,l",{replacements:{tenantId,invoiceId:input.invoiceId,lineId:input.invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
+  const rows=await sequelize.query<any>(`SELECT i.id invoice_id,i.supplier_id,i.currency_code,i.status,
+   l.id line_id,l.taxable_minor::text taxable_minor,l.purchase_order_line_id,
+   l.matched_quantity::text matched_quantity,l.invoice_unit_price_minor::text invoice_unit_price_minor,
+   l.variance_minor::text variance_minor,l.variance_status
+   FROM finance.supplier_invoices i JOIN finance.supplier_invoice_lines l
+    ON l.invoice_id=i.id AND l.tenant_id=i.tenant_id
+   WHERE i.tenant_id=:tenantId AND i.id=:invoiceId AND l.id=:lineId
+   FOR UPDATE OF i,l`,
+   {replacements:{tenantId,invoiceId:input.invoiceId,lineId:input.invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length||rows[0].status!=="posted")fail("POSTED_SUPPLIER_INVOICE_LINE_REQUIRED",404);
-  const po=await sequelize.query<any>("SELECT l.id,l.unit_price::text unit_price,l.received_quantity::text received_quantity,l.variant_id,p.supplier_id,p.currency_code,p.warehouse_id FROM procurement.purchase_order_lines l JOIN procurement.purchase_orders p ON p.id=l.purchase_order_id AND p.tenant_id=l.tenant_id WHERE l.tenant_id=:tenantId AND l.id=:id AND p.status IN ('approved','submitted','partially_received','received') FOR UPDATE OF l,p",{replacements:{tenantId,id:input.purchaseOrderLineId},type:QueryTypes.SELECT,transaction:tx});
-  if(!po.length||po[0].supplier_id!==rows[0].supplier_id||String(po[0].currency_code).trim()!==String(rows[0].currency_code).trim())fail("SUPPLIER_PO_INVOICE_MISMATCH",409);
-  const used=await sequelize.query<any>("SELECT COALESCE(SUM(matched_quantity),0)::numeric(18,3)::text quantity FROM finance.supplier_invoice_lines WHERE tenant_id=:tenantId AND purchase_order_line_id=:poLine AND id<>:lineId",{replacements:{tenantId,poLine:input.purchaseOrderLineId,lineId:input.invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
-  if(q+BigInt(Math.round(Number(used[0].quantity)*1000))>milli(String(po[0].received_quantity)))fail("INVOICE_MATCH_EXCEEDS_RECEIVED_QUANTITY",409);
-  const expected=(price*q+500n)/1000n;if(expected!==BigInt(rows[0].taxable_minor))fail("INVOICE_LINE_VALUE_DOES_NOT_MATCH_QUANTITY_PRICE",409);
-  const poPrice=BigInt(Math.round(Number(po[0].unit_price)*100));
-  const variance=((price-poPrice)*q+(price>=poPrice?500n:-500n))/1000n;
-  const updated=await sequelize.query<any>("UPDATE finance.supplier_invoice_lines SET purchase_order_line_id=:poLine,matched_quantity=:quantity,po_unit_price_minor=:poPrice,invoice_unit_price_minor=:invoicePrice,variance_minor=:variance,variance_status='matched' WHERE tenant_id=:tenantId AND id=:lineId RETURNING id,variance_minor::text variance_minor,variance_status",{replacements:{tenantId,poLine:input.purchaseOrderLineId,quantity:input.quantity,poPrice:poPrice.toString(),invoicePrice:price.toString(),variance:variance.toString(),lineId:input.invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
-  return updated[0];
+  const po=await sequelize.query<any>(`SELECT l.id,l.unit_price::text unit_price,
+   l.received_quantity::text received_quantity,l.variant_id,p.supplier_id,p.currency_code,p.warehouse_id
+   FROM procurement.purchase_order_lines l JOIN procurement.purchase_orders p
+    ON p.id=l.purchase_order_id AND p.tenant_id=l.tenant_id
+   WHERE l.tenant_id=:tenantId AND l.id=:id
+    AND p.status IN ('approved','submitted','partially_received','received')
+   FOR UPDATE OF l,p`,
+   {replacements:{tenantId,id:input.purchaseOrderLineId},type:QueryTypes.SELECT,transaction:tx});
+  if(!po.length||po[0].supplier_id!==rows[0].supplier_id||
+    String(po[0].currency_code).trim()!==String(rows[0].currency_code).trim())
+   fail("SUPPLIER_PO_INVOICE_MISMATCH",409);
+  if(rows[0].purchase_order_line_id){
+   const same=rows[0].purchase_order_line_id===input.purchaseOrderLineId&&
+    milli(String(rows[0].matched_quantity))===q&&
+    BigInt(rows[0].invoice_unit_price_minor)===invoicePrice;
+   if(same)return {id:rows[0].line_id,varianceMinor:String(rows[0].variance_minor),
+    varianceStatus:rows[0].variance_status,replayed:true};
+   fail("SUPPLIER_INVOICE_LINE_ALREADY_MATCHED",409);
+  }
+  const used=await sequelize.query<any>(`SELECT COALESCE(SUM(matched_quantity),0)::numeric(18,3)::text quantity
+   FROM finance.supplier_invoice_lines WHERE tenant_id=:tenantId
+    AND purchase_order_line_id=:poLine AND id<>:lineId`,
+   {replacements:{tenantId,poLine:input.purchaseOrderLineId,lineId:input.invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
+  const usedMilli=milli(String(used[0].quantity));
+  const receivedMilli=milli(String(po[0].received_quantity));
+  if(q+usedMilli>receivedMilli)fail("INVOICE_MATCH_EXCEEDS_RECEIVED_QUANTITY",409);
+  const poPrice=decimalMajorToMinor(String(po[0].unit_price));
+  const computed=calculateSupplierInvoiceMatch(q,invoicePrice,poPrice);
+  if(BigInt(computed.invoiceLineValueMinor)!==BigInt(rows[0].taxable_minor))
+   fail("INVOICE_LINE_VALUE_DOES_NOT_MATCH_QUANTITY_PRICE",409);
+  const updated=await sequelize.query<any>(`UPDATE finance.supplier_invoice_lines SET
+   purchase_order_line_id=:poLine,matched_quantity=:quantity,po_unit_price_minor=:poPrice,
+   invoice_unit_price_minor=:invoicePrice,variance_minor=:variance,variance_status='matched'
+   WHERE tenant_id=:tenantId AND id=:lineId AND purchase_order_line_id IS NULL
+   RETURNING id,variance_minor::text variance_minor,variance_status`,
+   {replacements:{tenantId,poLine:input.purchaseOrderLineId,quantity:input.quantity,
+    poPrice:poPrice.toString(),invoicePrice:invoicePrice.toString(),variance:computed.varianceMinor,
+    lineId:input.invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
+  if(!updated.length)fail("SUPPLIER_INVOICE_LINE_MATCH_RACE",409);
+  return {...updated[0],replayed:false};
  });
 }
+
 export async function listSupplierInvoiceCostVariances(tenantId:string){
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT l.id AS invoice_line_id,i.invoice_number,i.invoice_date,i.currency_code,l.description,l.matched_quantity::text,l.po_unit_price_minor::text,l.invoice_unit_price_minor::text,l.variance_minor::text,l.variance_status,l.purchase_order_line_id FROM finance.supplier_invoice_lines l JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id WHERE l.tenant_id=:tenantId AND l.purchase_order_line_id IS NOT NULL ORDER BY i.invoice_date DESC LIMIT 200",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
 }

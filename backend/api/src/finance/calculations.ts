@@ -32,3 +32,18 @@ export function quantityToMilli(quantity:string):bigint{
  const [whole,frac=""]=quantity.split(".");
  return BigInt(whole)*1000n+BigInt(frac.padEnd(3,"0"));
 }
+
+export function decimalMajorToMinor(value:string):bigint{
+ if(!/^\\d{1,12}(\\.\\d{1,6})?$/.test(value))throw new Error("INVALID_MAJOR_CURRENCY_AMOUNT");
+ const [whole,fraction=""]=value.split(".");
+ const numerator=BigInt(whole)*1000000n+BigInt(fraction.padEnd(6,"0"));
+ return (numerator+5000n)/10000n;
+}
+export function calculateSupplierInvoiceMatch(quantityMilli:bigint,invoiceUnitPriceMinor:bigint,poUnitPriceMinor:bigint){
+ if(quantityMilli<=0n||invoiceUnitPriceMinor<0n||poUnitPriceMinor<0n)throw new Error("INVALID_SUPPLIER_INVOICE_MATCH_INPUT");
+ const round=(value:bigint)=>value>=0n?(value+500n)/1000n:-((-value+500n)/1000n);
+ return {
+  invoiceLineValueMinor:round(quantityMilli*invoiceUnitPriceMinor).toString(),
+  varianceMinor:round(quantityMilli*(invoiceUnitPriceMinor-poUnitPriceMinor)).toString()
+ };
+}

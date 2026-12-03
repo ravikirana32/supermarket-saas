@@ -2124,3 +2124,5 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P309 — Recurring delivery slot calendar and holiday closures — 2026-12-03
 - GAP-197 advances OPEN → PARTIAL. Stores can define weekly local-time schedules, cutoff minutes and generation horizon; server generation uses the store timezone, skips configured blackout dates and duplicate slots, and checkout/listing enforce cutoff.
 - Automated push/SMS reminders, holiday-calendar imports, advanced one-off exceptions and DST-specific acceptance remain open/deferred.
+
+- P321 hardens the existing supplier invoice-to-PO line match: integer-only unit-price/quantity/value/variance arithmetic, replay-safe same-match handling, conflicting rematch rejection and conditional update race detection. GAP-204 remains PARTIAL: explicit GRN-level allocation, supplier credit/debit notes, TDS and approval workflow remain; no global counts or statuses are promoted.
