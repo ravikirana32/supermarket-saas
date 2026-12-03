@@ -1969,3 +1969,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## Carrier ambiguous-create safety note
 - Any timeout, network exception, malformed success response or ambiguous provider response after the carrier create request starts is persisted as `outcome_unknown`, not `failed`. The next attempt must perform provider reference lookup or use the same provider-confirmed idempotency key. It must not issue a new uncorrelated shipment booking.
+
+
+## P288/P290 follow-up source audit — Razorpay reversal webhook monotonicity (2026-12-03)
+- Corrected the signed transfer webhook path to validate cumulative `amount_reversed` against the original transfer amount and previously accepted aggregate.
+- Missing or invalid reversal totals are flagged for operator attention without changing the aggregate; out-of-order lower totals are ignored; accepted totals update monotonically.
+- Added focused source regression tests. No tests/build/database/provider acceptance is claimed; Section D remains active and P291/Section E remain blocked.
