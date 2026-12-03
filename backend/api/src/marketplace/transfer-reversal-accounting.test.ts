@@ -21,3 +21,23 @@ describe("Razorpay cumulative transfer reversal accounting",()=>{
     expect(assessTransferReversalTotal({providerAmountReversed:"1.5",transferAmount:"5000",reversedBefore:"0",reversalAmount:"100"})).toEqual({status:"invalid",reason:"INVALID_MINOR_UNIT"});
   });
 });
+
+
+describe("Razorpay transfer reversal webhook snapshots",()=>{
+  it("accepts a monotonic cumulative reversal total",()=>{
+    expect(assessTransferReversalSnapshot({providerAmountReversed:"1500",transferAmount:"5000",previousAmountReversed:"1000"}))
+      .toEqual({status:"accepted",amountReversed:"1500"});
+  });
+  it("classifies an out-of-order lower cumulative total as stale",()=>{
+    expect(assessTransferReversalSnapshot({providerAmountReversed:"900",transferAmount:"5000",previousAmountReversed:"1000"}))
+      .toEqual({status:"stale",amountReversed:"900"});
+  });
+  it("rejects a webhook total above the original transfer",()=>{
+    expect(assessTransferReversalSnapshot({providerAmountReversed:"5001",transferAmount:"5000",previousAmountReversed:"1000"}))
+      .toEqual({status:"invalid",reason:"PROVIDER_TOTAL_EXCEEDS_TRANSFER"});
+  });
+  it("rejects malformed minor-unit values",()=>{
+    expect(assessTransferReversalSnapshot({providerAmountReversed:"1.25",transferAmount:"5000",previousAmountReversed:"0"}))
+      .toEqual({status:"invalid",reason:"INVALID_MINOR_UNIT"});
+  });
+});
