@@ -4,6 +4,7 @@ import {validateRazorpayWebhookEnvelope} from "./razorpay-webhook-contract.js";
 describe("Razorpay webhook envelope validation",()=>{
   it("accepts supported provider event IDs and event types",()=>{
     expect(validateRazorpayWebhookEnvelope("evt_1234567890","payment.captured")).toBe("valid");
+    expect(validateRazorpayWebhookEnvelope("evt-payment-failed:123","payment.failed")).toBe("valid");
     expect(validateRazorpayWebhookEnvelope("evt-refund:123","refund.processed")).toBe("valid");
   });
   it("rejects missing, whitespace-padded and oversized event IDs",()=>{
