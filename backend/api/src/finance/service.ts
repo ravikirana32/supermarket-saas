@@ -955,9 +955,9 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
  const tdsSection=String(input.tdsSection??"").trim(),tdsCertificate=String(input.tdsCertificateNumber??"").trim();
  if(tdsBase<0n||tdsBase>BigInt(input.amountMinor)||tdsRate<0n||tdsRate>10000n)throw fail("SUPPLIER_TDS_INPUT_INVALID",400);
  if(tdsBase===0n&&(tdsRate!==0n||tdsSection||tdsCertificate))throw fail("SUPPLIER_TDS_METADATA_WITHOUT_BASE",400);
- if(tdsBase>0n&&(!tdsSection||tdsRate<=0n))throw fail("SUPPLIER_TDS_SECTION_AND_RATE_REQUIRED",400);
+ if(tdsBase>0n&&(!tdsSection||tdsRate<=0n)&&!(input.tdsRuleId&&input.tdsCertificateNumber&&tdsRate===0n))throw fail("SUPPLIER_TDS_SECTION_AND_RATE_REQUIRED",400);
  const tdsMinor=(tdsBase*tdsRate+5000n)/10000n;
- if(tdsBase>0n&&tdsMinor===0n)throw fail("SUPPLIER_TDS_ROUNDS_TO_ZERO",400);
+ if(tdsBase>0n&&tdsMinor===0n&&!(input.tdsRuleId&&input.tdsCertificateNumber&&tdsRate===0n))throw fail("SUPPLIER_TDS_ROUNDS_TO_ZERO",400);
  if(tdsMinor>=BigInt(input.amountMinor))throw fail("SUPPLIER_TDS_MUST_BE_LESS_THAN_GROSS_PAYMENT",400);
  const requestFingerprint=createHash("sha256").update(JSON.stringify({invoiceId:input.invoiceId,paymentDate:input.paymentDate,
   amountMinor:input.amountMinor,paymentAccountCode:input.paymentAccountCode,reference:input.reference??null,

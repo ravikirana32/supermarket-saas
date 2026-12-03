@@ -1,3 +1,8 @@
+## Section F — P350 implementation update — 2026-12-03
+- Added supplier lower/nil TDS certificate records with pending → independently MFA-verified → revoked lifecycle, validity, optional cumulative taxable-base cap, evidence reference and append-only events.
+- Rule-backed maker-checker payment approval applies a verified certificate's authorized rate and cap; threshold accumulation is now section-specific and uses recorded taxable base. GAP-204 remains PARTIAL for supplier portal intake, issuer verification, PAN classification and statutory reporting.
+- Local validation remains owner-deferred.
+
 ## Section F — P349 implementation update — 2026-12-03
 - Added Store Admin payment approval queue and TDS rule workbench; reviewers can approve/reject with required notes while server enforces distinct-user recent-MFA checks.
 - Payment initiation supports selected TDS rule IDs; server-side calculation and ledger snapshots are used. Fixed exact maker-request replay fingerprinting and zero-taxable threshold handling.
