@@ -70,14 +70,14 @@ This addendum supersedes interim source-gap statements earlier in this historica
 
 ## P288/P290 follow-up recovery controls
 - Added a recent-MFA Superadmin Razorpay reconciliation endpoint for ambiguous order creation, missed capture callbacks and provider refund terminal-state recovery. Exact provider matching prevents replacement-order creation.
-- Payment reconciliation validates order amount/currency/receipt, discovers a single captured payment, matches seller transfers by linked account + exact amount + currency, and settles child orders only after capture. Mismatches remain operator-attention events.
-- Remaining source gaps: customer-facing multi-store storefront discovery/cart/checkout/order flow; carrier unknown-create lookup where provider supports reference lookup; offline GPS buffering/replay; provider reversal ambiguity recovery. Local/provider/device validation and external onboarding remain deferred. Section E stays blocked.
+- Payment reconciliation validates order amount/currency/receipt, discovers a single captured payment, matches seller transfers by exact transfer ID, source payment, Linked Account, amount, INR currency and parent/child/store/user notes, and persists cumulative reversal totals monotonically.
+- The customer-facing multi-store marketplace, carrier unknown-create lookup, offline GPS buffering/replay and provider reversal ambiguity recovery were completed in later P288/P290 source updates below and the consolidated closeout addendum above. Local/provider/device validation and external onboarding remain deferred. Section E stays blocked pending acceptance evidence.
 
 
 ## P288 customer multi-store storefront
 - Added the `/marketplace` storefront experience: discovery, product browsing, multi-tenant customer carts, multi-store parent checkout, delivery/pickup, COD/online payment selection, Razorpay Checkout launch and marketplace order history.
 - Added customer-scoped marketplace cart endpoints. They provision tenant-scoped commerce customers/carts for an authenticated marketplace shopper without requiring a seller tenant staff membership, while retaining store publication/marketplace visibility and cart ownership checks.
-- Checkout and payment idempotency keys are retained across browser-session retries. Remaining source gaps are carrier unknown-create lookup, GPS offline queue/replay, provider reversal ambiguity and detailed refund/order UX; validation and external provider/device certification remain deferred.
+- Checkout and payment idempotency keys are retained across browser-session retries. Later P288/P290 updates add carrier unknown-create lookup, GPS offline queue/replay and provider reversal ambiguity recovery. Detailed customer refund/order UX and validation/provider/device certification remain deferred as separate follow-up/acceptance work.
 
 
 ## P290 carrier and driver recovery controls
@@ -104,8 +104,8 @@ This addendum supersedes interim source-gap statements earlier in this historica
 
 ## P288 parent transfer-reversal recovery
 - Added durable reversal ledger rows per refund case and seller transfer, with stable idempotency keys, provider reversal IDs, status and response evidence.
-- Superadmin payment reconciliation now recovers provider reversal outcomes by exact parent refund and transfer identifiers, validates amount, and updates aggregate reversed amounts only once after confirmation. Existing refund execution resumes the same ledger rows and provider idempotency keys.
-- Migration: `202612030007-marketplace-transfer-reversal-ledger.sql`. Remaining source work is provider-specific acceptance; Section E remains blocked.
+- Superadmin payment reconciliation recovers provider reversal outcomes by exact parent refund and transfer identifiers, validates amount, and updates aggregate reversed amounts only once after confirmation. Capture callbacks, transfer webhooks and polling also persist the provider cumulative reversal total monotonically. Existing refund execution resumes the same ledger rows and provider idempotency keys.
+- Migration: `202612030007-marketplace-transfer-reversal-ledger.sql`. Remaining work is local/provider/device acceptance; Section E remains blocked.
 
 
 ## P288 reversal ledger safety and concurrency
