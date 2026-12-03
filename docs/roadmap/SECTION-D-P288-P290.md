@@ -8,7 +8,7 @@
 ## Consolidated Section D P288–P290 source closeout — 2026-12-03
 This addendum supersedes interim source-gap statements earlier in this historical document. P288 marketplace/Razorpay, P289 dispatch and P290 carrier/driver source implementations have been consolidated and reviewed for the Section D source closeout. P289 retains its dispatch board, workload-aware ordering, route preview and manual assignment/reassignment; no new traffic-aware routing or automated shift-calendar capability is claimed.
 ### P288 final source hardening
-- Transfer webhook identity is bound to the exact persisted seller transfer allocation: transfer ID, source payment ID, Linked Account recipient, amount in minor units, INR currency and parent order/child order/user/store notes.
+- Transfer webhook, capture callback and polling identity are bound to the exact persisted seller transfer allocation: transfer ID, source payment ID, Linked Account recipient, amount in minor units, INR currency and parent order/child order/user/store notes. All three paths persist the provider cumulative reversal total monotonically.
 - Transfer event ordering is guarded. Delayed processed/failed events cannot silently downgrade a prior terminal state; reversal totals must be monotonic and bounded by the original transfer amount. Contradictions create an unresolved reconciliation event that blocks parent refund execution.
 - Synchronous reversal execution verifies the provider transfer identity and current cumulative reversal balance before creating a reversal. It records the provider-verified baseline and preserves idempotent replay for already-confirmed reversals.
 - Scheduled/operator reversal recovery verifies the same provider transfer identity before reconciling reversal records.
