@@ -319,7 +319,7 @@ P19 transport acceptance is not equivalent to business-event application. An eve
 | GAP-135 | Medium | OPEN | Custom domain onboarding, DNS verification, SSL certificate lifecycle and tenant domain routing are not implemented. | P30 |
 | GAP-136 | Medium | PARTIAL | SEO title/description metadata exists; SSR/prerendering, canonical URLs, sitemap, robots policy and structured product data remain. | P20/P30 |
 | GAP-137 | High | OPEN | Public catalogue price/stock responses need runtime performance, cache invalidation, pagination and concurrent inventory validation. | CI/release gate |
-| GAP-138 | High | OPEN | Storefront migration/API/RLS/public cross-tenant isolation and browser responsive tests have not been executed. | CI/release gate |
+| GAP-138 | High | DEFERRED | Public storefront migration/RLS/responsive-browser acceptance is owner-deferred for local execution. | CI/release gate |
 
 P20 storefront stock is informational and not reserved. The browser cart is transient and its total is an estimate; the server must recalculate price/tax and reserve stock in P21 before accepting an order.
 
@@ -337,7 +337,7 @@ P20 storefront stock is informational and not reserved. The browser cart is tran
 | GAP-145 | High | PARTIAL | P94/P214 and subsequent finance work add commerce order/refund source journals and durable posting outbox/reconciliation. Full POS-commerce invoice unification, consolidated tax exports and complete financial acceptance remain. | P29 |
 | GAP-146 | Medium | PARTIAL | Tenant-scoped authenticated customer address CRUD, selection, default management and storefront checkout integration are implemented. P260 adds customer order-update preferences and transactional outbox notifications to verified email/SMS contacts. Address geocoding/verification, push messaging and privacy lifecycle remain. | P259/P260 |
 | GAP-147 | High | PARTIAL | Web and Expo customer apps support guest OTP checkout, guest order tracking/cancellation, identity linking and tenant/store-scoped sessions. Authenticated and guest clients can open hosted payment sessions, verify server status and request cancellation/return with a reason. Store review and refund evidence are exposed; P300 adds chargeback journal posting and source-level dispute evidence retention/legal holds. Named PSP/device certification, partial refunds, return restocking, automated provider chargeback actions and runtime acceptance remain. | P258/P261/P262/P263/P264/P266 |
-| GAP-148 | High | OPEN | PostgreSQL migration, cart/order ownership, tenant RLS, advisory-lock idempotency, reservation concurrency, payment callback and order transition tests have not been executed. | CI/release gate |
+| GAP-148 | High | DEFERRED | Commerce migration/RLS/concurrency/payment/order automated acceptance is owner-deferred for local execution. | CI/release gate |
 
 P21 orders reserve inventory at checkout. Stock is issued only when the store marks the order completed; payment success alone does not issue stock. Delivery fees are zero until a trusted fee engine exists. A recorded payment attempt is not a provider checkout session and must not be presented to customers as a completed payment.
 
@@ -360,7 +360,7 @@ P21 orders reserve inventory at checkout. Stock is issued only when the store ma
 | GAP-157 | High | OPEN | Tenant branding profile is supplied as JSON; superadmin branding editor, asset upload, review/approval and tenant-specific build job management APIs are not implemented | P30 |
 | GAP-158 | High | PARTIAL | Dynamic Expo app identifiers and optional app-link declarations are implemented; EAS project ownership, signing credentials, App Store/Play listing, submission and release automation remain | P30 |
 | GAP-159 | High | PARTIAL | Custom scheme/HTTPS route parsing and native association templates exist; per-domain assetlinks/AASA hosting, real signing fingerprints and physical-device verified-link qualification remain | P30 / CI |
-| GAP-160 | High | OPEN | Android/iOS Expo prebuild, native compilation, EAS build, signing, installation and app-store review have not been executed | CI / release gate |
+| GAP-160 | High | DEFERRED | Native iOS/Android builds, signing, installation and store submission acceptance are owner-deferred. | CI / release gate |
 | GAP-161 | Medium | PARTIAL | Tenant name, colour and tenant slug are build-time configurable; production tenant logo/splash asset library, localization/legal content and accessibility qualification remain | P30 |
 | GAP-162 | Medium | OPEN | Automated multi-tenant branded build matrix, app identifier collision checks across all tenants and release artifact inventory are not connected to CI | P30 |
 
@@ -373,7 +373,7 @@ P21 orders reserve inventory at checkout. Stock is issued only when the store ma
 | GAP-165 | Medium | PARTIAL | Profile and address CRUD APIs/UI are implemented; address geocoding, serviceability validation, multiple address selection at checkout and default-address UX polish remain | P24 / P25 |
 | GAP-166 | Medium | RESOLVED | P297 completes customer export tracking, deletion approval/rejection, legal/financial/operational holds, tenant-scoped PII pseudonymization, append-only request audit and scheduled notification payload/destination redaction. Legal policy sign-off and owner-run validation remain external acceptance gates. | P24 / P297 |
 | GAP-167 | Medium | OPEN | Push device-token registration, Expo push provider, delivery worker, retries and order lifecycle notifications are not implemented | P24 / P30 |
-| GAP-168 | High | OPEN | PostgreSQL migration apply/rollback, cross-tenant isolation, invitation replay, reset-token expiry/reuse, address ownership and mobile end-to-end tests remain unexecuted | CI / release gate |
+| GAP-168 | High | DEFERRED | Invitation/reset/address ownership, tenant RLS and mobile end-to-end acceptance are owner-deferred. | CI / release gate |
 
 
 ## P25 — Store Discovery gaps (added 2026-11-25)
@@ -395,7 +395,7 @@ P21 orders reserve inventory at checkout. Stock is issued only when the store ma
 | GAP-176 | High | PARTIAL | Common customer app now connects marketplace discovery to the existing single-store catalogue/cart/COD checkout/order tracking flow; web storefront checkout continuity and complete cross-client runtime verification remain | P26 |
 | GAP-177 | Critical | PARTIAL | P298 adds direct Razorpay Standard Payment Link sessions for authenticated and guest checkout, hosted redirect, signed callback/webhook confirmation, provider fetch verification, local payment-status polling and retry recovery. P299 adds provider refund initiation/status webhooks and unknown-outcome reconciliation. P300 adds chargeback accounting for commerce disputes and evidence retention/legal holds. P311 adds a durable governed scheduled Payment Link/payment reconciliation worker with retry checkpoints and safe late-capture convergence. Automated refund/chargeback orchestration, settlement reconciliation and provider/runtime acceptance remain. | P26/P29/P298/P299/P300/P311 |
 | GAP-178 | High | PARTIAL | P189/P303 add authoritative delivery profile, fee, service-zone and slot-capacity foundations; P305/P316/P317 add validated polygon/multipolygon zone matching and Store Admin map editing; P309 adds recurring slots and closure dates. Address verification, cross-store fulfilment qualification and advanced holiday/cutoff acceptance remain. | P28 |
-| GAP-179 | High | OPEN | PostgreSQL invitation/linking concurrency and RLS, commerce checkout/idempotency/reservation, API integration, Expo build/device journey and end-to-end marketplace tests remain unexecuted | CI / release gate |
+| GAP-179 | High | DEFERRED | Marketplace checkout, tenant isolation, Expo build/device and end-to-end acceptance are owner-deferred. | CI / release gate |
 
 P26 does not enable online payment without a real PSP session integration and does not represent discovery service-area hints as guaranteed delivery serviceability.
 
@@ -410,7 +410,7 @@ P26 does not enable online payment without a real PSP session integration and do
 | GAP-183 | High | PARTIAL | P342 adds per-child-store marketplace delivery quote preflight for store enablement, service zone, distance, COD, slot and tax prerequisites before parent saga creation. Multi-origin fee aggregation, cross-store slot/capacity coordination, shared dispatch/tracking and single-courier routing remain | P28/P342 |
 | GAP-184 | Medium | OPEN | Parent orders require a single currency; exchange-rate sourcing, multi-currency totals, FX rounding and settlement accounting are not implemented | P27 / P29 |
 | GAP-185 | Medium | OPEN | Multi-store pickup orchestration, pickup slot coordination, store hand-off and COD pickup settlement are not supported | P27 / P28 |
-| GAP-186 | Critical | OPEN | Parent/child migration apply/rollback, user RLS, cross-tenant membership isolation, concurrent idempotency, stock reservation and compensation failure-injection tests have not been executed | CI / release gate |
+| GAP-186 | Critical | DEFERRED | Marketplace parent/child migration, RLS, concurrency and compensation failure-injection acceptance are owner-deferred. | CI / release gate |
 | GAP-187 | High | PARTIAL | P301 adds persisted checkout context and per-child saga checkpoints, leased idempotent child replay, stale `preparing` parent recovery, retry scheduling, compensation retries and Superadmin recovery. P313 adds an RLS-protected legacy review queue and MFA-protected evidence-based disposition for missing-context parents; recorded child activity is never auto-closed and must be compensated or escalated. Runtime/RLS/concurrency and operator acceptance remain deferred | P27 / P301 / P313 |
 | GAP-188 | Medium | RESOLVED | P302 adds a read-only Superadmin cross-store parent-order console with child-store/order references, saga checkpoints, recent parent events, bounded search and SELECT-only platform-permission-gated RLS visibility. Local RLS/API/browser acceptance remains owner-deferred. | P27 / P30 / P302 |
 
@@ -445,7 +445,7 @@ P28 delivery checkout requires an enabled store delivery profile and an active m
 | GAP-201 | High | PARTIAL | P214 adds durable tenant-scoped finance posting outbox, leased retries/dead letters and missing-source reconciliation for supported POS/commerce source types. Automatic event enqueue coverage for every lifecycle transition, full source convergence and runtime worker acceptance remain. | P29 / P30 |
 | GAP-202 | High | PARTIAL | Store Admin includes an Accounting workspace for chart of accounts, journals, supplier invoices/payments, settlements, bank statements, FX, inventory costing and financial reports. P328 adds supplier credit-note, GRN matching and TDS workflows. A complete guided finance dashboard, richer invoice/settlement workbenches, accessibility and browser/runtime acceptance remain. | P29 / P30 |
 | GAP-203 | High | PARTIAL | CGST/SGST/IGST/cess output/input ledgers and basic inward/outward GST summary are implemented; statutory GSTR-1/3B preparation, filing, HSN/SAC summaries, reverse charge and e-invoice/e-waybill remain | P29 / P30 |
-| GAP-204 | High | PARTIAL | Supplier invoice posting/payments, PO price variance, P321 exact arithmetic, P322 GRN allocation, P323/P324 supplier credit notes, P325-P327 TDS and P335 supplier debit-note claim issue/acknowledgement/credit-note settlement are implemented at source. Supplier invoice/payment approval workflow, statutory TDS governance, automated supplier portal responses and full three-way exception resolution remain. | P29 |
+| GAP-204 | High | PARTIAL | Supplier invoice/payment maker-checker approval; effective-dated TDS rules; verified lower/nil certificates; supplier-portal submission/listing and a dedicated supplier portal UI are implemented at source. Supplier document upload/storage and issuer verification, PAN/taxpayer classification, statutory TDS catalogue/reporting and full three-way exception resolution remain. | P29 |
 | GAP-205 | High | PARTIAL | PSP settlement batches reconcile confirmed payment/refund allocations; bank statement import and auto/manual matching exist. P329 adds partial source allocations across batches and P330 fixes exact replay handling. Live bank feeds, broader statement automation, chargeback/dispute settlement and runtime provider acceptance remain. | P29 / P30 |
 | GAP-206 | Critical | PARTIAL | Warehouse stock-quantity-verified valuation snapshots and GL adjustments are implemented; FIFO cost layers, weighted-average moving cost engine, automatic COGS, landed costs and stock-cost reconciliation remain | P29 |
 | GAP-207 | Medium | PARTIAL | Effective-dated marketplace commission policies, per-child-order accrual and payout journals are implemented; platform-side consolidated commission revenue and cross-tenant settlement remain | P29 / P30 |
@@ -2208,3 +2208,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - P354 adds customer-owned, tenant-safe consolidated delivery run planning for marketplace parent orders. It snapshots all child-store pickup legs and the customer destination, validates coordinated slot windows, and calculates a road-route preview/ETA only when configured routing and complete GPS coordinates are available. GAP-198 advances OPEN → PARTIAL; actual single-courier dispatch and provider tracking remain.
 
 - P355 adds configurable multi-pickup carrier dispatch for consolidated parent delivery runs, with stable idempotency and explicit ambiguous-outcome holding. No named carrier is claimed active; provider lookup/webhooks and child delivery-state convergence remain. GAP-198 stays PARTIAL; GAP-196 stays PARTIAL.
+
+
+## P346–P355 ten-phase audit — 2026-12-03
+- Ten consecutive phases were committed separately from P346 through P355. Delivery outcomes: supplier payment maker-checker; effective-dated TDS governance and payment binding; Store Admin and supplier portal workflows; consolidated parent delivery route planning; configurable multi-pickup carrier dispatch.
+- GAP-198 advanced OPEN → PARTIAL through consolidated parent route planning and a multi-pickup dispatch adapter. No gap is marked RESOLVED solely from this batch.
+- The six validation-only gaps GAP-138, GAP-148, GAP-160, GAP-168, GAP-179 and GAP-186 are reclassified DEFERRED for the user's local migration/RLS/build/test/device/browser acceptance, per project instruction. These are not counted as functional gaps.
+- GAP-204 description is reconciled with P343/P346–P353 delivery. Remaining: binary evidence upload/storage and issuer verification, PAN/taxpayer classification, statutory section/rate/threshold governance and reporting, plus full three-way exception closure.
+- P356 adds provider lookup reconciliation for ambiguous consolidated carrier dispatch outcomes; carrier webhooks and per-child state convergence remain.

@@ -128,3 +128,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P355 delivered scope
 - Consolidated parent delivery plans can now be submitted to a configured HTTPS carrier that explicitly supports multi-pickup and provider idempotency. One provider run/tracking reference is persisted for the multi-store delivery.
 - Unknown outcomes are held for reconciliation; no blind retry. Named carrier configuration, provider lookup/webhooks and child delivery-state convergence remain open.
+
+
+## P346–P356 audit and remaining Section F work
+- P346–P355 delivered ten separate commits spanning supplier finance/TDS, supplier portal, and multi-store delivery planning/dispatch. P356 adds ambiguous carrier outcome lookup reconciliation.
+- GAP-198 advanced to PARTIAL. Six validation-only gaps (138, 148, 160, 168, 179, 186) are owner-DEFERRED, not treated as functional blockers.
+- Outstanding functional work remains: carrier webhooks and per-store delivery convergence; named carrier integrations; marketplace seller settlement/chargeback; returns/exchanges; authoritative serviceability; statutory finance/reporting; and open platform capabilities.

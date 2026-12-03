@@ -2,7 +2,7 @@ import {Router} from "express";
 import {z} from "zod";
 import {requireAuth} from "../auth/middleware.js";
 import {createMarketplaceCart,addMarketplaceCartLine,removeMarketplaceCartLine,createMarketplaceOrder,listMarketplaceOrders,getMarketplaceOrder,requestMarketplaceCancellation} from "./service.js";
-import {createMarketplaceDeliveryConsolidation,getMarketplaceDeliveryConsolidation,dispatchMarketplaceDeliveryRun} from "./parent-delivery-service.js";
+import {createMarketplaceDeliveryConsolidation,getMarketplaceDeliveryConsolidation,dispatchMarketplaceDeliveryRun,reconcileMarketplaceDeliveryRun} from "./parent-delivery-service.js";
 
 export const marketplaceRouter=Router();
 const profile=z.object({displayName:z.string().trim().min(2).max(180),
@@ -73,5 +73,11 @@ marketplaceRouter.post("/marketplace/orders/:parentOrderId/delivery-consolidatio
  try{const id=z.string().uuid().safeParse(req.params.parentOrderId),p=z.object({carrierCode:z.string().trim().min(2).max(60)}).strict().safeParse(req.body);
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
   return res.json({data:await dispatchMarketplaceDeliveryRun(req.auth!.userId,id.data,p.data.carrierCode)});
+ }catch(e){return next(e);}
+});
+
+marketplaceRouter.post("/marketplace/orders/:parentOrderId/delivery-consolidation/reconcile",async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.parentOrderId);if(!id.success)return res.status(400).json({error:"INVALID_MARKETPLACE_ORDER_ID"});
+  return res.json({data:await reconcileMarketplaceDeliveryRun(req.auth!.userId,id.data)});
  }catch(e){return next(e);}
 });

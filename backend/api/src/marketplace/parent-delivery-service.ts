@@ -113,7 +113,7 @@ export async function dispatchMarketplaceDeliveryRun(userId:string,parentOrderId
  const payload={reference:snapshot.run.id,pickups:snapshot.legs.map((leg:any)=>({pickupReference:leg.deliveryId,tenantReference:leg.tenantId,storeReference:leg.storeId,storeName:leg.storeName,address:leg.address,slotStart:leg.slotStartsAt,slotEnd:leg.slotEndsAt})),dropoff:snapshot.run.destination,routePreview:{source:snapshot.run.routeSource,distanceMeters:snapshot.run.routeDistanceMeters,durationSeconds:snapshot.run.routeDurationSeconds,estimatedDeliveryAt:snapshot.run.estimatedDeliveryAt}};
  let response:Response,body:any=null;
  try{
-  response=await fetch(url,{method:"POST",headers:{accept:"application/json","content-type":"application/json","authorization":"Bearer "+config.apiKey,"idempotency-key":snapshot.run.id},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
+  response=await fetch(url,{method:"POST",headers:{accept:"application/json","content-type":"application/json","authorization":"Bearer "+config.apiKey,"idempotency-key":snapshot.run.id},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000),redirect:"error"});
   body=await readCarrierBody(response);
  }catch(error:any){
   await withUserTransaction(userId,async tx=>{
@@ -150,4 +150,42 @@ export async function dispatchMarketplaceDeliveryRun(userId:string,parentOrderId
    {replacements:{runId:snapshot.run.id,parentOrderId,userId,metadata:JSON.stringify({carrierCode,providerRunId,trackingCode,estimatedDeliveryAt:eta?.toISOString()??null})},transaction:tx});
  });
  return {runId:snapshot.run.id,status:"dispatched",providerRunId,trackingCode,estimatedDeliveryAt:eta?.toISOString()??snapshot.run.estimatedDeliveryAt,replayed:false};
+}
+
+export async function reconcileMarketplaceDeliveryRun(userId:string,parentOrderId:string){
+ const snapshot=await withUserTransaction(userId,async tx=>{
+  const rows=await sequelize.query<any>("SELECT id,status,provider_code AS \"providerCode\",provider_run_id AS \"providerRunId\",tracking_code AS \"trackingCode\",idempotency_key AS \"idempotencyKey\" FROM marketplace.parent_order_delivery_runs WHERE parent_order_id=:parentOrderId AND user_id=:userId FOR UPDATE",
+   {replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("MARKETPLACE_DELIVERY_CONSOLIDATION_NOT_FOUND",404);
+  const run=rows[0];if(["dispatched","in_transit","delivered"].includes(run.status))return {run,replayed:true};
+  if(!["outcome_unknown","dispatch_requested"].includes(run.status))throw fail("MARKETPLACE_DELIVERY_RUN_NOT_RECONCILABLE");
+  return {run,replayed:false};
+ });
+ if(snapshot.replayed)return {...snapshot.run,replayed:true};
+ const configs:any=(()=>{try{return JSON.parse(process.env.MARKETPLACE_MULTI_PICKUP_CARRIERS_JSON??"{}");}catch{throw fail("MARKETPLACE_MULTI_PICKUP_CARRIER_CONFIG_INVALID",503);}})();
+ const config=configs[snapshot.run.providerCode];if(!config?.lookupPath)throw fail("MARKETPLACE_CARRIER_LOOKUP_NOT_CONFIGURED",409);
+ let base:URL;try{base=new URL(config.baseUrl);}catch{throw fail("MARKETPLACE_MULTI_PICKUP_CARRIER_URL_INVALID",503);}
+ if(base.protocol!=="https:"||base.username||base.password||String(config.lookupPath).startsWith("http")||!String(config.lookupPath).includes("{reference}"))throw fail("MARKETPLACE_CARRIER_LOOKUP_PATH_INVALID",503);
+ const path=String(config.lookupPath).replace("{reference}",encodeURIComponent(snapshot.run.providerRunId??snapshot.run.id));
+ const url=new URL(path.replace(/^\//,""),base.toString().replace(/\/$/,"")+"/");if(url.origin!==base.origin)throw fail("MARKETPLACE_CARRIER_ENDPOINT_ORIGIN_MISMATCH",503);
+ let response:Response,body:any;
+ try{response=await fetch(url,{method:"GET",headers:{accept:"application/json","authorization":"Bearer "+config.apiKey},signal:AbortSignal.timeout(12000),redirect:"error"});body=await readCarrierBody(response);}
+ catch(error:any){return {runId:snapshot.run.id,status:"outcome_unknown",reconcileRequired:true,error:String(error?.message??"lookup_failed").slice(0,200)};}
+ if(response!.status===404)return {runId:snapshot.run.id,status:"outcome_unknown",reconcileRequired:true,providerNotFound:true};
+ if(!response!.ok)return {runId:snapshot.run.id,status:"outcome_unknown",reconcileRequired:true,httpStatus:response!.status};
+ const fields=config.responseFields??{},providerRunId=String(readCarrierField(body,fields.providerRunId??"shipmentId")??snapshot.run.providerRunId??"").trim();
+ const trackingCode=String(readCarrierField(body,fields.trackingCode??"trackingCode")??snapshot.run.trackingCode??"").trim();
+ const providerStatus=String(readCarrierField(body,fields.status??"status")??"").trim().toLowerCase();
+ const configuredMap=config.statusMap??{},mapped=configuredMap[providerStatus]??({"created":"dispatched","accepted":"dispatched","booked":"dispatched","picked_up":"in_transit","collected":"in_transit","in_transit":"in_transit","out_for_delivery":"in_transit","delivered":"attention_required","failed":"attention_required","cancelled":"attention_required","returned":"attention_required"} as Record<string,string>)[providerStatus];
+ if(!providerRunId||providerRunId.length>180||!trackingCode||trackingCode.length>100||typeof mapped!=="string"||!["dispatched","in_transit","attention_required"].includes(mapped))throw fail("MARKETPLACE_CARRIER_RECONCILIATION_RESPONSE_INVALID",502);
+ const etaValue=readCarrierField(body,fields.estimatedDeliveryAt??"estimatedDeliveryAt"),eta=etaValue?new Date(String(etaValue)):null;
+ if(eta&&!Number.isFinite(eta.getTime()))throw fail("MARKETPLACE_CARRIER_ETA_INVALID",502);
+ const reason=providerStatus==="delivered"?"carrier_reported_delivered_recipient_proof_pending":providerStatus;
+ await withUserTransaction(userId,async tx=>{
+  await sequelize.query("UPDATE marketplace.parent_order_delivery_runs SET status=:status,provider_run_id=:providerRunId,tracking_code=:tracking,estimated_delivery_at=COALESCE(:eta,estimated_delivery_at),last_error=:error,updated_at=now() WHERE id=:id AND user_id=:userId",
+   {replacements:{status:mapped,providerRunId,tracking:trackingCode,eta:eta?.toISOString()??null,error:mapped==="attention_required"?reason:null,id:snapshot.run.id,userId},transaction:tx});
+  await sequelize.query("INSERT INTO marketplace.parent_order_delivery_run_events(run_id,parent_order_id,user_id,event_type,metadata) VALUES(:runId,:parentOrderId,:userId,'carrier_reconciled',CAST(:metadata AS jsonb))",
+   {replacements:{runId:snapshot.run.id,parentOrderId,userId,metadata:JSON.stringify({providerStatus,mappedStatus:mapped,providerRunId,trackingCode,eta:eta?.toISOString()??null,recipientProofRequired:providerStatus==="delivered"})},transaction:tx});
+ });
+ return {runId:snapshot.run.id,status:mapped,providerStatus,providerRunId,trackingCode,estimatedDeliveryAt:eta?.toISOString()??null,recipientProofRequired:providerStatus==="delivered",reconciled:true};
 }

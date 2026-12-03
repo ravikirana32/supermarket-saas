@@ -1,3 +1,9 @@
+## Section F — P356 implementation and ten-phase audit — 2026-12-03
+- Added provider lookup reconciliation for ambiguous P355 multi-pickup dispatches. Lookup is HTTPS/same-origin, bounded, identity checked and idempotent; provider-reported delivery completion is held as attention_required pending recipient proof rather than falsely marked delivered.
+- P346–P355 audit: ten individual commits. GAP-198 advanced OPEN → PARTIAL; no new GAP is declared RESOLVED. Six test/build/device/browser-only gaps (138, 148, 160, 168, 179, 186) are reclassified DEFERRED for owner-local acceptance.
+- Gap counts after reclassification: global 197 total (34 OPEN, 113 PARTIAL, 41 RESOLVED, 9 DEFERRED). Section F gap band 130–217: 88 total (11 OPEN, 64 PARTIAL, 6 RESOLVED, 7 DEFERRED). Functional outstanding in this band: 75.
+- Section F is not complete. Continue with carrier webhook/child-state convergence, named carrier adapters, marketplace settlement/chargeback, returns/exchanges, delivery serviceability, finance statutory/reporting, and remaining open platform features. Local acceptance remains owner-deferred.
+
 ## Section F — P355 implementation update — 2026-12-03
 - Added configurable platform multi-pickup carrier dispatch for P354 parent delivery runs. The adapter sends all store pickup legs and one customer drop-off using a stable run UUID idempotency key.
 - Requires explicit provider multi-pickup/idempotency support and HTTPS. Persists provider run/tracking/ETA on valid success; ambiguous outcomes are held as outcome_unknown and deterministic rejections as attention_required.
