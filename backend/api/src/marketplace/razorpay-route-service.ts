@@ -141,7 +141,11 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
    const snapshot=expectedSnapshot[0].allocation_snapshot??[];
    const expected=snapshot.filter((x:any)=>BigInt(x.amount)>0n),actual=transfers.items??[];
    let mismatch=actual.length!==expected.length;
-   for(const item of expected){const matches=actual.filter((v:any)=>String(v.recipient)===String(item.account)&&String(v.amount)===String(item.amount)&&String(v.currency??"INR").toUpperCase()==="INR");if(matches.length!==1){mismatch=true;continue;}const found=matches[0];if(!["created","pending","processed","partially_reversed","reversed"].includes(String(found.status)))mismatch=true;
+   for(const item of expected){const matches=actual.filter((v:any)=>matchesMarketplaceTransfer({
+     transferId:v.id,expectedTransferId:null,sourcePaymentId:v.source,expectedPaymentId:String(entity.id),
+     recipient:v.recipient,expectedRecipient:String(item.account),amount:v.amount,expectedAmount:String(item.amount),
+     currency:v.currency,notes:v.notes,expectedNotes:{parentOrderId,parentChildId:String(item.parentChildId),userId,storeId:String(item.storeId)}
+    }));if(matches.length!==1){mismatch=true;continue;}const found=matches[0];if(!["created","pending","processed","partially_reversed","reversed"].includes(String(found.status)))mismatch=true;
     await sequelize.query(`INSERT INTO marketplace.parent_payment_transfers(attempt_id,parent_order_id,user_id,parent_child_id,razorpay_account_id,amount_minor,commission_minor,transfer_id,status)
      VALUES(:attempt,:parent,:u,:child,:account,:amount,:commission,:transfer,:transferStatus)
      ON CONFLICT(attempt_id,parent_child_id) DO UPDATE SET transfer_id=EXCLUDED.transfer_id,status=EXCLUDED.status,updated_at=now()` ,
