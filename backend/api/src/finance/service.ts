@@ -935,6 +935,7 @@ export async function listSupplierInvoices(tenantId:string,input:{status?:string
 
 export async function paySupplierInvoice(tenantId:string,userId:string,input:{
  invoiceId:string;paymentDate:string;amountMinor:string;paymentAccountCode:string;reference?:string|null;idempotencyKey:string;
+ tdsBaseMinor?:string;tdsSection?:string;tdsRateBasisPoints?:number;tdsAccountCode?:string;tdsCertificateNumber?:string;
 }){
  const tdsBase=BigInt(input.tdsBaseMinor??"0"),tdsRate=BigInt(input.tdsRateBasisPoints??0);
  const tdsSection=String(input.tdsSection??"").trim(),tdsCertificate=String(input.tdsCertificateNumber??"").trim();
@@ -942,6 +943,7 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
  if(tdsBase===0n&&(tdsRate!==0n||tdsSection||tdsCertificate))throw fail("SUPPLIER_TDS_METADATA_WITHOUT_BASE",400);
  if(tdsBase>0n&&(!tdsSection||tdsRate<=0n))throw fail("SUPPLIER_TDS_SECTION_AND_RATE_REQUIRED",400);
  const tdsMinor=(tdsBase*tdsRate+5000n)/10000n;
+ if(tdsBase>0n&&tdsMinor===0n)throw fail("SUPPLIER_TDS_ROUNDS_TO_ZERO",400);
  if(tdsMinor>=BigInt(input.amountMinor))throw fail("SUPPLIER_TDS_MUST_BE_LESS_THAN_GROSS_PAYMENT",400);
  const requestFingerprint=createHash("sha256").update(JSON.stringify({invoiceId:input.invoiceId,paymentDate:input.paymentDate,
   amountMinor:input.amountMinor,paymentAccountCode:input.paymentAccountCode,reference:input.reference??null,
@@ -951,14 +953,19 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
    FROM finance.supplier_payments
    WHERE tenant_id=:tenantId AND idempotency_key=:key`,
    {replacements:{tenantId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
-  if(prior.length){if(prior[0].requestFingerprint!==requestFingerprint)throw fail("SUPPLIER_PAYMENT_IDEMPOTENCY_CONFLICT",409);return {...prior[0],replayed:true};}
+  if(prior.length){if(prior[0].requestFingerprint&&prior[0].requestFingerprint!==requestFingerprint)throw fail("SUPPLIER_PAYMENT_IDEMPOTENCY_CONFLICT",409);return {...prior[0],replayed:true};}
   const invoices=await sequelize.query<any>(`SELECT * FROM finance.supplier_invoices
    WHERE tenant_id=:tenantId AND id=:id AND status IN ('posted','partially_paid') FOR UPDATE`,
    {replacements:{tenantId,id:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
   if(!invoices.length)throw fail("POSTED_SUPPLIER_INVOICE_NOT_FOUND",404);
   const invoice=invoices[0];
-  const paid=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS paid,COALESCE(SUM(carrying_ap_minor),0)::text AS carrying_paid FROM finance.supplier_payments
-   WHERE tenant_id=:tenantId AND invoice_id=:id`,{replacements:{tenantId,id:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
+  const paid=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS paid,
+   COALESCE(SUM(carrying_ap_minor),0)::text AS carrying_paid,
+   (SELECT COALESCE(SUM(total_minor),0)::text FROM finance.supplier_credit_notes
+    WHERE tenant_id=:tenantId AND supplier_invoice_id=:id AND status='posted') AS credited,
+   (SELECT COALESCE(SUM(functional_total_minor),0)::text FROM finance.supplier_credit_notes
+    WHERE tenant_id=:tenantId AND supplier_invoice_id=:id AND status='posted') AS carrying_credited
+   FROM finance.supplier_payments WHERE tenant_id=:tenantId AND invoice_id=:id`,{replacements:{tenantId,id:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
   const amount=BigInt(input.amountMinor),remaining=BigInt(invoice.total_minor)-BigInt(paid[0].paid)-BigInt(paid[0].credited);
   if(amount<=0n||amount>remaining)throw fail("SUPPLIER_PAYMENT_EXCEEDS_OUTSTANDING",409);
   const settings=await sequelize.query<any>("SELECT functional_currency_code FROM finance.tenant_settings WHERE tenant_id=:tenantId",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
@@ -987,6 +994,7 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
   }else if(tdsAccountCode)throw fail("SUPPLIER_TDS_ACCOUNT_WITHOUT_TDS",400);
   const functionalTds=BigInt(convertMinor283(tdsMinor.toString(),fx.rate));
   const bankNet=functionalAmount-functionalTds;
+  if(tdsMinor>0n&&functionalTds<=0n)throw fail("SUPPLIER_TDS_FUNCTIONAL_AMOUNT_ROUNDS_TO_ZERO",409);
   if(bankNet<0n)throw fail("SUPPLIER_TDS_EXCEEDS_FUNCTIONAL_PAYMENT",409);
   const number=await sequelize.query<any>(`INSERT INTO finance.supplier_payments
    (tenant_id,invoice_id,payment_date,amount_minor,currency_code,payment_account_id,reference,idempotency_key,

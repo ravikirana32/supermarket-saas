@@ -2249,3 +2249,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added optional TDS withholding on supplier payments with section, base amount, basis-point rate, liability account and certificate reference. Withholding amount is calculated server-side using integer arithmetic.
 - Supplier payment journal now credits net bank settlement and TDS liability separately while settling gross AP and preserving gross-basis realized FX calculation.
 - Persisted TDS evidence and added request-fingerprint idempotency conflict protection. Local migration/build/test/PostgreSQL and statutory tax configuration/sign-off remain deferred.
+
+
+## P326 — Supplier payment TDS contract correction (2026-12-03)
+- Corrected P325 payment service input typing, supplier credit-note outstanding aggregation, legacy idempotency replay compatibility, zero-rounded withholding rejection, taxable-base database constraint and route digit validation.
+- Added a corrective migration/rollback pair and documented the correction. Runtime migration/build/test acceptance remains deferred.

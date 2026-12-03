@@ -2134,3 +2134,5 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - P324 tightens supplier credit notes to require P320 supplier-accepted return receipt evidence, matching item identity to the original GRN and capping cumulative credits at the supplier-accepted quantity. GAP-204 remains PARTIAL for debit notes, TDS, approval workflow and full operational acceptance; no global gap counts/statuses are promoted.
 
 - P325 adds optional supplier-payment TDS withholding, statutory section/rate/base evidence, server-calculated withholding, liability-account validation, gross AP settlement split between net bank and TDS payable, and request-fingerprint idempotency. GAP-204 remains PARTIAL for debit notes, approval workflow, statutory rate/threshold governance and full acceptance; no global gap count/status promotion.
+
+- P326 corrects P325 supplier-payment TDS contract details: includes posted supplier credits in payable balances, preserves legacy idempotent replays, validates nonzero functional withholding and constrains TDS to its taxable base. GAP-204 remains PARTIAL; no global counts/statuses promoted.

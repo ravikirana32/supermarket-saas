@@ -1,6 +1,6 @@
 # Supermarket SaaS — Cumulative Development
 
-Current delivered cumulative source phase: **P325 — Supplier Payment TDS Withholding**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
+Current delivered cumulative source phase: **P326 — Supplier Payment TDS Contract Correction**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
 
 **Current implementation scope: Section F P298 onward.** Section E P291–P297 source implementation is complete. P298 adds direct Razorpay Standard Payment Links for authenticated and guest checkout. Customer mobile, discovery, SaaS administration, retention analytics, marketplace discovery scalability, referral reward integrity and privacy lifecycle are implemented at source level. User-deferred migrations, builds, tests, PostgreSQL/RLS, provider, browser/mobile and device acceptance remain unverified. Section D acceptance is tracked separately in `docs/runbooks/P288-P290-acceptance-matrix.md`.
 
@@ -232,3 +232,6 @@ P324 requires supplier-accepted P320 return receipt evidence for supplier credit
 
 
 P325 adds supplier payment TDS withholding with server-calculated amount, liability posting, certificate evidence and idempotency conflict protection. Statutory tax configuration and sign-off remain tenant/accountant responsibilities.
+
+
+P326 corrects supplier payment TDS input typing, credit-note-aware AP balances, idempotency compatibility and withholding constraints.
