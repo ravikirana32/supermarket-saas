@@ -5,7 +5,7 @@ import {withTenantTransaction} from "../tenancy/context.js";
 import {assessTransferReversalSnapshot,assessTransferReversalTotal} from "./transfer-reversal-accounting.js";
 import {validateRazorpayWebhookEnvelope} from "./razorpay-webhook-contract.js";
 import {assessRefundWebhook} from "./refund-webhook-policy.js";
-import {assessPaymentCapture} from "./payment-capture-webhook-policy.js";
+import {assessPaymentAttemptReuse,assessPaymentCapture} from "./payment-capture-webhook-policy.js";
 import {assessTransferWebhookTransition,matchesMarketplaceTransfer} from "./transfer-webhook-policy.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
@@ -42,15 +42,12 @@ export async function createMarketplaceRazorpayOrder(userId:string,parentOrderId
   if(p.payment_method!=="online"||!["payment_pending","partially_paid"].includes(p.status))fail("MARKETPLACE_ORDER_NOT_PAYABLE",409);
   if(String(p.currency_code).trim().toUpperCase()!=="INR")fail("RAZORPAY_ROUTE_REQUIRES_INR_SETTLEMENT",409);
   const prior=await sequelize.query<any>("SELECT id,idempotency_key,provider_order_id,status,amount_minor::text FROM marketplace.parent_payment_attempts WHERE parent_order_id=:id AND user_id=:u ORDER BY created_at DESC FOR UPDATE",{replacements:{id:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
-  if(prior.length){
-   const latest=prior[0];
-   if(latest.status==="failed"){if(latest.idempotency_key===idempotencyKey)fail("MARKETPLACE_PAYMENT_ATTEMPT_FAILED_CONTACT_SUPPORT",409);}
-   else{
-    if(latest.idempotency_key!==idempotencyKey)fail("MARKETPLACE_PAYMENT_IDEMPOTENCY_CONFLICT",409);
-    if(latest.status==="created"&&latest.provider_order_id)return {existing:true,parent:p,attempt:latest};
-    if(["creating","outcome_unknown","captured"].includes(latest.status))fail("MARKETPLACE_PAYMENT_ATTEMPT_REQUIRES_RECONCILIATION",409);
-   }
-  }
+  const latest=prior[0]??null;
+  const reuse=assessPaymentAttemptReuse(latest?{idempotencyKey:String(latest.idempotency_key),providerOrderId:latest.provider_order_id??null,status:String(latest.status)}:null,idempotencyKey);
+  if(reuse==="failed_attempt_replay")fail("MARKETPLACE_PAYMENT_ATTEMPT_FAILED_CONTACT_SUPPORT",409);
+  if(reuse==="idempotency_conflict")fail("MARKETPLACE_PAYMENT_IDEMPOTENCY_CONFLICT",409);
+  if(reuse==="reconcile")fail("MARKETPLACE_PAYMENT_ATTEMPT_REQUIRES_RECONCILIATION",409);
+  if(reuse==="replay")return {existing:true,parent:p,attempt:latest};
   const children=await sequelize.query<any>(`SELECT c.id,c.tenant_id,c.store_id,c.order_id,c.store_name,c.settlement_amount_minor::text AS amount,c.currency_code
    FROM marketplace.parent_order_children c WHERE c.parent_order_id=:id AND c.user_id=:u ORDER BY c.sequence_number`,
    {replacements:{id:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
