@@ -429,7 +429,7 @@ P27 explicitly rejects mixed currencies and restricts multi-store checkout to CO
 | GAP-194 | High | PARTIAL | P306 adds a workload-balanced multi-driver dispatch preview, per-driver nearest-neighbour stop ordering, schedule-aware eligibility and atomic confirmed assignment batches. Traffic-aware optimization, continuous dynamic reassignment monitoring and advanced shift-calendar automation remain | P28 / P30 / P306 |
 | GAP-195 | High | PARTIAL | P290 provides OTP-verified photo/signature proof and immutable delivery completion evidence; P308 exposes proof metadata to the customer, adds customer delivery-issue intake with idempotency and a Store Admin review/resolution queue. Carrier/device notifications and broader operational acceptance remain | P28 / P290 / P308 |
 | GAP-196 | High | OPEN | Third-party carrier/last-mile integrations, label generation, carrier webhooks, rate shopping and settlement reconciliation are not implemented | P28 / P30 |
-| GAP-197 | Medium | OPEN | Delivery push/SMS notifications, recurring slot calendar, holiday closures, cut-off rules and automated slot generation are not implemented | P28 / P30 |
+| GAP-197 | Medium | PARTIAL | P309 adds per-store weekly slot schedules in store timezone, bounded recurring slot generation, booking cutoff enforcement, tenant-scoped holiday/closure dates and Store Admin management. Automated push/SMS reminders, holiday imports and advanced recurring exceptions remain | P28 / P30 / P309 |
 | GAP-198 | High | OPEN | Multi-store parent orders retain independent store delivery legs; one courier collecting from multiple stores and consolidated route/ETA coordination remain | P28 |
 
 P28 delivery checkout requires an enabled store delivery profile and an active matching service zone. It does not treat P25 discovery hints as authoritative. Slot capacity is reserved transactionally where a slot is selected, and can be made mandatory per store. GPS coordinates are required for radius, maximum-distance and per-kilometre fee policies; city/postal zones can work without GPS.
@@ -2119,3 +2119,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P308 — Customer proof and delivery issue resolution — 2026-12-03
 - GAP-195 advances OPEN → PARTIAL. Customer order detail now displays OTP-verified recipient/signature/time and photo-availability metadata. Customers can report delivery issues with payload-bound idempotency; Store Admin can triage, resolve or reject with mandatory resolution notes.
 - Existing private photo binary endpoint remains separately authenticated. Physical-device acceptance, delivery notification, provider integration and local migration/build/test/browser validation remain deferred.
+
+
+## P309 — Recurring delivery slot calendar and holiday closures — 2026-12-03
+- GAP-197 advances OPEN → PARTIAL. Stores can define weekly local-time schedules, cutoff minutes and generation horizon; server generation uses the store timezone, skips configured blackout dates and duplicate slots, and checkout/listing enforce cutoff.
+- Automated push/SMS reminders, holiday-calendar imports, advanced one-off exceptions and DST-specific acceptance remain open/deferred.

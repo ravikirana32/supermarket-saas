@@ -1,3 +1,9 @@
+## Section F — P309 implementation update — 2026-12-03
+- Added per-store weekly slot schedules, booking cutoff and generation horizon to delivery profile configuration.
+- Added recurring slot generation using store timezone, holiday/closure dates with RLS-backed CRUD, and Store Admin calendar controls. Manual slot generation and checkout slot listing now respect blackout dates/cutoff.
+- GAP-197 advances OPEN → PARTIAL. Automated push/SMS reminders and advanced recurring exceptions remain.
+- Migration/rollback, timezone/DST, PostgreSQL, build/test and browser acceptance remain owner-deferred.
+
 ## Section F — P308 implementation update — 2026-12-03
 - Added customer-visible proof-of-delivery metadata and delivery issue reporting for non-receipt, damage, missing items, wrong recipient, late delivery and other categories.
 - Added tenant-scoped forced-RLS delivery dispute persistence with payload-hash idempotency, Store Admin triage/review/resolution APIs and mandatory resolution notes for resolved/rejected cases.

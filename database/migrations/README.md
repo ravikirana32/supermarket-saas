@@ -188,3 +188,6 @@ Apply 202611300220-subscription-payment-failure-lifecycle.sql after P277. It ret
 
 
 - 202612030020-delivery-disputes.sql (P308): creates tenant/store/order/delivery/customer-scoped delivery issue records with forced RLS, payload-hash idempotency and store/status/order indexes. Rollback removes the P308 delivery dispute table.
+
+
+- 202612030021-delivery-slot-calendar.sql (P309): adds weekly slot schedule JSON, slot booking cutoff, generation horizon and tenant-scoped holiday/closure dates with forced RLS. Recurring slot generation uses store timezone and skips blackout dates/cutoff; rollback removes the table and profile fields.

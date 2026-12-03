@@ -1626,3 +1626,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P308 | Customer proof of delivery and delivery issue resolution | Source delivered - runtime pending | Customer-visible OTP proof metadata, idempotent delivery issue intake and Store Admin triage/resolution queue |
+
+
+| P309 | Recurring delivery slot calendar and holiday closures | Source delivered - runtime pending | Weekly store-timezone slot templates, recurring generation, booking cutoff and tenant-scoped holiday/closure dates |

@@ -7,7 +7,7 @@ import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
 import {createCarrierShipment,reconcileCarrierShipment,refreshCarrierTracking,getCarrierLabel,normalizeCarrierWebhook,applyCarrierDeliveryWebhook} from "./carrier-adapter.js";
-import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
+import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,generateRecurringDeliverySlots,listDeliveryBlackoutDates,createDeliveryBlackoutDate,deleteDeliveryBlackoutDate,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
  listAvailableDeliverySlots,quoteDelivery,listStoreDeliveries,assignDeliveryDriver,transitionDelivery,listDriverAvailability,createDriverAvailability,setDriverAvailabilityStatus,
  getCustomerDelivery,getCustomerDeliveryEvidence,createCustomerDeliveryDispute,listStoreDeliveryDisputes,reviewStoreDeliveryDispute,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot,recordDriverLocation,issueDeliveryProofOtp,submitDeliveryProof,getCustomerDeliveryProofPhoto,getDeliveryLabelData} from "./service.js";
 
@@ -17,8 +17,11 @@ const profileSchema=z.object({
  freeDeliveryThresholdMinor:z.string().regex(/^\d{1,14}$/).nullable(),maxDeliveryDistanceKm:z.number().min(0.1).max(250).nullable(),
  slotBookingRequired:z.boolean(),slotDurationMinutes:z.number().int().min(15).max(240),
  defaultSlotCapacity:z.number().int().min(1).max(1000),preparationMinutes:z.number().int().min(0).max(1440),
- codEnabled:z.boolean(),deliveryTaxCodeId:z.string().uuid().nullable().optional()
-}).strict();
+ codEnabled:z.boolean(),deliveryTaxCodeId:z.string().uuid().nullable().optional(),
+ weeklySlotSchedule:z.array(z.object({weekday:z.number().int().min(0).max(6),enabled:z.boolean(),
+  opensAt:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),closesAt:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)}).strict()).max(7).default([]),
+ slotCutoffMinutes:z.number().int().min(0).max(1440).default(0),slotGenerationDays:z.number().int().min(1).max(30).default(14)
+}).strict().superRefine((v,ctx)=>{const days=v.weeklySlotSchedule.map(x=>x.weekday);if(new Set(days).size!==days.length)ctx.addIssue({code:z.ZodIssueCode.custom,path:["weeklySlotSchedule"],message:"Each weekday may be configured once"});for(let i=0;i<v.weeklySlotSchedule.length;i++)if(v.weeklySlotSchedule[i].enabled&&v.weeklySlotSchedule[i].closesAt<=v.weeklySlotSchedule[i].opensAt)ctx.addIssue({code:z.ZodIssueCode.custom,path:["weeklySlotSchedule",i,"closesAt"],message:"Closing time must be after opening time"});});
 const polygonSchema=z.object({type:z.literal("Polygon"),coordinates:z.array(z.array(z.tuple([z.number().min(-180).max(180),z.number().min(-90).max(90)])).min(4)).min(1)}).strict().nullable().optional();
 const zoneSchema=z.object({name:z.string().trim().min(2).max(120),stateCode:z.string().length(2).nullable().default(null),enabled:z.boolean().default(true),
  cityNames:z.array(z.string().trim().min(2).max(100)).max(100).default([]),
@@ -52,6 +55,27 @@ deliveryRouter.patch("/stores/:storeId/delivery/zones/:zoneId/enabled",resolveSt
  try{const p=z.object({enabled:z.boolean()}).safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
  return res.json({data:await setServiceZoneEnabled(req.tenant!.tenantId,req.store!.id,req.params.zoneId,p.data.enabled)});}catch(e){return next(e);}
 });
+
+deliveryRouter.post("/stores/:storeId/delivery/slots/generate-recurring",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const p=z.object({fromDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),toDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)}).strict().safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.status(201).json({data:await generateRecurringDeliverySlots(req.tenant!.tenantId,req.store!.id,p.data.fromDate,p.data.toDate)});}catch(e){return next(e);}
+});
+deliveryRouter.get("/stores/:storeId/delivery/blackout-dates",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const p=z.object({fromDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),toDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)}).safeParse(req.query);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.json({data:await listDeliveryBlackoutDates(req.tenant!.tenantId,req.store!.id,p.data.fromDate,p.data.toDate)});}catch(e){return next(e);}
+});
+deliveryRouter.post("/stores/:storeId/delivery/blackout-dates",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const p=z.object({blackoutDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),reason:z.string().trim().max(240).nullable().optional()}).strict().safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.status(201).json({data:await createDeliveryBlackoutDate(req.tenant!.tenantId,req.store!.id,req.auth!.userId,p.data)});}catch(e){return next(e);}
+});
+deliveryRouter.delete("/stores/:storeId/delivery/blackout-dates/:blackoutId",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.blackoutId);if(!id.success)return res.status(400).json({error:"INVALID_BLACKOUT_ID"});
+ return res.json({data:await deleteDeliveryBlackoutDate(req.tenant!.tenantId,req.store!.id,id.data)});}catch(e){return next(e);}
+});
+
 deliveryRouter.post("/stores/:storeId/delivery/slots/generate",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{const p=z.object({startsAt:z.string().datetime(),count:z.number().int().min(1).max(48),
   capacity:z.number().int().min(1).max(1000).optional(),durationMinutes:z.number().int().min(15).max(240).optional()}).safeParse(req.body);

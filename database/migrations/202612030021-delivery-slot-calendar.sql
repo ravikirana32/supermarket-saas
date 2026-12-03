@@ -1,0 +1,8 @@
+BEGIN;
+ALTER TABLE delivery.store_delivery_profiles ADD COLUMN weekly_slot_schedule JSONB NOT NULL DEFAULT '[]'::jsonb, ADD COLUMN slot_cutoff_minutes INTEGER NOT NULL DEFAULT 0 CHECK(slot_cutoff_minutes BETWEEN 0 AND 1440), ADD COLUMN slot_generation_days INTEGER NOT NULL DEFAULT 14 CHECK(slot_generation_days BETWEEN 1 AND 30);
+ALTER TABLE delivery.store_delivery_profiles ADD CONSTRAINT store_delivery_weekly_schedule_array_check CHECK(jsonb_typeof(weekly_slot_schedule)='array');
+CREATE TABLE delivery.slot_blackout_dates(id UUID PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id UUID NOT NULL,store_id UUID NOT NULL,blackout_date DATE NOT NULL,reason VARCHAR(240),created_by UUID REFERENCES identity.users(id) ON DELETE SET NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),FOREIGN KEY(store_id,tenant_id) REFERENCES store.stores(id,tenant_id) ON DELETE CASCADE,UNIQUE(tenant_id,store_id,blackout_date),UNIQUE(id,tenant_id,store_id));
+CREATE INDEX delivery_slot_blackout_date_idx ON delivery.slot_blackout_dates(tenant_id,store_id,blackout_date);
+ALTER TABLE delivery.slot_blackout_dates ENABLE ROW LEVEL SECURITY;ALTER TABLE delivery.slot_blackout_dates FORCE ROW LEVEL SECURITY;
+CREATE POLICY delivery_slot_blackout_tenant_policy ON delivery.slot_blackout_dates USING(tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid) WITH CHECK(tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid);
+COMMIT;

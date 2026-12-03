@@ -69,7 +69,7 @@ export async function getDeliveryConfiguration(tenantId:string,storeId:string){
    per_km_fee_minor AS "perKmFeeMinor",free_delivery_threshold_minor AS "freeDeliveryThresholdMinor",
    delivery_tax_code_id AS "deliveryTaxCodeId",max_delivery_distance_km AS "maxDeliveryDistanceKm",slot_booking_required AS "slotBookingRequired",
    slot_duration_minutes AS "slotDurationMinutes",default_slot_capacity AS "defaultSlotCapacity",
-   preparation_minutes AS "preparationMinutes",cod_enabled AS "codEnabled"
+   preparation_minutes AS "preparationMinutes",cod_enabled AS "codEnabled",weekly_slot_schedule AS "weeklySlotSchedule",slot_cutoff_minutes AS "slotCutoffMinutes",slot_generation_days AS "slotGenerationDays"
    FROM delivery.store_delivery_profiles WHERE tenant_id=:tenantId AND store_id=:storeId`,
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   const zones=await sequelize.query<any>(`SELECT id,name,state_code AS "stateCode",enabled,city_names AS "cityNames",postal_codes AS "postalCodes",
@@ -82,23 +82,23 @@ export async function getDeliveryConfiguration(tenantId:string,storeId:string){
 export async function saveDeliveryProfile(tenantId:string,storeId:string,input:{
  enabled:boolean;baseFeeMinor:string;perKmFeeMinor:string;freeDeliveryThresholdMinor:string|null;
  maxDeliveryDistanceKm:number|null;slotBookingRequired:boolean;slotDurationMinutes:number;
- defaultSlotCapacity:number;preparationMinutes:number;codEnabled:boolean;deliveryTaxCodeId?:string|null;
+ defaultSlotCapacity:number;preparationMinutes:number;codEnabled:boolean;deliveryTaxCodeId?:string|null;weeklySlotSchedule?:any[];slotCutoffMinutes?:number;slotGenerationDays?:number;
 }){
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`INSERT INTO delivery.store_delivery_profiles
    (tenant_id,store_id,enabled,base_fee_minor,per_km_fee_minor,free_delivery_threshold_minor,max_delivery_distance_km,
-    slot_booking_required,slot_duration_minutes,default_slot_capacity,preparation_minutes,cod_enabled,delivery_tax_code_id)
-   VALUES(:tenantId,:storeId,:enabled,:baseFee,:perKm,:freeThreshold,:maxDistance,:slotRequired,:slotDuration,:capacity,:prep,:cod,:taxCode)
+    slot_booking_required,slot_duration_minutes,default_slot_capacity,preparation_minutes,cod_enabled,delivery_tax_code_id,weekly_slot_schedule,slot_cutoff_minutes,slot_generation_days)
+   VALUES(:tenantId,:storeId,:enabled,:baseFee,:perKm,:freeThreshold,:maxDistance,:slotRequired,:slotDuration,:capacity,:prep,:cod,:taxCode,CAST(:schedule AS jsonb),:cutoff,:generationDays)
    ON CONFLICT(tenant_id,store_id) DO UPDATE SET enabled=EXCLUDED.enabled,base_fee_minor=EXCLUDED.base_fee_minor,
     per_km_fee_minor=EXCLUDED.per_km_fee_minor,free_delivery_threshold_minor=EXCLUDED.free_delivery_threshold_minor,
     max_delivery_distance_km=EXCLUDED.max_delivery_distance_km,slot_booking_required=EXCLUDED.slot_booking_required,
     slot_duration_minutes=EXCLUDED.slot_duration_minutes,default_slot_capacity=EXCLUDED.default_slot_capacity,
     preparation_minutes=EXCLUDED.preparation_minutes,cod_enabled=EXCLUDED.cod_enabled,
-    delivery_tax_code_id=EXCLUDED.delivery_tax_code_id,updated_at=now()
+    delivery_tax_code_id=EXCLUDED.delivery_tax_code_id,weekly_slot_schedule=EXCLUDED.weekly_slot_schedule,slot_cutoff_minutes=EXCLUDED.slot_cutoff_minutes,slot_generation_days=EXCLUDED.slot_generation_days,updated_at=now()
    RETURNING *`,{replacements:{tenantId,storeId,enabled:input.enabled,baseFee:input.baseFeeMinor,perKm:input.perKmFeeMinor,
     freeThreshold:input.freeDeliveryThresholdMinor,maxDistance:input.maxDeliveryDistanceKm,slotRequired:input.slotBookingRequired,
     slotDuration:input.slotDurationMinutes,capacity:input.defaultSlotCapacity,prep:input.preparationMinutes,cod:input.codEnabled,
-    taxCode:input.deliveryTaxCodeId??null},
+    taxCode:input.deliveryTaxCodeId??null,schedule:JSON.stringify(input.weeklySlotSchedule??[]),cutoff:input.slotCutoffMinutes??0,generationDays:input.slotGenerationDays??14},
     type:QueryTypes.SELECT,transaction:tx});
   return rows[0];
  });
@@ -149,7 +149,7 @@ export async function createDeliverySlots(tenantId:string,storeId:string,input:{
  const start=new Date(input.startsAt);
  if(!Number.isFinite(start.getTime())||start.getTime()<=Date.now())throw fail("DELIVERY_SLOT_START_MUST_BE_FUTURE",400);
  return withTenantTransaction(tenantId,async tx=>{
-  const profiles=await sequelize.query<any>(`SELECT slot_duration_minutes,default_slot_capacity
+  const profiles=await sequelize.query<any>(`SELECT slot_duration_minutes,default_slot_capacity,slot_cutoff_minutes
    FROM delivery.store_delivery_profiles WHERE tenant_id=:tenantId AND store_id=:storeId AND enabled=true`,
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   if(!profiles.length)throw fail("DELIVERY_PROFILE_NOT_ENABLED");
@@ -159,9 +159,11 @@ export async function createDeliverySlots(tenantId:string,storeId:string,input:{
   for(let i=0;i<input.count;i++){
    const from=new Date(start.getTime()+i*duration*60000),to=new Date(from.getTime()+duration*60000);
    const inserted=await sequelize.query<any>(`INSERT INTO delivery.delivery_slots(tenant_id,store_id,starts_at,ends_at,capacity)
-    VALUES(:tenantId,:storeId,:from,:to,:capacity)
+    SELECT :tenantId,:storeId,:from,:to,:capacity WHERE :from>now()+make_interval(mins=>:cutoff)
+     AND NOT EXISTS(SELECT 1 FROM delivery.slot_blackout_dates b JOIN store.stores s ON s.id=b.store_id AND s.tenant_id=b.tenant_id
+      WHERE b.tenant_id=:tenantId AND b.store_id=:storeId AND b.blackout_date=(:from AT TIME ZONE s.timezone)::date)
     ON CONFLICT(tenant_id,store_id,starts_at) DO NOTHING RETURNING id,starts_at AS "startsAt",ends_at AS "endsAt",capacity,reserved_count AS "reservedCount"`,
-    {replacements:{tenantId,storeId,from:from.toISOString(),to:to.toISOString(),capacity},type:QueryTypes.SELECT,transaction:tx});
+    {replacements:{tenantId,storeId,from:from.toISOString(),to:to.toISOString(),capacity,cutoff:Number(profiles[0].slot_cutoff_minutes??0)},type:QueryTypes.SELECT,transaction:tx});
    if(inserted[0])rows.push(inserted[0]);
   }
   return rows;
@@ -192,7 +194,7 @@ export async function listAvailableDeliverySlots(tenantId:string,storeId:string,
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,starts_at AS "startsAt",ends_at AS "endsAt",
   capacity,reserved_count AS "reservedCount",capacity-reserved_count AS "remainingCapacity"
   FROM delivery.delivery_slots WHERE tenant_id=:tenantId AND store_id=:storeId AND status='open'
-   AND starts_at>=:from AND starts_at<:to AND starts_at>now() AND reserved_count<capacity ORDER BY starts_at LIMIT 100`,
+   AND starts_at>=:from AND starts_at<:to AND starts_at>now()+make_interval(mins=>COALESCE((SELECT slot_cutoff_minutes FROM delivery.store_delivery_profiles WHERE tenant_id=:tenantId AND store_id=:storeId),0)) AND reserved_count<capacity ORDER BY starts_at LIMIT 100`,
   {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}));
 }
 export async function quoteDelivery(tenantId:string,storeId:string,address:Address,itemsSubtotalMinor:string,cod:boolean,slotId?:string|null){
@@ -212,7 +214,7 @@ export async function quoteDelivery(tenantId:string,storeId:string,address:Addre
     AND store_id=:storeId AND id=:slotId AND status='open' AND starts_at>now() AND reserved_count<capacity`,
     {replacements:{tenantId,storeId,slotId},type:QueryTypes.SELECT,transaction:tx});
    if(!slots.length)throw fail("DELIVERY_SLOT_UNAVAILABLE",409);
-   const minTime=Date.now()+Number(p.preparation_minutes)*60000;
+   const minTime=Date.now()+Math.max(Number(p.preparation_minutes),Number(p.slot_cutoff_minutes??0))*60000;
    if(new Date(slots[0].starts_at).getTime()<minTime)throw fail("DELIVERY_SLOT_BEFORE_PREPARATION_TIME",409);
   }
   const zones=await sequelize.query<any>(`SELECT * FROM delivery.service_zones WHERE tenant_id=:tenantId
@@ -725,5 +727,36 @@ export async function reviewStoreDeliveryDispute(tenantId:string,storeId:string,
    {replacements:{tenantId,storeId,disputeId,status:input.status,note:input.resolutionNote?.trim()||null,actor:actorUserId},
     type:QueryTypes.SELECT,transaction:tx});
   return result[0];
+ });
+}
+ 
+export async function generateRecurringDeliverySlots(tenantId:string,storeId:string,fromDate:string,toDate:string){
+ const start=Date.parse(fromDate+"T00:00:00Z"),end=Date.parse(toDate+"T00:00:00Z");
+ if(!Number.isFinite(start)||!Number.isFinite(end)||end<start||end-start>30*86400000)throw fail("DELIVERY_SLOT_GENERATION_RANGE_INVALID",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const cfg=await sequelize.query<any>(\`SELECT p.weekly_slot_schedule AS schedule,p.slot_duration_minutes AS duration,p.default_slot_capacity AS capacity,p.slot_cutoff_minutes AS cutoff,p.slot_generation_days AS generation_days,s.timezone FROM delivery.store_delivery_profiles p JOIN store.stores s ON s.id=p.store_id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=:tenantId AND p.store_id=:storeId AND p.enabled=true FOR SHARE OF p\`,
+   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!cfg.length)throw fail("DELIVERY_PROFILE_NOT_ENABLED",409);
+  if(!Array.isArray(cfg[0].schedule)||!cfg[0].schedule.length)throw fail("DELIVERY_WEEKLY_SCHEDULE_NOT_CONFIGURED",409);
+  if(end-start>Number(cfg[0].generation_days)*86400000)throw fail("DELIVERY_SLOT_GENERATION_EXCEEDS_CONFIGURED_HORIZON",400);
+  const rows=await sequelize.query<any>(\`WITH cfg AS(SELECT p.weekly_slot_schedule schedule,p.slot_duration_minutes duration,p.default_slot_capacity capacity,p.slot_cutoff_minutes cutoff,s.timezone FROM delivery.store_delivery_profiles p JOIN store.stores s ON s.id=p.store_id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=:tenantId AND p.store_id=:storeId),days AS(SELECT d::date day FROM generate_series(CAST(:fromDate AS date),CAST(:toDate AS date),interval '1 day') d),windows AS(SELECT ((d.day+(w->>'opensAt')::time) AT TIME ZONE cfg.timezone) opens_at,((d.day+(w->>'closesAt')::time) AT TIME ZONE cfg.timezone) closes_at,d.day,cfg.duration,cfg.capacity,cfg.cutoff FROM days d CROSS JOIN cfg CROSS JOIN LATERAL jsonb_array_elements(cfg.schedule) w WHERE (w->>'enabled')::boolean=true AND (w->>'weekday')::int=EXTRACT(DOW FROM d.day)::int),candidates AS(SELECT gs starts_at,gs+make_interval(mins=>w.duration) ends_at,w.capacity,w.day FROM windows w CROSS JOIN LATERAL generate_series(w.opens_at,w.closes_at-make_interval(mins=>w.duration),make_interval(mins=>w.duration)) gs WHERE gs>now()+make_interval(mins=>w.cutoff) AND NOT EXISTS(SELECT 1 FROM delivery.slot_blackout_dates b WHERE b.tenant_id=:tenantId AND b.store_id=:storeId AND b.blackout_date=w.day)) INSERT INTO delivery.delivery_slots(tenant_id,store_id,starts_at,ends_at,capacity) SELECT :tenantId,:storeId,c.starts_at,c.ends_at,c.capacity FROM candidates c ON CONFLICT(tenant_id,store_id,starts_at) DO NOTHING RETURNING id,starts_at AS "startsAt",ends_at AS "endsAt",capacity,reserved_count AS "reservedCount"\`,
+   {replacements:{tenantId,storeId,fromDate,toDate},type:QueryTypes.SELECT,transaction:tx});
+  return {generatedCount:rows.length,slots:rows,timezone:cfg[0].timezone,fromDate,toDate};
+ });
+}
+export async function listDeliveryBlackoutDates(tenantId:string,storeId:string,fromDate:string,toDate:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(\`SELECT id,blackout_date AS "blackoutDate",reason FROM delivery.slot_blackout_dates WHERE tenant_id=:tenantId AND store_id=:storeId AND blackout_date>=:fromDate AND blackout_date<=:toDate ORDER BY blackout_date\`,{replacements:{tenantId,storeId,fromDate,toDate},type:QueryTypes.SELECT,transaction:tx}));
+}
+export async function createDeliveryBlackoutDate(tenantId:string,storeId:string,actorUserId:string,input:{blackoutDate:string;reason?:string|null}){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(\`INSERT INTO delivery.slot_blackout_dates(tenant_id,store_id,blackout_date,reason,created_by) VALUES(:tenantId,:storeId,:date,:reason,:actor) ON CONFLICT(tenant_id,store_id,blackout_date) DO UPDATE SET reason=EXCLUDED.reason RETURNING id,blackout_date AS "blackoutDate",reason\`,{replacements:{tenantId,storeId,date:input.blackoutDate,reason:input.reason?.trim()||null,actor:actorUserId},type:QueryTypes.SELECT,transaction:tx});
+  return rows[0];
+ });
+}
+export async function deleteDeliveryBlackoutDate(tenantId:string,storeId:string,id:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(\`DELETE FROM delivery.slot_blackout_dates WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:id RETURNING id\`,{replacements:{tenantId,storeId,id},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("DELIVERY_BLACKOUT_DATE_NOT_FOUND",404);
+  return {id:rows[0].id,deleted:true};
  });
 }
