@@ -9,3 +9,8 @@ export function assessDeliveryOtpIssuePolicy(issueCount: number, secondsSinceLas
   if (secondsSinceLastIssue !== null && secondsSinceLastIssue < resendCooldownSeconds) return "cooldown";
   return "allowed";
 }
+
+/** Only the still-current challenge may become usable after SMS delivery. */
+export function canMarkDeliveryOtpChallengeSent(status: string): boolean {
+  return status === "sending";
+}
