@@ -10,7 +10,7 @@ describe("Razorpay webhook envelope validation",()=>{
   it("rejects missing, whitespace-padded and oversized event IDs",()=>{
     expect(validateRazorpayWebhookEnvelope("","payment.captured")).toBe("INVALID_EVENT_ID");
     expect(validateRazorpayWebhookEnvelope(" evt_123","payment.captured")).toBe("INVALID_EVENT_ID");
-    expect(validateRazorpayWebhookEnvelope("x".repeat(256),"payment.captured")).toBe("INVALID_EVENT_ID");
+    expect(validateRazorpayWebhookEnvelope("x".repeat(181),"payment.captured")).toBe("INVALID_EVENT_ID");
   });
   it("rejects event IDs containing control characters",()=>{
     expect(validateRazorpayWebhookEnvelope("evt_123\n","payment.captured")).toBe("INVALID_EVENT_ID");
