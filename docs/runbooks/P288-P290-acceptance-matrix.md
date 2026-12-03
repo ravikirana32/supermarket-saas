@@ -132,8 +132,8 @@ Section D exit requires source defects fixed and all applicable local/database/p
 
 ## 4.4 Payment capture attempt correlation
 - A signed `payment.captured` or `payment.failed` callback must resolve the exact persisted marketplace attempt by Razorpay order ID; it must not select an arbitrary attempt for the parent order.
-- A capture after a failed attempt, a conflicting payment ID, or a capture when another attempt is already captured must be held for operator attention and must not mark child orders paid.
-- Duplicate capture callbacks for the same already-captured payment are idempotent. Verify late webhook delivery across retried checkout attempts and concurrent capture callbacks.
+- A capture for a locally terminal failed attempt (legacy/operator-confirmed), a conflicting payment ID, or a competing captured attempt must be held for operator attention and must not mark child orders paid.
+- Duplicate capture callbacks for the same already-captured payment are idempotent. Verify that a later payment entity can capture successfully on the same Razorpay Order after an earlier payment.failed event, and verify concurrent capture callbacks.
 - Focused policy tests are in `src/marketplace/payment-capture-webhook-policy.test.ts`; authored but not executed.
 
 
@@ -166,9 +166,4 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - Missing, duplicate or mismatched provider records remain `attention_required`; polling must not confirm a refund solely because a matching note or provider ID exists.
 - Focused policy tests are in `src/marketplace/refund-webhook-policy.test.ts`; authored but not executed.
 
-## 4.8 Same-order payment retry behavior
-- After a payment.failed event, the parent payment attempt remains active because Razorpay Order status remains created/attempted until capture. The customer retries against the same provider order and same idempotency key.
-- The local parent order continues to own one provider order; repeated retries must reuse that exact provider order and idempotency key.
-- A payment.failed callback must not mark the local parent-order attempt terminal. A later capture for the same Razorpay Order must still be accepted; a failure callback after capture must not downgrade it.
-- No additional migration is required for payment.failed event recording; validate repeated payment.failed callbacks, retries on the same Razorpay Order, subsequent capture, and out-of-order failure after capture.
 
