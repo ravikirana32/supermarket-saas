@@ -1,3 +1,19 @@
+## Consolidated Section D P288–P290 source closeout — 2026-12-03
+This addendum supersedes interim source-gap statements earlier in this historical document. P288 marketplace/Razorpay, P289 dispatch and P290 carrier/driver source implementations have been consolidated and reviewed for the Section D source closeout. P289 retains its dispatch board, workload-aware ordering, route preview and manual assignment/reassignment; no new traffic-aware routing or automated shift-calendar capability is claimed.
+### P288 final source hardening
+- Transfer webhook identity is bound to the exact persisted seller transfer allocation: transfer ID, source payment ID, Linked Account recipient, amount in minor units, INR currency and parent order/child order/user/store notes.
+- Transfer event ordering is guarded. Delayed processed/failed events cannot silently downgrade a prior terminal state; reversal totals must be monotonic and bounded by the original transfer amount. Contradictions create an unresolved reconciliation event that blocks parent refund execution.
+- Synchronous reversal execution verifies the provider transfer identity and current cumulative reversal balance before creating a reversal. It records the provider-verified baseline and preserves idempotent replay for already-confirmed reversals.
+- Scheduled/operator reversal recovery verifies the same provider transfer identity before reconciling reversal records.
+- Refund polling requires an exact provider refund identity, parent refund note, payment ID, amount and INR currency before changing refund/case/parent totals. Mismatches remain attention-required.
+- Failed marketplace payment attempts can be retried with a new idempotency key. Migration 009 replaces the one-attempt-per-parent constraint with a partial unique index that permits only one creating/created/outcome-unknown/captured attempt. Failed attempts remain durable history and a late capture from an old attempt remains guarded.
+- Added focused transfer policy and refund reconciliation identity tests. Added migration and rollback 202612030009-marketplace-payment-attempt-retries.sql.
+### P289/P290 closeout boundary
+- P289 dispatch source remains operator-controlled: route preview, workload-aware stop ordering and manual driver assignment/reassignment. Traffic-aware routing and shift-calendar automation are not represented as delivered.
+- P290 source includes OTP/POD completion authority, carrier create/tracking/label, unknown-outcome lookup/reconciliation, raw-body signed webhook validation, normalized carrier status mapping, offline GPS queue/replay and server-side location idempotency.
+- The code and documentation changes are source implementation only. The test/build, migration/rollback, PostgreSQL RLS/concurrency, provider sandbox, SMS/carrier configuration, physical device and browser/mobile E2E gates remain unverified. See docs/runbooks/P288-P290-acceptance-matrix.md.
+- Section D source closeout does not equal production acceptance. Do not claim acceptance or start P291 until every applicable acceptance gate is evidenced.
+
 # Section D implementation — P288 and P290
 
 ## P288 — multi-store marketplace
