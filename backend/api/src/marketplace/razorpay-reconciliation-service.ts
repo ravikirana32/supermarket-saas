@@ -36,7 +36,7 @@ async function reconcileTransferReversals(userId:string,parentOrderId:string){
  return {reconciled,pending,failed};
 }
 export async function reconcileMarketplaceRazorpayOrder(userId:string,parentOrderId:string,actorId:string){
- const rows=await txUser(userId,tx=>sequelize.query<any>("SELECT a.id,a.provider_order_id,a.status,a.amount_minor::text AS amount,a.allocation_snapshot,p.order_number,p.currency_code,p.total_minor::text AS parent_amount FROM marketplace.parent_payment_attempts a JOIN marketplace.parent_orders p ON p.id=a.parent_order_id AND p.user_id=a.user_id WHERE a.parent_order_id=:p AND a.user_id=:u FOR UPDATE OF a",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx}));
+ const rows=await txUser(userId,tx=>sequelize.query<any>("SELECT a.id,a.provider_order_id,a.status,a.amount_minor::text AS amount,a.allocation_snapshot,p.order_number,p.currency_code,p.total_minor::text AS parent_amount FROM marketplace.parent_payment_attempts a JOIN marketplace.parent_orders p ON p.id=a.parent_order_id AND p.user_id=a.user_id WHERE a.parent_order_id=:p AND a.user_id=:u ORDER BY a.created_at DESC LIMIT 1 FOR UPDATE OF a",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx}));
  if(!rows.length)fail("MARKETPLACE_PAYMENT_ATTEMPT_NOT_FOUND",404);
  const a=rows[0];if(a.currency_code!=="INR"||a.amount!==a.parent_amount)fail("MARKETPLACE_PAYMENT_AMOUNT_OR_CURRENCY_MISMATCH",409);
  await txUser(userId,tx=>sequelize.query("UPDATE marketplace.parent_payment_attempts SET reconciliation_checked_at=now() WHERE id=:id AND user_id=:u",{replacements:{id:a.id,u:userId},transaction:tx}));
