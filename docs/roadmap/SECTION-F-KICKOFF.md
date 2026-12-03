@@ -153,3 +153,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P360 delivered scope
 - Direct Razorpay payment links are now provider-reconciled and cancelled before expired checkout reservations are released. Captured payments are confirmed; uncertain provider outcomes defer release.
 - Generic custom-adapter reconciliation remains open until adapters expose a safe status/cancel contract.
+
+
+## P361 delivered scope
+- Finance users can generate audited trial-balance, journal, Tally XML, Zoho CSV, GST purchase, TDS and provider-settlement exports over a bounded date range.
+- E-invoice/e-way bill and statutory filing provider integrations, GST sales/return packs and certified accounting-product import acceptance remain.

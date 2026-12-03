@@ -9,6 +9,7 @@ import {createSupplierTdsCertificate,verifySupplierTdsCertificate,revokeSupplier
 import {createSupplierTdsRule,listSupplierTdsRules,previewSupplierTds} from "./supplier-tds-governance-service.js";
 import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
 import {z} from "zod";
+import {createAccountingExport} from "./accounting-export-service.js";
 import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
 import {resolveTenantContext} from "../tenancy/context.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
@@ -402,6 +403,19 @@ financeRouter.post("/finance/marketplace-commissions/:commissionId/payments",req
 financeRouter.post("/finance/marketplace-commissions/:orderId/accrue",requireTenantPermission("finance.commission.manage"),async(req,res,next)=>{
  try{return res.status(201).json({data:await accrueMarketplaceCommission(req.tenant!.tenantId,req.auth!.userId,req.params.orderId)});}
  catch(e){return next(e);}
+});
+
+financeRouter.get("/finance/accounting-exports/:pack",requireTenantPermission("finance.journal.read"),requireRecentMfa,async(req,res,next)=>{
+ try{
+  const p=z.object({from:z.string().date(),to:z.string().date(),companyName:z.string().trim().min(1).max(120).optional()}).strict().safeParse(req.query);
+  const pack=z.enum(["trial-balance","journal-register","tally-vouchers","zoho-journals","gst-purchase-register","tds-register","provider-settlements"]).safeParse(req.params.pack);
+  if(!p.success||!pack.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  if(p.data.to<p.data.from)return res.status(400).json({error:"INVALID_EXPORT_DATE_RANGE"});
+  const file=await createAccountingExport(req.tenant!.tenantId,req.auth!.userId,pack.data,p.data);
+  res.setHeader("Content-Disposition",'attachment; filename="'+file.filename+'"');
+  res.setHeader("X-Export-SHA256",file.sha256);res.setHeader("X-Export-Row-Count",String(file.rowCount));
+  return res.type(file.contentType).send(file.content);
+ }catch(e){return next(e);}
 });
 
 financeRouter.use(chargebackFinanceRouter);

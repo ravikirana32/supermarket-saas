@@ -1,3 +1,7 @@
+## Section F — P361 implementation update — 2026-12-03
+- Added audited finance export packs for trial balance, posted journals, Tally XML vouchers, normalized Zoho journal CSV, GST purchase, TDS deduction and provider settlement registers. CSV formula injection and XML escaping are handled; exports require finance journal-read permission plus recent MFA and are SHA-256 audited.
+- GAP-213 advances OPEN → PARTIAL. E-invoice/e-way bill, GST sales/return files, statutory provider filing and certified Tally/Zoho import acceptance remain. Local validation remains owner-deferred.
+
 ## Section F — P360 implementation update — 2026-12-03
 - Extended the commerce pending-payment expiry worker to reconcile and cancel direct Razorpay payment links before stock/loyalty release. Captured payments are confirmed, pending links are cancelled/re-read, and ambiguous states are held with retry-after rather than prematurely expiring the order.
 - GAP-143 advances OPEN → PARTIAL. Custom payment-adapter status/cancel reconciliation and live provider acceptance remain. Local validation remains owner-deferred.
