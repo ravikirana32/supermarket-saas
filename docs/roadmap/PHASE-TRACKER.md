@@ -2003,3 +2003,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Razorpay refund callbacks now validate provider payment ID, exact minor-unit amount and INR currency against the persisted marketplace refund before any parent/child refund state is changed.
 - Repeated matching terminal events are idempotent. Conflicting processed/failed terminal callbacks do not overwrite the refund terminal state or refunded aggregate; the case is marked attention_required. Invalid identity/amount/currency is also held for operator review.
 - Added pure policy regression tests. Tests/build/database/provider sandbox acceptance were not run; Section D remains active and P291/Section E remain blocked.
+
+
+## P288 follow-up source audit — payment capture attempt correlation (2026-12-03)
+- Razorpay `payment.captured` callbacks now lock the parent order and select the payment attempt by the exact provider order ID instead of taking the first attempt for the parent. Refund/transfer events no longer depend on an arbitrary payment-attempt row.
+- A duplicate capture for the same payment is idempotent. Captures after a failed attempt, conflicting payment IDs or a second captured attempt are recorded as operator-attention events and do not confirm child orders.
+- Added pure policy regression tests. Execution, TypeScript build, database concurrency and Razorpay sandbox acceptance were not run; Section D remains active and P291/Section E remain blocked.
