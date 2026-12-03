@@ -379,7 +379,7 @@ P21 orders reserve inventory at checkout. Stock is issued only when the store ma
 ## P25 — Store Discovery gaps (added 2026-11-25)
 | ID | Severity | Status | Gap | Target |
 |---|---|---|---|---|
-| GAP-169 | High | PARTIAL | Store discovery API and mobile listing are implemented; admin UI for managing marketplace visibility, categories, service cities/postal codes, radius and featured status is not available | P25 / P30 |
+| GAP-169 | High | RESOLVED | P292 adds a Store Admin discovery profile workspace for marketplace visibility, accepting-orders state, featured placement, categories, service cities/postal codes, radius and customer-facing fulfilment instructions using tenant/store-scoped APIs. Runtime acceptance remains separately tracked by GAP-174. | P25 / P292 |
 | GAP-170 | High | PARTIAL | Delivery service-area profile and approximate distance/radius hints are implemented; authoritative checkout serviceability enforcement, postal validation and delivery capacity are pending | P25 / P28 |
 | GAP-171 | Medium | PARTIAL | Published store operating-hour summaries and current-open calculation are exposed; store-hours CRUD, holiday overrides, special closures and overnight-hour semantics remain incomplete | P25 / P30 |
 | GAP-172 | High | OPEN | Store address geocoding, coordinate validation, customer location permission flow and verified distance accuracy have not been implemented or tested | P25 / P28 |
@@ -2017,3 +2017,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - **Preserved controls:** tenant RLS, authenticated customer ownership, verified email/SMS fallback, order-update preference, no inline provider calls, no location permission request before user action.
 - **Deferred acceptance (not source gaps):** dependency install/native rebuild, typecheck/build, tests, migration/rollback execution, PostgreSQL RLS/concurrency, Expo provider credentials/receipts, and real-device delivery.
 - **P292–P294 remain planned and must be implemented in their own single-commit phases.**
+
+
+## Section E P292 gap disposition — 2026-12-03
+- **GAP-169 RESOLVED at source:** Store Admin can load and save marketplace discovery settings using authenticated store-scoped APIs.
+- **GAP-173 remains OPEN:** cross-tenant discovery still scans active tenant storefronts sequentially; shared search projection/cache, ranking analytics and large-market scale testing are not part of P292.
+- **GAP-174 remains OPEN:** PostgreSQL discovery migration, RLS, geo-distance, postal/service-area filters and browser/mobile E2E require user-run validation.
