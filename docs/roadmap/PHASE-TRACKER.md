@@ -7,7 +7,7 @@
 
 ## Section D P288–P290 consolidated source closeout — 2026-12-03
 - Consolidated closeout scope covers P288 marketplace/Razorpay, P289 dispatch and P290 carrier/driver workflows. P289 source capabilities were reviewed; this phase adds no new dispatch feature claim beyond the existing route preview, driver assignment/reassignment and dispatch board implementation.
-- P288 hardening: transfer webhooks and polling now correlate exact transfer ID, source payment, Linked Account, amount, INR currency and parent/child/store/user metadata; contradictory or stale terminal transfer events cannot silently downgrade accepted states.
+- P288 hardening: transfer webhooks, capture callbacks and polling now correlate exact transfer ID, source payment, Linked Account, amount, INR currency and parent/child/store/user metadata; cumulative reversal totals are persisted monotonically across all paths, and contradictory or stale terminal transfer events cannot silently downgrade accepted states.
 - P288 hardening: reversal execution verifies the provider transfer and cumulative reversed balance before creating/replaying a reversal; provider-verified cumulative totals are used as the baseline and confirmed reversals remain idempotent.
 - P288 hardening: refund polling now requires exact refund ID/note, payment ID, amount and INR currency before confirming/failing a local refund; mismatches remain operator-attention cases.
 - P288 checkout retry: Razorpay payment.failed callbacks are recorded as payment-level events without terminalizing the parent-order attempt. Customers retry against the same provider order and idempotency key; a later capture for that order remains valid, while a failure after capture cannot downgrade it.
