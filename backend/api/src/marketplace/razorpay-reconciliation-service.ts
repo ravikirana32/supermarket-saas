@@ -66,10 +66,10 @@ export async function reconcileMarketplaceRazorpayOrder(userId:string,parentOrde
  for(const x of expected){
  const found=actual.filter((t:any)=>matchesMarketplaceTransfer({transferId:t.id,expectedTransferId:null,sourcePaymentId:t.source,expectedPaymentId:payment.id,recipient:t.recipient,expectedRecipient:String(x.account),amount:t.amount,expectedAmount:String(x.amount),currency:t.currency,notes:t.notes,expectedNotes:{parentOrderId,parentChildId:String(x.parentChildId),userId,storeId:String(x.storeId)}}));
  if(found.length!==1){mismatch=true;continue;}
- const prior=await sequelize.query<any>("SELECT reversed_minor::text,status FROM marketplace.parent_payment_transfers WHERE attempt_id=:attempt AND parent_child_id=:child FOR UPDATE",{replacements:{attempt:a.id,child:x.parentChildId},type:QueryTypes.SELECT,transaction:tx});
+ const prior=await txUser(userId,tx=>sequelize.query<any>("SELECT reversed_minor::text,status FROM marketplace.parent_payment_transfers WHERE attempt_id=:attempt AND parent_child_id=:child",{replacements:{attempt:a.id,child:x.parentChildId},type:QueryTypes.SELECT,transaction:tx}));
  const reversal=assessMarketplaceTransferSnapshot({currentStatus:String(prior[0]?.status??"pending"),currentReversed:String(prior[0]?.reversed_minor??"0"),transferAmount:String(x.amount),providerStatus:found[0].status,providerReversed:found[0].amount_reversed??0});
  if(reversal.status==="conflict"||reversal.status==="invalid"){mismatch=true;continue;}
- if(found[0].status==="failed")await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_failed",m:JSON.stringify({parentChildId:x.parentChildId,state:"failed",source:"provider_reconciliation"})},transaction:tx});
+ if(found[0].status==="failed")await txUser(userId,tx=>sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_failed",m:JSON.stringify({parentChildId:x.parentChildId,state:"failed",source:"provider_reconciliation"})},transaction:tx}));
  matched.push({x,t:found[0],status:reversal.nextStatus,reversedMinor:reversal.reversedMinor});
 }
  await txUser(userId,async tx=>{
