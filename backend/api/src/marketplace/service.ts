@@ -101,9 +101,21 @@ export async function createMarketplaceOrder(userId:string,input:{
  // Validate every child store's delivery profile, service zone, tax setup and requested slot
  // before the parent saga creates any store order. Checkout repeats the quote and reserves capacity.
  if(fulfilmentMethod==="delivery"){
+  const quotes=[];
   for(const item of resolved){
-   await quoteCartDelivery(item.tenantId,userId,{cartId:item.cart.id,address:input.address!,
+   const quote=await quoteCartDelivery(item.tenantId,userId,{cartId:item.cart.id,address:input.address!,
     paymentMethod,deliverySlotId:item.deliverySlotId,channel:"marketplace"});
+   quotes.push({storeId:item.store.id,storeName:item.store.name,slotId:quote.slotId,
+    startsAt:quote.slotStartsAt?new Date(quote.slotStartsAt).getTime():null,
+    endsAt:quote.slotEndsAt?new Date(quote.slotEndsAt).getTime():null});
+  }
+  const scheduled=quotes.filter(x=>x.slotId);
+  if(scheduled.length>0&&scheduled.length!==quotes.length)throw fail("MARKETPLACE_DELIVERY_SLOTS_MUST_BE_SELECTED_FOR_ALL_STORES",409);
+  if(scheduled.length>1){
+   const overlapStart=Math.max(...scheduled.map(x=>Number(x.startsAt)));
+   const overlapEnd=Math.min(...scheduled.map(x=>Number(x.endsAt)));
+   if(!Number.isFinite(overlapStart)||!Number.isFinite(overlapEnd)||overlapStart>=overlapEnd)
+    throw fail("MARKETPLACE_DELIVERY_SLOTS_NOT_COORDINATED",409);
   }
  }
  const currency=(input.settlementCurrencyCode??[...currencies][0]).toUpperCase();

@@ -2358,3 +2358,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Promoted GAP-183 from OPEN to PARTIAL based on P342 per-store delivery serviceability/quote preflight. Remaining shared fees, capacity/slot coordination and dispatch remain open.
 - Kept GAP-198 OPEN because P341 adds customer visibility only; courier collection across stores and shared route/ETA orchestration are not implemented.
 - Corrected P341/P342 descriptions to avoid overstating multi-store courier completion. No global totals recalculated.
+
+
+## P345 — Marketplace delivery slot-window coordination (2026-12-03)
+- Delivery quote now exposes the selected slot start/end timestamps. Multi-store marketplace preflight rejects partially selected slot sets and non-overlapping delivery windows before creating the parent-order saga.
+- Each child checkout still owns and reserves its own slot capacity transactionally. Shared capacity pools, courier dispatch, route and ETA remain open.
+- GAP-183 remains PARTIAL; GAP-198 remains OPEN. Validation execution remains owner-deferred.

@@ -353,7 +353,8 @@ export async function quoteCartDelivery(tenantId:string,userId:string,input:{
   deliveryCgstMinor:delivery.deliveryCgstMinor,deliverySgstMinor:delivery.deliverySgstMinor,
   deliveryIgstMinor:delivery.deliveryIgstMinor,deliveryCessMinor:delivery.deliveryCessMinor,
   totalMinor:(total+BigInt(delivery.feeMinor)+BigInt(delivery.deliveryTaxMinor??"0")).toString(),currencyCode:String(store.currency_code).trim(),
-  distanceKm:delivery.distanceKm,zoneId:delivery.zoneId,slotId:delivery.slotId,slotBookingRequired:delivery.slotBookingRequired};
+  distanceKm:delivery.distanceKm,zoneId:delivery.zoneId,slotId:delivery.slotId,
+  slotStartsAt:delivery.slotStartsAt,slotEndsAt:delivery.slotEndsAt,slotBookingRequired:delivery.slotBookingRequired};
 }
 
 export async function checkoutCart(tenantId:string,userId:string,input:{

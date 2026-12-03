@@ -77,3 +77,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - P342: per-store marketplace delivery serviceability and slot quote preflight before parent saga creation.
 - P343: maker-checker supplier invoice approval and payment gate for newly created invoices.
 - Status reconciliation: GAP-183 is PARTIAL; GAP-198 remains OPEN until actual single-courier and shared route/ETA orchestration is delivered. GAP-204 remains PARTIAL for payment approvals and statutory TDS governance.
+
+
+## Section F — P345 implementation update — 2026-12-03
+- Extended marketplace delivery preflight to return selected slot windows and require all child stores to select a slot when any store selects one; the requested windows must overlap before the parent saga starts.
+- This is a coordination guard only. Each store still reserves its own capacity during child checkout; no cross-store capacity pool, single courier, shared route or ETA is claimed.
+- GAP-183 remains PARTIAL and GAP-198 remains OPEN. Local typecheck/build, tests, PostgreSQL/RLS, concurrent slot-capacity and browser acceptance remain owner-deferred.

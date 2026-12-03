@@ -247,11 +247,13 @@ export async function quoteDelivery(tenantId:string,storeId:string,address:Addre
   const p=profiles[0];
   if(cod&&!p.cod_enabled)throw fail("DELIVERY_COD_NOT_AVAILABLE",409);
   if(p.slot_booking_required&&!slotId)throw fail("DELIVERY_SLOT_REQUIRED",400);
+  let slotWindow:any=null;
   if(slotId){
-   const slots=await sequelize.query<any>(`SELECT id,starts_at FROM delivery.delivery_slots WHERE tenant_id=:tenantId
+   const slots=await sequelize.query<any>(`SELECT id,starts_at,ends_at FROM delivery.delivery_slots WHERE tenant_id=:tenantId
     AND store_id=:storeId AND id=:slotId AND status='open' AND starts_at>now() AND reserved_count<capacity`,
     {replacements:{tenantId,storeId,slotId},type:QueryTypes.SELECT,transaction:tx});
    if(!slots.length)throw fail("DELIVERY_SLOT_UNAVAILABLE",409);
+   slotWindow={startsAt:slots[0].starts_at,endsAt:slots[0].ends_at};
    const minTime=Date.now()+Math.max(Number(p.preparation_minutes),Number(p.slot_cutoff_minutes??0))*60000;
    if(new Date(slots[0].starts_at).getTime()<minTime)throw fail("DELIVERY_SLOT_BEFORE_PREPARATION_TIME",409);
   }
@@ -294,7 +296,8 @@ export async function quoteDelivery(tenantId:string,storeId:string,address:Addre
    returnTax={deliveryCgstMinor,deliverySgstMinor,deliveryIgstMinor,deliveryCessMinor};
   }
   return {feeMinor:fee,deliveryTaxableMinor,deliveryTaxMinor,...returnTax,distanceKm:dist===null?null:Number(dist.toFixed(2)),zoneId:match.id,
-   slotId:slotId??null,slotBookingRequired:p.slot_booking_required===true,codEnabled:p.cod_enabled===true};
+   slotId:slotId??null,slotStartsAt:slotWindow?.startsAt??null,slotEndsAt:slotWindow?.endsAt??null,
+   slotBookingRequired:p.slot_booking_required===true,codEnabled:p.cod_enabled===true};
  });
 }
 function eventType(status:string){return `delivery_${status}`;}

@@ -286,3 +286,6 @@ P343 introduces maker-checker supplier invoice approval with MFA, immutable tena
 
 
 P344 reconciles delivery gap status: GAP-183 is PARTIAL after P342's per-store serviceability preflight; GAP-198 remains OPEN because actual multi-store single-courier dispatch and shared route/ETA are not yet implemented.
+
+
+P345 adds multi-store marketplace delivery slot-window coordination during preflight, rejecting incomplete or non-overlapping selected slots before parent-order creation. Slot capacity remains reserved per store; shared courier/route/ETA remain open (GAP-198).
