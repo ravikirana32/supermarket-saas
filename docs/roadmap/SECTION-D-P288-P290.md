@@ -164,3 +164,8 @@ The remaining blockers are acceptance evidence, not a reason to start P291: appl
 - Signed payment-captured events now correlate to the exact persisted Razorpay order ID while holding a parent-order row lock. The webhook no longer selects an arbitrary payment attempt when a parent has retries.
 - Repeated capture for the same payment is idempotent. Late capture after a failed attempt, payment-ID conflict or a competing captured attempt is retained as an operator-attention event and cannot mark child orders paid.
 - Added focused pure-policy tests; they are authored but not executed. Provider sandbox and concurrent webhook acceptance remain pending.
+
+
+## P290 OTP challenge supersession safety (2026-12-03)
+- Prevented a delayed SMS provider response from reactivating an OTP challenge that a later resend had already superseded. Prior sent/sending/locked challenges are expired before a new challenge is created; only a challenge still in sending can transition to sent.
+- Provider failure updates are conditional and cannot overwrite an expired challenge. Focused policy tests are authored but not executed; delayed SMS and concurrent resend acceptance remain pending.

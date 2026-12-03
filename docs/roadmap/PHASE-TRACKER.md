@@ -2009,3 +2009,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Razorpay `payment.captured` callbacks now lock the parent order and select the payment attempt by the exact provider order ID instead of taking the first attempt for the parent. Refund/transfer events no longer depend on an arbitrary payment-attempt row.
 - A duplicate capture for the same payment is idempotent. Captures after a failed attempt, conflicting payment IDs or a second captured attempt are recorded as operator-attention events and do not confirm child orders.
 - Added pure policy regression tests. Execution, TypeScript build, database concurrency and Razorpay sandbox acceptance were not run; Section D remains active and P291/Section E remain blocked.
+
+
+## P290 follow-up source audit — OTP challenge supersession race (2026-12-03)
+- New OTP issuance now expires previous `sent`, `sending` and `locked` challenges. SMS completion can activate only a challenge that remains in `sending`; a late provider response cannot reactivate an expired/superseded OTP.
+- SMS failure updates are conditional on the challenge still being in `sending`, preserving the superseded/expired state. Added focused challenge-state policy coverage.
+- Tests/build, SMS provider delayed-response simulation and database concurrency acceptance were not run. Section D remains active; P291/Section E remain blocked.

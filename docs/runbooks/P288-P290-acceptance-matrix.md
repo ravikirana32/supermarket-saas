@@ -130,3 +130,9 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - A capture after a failed attempt, a conflicting payment ID, or a capture when another attempt is already captured must be held for operator attention and must not mark child orders paid.
 - Duplicate capture callbacks for the same already-captured payment are idempotent. Verify late webhook delivery across retried checkout attempts and concurrent capture callbacks.
 - Focused policy tests are in `src/marketplace/payment-capture-webhook-policy.test.ts`; authored but not executed.
+
+
+## 6.1 OTP challenge supersession race
+- When a new OTP issue is permitted, expire prior `sent`, `sending` and `locked` challenges before creating the new challenge.
+- An SMS request that completes after its challenge was superseded must not reactivate that challenge. Only a row still in `sending` may transition to `sent`; a superseded response must be rejected and must not overwrite `expired` with `failed`.
+- Exercise delayed/out-of-order SMS provider responses and concurrent resend attempts. Focused state-policy coverage is included in `src/delivery/otp-issue-policy.test.ts`; authored but not executed.
