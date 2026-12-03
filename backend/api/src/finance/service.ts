@@ -948,13 +948,13 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
   const invoice=invoices[0];
   const paid=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS paid,COALESCE(SUM(carrying_ap_minor),0)::text AS carrying_paid FROM finance.supplier_payments
    WHERE tenant_id=:tenantId AND invoice_id=:id`,{replacements:{tenantId,id:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
-  const amount=BigInt(input.amountMinor),remaining=BigInt(invoice.total_minor)-BigInt(paid[0].paid);
+  const amount=BigInt(input.amountMinor),remaining=BigInt(invoice.total_minor)-BigInt(paid[0].paid)-BigInt(paid[0].credited);
   if(amount<=0n||amount>remaining)throw fail("SUPPLIER_PAYMENT_EXCEEDS_OUTSTANDING",409);
   const settings=await sequelize.query<any>("SELECT functional_currency_code FROM finance.tenant_settings WHERE tenant_id=:tenantId",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
   const functionalCurrency=String(settings[0]?.functional_currency_code??"").trim();if(!functionalCurrency)throw fail("FINANCE_NOT_INITIALIZED",409);
   const fx=await fxRate283(tx,tenantId,String(invoice.currency_code).trim(),functionalCurrency,input.paymentDate);
   const functionalAmount=BigInt(convertMinor283(input.amountMinor,fx.rate)),functionalTotal=BigInt(invoice.functional_total_minor??invoice.total_minor);
-  const carryingRemaining=functionalTotal-BigInt(paid[0].carrying_paid);
+  const carryingRemaining=functionalTotal-BigInt(paid[0].carrying_paid)-BigInt(paid[0].carrying_credited);
   const prorated=(functionalTotal*amount+BigInt(invoice.total_minor)/2n)/BigInt(invoice.total_minor);
   const carryingAp=amount===remaining?carryingRemaining:(prorated>carryingRemaining?carryingRemaining:prorated);
   const fxDifference=functionalAmount-carryingAp;if(functionalAmount<=0n||carryingAp<=0n)throw fail("INVALID_FUNCTIONAL_PAYMENT_AMOUNT",400);
@@ -980,7 +980,7 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
   await sequelize.query(`UPDATE finance.supplier_payments SET journal_entry_id=:journal WHERE tenant_id=:tenantId AND id=:id`,
    {replacements:{tenantId,journal:journal.id,id:number[0].id},transaction:tx});
   await sequelize.query(`UPDATE finance.supplier_invoices SET status=:status,updated_at=now()
-   WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,status:amount+BigInt(paid[0].paid)===BigInt(invoice.total_minor)?"paid":"partially_paid",
+   WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,status:amount+BigInt(paid[0].paid)+BigInt(paid[0].credited)===BigInt(invoice.total_minor)?"paid":"partially_paid",
     id:input.invoiceId},transaction:tx});
   return {id:number[0].id,journal,replayed:false};
  });

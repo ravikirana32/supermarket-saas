@@ -2230,3 +2230,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added MFA-protected posted invoice-line to completed PO goods-receipt line allocation using existing immutable `procurement.supplier_invoice_receipt_matches` evidence table; posted invoice ledger lines remain immutable.
 - Validates tenant, supplier, currency, PO linkage, receipt completion and accepted quantity for quality-controlled GRNs (received quantity otherwise). Cumulative allocations cannot exceed accepted GRN quantity or declared invoice quantity.
 - Adds idempotency fingerprint, exact P321 integer price-variance calculation, and receipt-allocation read API. Local migration/runtime/build/test and PostgreSQL/RLS/concurrency execution remain deferred.
+
+
+## P323 — Supplier credit notes and AP reconciliation (2026-12-03)
+- Added MFA-protected supplier credit note issue/read APIs tied to P322 accepted-GRN match evidence. Credit quantity and taxable value are derived from matched quantity and invoice unit price; credit caps prevent exceeding matched receipt or original invoice-line value.
+- Posted balanced journals reverse the original expense/asset and input GST, debit trade payables, and classify excess credit on already-paid invoices as supplier advances. Original invoice FX snapshot is used.
+- Added idempotency, immutable tenant-RLS credit note headers/lines and updated supplier payment balance calculations to deduct posted credits from invoice-currency and functional-currency outstanding balances.
+- Migration/rollback and source implementation delivered; local PostgreSQL/RLS/concurrency/build/test acceptance remains user-deferred.

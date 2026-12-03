@@ -1,6 +1,6 @@
 # Supermarket SaaS — Cumulative Development
 
-Current delivered cumulative source phase: **P322 — Supplier Invoice GRN-Level Allocation**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
+Current delivered cumulative source phase: **P323 — Supplier Credit Notes and AP Reconciliation**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
 
 **Current implementation scope: Section F P298 onward.** Section E P291–P297 source implementation is complete. P298 adds direct Razorpay Standard Payment Links for authenticated and guest checkout. Customer mobile, discovery, SaaS administration, retention analytics, marketplace discovery scalability, referral reward integrity and privacy lifecycle are implemented at source level. User-deferred migrations, builds, tests, PostgreSQL/RLS, provider, browser/mobile and device acceptance remain unverified. Section D acceptance is tracked separately in `docs/runbooks/P288-P290-acceptance-matrix.md`.
 
@@ -223,3 +223,6 @@ P321 hardens supplier invoice-to-PO matching with exact integer arithmetic, idem
 
 
 P322 adds explicit supplier invoice line to completed PO goods-receipt line allocation using accepted receipt quantities and immutable match evidence. Supplier credit/debit notes and remaining GAP-204 work remain open.
+
+
+P323 adds supplier credit notes against accepted GRN allocations, AP/GST journals, idempotency, immutable tenant-isolated evidence and supplier payment balance reduction. Supplier debit notes, TDS and approval workflows remain open.

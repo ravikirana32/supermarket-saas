@@ -3,6 +3,7 @@ import {createFinanceExchangeRate,listFinanceExchangeRates,previewFinanceFxConve
 import {seedOpeningStockCosts,createLandedCost,listCostAdjustments,matchSupplierInvoiceLineToPurchaseOrder,listSupplierInvoiceCostVariances,applySupplierInvoiceCostVariance,matchSupplierInvoiceLineToGrn,listSupplierInvoiceGrnMatches} from "./inventory-costing-service.js";
 import {Router} from "express";
 import {chargebackFinanceRouter} from "./chargeback-routes.js";
+import {issueSupplierCreditNote,listSupplierCreditNotes} from "./supplier-credit-note-service.js";
 import {z} from "zod";
 import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
 import {resolveTenantContext} from "../tenancy/context.js";
@@ -219,6 +220,17 @@ financeRouter.get("/finance/reports/financial-summary",requireTenantPermission("
   if(p.data.to<p.data.from)return res.status(400).json({error:"INVALID_DATE_RANGE"});
   return res.json({data:await financialStatement(req.tenant!.tenantId,{...p.data,storeId:p.data.storeId??null})});
  }catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-invoices/:invoiceId/credit-notes",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({creditNoteNumber:z.string().trim().min(1).max(100),creditDate:z.string().date(),
+  reason:z.string().trim().min(5).max(500),idempotencyKey:z.string().min(12).max(120),
+  allocations:z.array(z.object({matchId:z.string().uuid(),quantity:z.string().regex(/^\\d{1,12}(\\.\\d{1,3})?$/)}).strict()).min(1).max(100)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await issueSupplierCreditNote(req.tenant!.tenantId,req.auth!.userId,{...p.data,invoiceId:req.params.invoiceId})});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/supplier-invoices/:invoiceId/credit-notes",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listSupplierCreditNotes(req.tenant!.tenantId,req.params.invoiceId)});}catch(e){return next(e);}
 });
 financeRouter.get("/finance/supplier-invoices",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
  try{const p=z.object({status:z.enum(["draft","posted","partially_paid","paid","void"]).optional(),
