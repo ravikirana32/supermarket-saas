@@ -1997,3 +1997,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Carrier webhook ingestion now requires the original Express-captured request bytes and fails closed when `rawBody` is absent; reconstructed `JSON.stringify(req.body)` is no longer accepted as a signature input.
 - HMAC verification remains timing-safe and precedes carrier payload normalization. Carrier codes are bounded/prototype-name guarded and webhook secrets must be non-empty strings.
 - Focused route/runtime verification is not executed. Section D acceptance remains active; P291/Section E remain blocked.
+
+
+## P288 follow-up source audit — refund webhook identity and terminal-state integrity (2026-12-03)
+- Razorpay refund callbacks now validate provider payment ID, exact minor-unit amount and INR currency against the persisted marketplace refund before any parent/child refund state is changed.
+- Repeated matching terminal events are idempotent. Conflicting processed/failed terminal callbacks do not overwrite the refund terminal state or refunded aggregate; the case is marked attention_required. Invalid identity/amount/currency is also held for operator review.
+- Added pure policy regression tests. Tests/build/database/provider sandbox acceptance were not run; Section D remains active and P291/Section E remain blocked.

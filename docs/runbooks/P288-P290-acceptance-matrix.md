@@ -115,3 +115,10 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - Reject empty, padded or oversized tracking codes/status strings before event persistence.
 - The API captures the original request bytes in Express JSON-parser `verify`; the carrier webhook route now fails closed with `RAW_WEBHOOK_BODY_REQUIRED` if those bytes are unavailable. It never reconstructs a signature payload from parsed JSON. Verify the provider HMAC over those exact raw bytes before normalization, then validate the normalized envelope before database writes. Carrier codes are bounded and reject prototype-property names; configured secrets must be non-empty strings.
 - Focused tests are in src/delivery/carrier-webhook-contract.test.ts; authored but not executed.
+
+
+## 4.3 Refund webhook identity and terminal-state integrity
+- For every `refund.processed` / `refund.failed` callback, match the provider refund amount in minor units, payment ID and INR currency to the persisted refund record before changing any refund/order ledger.
+- Exact repeated terminal events are idempotent. A contradictory terminal event (processed after failed or failed after confirmed) must not rewrite the refund's terminal status or parent refunded totals; flag the refund case for operator attention.
+- Mismatched amount/payment/currency must leave the refund out of the confirmed aggregate and flag the case for operator attention.
+- Focused policy tests are in `src/marketplace/refund-webhook-policy.test.ts`; authored but not executed. Include provider-sandbox replay/out-of-order/identity mismatch tests in acceptance.
