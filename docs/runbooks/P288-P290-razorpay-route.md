@@ -84,7 +84,7 @@ Configure \`DELIVERY_OTP_HASH_SECRET\`, tenant SMS adapter JSON, carrier adapter
 
 ## Transfer settlement and mismatch guard
 - Payment capture does not make seller transfers immediately refundable. Parent refund execution requires every expected seller transfer to be present and in a settled (`processed`, `partially_reversed` or `reversed`) state.
-- Any exact-recipient/amount/currency mismatch or failed/unknown transfer status creates an unresolved marketplace transfer-reconciliation event. Refund execution is blocked until Superadmin reconciliation resolves the event and confirms all expected transfers.
+- Exact-recipient/amount/currency or parent-child identity mismatches and ambiguous/unknown transfer states create unresolved marketplace transfer-reconciliation events and block refunds. A provider-confirmed failed transfer is recorded separately, is not treated as paid to the seller, and is skipped during reversal; a contradictory failure after processed/reversed remains blocked.
 - Reconciliation resolves old mismatch events only after a complete exact provider match; repeated webhook delivery is idempotent.
 
 
