@@ -6,6 +6,7 @@ import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {calculateTaxMinor} from "../finance/calculations.js";
+import {queueDeliveryNotificationInTransaction} from "./notification-service.js";
 import {pointInDeliveryPolygon as pointInPolygon,validateDeliveryPolygonGeometry} from "./geometry.js";
 
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
@@ -343,9 +344,11 @@ export async function cancelDeliveryInTransaction(tx:any,tenantId:string,orderId
  }
  await sequelize.query(`UPDATE delivery.deliveries SET status='cancelled',updated_at=now()
   WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,id:d.id},transaction:tx});
- await sequelize.query(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,actor_user_id)
-  VALUES(:tenantId,:id,'delivery_cancelled',:from,'cancelled',:actor)`,
-  {replacements:{tenantId,id:d.id,from:d.status,actor:actorUserId},transaction:tx});
+ const eventRows=await sequelize.query<any>(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,actor_user_id)
+  VALUES(:tenantId,:id,'delivery_cancelled',:from,'cancelled',:actor) RETURNING id`,
+  {replacements:{tenantId,id:d.id,from:d.status,actor:actorUserId},type:QueryTypes.SELECT,transaction:tx});
+ await queueDeliveryNotificationInTransaction(tx,tenantId,d.id,`cancelled:${eventRows[0].id}`,{
+  title:"Delivery cancelled",body:"Your delivery has been cancelled.",status:"cancelled"});
 }
 
 export async function listStoreDeliveries(tenantId:string,storeId:string,status?:string){
@@ -398,9 +401,11 @@ export async function assignDeliveryDriver(tenantId:string,storeId:string,delive
   await sequelize.query(`UPDATE delivery.deliveries SET assigned_driver_user_id=:driver,assigned_at=now(),status='assigned',failure_reason=NULL,updated_at=now()
    WHERE tenant_id=:tenantId AND id=:deliveryId`,
    {replacements:{tenantId,driver:driverUserId,deliveryId},transaction:tx});
-  await sequelize.query(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,actor_user_id)
-   VALUES(:tenantId,:deliveryId,'driver_assigned',:from,'assigned',:actor)`,
-   {replacements:{tenantId,deliveryId,from:rows[0].status,actor:actorUserId},transaction:tx});
+  const eventRows=await sequelize.query<any>(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,actor_user_id)
+   VALUES(:tenantId,:deliveryId,'driver_assigned',:from,'assigned',:actor) RETURNING id`,
+   {replacements:{tenantId,deliveryId,from:rows[0].status,actor:actorUserId},type:QueryTypes.SELECT,transaction:tx});
+  await queueDeliveryNotificationInTransaction(tx,tenantId,deliveryId,`assignment:${eventRows[0].id}`,{
+   title:"Driver assigned",body:"A driver has been assigned to your delivery.",status:"assigned"});
   return {id:deliveryId,status:"assigned",driverUserId};
  });
 }
@@ -432,9 +437,11 @@ export async function transitionDelivery(tenantId:string,deliveryId:string,actor
    failure_reason=CASE WHEN :status='failed' THEN :note ELSE failure_reason END,updated_at=now()
    WHERE tenant_id=:tenantId AND id=:deliveryId`,
    {replacements:{tenantId,deliveryId,status,note:note??null},transaction:tx});
-  await sequelize.query(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,note,actor_user_id)
-   VALUES(:tenantId,:deliveryId,:event,:from,:status,:note,:actor)`,
-   {replacements:{tenantId,deliveryId,event:eventType(status),from:d.status,status,note:note??null,actor:actorUserId},transaction:tx});
+  const eventRows=await sequelize.query<any>(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,note,actor_user_id)
+   VALUES(:tenantId,:deliveryId,:event,:from,:status,:note,:actor) RETURNING id`,
+   {replacements:{tenantId,deliveryId,event:eventType(status),from:d.status,status,note:note??null,actor:actorUserId},type:QueryTypes.SELECT,transaction:tx});
+  await queueDeliveryNotificationInTransaction(tx,tenantId,deliveryId,`status:${eventRows[0].id}`,{
+   title:"Delivery update",body:`Your delivery is now ${status.replaceAll("_"," ")}.`,status,note:note??null});
   return {id:deliveryId,status};
  });
 }
@@ -529,7 +536,7 @@ export async function submitDeliveryProof(t:string,u:string,d:string,i:{recipien
  if("error" in result)throw fail(result.error,400);return result;
 }
 export async function getCustomerDeliveryProofPhoto(t:string,u:string,o:string){return withTenantTransaction(t,async tx=>{const r=await sequelize.query<any>(`SELECT p.photo_mime AS "mimeType",p.photo_bytes AS bytes FROM delivery.delivery_proofs p JOIN delivery.deliveries d ON d.id=p.delivery_id AND d.tenant_id=p.tenant_id JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id WHERE p.tenant_id=:t AND o.id=:o AND c.user_id=:u AND p.photo_bytes IS NOT NULL`,{replacements:{t,u,o},type:QueryTypes.SELECT,transaction:tx});if(!r.length)throw fail("DELIVERY_PROOF_PHOTO_NOT_FOUND",404);return r[0];});}
-export async function applyCarrierDeliveryWebhook(t:string,c:string,i:{eventId:string;trackingCode:string;status:string;note?:string|null}){const validation=validateCarrierWebhookInput(i);if(validation!=="valid")throw fail(validation==="INVALID_EVENT_ID"?"CARRIER_EVENT_ID_INVALID":"CARRIER_WEBHOOK_PAYLOAD_INVALID",400);const hash=createHash("sha256").update(JSON.stringify(i)).digest("hex");return withTenantTransaction(t,async tx=>{await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",{replacements:{key:"carrier-webhook:"+t+":"+c+":"+i.eventId},transaction:tx});const old=await sequelize.query<any>(`SELECT payload_hash AS hash,outcome FROM delivery.carrier_webhook_events WHERE tenant_id=:t AND carrier_code=:c AND event_id=:e`,{replacements:{t,c,e:i.eventId},type:QueryTypes.SELECT,transaction:tx});if(old.length){if(old[0].hash!==hash)throw fail("CARRIER_EVENT_ID_PAYLOAD_CONFLICT",409);return {duplicate:true,outcome:old[0].outcome};}const r=await sequelize.query<any>(`SELECT id,status FROM delivery.deliveries WHERE tenant_id=:t AND tracking_code=:tracking FOR UPDATE`,{replacements:{t,tracking:i.trackingCode},type:QueryTypes.SELECT,transaction:tx});if(!r.length)throw fail("CARRIER_TRACKING_CODE_NOT_FOUND",404);const next=mapCarrierDeliveryStatus(i.status),current=r[0].status,allowed:Record<string,string[]>={queued:["accepted","failed"],assigned:["accepted","failed"],accepted:["picked_up","failed"],picked_up:["in_transit","failed","returned"],in_transit:["delivered","failed","returned"],failed:["returned"]};let outcome="ignored_unknown_status";if(next){if(current===next)outcome="duplicate_status";else if(requiresRecipientProofForDeliveryCompletion(next))outcome="awaiting_recipient_proof";else if(!allowed[current]?.includes(next))throw fail("CARRIER_STATUS_TRANSITION_NOT_ALLOWED",409);else{await sequelize.query(`UPDATE delivery.deliveries SET status=:s,delivered_at=CASE WHEN :s='delivered' THEN now() ELSE delivered_at END,failure_reason=CASE WHEN :s='failed' THEN :note ELSE failure_reason END,updated_at=now() WHERE tenant_id=:t AND id=:id`,{replacements:{t,s:next,note:i.note??null,id:r[0].id},transaction:tx});await sequelize.query(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,note) VALUES(:t,:id,'carrier_status_update',:from,:to,:note)`,{replacements:{t,id:r[0].id,from:current,to:next,note:i.note??null},transaction:tx});outcome="applied";}}await sequelize.query(`INSERT INTO delivery.carrier_webhook_events(tenant_id,carrier_code,event_id,payload_hash,delivery_id,outcome) VALUES(:t,:c,:e,:h,:d,:o)`,{replacements:{t,c,e:i.eventId,h:hash,d:r[0].id,o:outcome},transaction:tx});return {duplicate:false,outcome,deliveryId:r[0].id};});}
+export async function applyCarrierDeliveryWebhook(t:string,c:string,i:{eventId:string;trackingCode:string;status:string;note?:string|null}){const validation=validateCarrierWebhookInput(i);if(validation!=="valid")throw fail(validation==="INVALID_EVENT_ID"?"CARRIER_EVENT_ID_INVALID":"CARRIER_WEBHOOK_PAYLOAD_INVALID",400);const hash=createHash("sha256").update(JSON.stringify(i)).digest("hex");return withTenantTransaction(t,async tx=>{await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",{replacements:{key:"carrier-webhook:"+t+":"+c+":"+i.eventId},transaction:tx});const old=await sequelize.query<any>(`SELECT payload_hash AS hash,outcome FROM delivery.carrier_webhook_events WHERE tenant_id=:t AND carrier_code=:c AND event_id=:e`,{replacements:{t,c,e:i.eventId},type:QueryTypes.SELECT,transaction:tx});if(old.length){if(old[0].hash!==hash)throw fail("CARRIER_EVENT_ID_PAYLOAD_CONFLICT",409);return {duplicate:true,outcome:old[0].outcome};}const r=await sequelize.query<any>(`SELECT id,status FROM delivery.deliveries WHERE tenant_id=:t AND tracking_code=:tracking FOR UPDATE`,{replacements:{t,tracking:i.trackingCode},type:QueryTypes.SELECT,transaction:tx});if(!r.length)throw fail("CARRIER_TRACKING_CODE_NOT_FOUND",404);const next=mapCarrierDeliveryStatus(i.status),current=r[0].status,allowed:Record<string,string[]>={queued:["accepted","failed"],assigned:["accepted","failed"],accepted:["picked_up","failed"],picked_up:["in_transit","failed","returned"],in_transit:["delivered","failed","returned"],failed:["returned"]};let outcome="ignored_unknown_status";if(next){if(current===next)outcome="duplicate_status";else if(requiresRecipientProofForDeliveryCompletion(next))outcome="awaiting_recipient_proof";else if(!allowed[current]?.includes(next))throw fail("CARRIER_STATUS_TRANSITION_NOT_ALLOWED",409);else{await sequelize.query(`UPDATE delivery.deliveries SET status=:s,delivered_at=CASE WHEN :s='delivered' THEN now() ELSE delivered_at END,failure_reason=CASE WHEN :s='failed' THEN :note ELSE failure_reason END,updated_at=now() WHERE tenant_id=:t AND id=:id`,{replacements:{t,s:next,note:i.note??null,id:r[0].id},transaction:tx});const eventRows=await sequelize.query<any>(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,note) VALUES(:t,:id,'carrier_status_update',:from,:to,:note) RETURNING id`,{replacements:{t,id:r[0].id,from:current,to:next,note:i.note??null},type:QueryTypes.SELECT,transaction:tx});await queueDeliveryNotificationInTransaction(tx,t,r[0].id,'carrier:'+eventRows[0].id,{title:'Delivery update',body:'Carrier update: '+next.replaceAll('_',' ')+'.',status:next,note:i.note??null});outcome='applied';}}await sequelize.query(`INSERT INTO delivery.carrier_webhook_events(tenant_id,carrier_code,event_id,payload_hash,delivery_id,outcome) VALUES(:t,:c,:e,:h,:d,:o)`,{replacements:{t,c,e:i.eventId,h:hash,d:r[0].id,o:outcome},transaction:tx});return {duplicate:false,outcome,deliveryId:r[0].id};});}
 export async function getDeliveryLabelData(t:string,s:string,d:string){return withTenantTransaction(t,async tx=>{const r=await sequelize.query<any>(`SELECT d.tracking_code AS "trackingCode",d.recipient_name AS "recipientName",d.recipient_phone AS "recipientPhone",d.address_snapshot AS address,o.order_number AS "orderNumber",st.name AS "storeName" FROM delivery.deliveries d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id JOIN store.stores st ON st.id=d.store_id AND st.tenant_id=d.tenant_id WHERE d.tenant_id=:t AND d.store_id=:s AND d.id=:d`,{replacements:{t,s,d},type:QueryTypes.SELECT,transaction:tx});if(!r.length)throw fail("DELIVERY_NOT_FOUND",404);return r[0];});}
 
 export async function listDriverAvailability(tenantId:string,storeId:string,from:string,to:string){

@@ -1,3 +1,8 @@
+## Section F — P319 implementation update — 2026-12-03
+- Delivery assignment, status transitions and cancellation now enqueue idempotent customer updates through the existing notification outbox, respecting order-update preferences and verified contacts/push devices.
+- Added tenant-isolated durable 24-hour and 2-hour slot reminder jobs, a bounded scheduler worker and per-delivery/reminder deduplication.
+- Existing outbox worker handles provider delivery/retry; provider configuration, scheduler runtime, migrations, RLS/concurrency, builds/tests and push acceptance remain deferred.
+
 ## Section F — P318 implementation update — 2026-12-03
 - Added optional OSRM-compatible road matrix integration configured by `DELIVERY_ROUTING_PROVIDER_URL`; only validated GPS coordinates are sent.
 - Route previews use road duration with distance tie-breaks for stop ordering and report per-leg/total distance and estimated duration.

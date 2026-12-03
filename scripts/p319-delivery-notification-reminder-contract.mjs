@@ -1,0 +1,16 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const migration=readFileSync(new URL("../database/migrations/202612030022-delivery-slot-reminder-jobs.sql",import.meta.url),"utf8");
+const service=readFileSync(new URL("../backend/api/src/delivery/notification-service.ts",import.meta.url),"utf8");
+const worker=readFileSync(new URL("../backend/api/scripts/delivery-slot-reminder-worker.ts",import.meta.url),"utf8");
+const delivery=readFileSync(new URL("../backend/api/src/delivery/service.ts",import.meta.url),"utf8");
+assert.match(migration,/FORCE ROW LEVEL SECURITY/);
+assert.match(migration,/UNIQUE\(tenant_id,delivery_id,reminder_code\)/);
+assert.match(service,/CUSTOMER_ORDER_UPDATE/);
+assert.match(service,/customer_verified_notification_contacts/);
+assert.match(service,/customer_push_devices/);
+assert.match(service,/slot_24h/);
+assert.match(service,/slot_2h/);
+assert.match(worker,/queueDeliverySlotReminderBatch/);
+assert.match(delivery,/queueDeliveryNotificationInTransaction/);
+console.log("P319 delivery notification and reminder contract passed");
