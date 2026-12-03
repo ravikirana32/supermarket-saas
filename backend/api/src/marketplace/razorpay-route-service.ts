@@ -5,7 +5,7 @@ import {withTenantTransaction} from "../tenancy/context.js";
 import {assessTransferReversalSnapshot,assessTransferReversalTotal} from "./transfer-reversal-accounting.js";
 import {validateRazorpayWebhookEnvelope} from "./razorpay-webhook-contract.js";
 import {assessRefundWebhook} from "./refund-webhook-policy.js";
-import {assessPaymentAttemptReuse,assessPaymentCapture,assessPaymentFailure} from "./payment-capture-webhook-policy.js";
+import {assessPaymentCapture,assessPaymentFailure} from "./payment-capture-webhook-policy.js";
 import {assessTransferWebhookTransition,matchesMarketplaceTransfer} from "./transfer-webhook-policy.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
@@ -42,12 +42,13 @@ export async function createMarketplaceRazorpayOrder(userId:string,parentOrderId
   if(p.payment_method!=="online"||!["payment_pending","partially_paid"].includes(p.status))fail("MARKETPLACE_ORDER_NOT_PAYABLE",409);
   if(String(p.currency_code).trim().toUpperCase()!=="INR")fail("RAZORPAY_ROUTE_REQUIRES_INR_SETTLEMENT",409);
   const prior=await sequelize.query<any>("SELECT id,idempotency_key,provider_order_id,status,amount_minor::text FROM marketplace.parent_payment_attempts WHERE parent_order_id=:id AND user_id=:u ORDER BY created_at DESC FOR UPDATE",{replacements:{id:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
-  const latest=prior[0]??null;
-  const reuse=assessPaymentAttemptReuse(latest?{idempotencyKey:String(latest.idempotency_key),providerOrderId:latest.provider_order_id??null,status:String(latest.status)}:null,idempotencyKey);
-  if(reuse==="failed_attempt_replay")fail("MARKETPLACE_PAYMENT_ATTEMPT_FAILED_CONTACT_SUPPORT",409);
-  if(reuse==="idempotency_conflict")fail("MARKETPLACE_PAYMENT_IDEMPOTENCY_CONFLICT",409);
-  if(reuse==="reconcile")fail("MARKETPLACE_PAYMENT_ATTEMPT_REQUIRES_RECONCILIATION",409);
-  if(reuse==="replay")return {existing:true,parent:p,attempt:latest};
+  if(prior.length){
+   const latest=prior[0];
+   if(latest.idempotency_key!==idempotencyKey)fail("MARKETPLACE_PAYMENT_IDEMPOTENCY_CONFLICT",409);
+   if(latest.status==="created"&&latest.provider_order_id)return {existing:true,parent:p,attempt:latest};
+   if(["creating","outcome_unknown","captured"].includes(latest.status))fail("MARKETPLACE_PAYMENT_ATTEMPT_REQUIRES_RECONCILIATION",409);
+   if(latest.status==="failed")fail("MARKETPLACE_PAYMENT_ATTEMPT_FAILED_CONTACT_SUPPORT",409);
+  }
   const children=await sequelize.query<any>(`SELECT c.id,c.tenant_id,c.store_id,c.order_id,c.store_name,c.settlement_amount_minor::text AS amount,c.currency_code
    FROM marketplace.parent_order_children c WHERE c.parent_order_id=:id AND c.user_id=:u ORDER BY c.sequence_number`,
    {replacements:{id:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
@@ -111,16 +112,16 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
    if(!entity.order_id||String(entity.amount)!==attempt.amount_minor||String(entity.currency).toUpperCase()!=="INR")fail("RAZORPAY_PAYMENT_FAILURE_AMOUNT_OR_ORDER_MISMATCH",409);
    const assessment=assessPaymentFailure({attemptStatus:String(attempt.status),storedPaymentId:attempt.provider_payment_id??null,incomingPaymentId:entity.id,providerStatus:entity.status});
    if(assessment.status==="duplicate")return {processed:true,event,duplicate:true};
-   if(assessment.status!=="failed"){
+   if(assessment.status==="conflict"||assessment.status==="invalid"){
     await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_razorpay_payment_failure_conflict",m:JSON.stringify({reason:assessment.reason,providerOrderId:entity.order_id,providerPaymentId:entity.id,attemptId:attempt.id})},transaction:tx});
     return {processed:true,event,status:"attention_required",reason:assessment.reason};
    }
-   await sequelize.query("UPDATE marketplace.parent_payment_attempts SET provider_payment_id=:pid,status='failed',failure_code='RAZORPAY_PAYMENT_FAILED',provider_response=CAST(:response AS jsonb),updated_at=now() WHERE id=:id AND status<>'captured'",{replacements:{pid:entity.id,response:JSON.stringify({id:entity.id,status:entity.status,orderId:entity.order_id,amount:entity.amount,currency:entity.currency}),id:attempt.id},transaction:tx});
-   await sequelize.query("UPDATE marketplace.razorpay_webhook_lookup SET provider_payment_id=:pid WHERE provider_order_id=:oid",{replacements:{pid:entity.id,oid:entity.order_id},transaction:tx});
-   await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_razorpay_payment_failed",m:JSON.stringify({attemptId:attempt.id,providerOrderId:entity.order_id,providerPaymentId:entity.id})},transaction:tx});
-   return {processed:true,event,status:"failed",retryAllowed:true};
+   const priorFailure=await sequelize.query<any>("SELECT id FROM marketplace.parent_order_events WHERE parent_order_id=:p AND user_id=:u AND event_type='marketplace_razorpay_payment_failed' AND metadata->>'providerPaymentId'=:pid LIMIT 1",{replacements:{p:parentOrderId,u:userId,pid:String(entity.id)},type:QueryTypes.SELECT,transaction:tx});
+   if(priorFailure.length)return {processed:true,event,duplicate:true};
+   await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_razorpay_payment_failed",m:JSON.stringify({attemptId:attempt.id,providerOrderId:entity.order_id,providerPaymentId:entity.id,providerErrorCode:entity.error_code??null})},transaction:tx});
+   return {processed:true,event,paymentAttemptStatus:attempt.status,retrySameProviderOrder:true};
   }
-  if(event==="payment.captured"){
+   if(event==="payment.captured"){
    await sequelize.query("SELECT id FROM marketplace.parent_orders WHERE id=:p AND user_id=:u FOR UPDATE",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
    const attempts=await sequelize.query<any>("SELECT id,provider_order_id,provider_payment_id,amount_minor::text,status FROM marketplace.parent_payment_attempts WHERE parent_order_id=:p AND user_id=:u AND provider_order_id=:orderId FOR UPDATE",{replacements:{p:parentOrderId,u:userId,orderId:String(entity.order_id??"")},type:QueryTypes.SELECT,transaction:tx});
    if(!attempts.length)return {ignored:true,reason:"PAYMENT_ORDER_NOT_FOR_MARKETPLACE"};
