@@ -113,5 +113,5 @@ Section D exit requires source defects fixed and all applicable local/database/p
 ## 7.1 Carrier webhook envelope validation
 - Reject missing, malformed, whitespace-padded or oversized carrier event IDs before using them as tenant/carrier deduplication keys.
 - Reject empty, padded or oversized tracking codes/status strings before event persistence.
-- Verify the provider signature over the exact raw body before normalization, then validate the normalized envelope before database writes.
+- The API captures the original request bytes in Express JSON-parser `verify`; the carrier webhook route now fails closed with `RAW_WEBHOOK_BODY_REQUIRED` if those bytes are unavailable. It never reconstructs a signature payload from parsed JSON. Verify the provider HMAC over those exact raw bytes before normalization, then validate the normalized envelope before database writes. Carrier codes are bounded and reject prototype-property names; configured secrets must be non-empty strings.
 - Focused tests are in src/delivery/carrier-webhook-contract.test.ts; authored but not executed.
