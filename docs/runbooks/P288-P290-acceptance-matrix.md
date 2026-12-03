@@ -146,7 +146,7 @@ Section D exit requires source defects fixed and all applicable local/database/p
 
 ## 4.4 Payment failure and retry lifecycle
 - Subscribe to `payment.failed`. A signed failure callback must match the exact persisted Razorpay order ID, amount, INR currency and payment ID before the attempt becomes failed.
-- Exact repeated failure callbacks are idempotent. A failure callback must not downgrade a captured attempt. After definitive failure, a new checkout attempt is allowed only with a new idempotency key; the prior failed attempt remains in history.
+- Exact repeated failure callbacks are idempotent. A payment.failed callback records the failed payment entity but does not terminalize the Razorpay Order-level attempt. A later payment.captured callback for another payment entity on the same order must still be accepted. A failure callback after capture must not downgrade the captured attempt.
 - Verify a late capture for an older failed attempt is held for operator attention and cannot settle the parent or child orders. Focused policy coverage is in `src/marketplace/payment-capture-webhook-policy.test.ts`; authored but not executed.
 
 ## 4.5 Transfer webhook identity and terminal-state integrity
@@ -164,4 +164,4 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - After a payment.failed event, the parent payment attempt remains active because Razorpay Order status remains created/attempted until capture. The customer retries against the same provider order and same idempotency key.
 - The local parent order continues to own one provider order; repeated retries must reuse that exact provider order and idempotency key.
 - A payment.failed callback must not mark the local parent-order attempt terminal. A later capture for the same Razorpay Order must still be accepted; a failure callback after capture must not downgrade it.
-- Migration `202612030009-marketplace-payment-attempt-retries.sql` and rollback add the partial unique active-attempt index. Validate repeated failure/retry, simultaneous retry requests and late capture from an older failed attempt.
+- No additional migration is required for payment.failed event recording; validate repeated payment.failed callbacks, retries on the same Razorpay Order, subsequent capture, and out-of-order failure after capture.
