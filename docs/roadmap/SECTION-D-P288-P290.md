@@ -134,3 +134,9 @@
 The current source status at the top of the phase tracker and master gap register supersedes the interim snapshots in this document. Later commits deliver the Razorpay Route parent payment/refund path, customer multi-store storefront and parent-order experience, provider reversal recovery, carrier unknown-outcome lookup/reconciliation, offline GPS queue/replay and carrier webhook normalization.
 
 The remaining blockers are acceptance evidence, not a reason to start P291: apply and roll back migrations 003–008; execute API/mobile builds and typechecks; run focused unit and integration tests; verify PostgreSQL RLS/tenant isolation/concurrency; activate Razorpay Route and onboard linked accounts; configure and verify all Razorpay payment/refund/transfer webhook events; run Razorpay, SMS and carrier sandboxes; certify Android/iOS background GPS; and complete browser/mobile end-to-end flows. Track each item in `docs/runbooks/P288-P290-acceptance-matrix.md`.
+
+
+## P288/P290 Razorpay webhook cumulative-total hardening (2026-12-03)
+- Source audit found that `transfer.reversed` webhook handling trusted `amount_reversed` without checking it against the transfer amount or the previously stored cumulative total. A malformed or out-of-order event could therefore corrupt the aggregate used by refund safety checks.
+- Added a shared snapshot assessment. The webhook now rejects missing/malformed/above-transfer totals into `attention_required` without changing the aggregate, ignores stale lower totals without rolling the aggregate backwards, and updates accepted totals monotonically with `GREATEST`.
+- Added regression cases for monotonic acceptance, stale events, over-transfer totals and malformed minor units. Tests are authored only; execution, Razorpay sandbox, PostgreSQL and end-to-end acceptance remain pending.

@@ -2,7 +2,7 @@ import {createHmac,timingSafeEqual,createHash} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
-import {assessTransferReversalTotal} from "./transfer-reversal-accounting.js";
+import {assessTransferReversalSnapshot,assessTransferReversalTotal} from "./transfer-reversal-accounting.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
 const credentials=()=>{const keyId=process.env.RAZORPAY_KEY_ID?.trim(),keySecret=process.env.RAZORPAY_KEY_SECRET?.trim();if(!keyId||!keySecret)fail("RAZORPAY_NOT_CONFIGURED",503);return {keyId:keyId!,keySecret:keySecret!};};
@@ -116,10 +116,27 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
   if(event==="transfer.reversed"||event==="transfer.processed"||event==="transfer.failed"){
    const transfer=await sequelize.query<any>("SELECT id,amount_minor::text,reversed_minor::text FROM marketplace.parent_payment_transfers WHERE transfer_id=:id AND user_id=:u FOR UPDATE",{replacements:{id:entity.id,u:userId},type:QueryTypes.SELECT,transaction:tx});
    if(!transfer.length)return {ignored:true,reason:"TRANSFER_NOT_FOR_MARKETPLACE"};
-   const reversed=BigInt(String(entity.amount_reversed??transfer[0].reversed_minor));
+   if(event==="transfer.reversed"&&entity.amount_reversed==null){
+    await sequelize.query("UPDATE marketplace.parent_payment_transfers SET status='attention_required',updated_at=now() WHERE id=:id",{replacements:{id:transfer[0].id},transaction:tx});
+    return {processed:true,event,transferStatus:"attention_required",reason:"PROVIDER_REVERSAL_TOTAL_MISSING"};
+   }
+   const snapshot=assessTransferReversalSnapshot({
+    providerAmountReversed:String(entity.amount_reversed??transfer[0].reversed_minor),
+    transferAmount:String(transfer[0].amount_minor),
+    previousAmountReversed:String(transfer[0].reversed_minor),
+   });
+   if(snapshot.status==="invalid"){
+    await sequelize.query("UPDATE marketplace.parent_payment_transfers SET status='attention_required',updated_at=now() WHERE id=:id",{replacements:{id:transfer[0].id},transaction:tx});
+    return {processed:true,event,transferStatus:"attention_required",reason:snapshot.reason};
+   }
+   if(snapshot.status==="stale"){
+    if(event==="transfer.failed")await sequelize.query("UPDATE marketplace.parent_payment_transfers SET status='attention_required',updated_at=now() WHERE id=:id",{replacements:{id:transfer[0].id},transaction:tx});
+    return {processed:true,event,transferStatus:event==="transfer.failed"?"attention_required":String(transfer[0].status),staleReversalTotal:true};
+   }
+   const reversed=BigInt(snapshot.amountReversed);
    const amount=BigInt(transfer[0].amount_minor);
    const status=event==="transfer.failed"?"attention_required":reversed>=amount?"reversed":reversed>0n?"partially_reversed":event==="transfer.processed"?"processed":"created";
-   await sequelize.query("UPDATE marketplace.parent_payment_transfers SET reversed_minor=:reversed,status=:status,updated_at=now() WHERE id=:id",{replacements:{reversed:reversed.toString(),status,id:transfer[0].id},transaction:tx});
+   await sequelize.query("UPDATE marketplace.parent_payment_transfers SET reversed_minor=GREATEST(reversed_minor,:reversed),status=:status,updated_at=now() WHERE id=:id",{replacements:{reversed:reversed.toString(),status,id:transfer[0].id},transaction:tx});
    return {processed:true,event,transferStatus:status};
   }
   if(event==="refund.processed"||event==="refund.failed"){
