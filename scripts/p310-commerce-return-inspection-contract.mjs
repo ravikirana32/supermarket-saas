@@ -1,0 +1,15 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const migration=readFileSync(new URL("../database/migrations/202612030016-commerce-return-inspection-restocking.sql",import.meta.url),"utf8");
+const service=readFileSync(new URL("../backend/api/src/commerce/return-service.ts",import.meta.url),"utf8");
+const routes=readFileSync(new URL("../backend/api/src/commerce/routes.ts",import.meta.url),"utf8");
+assert.match(migration,/ENABLE ROW LEVEL SECURITY/);
+assert.match(migration,/FORCE ROW LEVEL SECURITY/);
+assert.match(migration,/UNIQUE\(tenant_id,idempotency_key\)/);
+assert.match(service,/commerce-return-restock:/);
+assert.match(service,/RETURN_QUANTITY_EXCEEDS_REMAINING/);
+assert.match(service,/receiveStock/);
+assert.match(service,/status='failed'/);
+assert.match(routes,/inspectOrderReturnLine/);
+assert.match(routes,/requireRecentMfa/);
+console.log("P310 return inspection contract passed");

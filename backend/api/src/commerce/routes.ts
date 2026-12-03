@@ -16,6 +16,7 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
  listCustomerAddresses,saveCustomerAddress,setDefaultCustomerAddress,deleteCustomerAddress,
  getCustomerPreferences,updateCustomerPreferences,createCommercePaymentSession} from "./service.js";
 import {createOrderCancellationRequest,listCustomerCancellationRequests,listStoreCancellationRequests,reviewOrderCancellationRequest,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
+import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
 import {verifyRazorpayPaymentLinkCallback,verifyRazorpayPaymentLinkWebhook} from "./razorpay-payment-service.js";
 import {verifyRazorpayRefundWebhook} from "../billing/razorpay-refund-adapter.js";
 
@@ -377,6 +378,29 @@ commerceRouter.post("/commerce/stores/:storeId/order-refunds/:refundId/manual-co
   return res.json({data:await confirmManualCommerceOrderRefund(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.refundId,p.data)});
  }catch(e){return next(e);}
 });
+
+commerceRouter.get("/commerce/stores/:storeId/cancellation-requests/:requestId/return-lines",resolveStoreContext,
+ requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({requestId:z.string().uuid()}).safeParse(req.params);
+  if(!p.success)return res.status(400).json({error:"INVALID_RETURN_REQUEST_ID"});
+  return res.json({data:await listReturnInspectionLines(req.tenant!.tenantId,req.store!.id,p.data.requestId)});
+ }catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/stores/:storeId/cancellation-requests/:requestId/inspect-return",resolveStoreContext,
+ requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{
+  const p=z.object({orderLineId:z.string().uuid(),quantity:z.string().regex(/^\d{1,12}(\.\d{1,3})?$/),
+   disposition:z.enum(["restock","dispose"]),idempotencyKey:z.string().min(12).max(120),
+   warehouseId:z.string().uuid().nullable().optional(),locationId:z.string().uuid().nullable().optional(),
+   batchId:z.string().uuid().nullable().optional(),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await inspectOrderReturnLine(req.tenant!.tenantId,req.store!.id,
+   req.auth!.userId,req.params.requestId,{...p.data,warehouseId:p.data.warehouseId??null,
+    locationId:p.data.locationId??null,batchId:p.data.batchId??null})});
+ }catch(e){return next(e);}
+});
+
 commerceRouter.patch("/commerce/stores/:storeId/orders/:orderId/status",resolveStoreContext,
  requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
  try{

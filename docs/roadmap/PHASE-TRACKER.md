@@ -1,3 +1,9 @@
+## Section F — P310 implementation update — 2026-12-03
+- Added tenant-isolated return inspection records tied to approved return requests and immutable order-line snapshots, with per-line quantity ceilings and idempotency-key/fingerprint enforcement.
+- Store Admin can inspect each return line and choose saleable restock into an active warehouse/location (including batch-tracked inventory) or disposal without increasing saleable stock. Restocking delegates to the inventory receipt service with a stable return-line idempotency key for crash-safe replay.
+- Inspection requires recent MFA. Return inspection remains separate from refund dispatch/settlement; GAP-139 stays PARTIAL for provider chargeback automation, finance reconciliation and external acceptance.
+- Added migration/rollback and a focused source contract probe. User-run migration/rollback, PostgreSQL/RLS/concurrency, typecheck/build, automated test execution and browser acceptance remain deferred.
+
 ## Section F — P309 implementation update — 2026-12-03
 - Added per-store weekly slot schedules, booking cutoff and generation horizon to delivery profile configuration.
 - Added recurring slot generation using store timezone, holiday/closure dates with RLS-backed CRUD, and Store Admin calendar controls. Manual slot generation and checkout slot listing now respect blackout dates/cutoff.

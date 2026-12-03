@@ -230,7 +230,8 @@
     "procurement:supplier-document-expiry-worker": "tsx scripts/supplier-document-expiry-worker.ts",
     "marketplace:saga-recovery-worker": "tsx scripts/marketplace-saga-recovery-worker.ts",
     "commerce:customer-privacy-retention-worker": "tsx scripts/customer-privacy-retention-worker.ts",
-    "test:p301-marketplace-saga-recovery-contract": "node --test ../../scripts/p301-marketplace-saga-recovery-contract.test.mjs"
+    "test:p301-marketplace-saga-recovery-contract": "node --test ../../scripts/p301-marketplace-saga-recovery-contract.test.mjs",
+    "test:p310-return-inspection-contract": "node ../../scripts/p310-commerce-return-inspection-contract.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
