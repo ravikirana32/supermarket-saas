@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {assessRefundWebhook} from "./refund-webhook-policy.js";
+import {assessRefundWebhook,matchesMarketplaceRefund} from "./refund-webhook-policy.js";
 
 const base = {
   event: "refund.processed" as const,
@@ -32,4 +32,17 @@ describe("Razorpay refund webhook policy", () => {
     expect(assessRefundWebhook({...base,currentStatus:"confirmed"})).toEqual({status:"duplicate"});
     expect(assessRefundWebhook({...base,event:"refund.failed",currentStatus:"failed"})).toEqual({status:"duplicate"});
   });
+});
+
+describe("Razorpay refund reconciliation identity",()=>{
+ const provider={providerRefundId:"rfnd_123",expectedProviderRefundId:null,notes:{parentRefundId:"refund-1"},expectedRefundId:"refund-1",providerAmount:1250,expectedAmount:"1250",providerPaymentId:"pay_123",expectedPaymentId:"pay_123",currency:"INR"};
+ it("accepts only an exact refund/payment/amount/currency match",()=>expect(matchesMarketplaceRefund(provider)).toBe(true));
+ it.each([
+  ["wrong refund ID",{...provider,notes:{parentRefundId:"other"}}],
+  ["wrong provider refund",{...provider,providerRefundId:"rfnd_other"}],
+  ["wrong amount",{...provider,providerAmount:1251}],
+  ["wrong payment",{...provider,providerPaymentId:"pay_other"}],
+  ["wrong currency",{...provider,currency:"USD"}],
+  ["missing notes",{...provider,notes:null}],
+ ] as const)("rejects %s",(_label,input)=>expect(matchesMarketplaceRefund(input)).toBe(false));
 });
