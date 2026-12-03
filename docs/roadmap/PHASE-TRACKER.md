@@ -2254,3 +2254,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P326 — Supplier payment TDS contract correction (2026-12-03)
 - Corrected P325 payment service input typing, supplier credit-note outstanding aggregation, legacy idempotency replay compatibility, zero-rounded withholding rejection, taxable-base database constraint and route digit validation.
 - Added a corrective migration/rollback pair and documented the correction. Runtime migration/build/test acceptance remains deferred.
+
+
+## P327 — Correct TDS migration and request validation (2026-12-03)
+- Corrected the P326 migration/rollback to modify only the existing TDS consistency constraint; it no longer re-adds P325 columns or indexes.
+- Corrected the TDS base amount route regex to match the existing finance minor-unit validators.
+- This is a migration-chain corrective phase. Runtime migration/build/test execution remains deferred.
