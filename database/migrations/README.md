@@ -176,3 +176,6 @@ Apply 202611300220-subscription-payment-failure-lifecycle.sql after P277. It ret
 
 
 - 202612030016-marketplace-saga-checkpoints-recovery.sql (P301): persists the checkout context and one idempotent checkpoint per child cart, with leased step execution, retry scheduling, child order identity and compensation/manual-review state. The marketplace saga recovery worker resumes stale preparing parents by replaying the same child idempotency key, finalizes complete parents, and retries cancellation compensation for failed parents. The Superadmin Marketplace Route panel can trigger an MFA-protected recovery pass.
+
+
+- 202612030017-marketplace-operations-console-read.sql (P302): adds a SECURITY DEFINER platform-role permission predicate and SELECT-only RLS policy extensions for marketplace parent orders, child links, lifecycle events and saga context/checkpoints. Adds operational search indexes. Customer write ownership remains unchanged; rollback removes only P302 policies, function and indexes.

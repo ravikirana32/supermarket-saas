@@ -1,0 +1,12 @@
+BEGIN;
+DROP INDEX IF EXISTS marketplace.marketplace_parent_events_ops_type_idx;
+DROP INDEX IF EXISTS marketplace.marketplace_parent_children_ops_tenant_idx;
+DROP INDEX IF EXISTS marketplace.marketplace_parent_orders_ops_status_idx;
+DROP INDEX IF EXISTS marketplace.marketplace_parent_orders_ops_created_idx;
+DROP POLICY IF EXISTS marketplace_saga_steps_platform_read ON marketplace.parent_order_saga_steps;
+DROP POLICY IF EXISTS marketplace_saga_context_platform_read ON marketplace.parent_order_saga_context;
+DROP POLICY IF EXISTS marketplace_events_platform_read ON marketplace.parent_order_events;
+DROP POLICY IF EXISTS marketplace_children_platform_read ON marketplace.parent_order_children;
+DROP POLICY IF EXISTS marketplace_parent_platform_read ON marketplace.parent_orders;
+DROP FUNCTION IF EXISTS marketplace.platform_marketplace_ops_read();
+COMMIT;

@@ -1605,3 +1605,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P300 | Chargeback ledger and dispute evidence lifecycle | Source delivered - runtime pending | Idempotent chargeback journal postings, immutable subledger, tenant retention policy, legal holds and verified object deletion lifecycle |
+
+
+| P302 | Cross-store marketplace operations console | Source delivered - runtime pending | Read-only platform support view for parent marketplace orders, child-store references, saga checkpoints and event history with SELECT-only permission-gated RLS visibility |

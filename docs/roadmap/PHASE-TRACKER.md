@@ -1,3 +1,8 @@
+## Section F — P302 implementation update — 2026-12-03
+- Added a read-only cross-store marketplace operations API with bounded search/pagination, parent/child order references, saga checkpoint state, recent append-only events and aggregate status counts.
+- Added SELECT-only platform-permission-gated RLS visibility for parent marketplace records and P301 saga context/checkpoints. Extended the existing Superadmin Marketplace Route workspace with the operational list and detail view.
+- GAP-188 is resolved at source level. Local migration/rollback, PostgreSQL RLS, typecheck/build, tests and browser acceptance remain owner-deferred.
+
 ## Section F — P301 implementation update — 2026-12-03
 - Added persisted parent checkout context and per-child saga checkpoints, including cart identity, tenant/store, fulfilment data, currency/FX snapshot, stable sequence and idempotency identity.
 - Child creation now has a lease and retry schedule. The recovery worker replays the same child idempotency key to resolve crashes between child checkout and parent-child linking, then finalizes the parent only when every step is linked.

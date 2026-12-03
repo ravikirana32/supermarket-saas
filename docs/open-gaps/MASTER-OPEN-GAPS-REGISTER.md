@@ -412,7 +412,7 @@ P26 does not enable online payment without a real PSP session integration and do
 | GAP-185 | Medium | OPEN | Multi-store pickup orchestration, pickup slot coordination, store hand-off and COD pickup settlement are not supported | P27 / P28 |
 | GAP-186 | Critical | OPEN | Parent/child migration apply/rollback, user RLS, cross-tenant membership isolation, concurrent idempotency, stock reservation and compensation failure-injection tests have not been executed | CI / release gate |
 | GAP-187 | High | PARTIAL | P301 adds persisted checkout context and per-child saga checkpoints, leased idempotent child replay, stale `preparing` parent recovery, retry scheduling, compensation retries and Superadmin recovery. Legacy preparing parents without a persisted P301 context remain manual-review cases; local worker/runtime/RLS/concurrency acceptance remains deferred | P27 / P301 |
-| GAP-188 | Medium | OPEN | Store staff see their own child orders in the existing store queue; a parent marketplace order reference, cross-store support view and marketplace operations console are not implemented | P27 / P30 |
+| GAP-188 | Medium | RESOLVED | P302 adds a read-only Superadmin cross-store parent-order console with child-store/order references, saga checkpoints, recent parent events, bounded search and SELECT-only platform-permission-gated RLS visibility. Local RLS/API/browser acceptance remains owner-deferred. | P27 / P30 / P302 |
 
 P27 explicitly rejects mixed currencies and restricts multi-store checkout to COD delivery. It does not claim atomic distributed transactions: child orders commit in tenant transactions and compensation is best-effort. Any failed compensation is persisted as `compensation_required=true` for follow-up.
 
@@ -2083,3 +2083,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Child creation is leased and replayed with the same idempotency key. A crash after child checkout but before parent-child linking can be recovered without creating a second child order; parent totals/status are finalized only after all checkpoints are linked.
 - Failed sagas retry cancellation compensation. Ambiguous unlinked child outcomes are replayed to recover identity; if still unresolved they are placed in manual review. A bounded worker and MFA-protected platform recovery action are provided.
 - GAP-187 advances OPEN → PARTIAL. Legacy preparing parents created before P301 without persisted context require manual attention; local migrations, builds, tests, PostgreSQL RLS/concurrency and runtime acceptance remain deferred.
+
+
+## P302 — Cross-store marketplace operations console — 2026-12-03
+- GAP-188 RESOLVED at source level: Superadmin can search marketplace parent orders and inspect store child references, saga checkpoint states and recent append-only events. Customer address/profile data and provider secrets are excluded.
+- Read visibility requires persisted `platform.marketplace.route.read` permission through SELECT-only RLS policy extensions; customer write ownership policies remain unchanged.
+- Migration/rollback, PostgreSQL RLS, API authorization, build/test and browser acceptance remain deferred under the user's local validation instruction.

@@ -10,6 +10,58 @@ import {QueryTypes} from "sequelize";
 
 export const marketplaceRouteAdminRouter=Router();
 marketplaceRouteAdminRouter.use(requireAuth);
+
+marketplaceRouteAdminRouter.get("/platform/marketplace/orders",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({status:z.enum(["all","preparing","placed","failed"]).default("all"),
+   search:z.string().trim().max(120).optional(),limit:z.coerce.number().int().min(1).max(100).default(25),
+   offset:z.coerce.number().int().min(0).max(100000).default(0)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const data=await sequelize.transaction(async tx=>{
+   await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+   const replacements={status:p.data.status,search:p.data.search??null,
+    pattern:p.data.search?`%${p.data.search}%`:null,limit:p.data.limit,offset:p.data.offset};
+   const rows=await sequelize.query<any>(`SELECT p.id,p.order_number AS "orderNumber",p.user_id AS "userId",
+    p.status,p.payment_method AS "paymentMethod",p.fulfilment_method AS "fulfilmentMethod",
+    p.currency_code AS "currencyCode",p.total_minor::text AS "totalMinor",p.child_count AS "childCount",
+    p.failure_code AS "failureCode",p.compensation_required AS "compensationRequired",
+    p.placed_at AS "placedAt",p.created_at AS "createdAt",p.updated_at AS "updatedAt",
+    COALESCE(ch.items,'[]'::jsonb) AS children,COALESCE(st.items,'[]'::jsonb) AS "sagaSteps",
+    COALESCE(ev.items,'[]'::jsonb) AS "recentEvents",COUNT(*) OVER()::int AS "totalCount"
+   FROM marketplace.parent_orders p
+   LEFT JOIN LATERAL(SELECT jsonb_agg(jsonb_build_object('tenantSlug',c.tenant_slug,'storeName',c.store_name,
+    'tenantId',c.tenant_id,'storeId',c.store_id,'orderId',c.order_id,'amountMinor',c.amount_minor::text,
+    'currencyCode',c.currency_code,'sequenceNumber',c.sequence_number) ORDER BY c.sequence_number) items
+    FROM marketplace.parent_order_children c WHERE c.parent_order_id=p.id AND c.user_id=p.user_id) ch ON true
+   LEFT JOIN LATERAL(SELECT jsonb_agg(jsonb_build_object('sequenceNumber',s.sequence_number,'tenantSlug',s.tenant_slug,
+    'storeName',s.store_name,'status',s.status,'attempts',s.attempts,'orderId',s.order_id,
+    'nextAttemptAt',s.next_attempt_at,'leaseExpiresAt',s.lease_expires_at,'lastError',s.last_error)
+    ORDER BY s.sequence_number) items FROM marketplace.parent_order_saga_steps s
+    WHERE s.parent_order_id=p.id AND s.user_id=p.user_id) st ON true
+   LEFT JOIN LATERAL(SELECT jsonb_agg(jsonb_build_object('eventType',e.event_type,'metadata',e.metadata,
+    'occurredAt',e.occurred_at) ORDER BY e.occurred_at DESC) items FROM
+    (SELECT event_type,metadata,occurred_at FROM marketplace.parent_order_events
+     WHERE parent_order_id=p.id AND user_id=p.user_id ORDER BY occurred_at DESC LIMIT 12)e) ev ON true
+   WHERE (:status='all' OR p.status=:status)
+    AND (:search IS NULL OR p.order_number ILIKE :pattern OR p.id::text ILIKE :pattern OR p.user_id::text ILIKE :pattern
+     OR EXISTS(SELECT 1 FROM marketplace.parent_order_children c WHERE c.parent_order_id=p.id
+      AND c.user_id=p.user_id AND (c.tenant_slug ILIKE :pattern OR c.store_name ILIKE :pattern OR c.order_id::text ILIKE :pattern)))
+   ORDER BY p.created_at DESC,p.id DESC LIMIT :limit OFFSET :offset`,
+   {replacements,type:QueryTypes.SELECT,transaction:tx});
+   const total=Number(rows[0]?.totalCount??0);
+   const summary=await sequelize.query<any>(`SELECT count(*)::int total,
+    count(*) FILTER(WHERE status='preparing')::int preparing,
+    count(*) FILTER(WHERE status='placed')::int placed,
+    count(*) FILTER(WHERE status='failed')::int failed,
+    count(*) FILTER(WHERE compensation_required)::int "compensationRequired"
+    FROM marketplace.parent_orders`,{type:QueryTypes.SELECT,transaction:tx});
+   return {items:rows.map(({totalCount,...row})=>row),page:{limit:p.data.limit,offset:p.data.offset,
+    total,hasMore:p.data.offset+p.data.limit<total},summary:summary[0]};
+  });
+  return res.json({data});
+ }catch(e){return next(e);}
+});
+
 marketplaceRouteAdminRouter.get("/platform/marketplace/route-accounts",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
  try{const p=z.string().uuid().safeParse(req.query.tenantId);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});const rows=await sequelize.transaction(async tx=>{await sequelize.query("SELECT set_config('app.tenant_id',:t,true)",{replacements:{t:p.data},transaction:tx});return sequelize.query('SELECT tenant_id AS "tenantId",store_id AS "storeId",linked_account_id AS "linkedAccountId",commission_bps AS "commissionBps",enabled,updated_at AS "updatedAt" FROM marketplace.razorpay_route_accounts WHERE tenant_id=:t ORDER BY store_id',{replacements:{t:p.data},type:QueryTypes.SELECT,transaction:tx});});return res.json({data:rows});}catch(e){return next(e);}
 });
