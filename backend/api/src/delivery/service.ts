@@ -1,7 +1,7 @@
 import {randomBytes,createHash,createHmac,randomInt,timingSafeEqual} from "node:crypto";
 import {validateCarrierWebhookInput} from "./carrier-webhook-contract.js";
 import {requiresRecipientProofForDeliveryCompletion} from "./delivery-completion-policy.js";
-import {assessDeliveryOtpIssuePolicy} from "./otp-issue-policy.js";
+import {assessDeliveryOtpIssuePolicy,canMarkDeliveryOtpChallengeSent} from "./otp-issue-policy.js";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
@@ -433,12 +433,15 @@ export async function issueDeliveryProofOtp(t:string,u:string,d:string){
   const decision=assessDeliveryOtpIssuePolicy(Number(quota[0]?.issue_count??0),quota[0]?.seconds_since_last==null?null:Number(quota[0].seconds_since_last));
   if(decision==="hourly_limit")throw fail("DELIVERY_OTP_ISSUE_LIMIT_EXCEEDED",429);
   if(decision==="cooldown")throw fail("DELIVERY_OTP_RESEND_TOO_SOON",429);
-  await sequelize.query("UPDATE delivery.delivery_proof_challenges SET status='expired',updated_at=now() WHERE tenant_id=:t AND delivery_id=:d AND status='sent'",{replacements:{t,d},transaction:tx});
+  await sequelize.query("UPDATE delivery.delivery_proof_challenges SET status='expired',updated_at=now() WHERE tenant_id=:t AND delivery_id=:d AND status IN ('sent','sending','locked')",{replacements:{t,d},transaction:tx});
   const rows=await sequelize.query<any>("INSERT INTO delivery.delivery_proof_challenges(tenant_id,delivery_id,driver_user_id,recipient_phone,code_hash,status,expires_at) VALUES(:t,:d,:u,:phone,:hash,'sending',now()+interval '5 minutes') RETURNING id",{replacements:{t,d,u,phone,hash:digest},type:QueryTypes.SELECT,transaction:tx});
   return rows[0].id;
 });
- try{const response=await fetch(adapter.endpoint,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+adapter.apiKey},body:JSON.stringify({to:phone,template:"delivery-proof-otp",variables:{code,minutes:5}}),signal:AbortSignal.timeout(10000)});if(!response.ok)throw new Error("SMS_PROVIDER_HTTP_"+response.status);await withTenantTransaction(t,tx=>sequelize.query("UPDATE delivery.delivery_proof_challenges SET status='sent',sent_at=now(),updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{t,id:challenge},transaction:tx}));return {challengeId:challenge,expiresInSeconds:300,recipientPhoneMasked:phone.replace(/.(?=.{4})/g,"*")};}
- catch{await withTenantTransaction(t,tx=>sequelize.query("UPDATE delivery.delivery_proof_challenges SET status='failed',updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{t,id:challenge},transaction:tx}));throw fail("DELIVERY_OTP_SEND_FAILED",502);}
+ try{const response=await fetch(adapter.endpoint,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+adapter.apiKey},body:JSON.stringify({to:phone,template:"delivery-proof-otp",variables:{code,minutes:5}}),signal:AbortSignal.timeout(10000)});if(!response.ok)throw new Error("SMS_PROVIDER_HTTP_"+response.status);}
+ catch{await withTenantTransaction(t,tx=>sequelize.query("UPDATE delivery.delivery_proof_challenges SET status='failed',updated_at=now() WHERE tenant_id=:t AND id=:id AND status='sending'",{replacements:{t,id:challenge},transaction:tx}));throw fail("DELIVERY_OTP_SEND_FAILED",502);}
+ const marked=await withTenantTransaction(t,tx=>sequelize.query<any>("UPDATE delivery.delivery_proof_challenges SET status='sent',sent_at=now(),updated_at=now() WHERE tenant_id=:t AND id=:id AND status='sending' RETURNING id",{replacements:{t,id:challenge},type:QueryTypes.SELECT,transaction:tx}));
+ if(!marked.length||!canMarkDeliveryOtpChallengeSent("sending"))throw fail("DELIVERY_OTP_CHALLENGE_SUPERSEDED",409);
+ return {challengeId:challenge,expiresInSeconds:300,recipientPhoneMasked:phone.replace(/.(?=.{4})/g,"*")};
 }
 export async function submitDeliveryProof(t:string,u:string,d:string,i:{recipientName:string;signatureText:string;otpCode:string;photoDataUrl?:string|null}){
  const photo=i.photoDataUrl?parseDeliveryPhotoDataUrl(i.photoDataUrl):null,hashSecret=process.env.DELIVERY_OTP_HASH_SECRET;if(!hashSecret)throw fail("DELIVERY_OTP_HASH_SECRET_NOT_CONFIGURED",503);
