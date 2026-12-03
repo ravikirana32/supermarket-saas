@@ -56,7 +56,7 @@ Register `/api/marketplace/razorpay/webhook` for:
 - `transfer.failed`
 - `transfer.reversed`
 
-Verify exact parent amount/currency/receipt and seller transfer allocation; duplicate webhook delivery and event-ID/payload collision; missed capture and ambiguous order recovery without replacement order creation; missing/extra/failed/delayed/mismatched transfers; full and multiple partial refunds; transfer reversal timeout, delayed confirmation, duplicate/out-of-order webhook and prior partial reversal baseline; concurrent refund attempts. Refund must remain blocked while any expected transfer is failed, unknown, unsettled or mismatched. Parent refund is confirmed only from signed provider terminal event/reconciliation.
+Verify exact parent amount/currency/receipt and seller transfer allocation; duplicate webhook delivery and event-ID/payload collision; missed capture and ambiguous order recovery without replacement order creation; missing/extra/failed/delayed/mismatched transfers; full and multiple partial refunds; transfer reversal timeout, delayed confirmation, duplicate/out-of-order webhook and prior partial reversal baseline; concurrent refund attempts. Refund must be blocked while any expected transfer is unknown, unsettled or identity-mismatched. A definitively failed transfer with exact provider identity is treated as no seller funds transferred and is skipped for reversal; a contradictory failed event after a processed/reversed state remains blocked for operator review. Parent refund is confirmed only from signed provider terminal event/reconciliation.
 
 ## 5. Reconciliation worker
 
