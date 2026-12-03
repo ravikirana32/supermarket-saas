@@ -6,7 +6,7 @@ const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{st
 
 export type LoyaltyProgramInput={
  name:string;pointsPerUnit:number;spendUnitMinor:string;minimumRedemptionPoints:number;
- maximumRedemptionPoints:number;active:boolean;referralActive:boolean;referralBonusPoints:number;
+ maximumRedemptionPoints:number;active:boolean;referralActive:boolean;referralBonusPoints:number; referralMaxInvitesPerCustomer:number;referralMaxRewardsPerCustomer:number;referralMinimumOrderMinor:string;
  redemptionValueMinorPerPoint:string;pointsExpireDays:number|null;
 };
 
@@ -14,7 +14,7 @@ export async function getLoyaltyProgram(tenantId:string,storeId:string){
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`SELECT id,store_id AS "storeId",name,points_per_unit AS "pointsPerUnit",
    spend_unit_minor::text AS "spendUnitMinor",minimum_redemption_points AS "minimumRedemptionPoints",
-   maximum_redemption_points AS "maximumRedemptionPoints",active,referral_active AS "referralActive",referral_bonus_points AS "referralBonusPoints",redemption_value_minor_per_point::text AS "redemptionValueMinorPerPoint",points_expire_days AS "pointsExpireDays",created_at AS "createdAt",updated_at AS "updatedAt"
+   maximum_redemption_points AS "maximumRedemptionPoints",active,referral_active AS "referralActive",referral_bonus_points AS "referralBonusPoints",referral_max_invites_per_customer AS "referralMaxInvitesPerCustomer",referral_max_rewards_per_customer AS "referralMaxRewardsPerCustomer",referral_minimum_order_minor::text AS "referralMinimumOrderMinor",redemption_value_minor_per_point::text AS "redemptionValueMinorPerPoint",points_expire_days AS "pointsExpireDays",created_at AS "createdAt",updated_at AS "updatedAt"
    FROM commerce.loyalty_programs WHERE tenant_id=:tenantId AND store_id=:storeId`,
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   return rows[0]??null;
@@ -26,13 +26,13 @@ export async function upsertLoyaltyProgram(tenantId:string,storeId:string,input:
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   if(!stores.length)throw fail("ACTIVE_STORE_NOT_FOUND",404);
   const rows=await sequelize.query<any>(`INSERT INTO commerce.loyalty_programs
-   (tenant_id,store_id,name,points_per_unit,spend_unit_minor,minimum_redemption_points,maximum_redemption_points,active,referral_active,referral_bonus_points,redemption_value_minor_per_point,points_expire_days)
-   VALUES(:tenantId,:storeId,:name,:pointsPerUnit,:spendUnitMinor,:minimumRedemptionPoints,:maximumRedemptionPoints,:active,:referralActive,:referralBonusPoints,:redemptionValueMinorPerPoint,:pointsExpireDays)
+   (tenant_id,store_id,name,points_per_unit,spend_unit_minor,minimum_redemption_points,maximum_redemption_points,active,referral_active,referral_bonus_points,referral_max_invites_per_customer,referral_max_rewards_per_customer,referral_minimum_order_minor,redemption_value_minor_per_point,points_expire_days)
+   VALUES(:tenantId,:storeId,:name,:pointsPerUnit,:spendUnitMinor,:minimumRedemptionPoints,:maximumRedemptionPoints,:active,:referralActive,:referralBonusPoints,:referralMaxInvitesPerCustomer,:referralMaxRewardsPerCustomer,:referralMinimumOrderMinor,:redemptionValueMinorPerPoint,:pointsExpireDays)
    ON CONFLICT(tenant_id,store_id) DO UPDATE SET name=EXCLUDED.name,points_per_unit=EXCLUDED.points_per_unit,
     spend_unit_minor=EXCLUDED.spend_unit_minor,minimum_redemption_points=EXCLUDED.minimum_redemption_points,
-    maximum_redemption_points=EXCLUDED.maximum_redemption_points,active=EXCLUDED.active,referral_active=EXCLUDED.referral_active,referral_bonus_points=EXCLUDED.referral_bonus_points,redemption_value_minor_per_point=EXCLUDED.redemption_value_minor_per_point,points_expire_days=EXCLUDED.points_expire_days,updated_at=now()
+    maximum_redemption_points=EXCLUDED.maximum_redemption_points,active=EXCLUDED.active,referral_active=EXCLUDED.referral_active,referral_bonus_points=EXCLUDED.referral_bonus_points,referral_max_invites_per_customer=EXCLUDED.referral_max_invites_per_customer,referral_max_rewards_per_customer=EXCLUDED.referral_max_rewards_per_customer,referral_minimum_order_minor=EXCLUDED.referral_minimum_order_minor,redemption_value_minor_per_point=EXCLUDED.redemption_value_minor_per_point,points_expire_days=EXCLUDED.points_expire_days,updated_at=now()
    RETURNING id,store_id AS "storeId",name,points_per_unit AS "pointsPerUnit",spend_unit_minor::text AS "spendUnitMinor",
-    minimum_redemption_points AS "minimumRedemptionPoints",maximum_redemption_points AS "maximumRedemptionPoints",active,referral_active AS "referralActive",referral_bonus_points AS "referralBonusPoints",redemption_value_minor_per_point::text AS "redemptionValueMinorPerPoint",points_expire_days AS "pointsExpireDays",updated_at AS "updatedAt"`,
+    minimum_redemption_points AS "minimumRedemptionPoints",maximum_redemption_points AS "maximumRedemptionPoints",active,referral_active AS "referralActive",referral_bonus_points AS "referralBonusPoints",referral_max_invites_per_customer AS "referralMaxInvitesPerCustomer",referral_max_rewards_per_customer AS "referralMaxRewardsPerCustomer",referral_minimum_order_minor::text AS "referralMinimumOrderMinor",redemption_value_minor_per_point::text AS "redemptionValueMinorPerPoint",points_expire_days AS "pointsExpireDays",updated_at AS "updatedAt"`,
    {replacements:{tenantId,storeId,...input},type:QueryTypes.SELECT,transaction:tx});
   return rows[0];
  });
@@ -291,7 +291,7 @@ export async function getOrCreateCustomerReferralCode(tenantId:string,userId:str
 }
 export async function applyCustomerReferralCode(tenantId:string,userId:string,storeId:string,code:string){
  return withTenantTransaction(tenantId,async tx=>{
-  const customers=await sequelize.query<any>(`SELECT id FROM commerce.customers WHERE tenant_id=:tenantId AND user_id=:userId AND status='active' FOR UPDATE`,
+  const customers=await sequelize.query<any>(`SELECT id,email,phone,user_id AS "userId" FROM commerce.customers WHERE tenant_id=:tenantId AND user_id=:userId AND status='active' FOR UPDATE`,
    {replacements:{tenantId,userId},type:QueryTypes.SELECT,transaction:tx});
   if(!customers.length)throw fail("ACTIVE_CUSTOMER_PROFILE_REQUIRED",404);
   const referredCustomerId=customers[0].id;
@@ -299,14 +299,22 @@ export async function applyCustomerReferralCode(tenantId:string,userId:string,st
    AND customer_id=:customerId AND status<>'cancelled' LIMIT 1`,
    {replacements:{tenantId,storeId,customerId:referredCustomerId},type:QueryTypes.SELECT,transaction:tx});
   if(priorOrders.length)throw fail("REFERRAL_REQUIRES_NEW_STORE_CUSTOMER",409);
-  const rows=await sequelize.query<any>(`SELECT c.id,c.referrer_customer_id AS "referrerCustomerId",c.code
-   FROM commerce.loyalty_referral_codes c JOIN commerce.loyalty_programs p
-    ON p.tenant_id=c.tenant_id AND p.store_id=c.store_id
+  const rows=await sequelize.query<any>(`SELECT c.id,c.referrer_customer_id AS "referrerCustomerId",c.code,r.email AS "referrerEmail",r.phone AS "referrerPhone",r.user_id AS "referrerUserId",p.referral_max_invites_per_customer AS "maxInvites"
+   FROM commerce.loyalty_referral_codes c JOIN commerce.loyalty_programs p ON p.tenant_id=c.tenant_id AND p.store_id=c.store_id
+   JOIN commerce.customers r ON r.tenant_id=c.tenant_id AND r.id=c.referrer_customer_id
    WHERE c.tenant_id=:tenantId AND c.store_id=:storeId AND upper(c.code)=upper(:code)
     AND c.active AND p.active AND p.referral_active FOR UPDATE OF c`,
    {replacements:{tenantId,storeId,code:code.trim()},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("REFERRAL_CODE_INVALID_OR_INACTIVE",404);
-  if(rows[0].referrerCustomerId===referredCustomerId)throw fail("SELF_REFERRAL_NOT_ALLOWED",400);
+  if(rows[0].referrerCustomerId===referredCustomerId||rows[0].referrerUserId===customers[0].userId)throw fail("SELF_REFERRAL_NOT_ALLOWED",400);
+  const normalize=(value:any)=>String(value??"").trim().toLowerCase();
+  const sameEmail=normalize(rows[0].referrerEmail)!==""&&normalize(rows[0].referrerEmail)===normalize(customers[0].email);
+  const referrerPhone=normalize(rows[0].referrerPhone).replace(/[^0-9]/g,"");
+  const referredPhone=normalize(customers[0].phone).replace(/[^0-9]/g,"");
+  const samePhone=referrerPhone!==""&&referrerPhone===referredPhone;
+  if(sameEmail||samePhone)throw fail("REFERRAL_SHARED_CONTACT_IDENTITY_NOT_ALLOWED",409);
+  const inviteCount=await sequelize.query<any>("SELECT count(*)::int AS count FROM commerce.loyalty_referrals WHERE tenant_id=:tenantId AND store_id=:storeId AND referrer_customer_id=:referrerId",{replacements:{tenantId,storeId,referrerId:rows[0].referrerCustomerId},type:QueryTypes.SELECT,transaction:tx});
+  if(Number(inviteCount[0]?.count??0)>=Number(rows[0].maxInvites))throw fail("REFERRAL_INVITE_CAP_REACHED",409);
   const inserted=await sequelize.query<any>(`INSERT INTO commerce.loyalty_referrals
    (tenant_id,store_id,referral_code_id,referrer_customer_id,referred_customer_id)
    VALUES(:tenantId,:storeId,:codeId,:referrerId,:referredId)
@@ -904,7 +912,7 @@ export async function accrueLoyaltyForCompletedOrderInTransaction(tx:Transaction
   {replacements:{tenantId,storeId,orderId,customerId},type:QueryTypes.SELECT,transaction:tx});
  if(!orders.length||orders[0].status!=="completed"||orders[0].payment_status!=="paid")return {awarded:"0",referralBonus:"0"};
  const programs=await sequelize.query<any>(`SELECT points_per_unit,spend_unit_minor::text AS spend_unit_minor,
-  referral_active,referral_bonus_points,points_expire_days FROM commerce.loyalty_programs
+  referral_active,referral_bonus_points,referral_max_rewards_per_customer,referral_minimum_order_minor::text AS referral_minimum_order_minor,points_expire_days FROM commerce.loyalty_programs
   WHERE tenant_id=:tenantId AND store_id=:storeId AND active FOR SHARE`,
   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
  if(!programs.length)return {awarded:"0",referralBonus:"0"};
@@ -929,12 +937,17 @@ export async function accrueLoyaltyForCompletedOrderInTransaction(tx:Transaction
   }
  }
  let referralBonus=0n;
- if(programs[0].referral_active){
+ if(programs[0].referral_active&&spend>=BigInt(programs[0].referral_minimum_order_minor??"0")){
   const referrals=await sequelize.query<any>(`SELECT id,referrer_customer_id AS "referrerCustomerId"
    FROM commerce.loyalty_referrals WHERE tenant_id=:tenantId AND store_id=:storeId
     AND referred_customer_id=:customerId AND status='pending' FOR UPDATE`,
    {replacements:{tenantId,storeId,customerId},type:QueryTypes.SELECT,transaction:tx});
   for(const referral of referrals){
+   const rewardedCount=await sequelize.query<any>(`SELECT count(*)::int AS count FROM commerce.loyalty_referrals WHERE tenant_id=:tenantId AND store_id=:storeId AND referrer_customer_id=:referrerId AND status IN ('rewarded','partially_reversed')`,{replacements:{tenantId,storeId,referrerId:referral.referrerCustomerId},type:QueryTypes.SELECT,transaction:tx});
+   if(Number(rewardedCount[0]?.count??0)>=Number(programs[0].referral_max_rewards_per_customer)){
+    await sequelize.query(`UPDATE commerce.loyalty_referrals SET status='rejected',rejection_reason='referrer_reward_cap_reached' WHERE tenant_id=:tenantId AND id=:referralId AND status='pending'`,{replacements:{tenantId,referralId:referral.id},transaction:tx});
+    continue;
+   }
    const bonus=BigInt(programs[0].referral_bonus_points);
    for(const recipient of [customerId,String(referral.referrerCustomerId)].sort()){
     const recipientAccount=await ensureLoyaltyAccountInTransaction(tx,tenantId,storeId,recipient);
@@ -949,6 +962,9 @@ export async function accrueLoyaltyForCompletedOrderInTransaction(tx:Transaction
       lifetime_earned=lifetime_earned+:points,updated_at=now() WHERE tenant_id=:tenantId AND id=:accountId`,
       {replacements:{tenantId,accountId:recipientAccount,points:bonus.toString()},transaction:tx});
      await createLoyaltyPointLotInTransaction(tx,tenantId,storeId,recipientAccount,recipient,reward[0].id,bonus.toString(),programs[0].points_expire_days);
+     const lots=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND source_ledger_id=:ledgerId`,{replacements:{tenantId,ledgerId:reward[0].id},type:QueryTypes.SELECT,transaction:tx});
+     if(!lots.length)throw fail("REFERRAL_REWARD_POINT_LOT_NOT_FOUND");
+     await sequelize.query(`INSERT INTO commerce.loyalty_referral_rewards(tenant_id,store_id,referral_id,recipient_customer_id,ledger_id,point_lot_id,points_awarded) VALUES(:tenantId,:storeId,:referralId,:recipient,:ledgerId,:lotId,:points) ON CONFLICT(tenant_id,referral_id,recipient_customer_id) DO NOTHING`,{replacements:{tenantId,storeId,referralId:referral.id,recipient,ledgerId:reward[0].id,lotId:lots[0].id,points:bonus.toString()},transaction:tx});
      referralBonus+=bonus;
     }
    }
@@ -1036,7 +1052,11 @@ export async function getLoyaltyCampaignAnalytics(tenantId:string,storeId:string
    sequelize.query<any>(`SELECT count(*)::int AS invited,
     count(*) FILTER(WHERE status='rewarded')::int AS rewarded,
     count(*) FILTER(WHERE status='pending')::int AS pending,
-    count(*) FILTER(WHERE status='rejected')::int AS rejected
+    count(*) FILTER(WHERE status='rejected')::int AS rejected,
+    count(*) FILTER(WHERE status='partially_reversed')::int AS "partiallyReversed",
+    count(*) FILTER(WHERE status='reversed')::int AS "fullyReversed",
+    (SELECT COALESCE(SUM(points_awarded),0)::text FROM commerce.loyalty_referral_rewards rr WHERE rr.tenant_id=:tenantId AND rr.store_id=:storeId AND rr.created_at>=CAST(:from AS timestamptz) AND rr.created_at<CAST(:to AS timestamptz)) AS "pointsAwarded",
+    (SELECT COALESCE(SUM(points_reversed),0)::text FROM commerce.loyalty_referral_rewards rr WHERE rr.tenant_id=:tenantId AND rr.store_id=:storeId AND rr.created_at>=CAST(:from AS timestamptz) AND rr.created_at<CAST(:to AS timestamptz)) AS "pointsReversed"
     FROM commerce.loyalty_referrals WHERE tenant_id=:tenantId AND store_id=:storeId
      AND created_at>=CAST(:from AS timestamptz) AND created_at<CAST(:to AS timestamptz)`,
     {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}),
@@ -1070,6 +1090,43 @@ export async function getLoyaltyCampaignAnalytics(tenantId:string,storeId:string
  });
 }
 
+export async function reverseLoyaltyReferralRewardsForConfirmedRefundInTransaction(tx:Transaction,tenantId:string,orderId:string,refundId:string,orderTotalMinor:string,cumulativeRefundMinor:string){
+ const total=BigInt(orderTotalMinor),cumulative=BigInt(cumulativeRefundMinor);
+ if(total<=0n||cumulative<=0n||cumulative>total)throw fail("REFERRAL_REFUND_AMOUNT_INVALID");
+ const confirmed=await sequelize.query<any>(`SELECT id FROM commerce.order_refunds WHERE tenant_id=:tenantId AND order_id=:orderId AND id=:refundId AND status='confirmed'`,{replacements:{tenantId,orderId,refundId},type:QueryTypes.SELECT,transaction:tx});
+ if(!confirmed.length)throw fail("REFERRAL_REVERSAL_REQUIRES_CONFIRMED_REFUND");
+ const referrals=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_referrals WHERE tenant_id=:tenantId AND qualifying_order_id=:orderId AND status IN ('rewarded','partially_reversed') ORDER BY id FOR UPDATE`,{replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
+ let reversed=0n,recovered=0n,debt=0n;
+ for(const referral of referrals){
+  const rewards=await sequelize.query<any>(`SELECT id,recipient_customer_id AS customer_id,point_lot_id,points_awarded::text AS awarded,points_reversed::text AS previously_reversed FROM commerce.loyalty_referral_rewards WHERE tenant_id=:tenantId AND referral_id=:referralId ORDER BY recipient_customer_id FOR UPDATE`,{replacements:{tenantId,referralId:referral.id},type:QueryTypes.SELECT,transaction:tx});
+  let allReversed=true;
+  for(const reward of rewards){
+   const awarded=BigInt(reward.awarded),previous=BigInt(reward.previously_reversed??"0"),target=cumulative===total?awarded:(awarded*cumulative)/total,delta=target-previous;
+   if(delta<0n||target>awarded)throw fail("REFERRAL_REWARD_REVERSAL_OUT_OF_RANGE");
+   if(delta===0n){if(target<awarded)allReversed=false;continue;}
+   const duplicate=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_referral_reward_refund_reversals WHERE tenant_id=:tenantId AND refund_id=:refundId AND referral_reward_id=:rewardId`,{replacements:{tenantId,refundId,rewardId:reward.id},type:QueryTypes.SELECT,transaction:tx});
+   if(duplicate.length)continue;
+   const accounts=await sequelize.query<any>(`SELECT id FROM commerce.loyalty_accounts WHERE tenant_id=:tenantId AND customer_id=:customerId AND store_id=(SELECT store_id FROM commerce.loyalty_referrals WHERE tenant_id=:tenantId AND id=:referralId) FOR UPDATE`,{replacements:{tenantId,customerId:reward.customer_id,referralId:referral.id},type:QueryTypes.SELECT,transaction:tx});
+   if(!accounts.length)throw fail("REFERRAL_REWARD_ACCOUNT_NOT_FOUND");
+   const lots=await sequelize.query<any>(`SELECT remaining_points::text AS remaining FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND id=:lotId FOR UPDATE`,{replacements:{tenantId,lotId:reward.point_lot_id},type:QueryTypes.SELECT,transaction:tx});
+   if(!lots.length)throw fail("REFERRAL_REWARD_LOT_NOT_FOUND");
+   const available=BigInt(lots[0].remaining),take=available<delta?available:delta,unrecovered=delta-take;
+   if(take>0n){
+    const changed=await sequelize.query<any>(`UPDATE commerce.loyalty_point_lots SET remaining_points=remaining_points-:points WHERE tenant_id=:tenantId AND id=:lotId AND remaining_points>=:points RETURNING id`,{replacements:{tenantId,lotId:reward.point_lot_id,points:take.toString()},type:QueryTypes.SELECT,transaction:tx});
+    if(!changed.length)throw fail("REFERRAL_REWARD_LOT_CONFLICT");
+    const ledger=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger(tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note) SELECT :tenantId,store_id,:accountId,:customerId,'adjustment',:delta,'commerce_order_refund',:orderId,:key,'Referral reward clawback after confirmed refund' FROM commerce.loyalty_referrals WHERE tenant_id=:tenantId AND id=:referralId ON CONFLICT(tenant_id,store_id,idempotency_key) DO NOTHING RETURNING id`,{replacements:{tenantId,accountId:accounts[0].id,customerId:reward.customer_id,delta:(-take).toString(),orderId,key:"referral-clawback:"+reward.id+":"+refundId,referralId:referral.id},type:QueryTypes.SELECT,transaction:tx});
+    if(!ledger.length)throw fail("REFERRAL_REWARD_CLAWBACK_LEDGER_CONFLICT");
+   }
+   const changedAccount=await sequelize.query<any>(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance-:take,campaign_clawback_debt_points=campaign_clawback_debt_points+:debt,updated_at=now() WHERE tenant_id=:tenantId AND id=:accountId AND points_balance>=:take RETURNING id`,{replacements:{tenantId,accountId:accounts[0].id,take:take.toString(),debt:unrecovered.toString()},type:QueryTypes.SELECT,transaction:tx});
+   if(!changedAccount.length)throw fail("REFERRAL_REWARD_BALANCE_CONFLICT");
+   await sequelize.query(`UPDATE commerce.loyalty_referral_rewards SET points_reversed=:target WHERE tenant_id=:tenantId AND id=:rewardId`,{replacements:{tenantId,rewardId:reward.id,target:target.toString()},transaction:tx});
+   await sequelize.query(`INSERT INTO commerce.loyalty_referral_reward_refund_reversals(tenant_id,referral_reward_id,refund_id,points_reversed,points_recovered,points_debt_created) VALUES(:tenantId,:rewardId,:refundId,:points,:recovered,:debt)`,{replacements:{tenantId,rewardId:reward.id,refundId,points:delta.toString(),recovered:take.toString(),debt:unrecovered.toString()},transaction:tx});
+   reversed+=delta;recovered+=take;debt+=unrecovered;if(target<awarded)allReversed=false;
+  }
+  if(rewards.length)await sequelize.query(`UPDATE commerce.loyalty_referrals SET status=:status WHERE tenant_id=:tenantId AND id=:referralId`,{replacements:{tenantId,referralId:referral.id,status:allReversed?"reversed":"partially_reversed"},transaction:tx});
+ }
+ return {pointsReversed:reversed.toString(),pointsRecovered:recovered.toString(),pointsDebtCreated:debt.toString()};
+}
 export async function getCustomerRetentionAnalytics(tenantId:string,storeId:string,from:string,to:string){
  return withTenantTransaction(tenantId,async tx=>{
   const stores=await sequelize.query<any>(`SELECT id FROM store.stores WHERE tenant_id=:tenantId AND id=:storeId AND status='active'`,

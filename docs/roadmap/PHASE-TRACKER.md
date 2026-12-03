@@ -1,3 +1,10 @@
+## Section E — P296 implementation update — 2026-12-03
+- Added per-store referral invitation and reward caps, minimum qualifying spend, self/shared-contact identity checks, immutable referral reward-to-ledger/point-lot provenance, and proportional idempotent clawbacks for confirmed partial/full refunds.
+- Both provider-confirmed and manually evidenced ecommerce refund paths invoke referral reward clawback in the same transaction. Unavailable points are recovered from the source lot; already-spent points become loyalty clawback debt.
+- Referral campaign aggregates now report pending/rejected/reversed states and issued/reversed points. GAP-238 is closed at source level for the single-level referral workflow.
+- P295 follow-up: corrected store-table trigger key resolution and grouped public impression metrics by tenant to avoid cross-tenant attribution errors.
+- Device fingerprinting and multi-level referral trees are not claimed. Typecheck/build, tests, migrations/rollback, PostgreSQL/RLS and browser/mobile acceptance remain deferred by user instruction.
+
 ## Section E — P295 implementation update — 2026-12-03
 - Added a shared denormalized marketplace search projection, generated full-text and filter indexes, source-table synchronization triggers, and replaced sequential tenant-by-tenant listing with one indexed query.
 - Added daily impression/click metrics, click-through analytics and click-based ranking, plus a Store Admin analytics endpoint.

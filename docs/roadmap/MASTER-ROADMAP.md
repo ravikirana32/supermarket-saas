@@ -1592,3 +1592,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P295 | Marketplace discovery scalability | Source delivered - runtime pending | Shared indexed cross-tenant search projection, source synchronization, impression/click metrics and ranking analytics |
+
+| P296 | Referral integrity and refund-safe rewards | Source delivered - runtime pending | Per-store referral caps, shared-contact abuse checks, minimum qualifying spend, reward provenance, refund clawbacks and analytics |

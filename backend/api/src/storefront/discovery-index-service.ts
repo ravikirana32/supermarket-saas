@@ -56,10 +56,14 @@ export async function listMarketplaceStores(filters:DiscoveryFilters){
   type:QueryTypes.SELECT});
  const total=Number(rows[0]?.totalCount??0);
  const items=rows.map(({tenantId,storeId,totalCount,...item})=>item);
- const pageStoreIds=rows.map((row:any)=>row.storeId);
- if(pageStoreIds.length){
+ const tenantStores=new Map<string,string[]>();
+ for(const row of rows){
+  const tenantId=String(row.tenantId),storeIds=tenantStores.get(tenantId)??[];
+  storeIds.push(String(row.storeId));tenantStores.set(tenantId,storeIds);
+ }
+ for(const [tenantId,storeIds] of tenantStores){
   await sequelize.query("SELECT commerce.record_marketplace_discovery_metrics(:tenantId,CAST(:storeIds AS uuid[]),'impression')",
-   {replacements:{tenantId:rows[0].tenantId,storeIds:pageStoreIds}});
+   {replacements:{tenantId,storeIds}});
  }
  const enriched=items.map((item:any)=>({...item,
   deliveryServiceability:!item.deliveryEnabled?"not_offered":

@@ -114,12 +114,12 @@ DECLARE old_tenant UUID; old_store UUID; new_tenant UUID; new_store UUID;
 BEGIN
  IF TG_OP<>'INSERT' THEN
   old_tenant:=(to_jsonb(OLD)->>'tenant_id')::uuid;
-  old_store:=(to_jsonb(OLD)->>'store_id')::uuid;
+  old_store:=COALESCE((to_jsonb(OLD)->>'store_id')::uuid,(to_jsonb(OLD)->>'id')::uuid);
   PERFORM commerce.refresh_marketplace_store_search_index(old_tenant,old_store);
  END IF;
  IF TG_OP<>'DELETE' THEN
   new_tenant:=(to_jsonb(NEW)->>'tenant_id')::uuid;
-  new_store:=(to_jsonb(NEW)->>'store_id')::uuid;
+  new_store:=COALESCE((to_jsonb(NEW)->>'store_id')::uuid,(to_jsonb(NEW)->>'id')::uuid);
   IF new_tenant IS NOT NULL AND new_store IS NOT NULL
    AND (TG_OP='INSERT' OR old_tenant IS DISTINCT FROM new_tenant OR old_store IS DISTINCT FROM new_store) THEN
    PERFORM commerce.refresh_marketplace_store_search_index(new_tenant,new_store);

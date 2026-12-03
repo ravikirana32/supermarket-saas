@@ -15,6 +15,9 @@ const programSchema=z.object({
  minimumRedemptionPoints:z.number().int().min(1).max(100000000),
  maximumRedemptionPoints:z.number().int().min(1).max(100000000),
  active:z.boolean(),referralActive:z.boolean().default(false),referralBonusPoints:z.number().int().min(1).max(1000000).default(100),
+ referralMaxInvitesPerCustomer:z.number().int().min(1).max(1000).default(25),
+ referralMaxRewardsPerCustomer:z.number().int().min(1).max(1000).default(10),
+ referralMinimumOrderMinor:z.string().regex(/^(0|[1-9][0-9]{0,13})$/).default("0"),
  redemptionValueMinorPerPoint:z.string().regex(/^[1-9][0-9]{0,8}$/).default("1"),
  pointsExpireDays:z.number().int().min(1).max(3650).nullable().default(365)
 }).strict().refine(v=>v.maximumRedemptionPoints>=v.minimumRedemptionPoints,{path:["maximumRedemptionPoints"],message:"Maximum redemption must be at least the minimum"});

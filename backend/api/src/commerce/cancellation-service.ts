@@ -3,7 +3,7 @@ import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {cancelDeliveryInTransaction} from "../delivery/service.js";
-import {reverseLoyaltyRedemptionInTransaction,reverseLoyaltyRedemptionForConfirmedRefundInTransaction,reverseLoyaltyCampaignAwardsForConfirmedRefundInTransaction} from "../loyalty/service.js";
+import {reverseLoyaltyRedemptionInTransaction,reverseLoyaltyRedemptionForConfirmedRefundInTransaction,reverseLoyaltyCampaignAwardsForConfirmedRefundInTransaction,reverseLoyaltyReferralRewardsForConfirmedRefundInTransaction} from "../loyalty/service.js";
 import {enqueueFinancePostingInTransaction} from "../finance/service.js";
 import {releaseOrderReservations,queueCustomerOrderNotificationInTransaction} from "./service.js";
 import {parseRefundProviderAdapterConfig,dispatchProviderRefund} from "../billing/refund-provider-adapter.js";
@@ -266,8 +266,9 @@ export async function confirmCommerceOrderRefund(tenantId:string,input:{refundId
    const campaignClawback=await reverseLoyaltyCampaignAwardsForConfirmedRefundInTransaction(tx,tenantId,
     refund.store_id,"commerce_order",refund.order_id,"commerce_order_refund",input.refundId,
     String(refund.order_total_minor),String(confirmedTotals[0]?.confirmed_minor??"0"));
+   const referralClawback=await reverseLoyaltyReferralRewardsForConfirmedRefundInTransaction(tx,tenantId,refund.order_id,input.refundId,String(refund.order_total_minor),String(confirmedTotals[0]?.confirmed_minor??"0"));
    await enqueueFinancePostingInTransaction(tx,tenantId,"commerce_refund",input.refundId,refund.store_id);
-   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,metadata) VALUES(:tenantId,:orderId,'order_refund_confirmed',:status,:status,:metadata)`,{replacements:{tenantId,orderId:refund.order_id,status:refund.order_status,metadata:JSON.stringify({refundId:input.refundId,providerCode:input.providerCode,fullyRefunded,confirmedRefundMinor:confirmedTotals[0]?.confirmed_minor,loyaltyPointsRestored:loyaltyReversal.points,campaignPointsReversed:campaignClawback.pointsReversed,campaignPointsRecovered:campaignClawback.pointsRecovered,campaignClawbackDebt:campaignClawback.pointsDebtCreated})},transaction:tx});
+   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,metadata) VALUES(:tenantId,:orderId,'order_refund_confirmed',:status,:status,:metadata)`,{replacements:{tenantId,orderId:refund.order_id,status:refund.order_status,metadata:JSON.stringify({refundId:input.refundId,providerCode:input.providerCode,fullyRefunded,confirmedRefundMinor:confirmedTotals[0]?.confirmed_minor,loyaltyPointsRestored:loyaltyReversal.points,campaignPointsReversed:campaignClawback.pointsReversed,campaignPointsRecovered:campaignClawback.pointsRecovered,campaignClawbackDebt:campaignClawback.pointsDebtCreated,referralPointsReversed:referralClawback.pointsReversed,referralPointsRecovered:referralClawback.pointsRecovered,referralClawbackDebt:referralClawback.pointsDebtCreated})},transaction:tx});
    await queueCustomerOrderNotificationInTransaction(tx,tenantId,{userId:refund.customer_user_id,customerId:refund.customer_id,orderId:refund.order_id,orderNumber:refund.order_number,status:fullyRefunded?"refunded":"partially_refunded",totalMinor:String(refund.amount_minor),currencyCode:String(refund.currency_code).trim(),eventCode:fullyRefunded?"order-refunded":"order-partially-refunded"});
   }
   return {replayed:false,status,orderId:refund.order_id};
@@ -298,6 +299,7 @@ export async function confirmManualCommerceOrderRefund(tenantId:string,storeId:s
   const campaignClawback=await reverseLoyaltyCampaignAwardsForConfirmedRefundInTransaction(tx,tenantId,
    refund.store_id,"commerce_order",refund.order_id,"commerce_order_refund",refundId,
    String(refund.order_total_minor),String(confirmedTotals[0]?.confirmed_minor??"0"));
+  const referralClawback=await reverseLoyaltyReferralRewardsForConfirmedRefundInTransaction(tx,tenantId,refund.order_id,refundId,String(refund.order_total_minor),String(confirmedTotals[0]?.confirmed_minor??"0"));
   await enqueueFinancePostingInTransaction(tx,tenantId,"commerce_refund",refundId,refund.store_id);
   if(fullyRefunded&&refund.payment_id)await sequelize.query(`UPDATE commerce.order_payments SET status='refunded',updated_at=now()
    WHERE tenant_id=:tenantId AND id=:paymentId AND status='confirmed'`,
