@@ -1587,5 +1587,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - **P291 — Customer mobile completion:** push-device lifecycle, order push notifications, delivery updates, address reverse-geocoding, privacy and consent lifecycle.
 - **P292 — Store discovery and engagement:** Store Admin marketplace visibility and service-area management, discovery profile workflows, serviceability-aware customer discovery and store conversion improvements.
 - **P293 — SaaS administration:** tenant lifecycle, plan changes, usage and entitlement visibility, platform finance/invoice administration, support and operational dashboards.
-- **P294 — Customer retention and reporting:** retention cohorts, repeat-purchase analytics, customer segments, loyalty and engagement reporting.
+- **P294 — Customer retention and reporting:** completed-order retention cohorts, repeat-purchase rates, recency/frequency segments, campaign and loyalty lifecycle reporting.
 - Delivery rule: one consolidated commit per phase; source functionality first. User-run local validation remains a separate acceptance activity.

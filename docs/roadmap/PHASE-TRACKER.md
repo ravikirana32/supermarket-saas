@@ -1,3 +1,8 @@
+## Section E — P294 implementation update — 2026-12-03
+- Added a store-scoped customer retention analytics API for completed, paid ecommerce orders: new/repeat customer counts, repeat rate, cohort revenue, monthly cohort activity and recency/frequency customer segments.
+- Added a Store Admin Customer Retention workspace with bounded date range, aggregate cohort activity and customer segment reporting. No customer-identifying fields are exposed.
+- P294 completes the source-level retention reporting scope. Local query-plan, TypeScript/build, migration, PostgreSQL/RLS and data-reconciliation validation remain deferred by user instruction.
+
 ## Section E — P293 implementation update — 2026-12-03
 - Added Superadmin tenant administration: tenant listing with current subscription/plan state, activate/suspend actions, plan catalogue selection, immediate/period-end subscription changes and tenant usage/entitlement inspection.
 - Added a platform-permission-protected tenant usage API with bounded reporting window and usage/entitlement data. Existing platform finance, invoices, billing operations and notification/on-call operational panels are retained.
