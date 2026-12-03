@@ -2142,3 +2142,5 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - P328 extends Store Admin Accounting UI for GRN invoice matching, supplier credit notes and TDS-aware supplier payments. GAP-202 remains PARTIAL for broader finance workbench completeness, UX polish and runtime acceptance; GAP-204 remains PARTIAL for supplier debit notes, approval workflows and statutory governance. No global counts/statuses promoted.
 
 - P329 adds partial PSP payment/refund allocations across multiple settlement batches with cumulative source-balance caps and amount-aware replay checks. GAP-205 remains PARTIAL for bank statement ingestion, automated matching, bank feeds, chargebacks/disputes and runtime acceptance; no global status/count promotion.
+
+- P330 corrects partial settlement replay so an existing batch's allocations are excluded from its own balance check while other batches remain reserved. GAP-205 remains PARTIAL pending bank-feed automation and runtime acceptance.

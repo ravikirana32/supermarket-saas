@@ -1044,6 +1044,10 @@ export async function createSettlement(tenantId:string,userId:string,input:{
   if(refundMinor<0n||refundMinor>BigInt(input.grossMinor))throw fail("SETTLEMENT_REFUNDS_EXCEED_GROSS",400);
   if(net<=0n)throw fail("SETTLEMENT_NET_MUST_BE_POSITIVE",400);
   if(!input.items.length)throw fail("SETTLEMENT_REQUIRES_SOURCE_ALLOCATIONS",400);
+  const replayBatch=await sequelize.query<any>(`SELECT id FROM finance.settlement_batches
+   WHERE tenant_id=:tenantId AND provider_code=:provider AND settlement_reference=:reference`,
+   {replacements:{tenantId,provider:input.providerCode,reference:input.settlementReference},type:QueryTypes.SELECT,transaction:tx});
+  const replayBatchId=replayBatch[0]?.id??null;
   let allocatedGross=0n,allocatedRefund=0n;const verified:any[]=[];const sourceKeys=new Set<string>();
   for(const item of input.items){
    const sourceKey=`${item.sourceType}:${item.sourceId}`;
@@ -1071,8 +1075,9 @@ export async function createSettlement(tenantId:string,userId:string,input:{
    const sourceAmount=BigInt(source.amount_minor);
    const priorAllocations=await sequelize.query<any>(`SELECT COALESCE(sum(si.gross_minor),0)::text allocated
     FROM finance.settlement_items si
-    WHERE si.tenant_id=:tenantId AND si.source_type=:sourceType AND si.source_id=:sourceId`,
-    {replacements:{tenantId,sourceType:item.sourceType,sourceId:item.sourceId},type:QueryTypes.SELECT,transaction:tx});
+    WHERE si.tenant_id=:tenantId AND si.source_type=:sourceType AND si.source_id=:sourceId
+     AND (:replayBatchId::uuid IS NULL OR si.batch_id<>:replayBatchId)`,
+    {replacements:{tenantId,sourceType:item.sourceType,sourceId:item.sourceId,replayBatchId},type:QueryTypes.SELECT,transaction:tx});
    const alreadyAllocated=BigInt(priorAllocations[0].allocated);
    const allocation=item.amountMinor===undefined?sourceAmount-alreadyAllocated:BigInt(item.amountMinor);
    if(!/^\d{1,14}$/.test(String(allocation))||allocation<=0n||alreadyAllocated+allocation>sourceAmount)

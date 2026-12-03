@@ -2271,3 +2271,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added optional per-source settlement allocation amounts; absent amounts consume the remaining unsettled balance. Allocations are capped against confirmed source amounts and all prior batches.
 - Changed settlement source uniqueness from global-per-source to per-batch/source so partial settlements can span provider payouts. Replay checks include exact allocation amounts.
 - Added migration/rollback and arithmetic contract tests. Provider statement ingestion, database concurrency and full runtime settlement acceptance remain deferred.
+
+
+## P330 — Partial settlement replay correction (2026-12-03)
+- Exact settlement replays now exclude the same settlement batch's existing allocations from the cumulative unsettled-source calculation; all other batches remain included.
+- Existing batch identity and exact per-source amount comparison remains the replay conflict guard. Local database concurrency and provider acceptance remain deferred.
