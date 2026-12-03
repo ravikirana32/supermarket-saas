@@ -198,3 +198,94 @@ export async function applySupplierInvoiceCostVariance(tenantId:string,userId:st
   return{replayed:false,varianceMinor:variance.toString(),functionalVarianceMinor:functionalVariance.toString(),remainingVarianceMinor:remainingVariance.toString(),consumedVarianceMinor:consumedVariance.toString(),costAdjustmentDocumentId:documentId,journal};
  });
 }
+
+export async function matchSupplierInvoiceLineToGrn(tenantId:string,userId:string,input:{
+ invoiceId:string;invoiceLineId:string;receiptLineId:string;quantity:string;invoiceUnitPriceMinor:string;idempotencyKey:string;
+}){
+ const q=milli(input.quantity);
+ if(!/^\\d{1,14}$/.test(input.invoiceUnitPriceMinor))fail("INVALID_INVOICE_UNIT_PRICE",400);
+ if(!/^[A-Za-z0-9._:-]{12,120}$/.test(input.idempotencyKey))fail("SUPPLIER_GRN_MATCH_IDEMPOTENCY_KEY_INVALID",400);
+ const invoicePrice=BigInt(input.invoiceUnitPriceMinor);
+ const fingerprint=hash({invoiceId:input.invoiceId,invoiceLineId:input.invoiceLineId,receiptLineId:input.receiptLineId,
+  quantity:input.quantity,invoiceUnitPriceMinor:input.invoiceUnitPriceMinor});
+ return withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
+   {replacements:{key:tenantId+":supplier-grn-match:"+input.idempotencyKey},transaction:tx});
+  const prior=await sequelize.query<any>(`SELECT id,request_fingerprint,matched_quantity::text,variance_minor::text,status
+   FROM procurement.supplier_invoice_receipt_matches WHERE tenant_id=:tenantId AND idempotency_key=:key`,
+   {replacements:{tenantId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){
+   if(prior[0].request_fingerprint!==fingerprint)fail("SUPPLIER_GRN_MATCH_IDEMPOTENCY_CONFLICT");
+   return {id:prior[0].id,matchedQuantity:prior[0].matched_quantity,varianceMinor:prior[0].variance_minor,
+    status:prior[0].status,replayed:true};
+  }
+  const invoice=await sequelize.query<any>(`SELECT i.id,i.supplier_id,i.currency_code,i.status,
+   l.id AS line_id,l.taxable_minor::text,l.invoice_quantity::text
+   FROM finance.supplier_invoices i JOIN finance.supplier_invoice_lines l
+    ON l.invoice_id=i.id AND l.tenant_id=i.tenant_id
+   WHERE i.tenant_id=:tenantId AND i.id=:invoiceId AND l.id=:lineId
+   FOR UPDATE OF i,l`,
+   {replacements:{tenantId,invoiceId:input.invoiceId,lineId:input.invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
+  if(!invoice.length||invoice[0].status!=="posted")fail("POSTED_SUPPLIER_INVOICE_LINE_REQUIRED",404);
+  const receipt=await sequelize.query<any>(`SELECT rl.id,rl.purchase_order_line_id,rl.received_quantity::text,
+   rl.accepted_quantity::text,rl.quality_required,r.status AS receipt_status,r.purchase_order_id,
+   po.supplier_id,po.currency_code,pol.unit_price::text AS po_unit_price
+   FROM warehouse_ops.receipt_lines rl
+   JOIN warehouse_ops.receipts r ON r.id=rl.receipt_id AND r.tenant_id=rl.tenant_id
+   JOIN procurement.purchase_order_lines pol ON pol.id=rl.purchase_order_line_id AND pol.tenant_id=rl.tenant_id
+   JOIN procurement.purchase_orders po ON po.id=pol.purchase_order_id AND po.tenant_id=pol.tenant_id
+   WHERE rl.tenant_id=:tenantId AND rl.id=:receiptLineId
+   FOR SHARE OF rl,r,pol,po`,
+   {replacements:{tenantId,receiptLineId:input.receiptLineId},type:QueryTypes.SELECT,transaction:tx});
+  if(!receipt.length||receipt[0].receipt_status!=="received"||!receipt[0].purchase_order_line_id)
+   fail("COMPLETED_PO_GOODS_RECEIPT_LINE_REQUIRED",409);
+  const r=receipt[0];
+  if(r.supplier_id!==invoice[0].supplier_id||String(r.currency_code).trim()!==String(invoice[0].currency_code).trim())
+   fail("SUPPLIER_GRN_INVOICE_MISMATCH",409);
+  const eligible=milli(String(r.quality_required?r.accepted_quantity:r.received_quantity));
+  const already=await sequelize.query<any>(`SELECT COALESCE(sum(matched_quantity),0)::numeric(18,3)::text quantity
+   FROM procurement.supplier_invoice_receipt_matches
+   WHERE tenant_id=:tenantId AND receipt_line_id=:receiptLineId`,
+   {replacements:{tenantId,receiptLineId:input.receiptLineId},type:QueryTypes.SELECT,transaction:tx});
+  const consumed=milli(String(already[0].quantity));
+  if(q+consumed>eligible)fail("SUPPLIER_GRN_MATCH_EXCEEDS_ACCEPTED_QUANTITY",409);
+  const invoiceMatched=await sequelize.query<any>(`SELECT COALESCE(sum(matched_quantity),0)::numeric(18,3)::text quantity
+   FROM procurement.supplier_invoice_receipt_matches
+   WHERE tenant_id=:tenantId AND invoice_line_id=:invoiceLineId`,
+   {replacements:{tenantId,invoiceLineId:input.invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
+  const previouslyMatched=milli(String(invoiceMatched[0].quantity));
+  if(invoice[0].invoice_quantity&&previouslyMatched+q>milli(String(invoice[0].invoice_quantity)))
+   fail("SUPPLIER_GRN_MATCH_EXCEEDS_INVOICE_QUANTITY",409);
+  const poPrice=decimalMajorToMinor(String(r.po_unit_price));
+  const computed=calculateSupplierInvoiceMatch(q,invoicePrice,poPrice);
+  const lineTotal=BigInt(computed.invoiceLineValueMinor);
+  if(invoice[0].invoice_quantity&&previouslyMatched+q===milli(String(invoice[0].invoice_quantity))&&
+    lineTotal!==BigInt(invoice[0].taxable_minor))
+   fail("SUPPLIER_GRN_MATCH_TOTAL_DIFFERS_FROM_INVOICE_LINE",409);
+  const inserted=await sequelize.query<any>(`INSERT INTO procurement.supplier_invoice_receipt_matches
+   (tenant_id,invoice_line_id,receipt_line_id,po_line_id,matched_quantity,po_unit_price_minor,
+    invoice_unit_price_minor,variance_minor,status,idempotency_key,request_fingerprint,created_by)
+   VALUES(:tenantId,:invoiceLineId,:receiptLineId,:poLineId,:quantity,:poPrice,:invoicePrice,:variance,
+    :status,:key,:fingerprint,:userId)
+   RETURNING id,matched_quantity::text AS "matchedQuantity",variance_minor::text AS "varianceMinor",status`,
+   {replacements:{tenantId,invoiceLineId:input.invoiceLineId,receiptLineId:input.receiptLineId,
+    poLineId:r.purchase_order_line_id,quantity:input.quantity,poPrice:poPrice.toString(),
+    invoicePrice:invoicePrice.toString(),variance:computed.varianceMinor,
+    status:computed.varianceMinor==="0"?"matched":"price_discrepancy",key:input.idempotencyKey,
+    fingerprint,userId},type:QueryTypes.SELECT,transaction:tx});
+  return {...inserted[0],replayed:false};
+ });
+}
+export async function listSupplierInvoiceGrnMatches(tenantId:string,invoiceLineId:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT m.id,m.invoice_line_id AS "invoiceLineId",
+  m.receipt_line_id AS "receiptLineId",r.receipt_number AS "receiptNumber",m.po_line_id AS "purchaseOrderLineId",
+  m.matched_quantity::text AS "matchedQuantity",m.po_unit_price_minor::text AS "poUnitPriceMinor",
+  m.invoice_unit_price_minor::text AS "invoiceUnitPriceMinor",m.variance_minor::text AS "varianceMinor",
+  m.status,m.created_at AS "createdAt"
+  FROM procurement.supplier_invoice_receipt_matches m
+  JOIN warehouse_ops.receipt_lines rl ON rl.id=m.receipt_line_id AND rl.tenant_id=m.tenant_id
+  JOIN warehouse_ops.receipts r ON r.id=rl.receipt_id AND r.tenant_id=rl.tenant_id
+  WHERE m.tenant_id=:tenantId AND m.invoice_line_id=:invoiceLineId
+  ORDER BY m.created_at,m.id`,
+  {replacements:{tenantId,invoiceLineId},type:QueryTypes.SELECT,transaction:tx}));
+}

@@ -2126,3 +2126,5 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Automated push/SMS reminders, holiday-calendar imports, advanced one-off exceptions and DST-specific acceptance remain open/deferred.
 
 - P321 hardens the existing supplier invoice-to-PO line match: integer-only unit-price/quantity/value/variance arithmetic, replay-safe same-match handling, conflicting rematch rejection and conditional update race detection. GAP-204 remains PARTIAL: explicit GRN-level allocation, supplier credit/debit notes, TDS and approval workflow remain; no global counts or statuses are promoted.
+
+- P322 adds explicit supplier invoice line to completed PO goods-receipt line allocations, with accepted-quantity caps for quality-controlled GRNs, tenant/supplier/currency/PO validation, idempotency and append-only-style match evidence in the existing RLS table. GAP-204 remains PARTIAL for supplier credit/debit notes, TDS, approvals and exception resolution; no global gap counts or statuses are promoted.

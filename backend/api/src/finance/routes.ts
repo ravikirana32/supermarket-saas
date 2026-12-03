@@ -1,6 +1,6 @@
 import {getFinancePostingOutboxSummary,reconcileFinancePostingSources,retryFinancePostingOutboxItem} from "./service.js";
 import {createFinanceExchangeRate,listFinanceExchangeRates,previewFinanceFxConversion,importFinanceBankStatement,listFinanceBankStatements,listFinanceBankStatementLines,autoMatchFinanceBankStatement,manuallyMatchFinanceBankStatementLine} from "./bank-reconciliation-service.js";
-import {seedOpeningStockCosts,createLandedCost,listCostAdjustments,matchSupplierInvoiceLineToPurchaseOrder,listSupplierInvoiceCostVariances,applySupplierInvoiceCostVariance} from "./inventory-costing-service.js";
+import {seedOpeningStockCosts,createLandedCost,listCostAdjustments,matchSupplierInvoiceLineToPurchaseOrder,listSupplierInvoiceCostVariances,applySupplierInvoiceCostVariance,matchSupplierInvoiceLineToGrn,listSupplierInvoiceGrnMatches} from "./inventory-costing-service.js";
 import {Router} from "express";
 import {chargebackFinanceRouter} from "./chargeback-routes.js";
 import {z} from "zod";
@@ -87,6 +87,15 @@ financeRouter.post("/finance/supplier-invoice-lines/:lineId/purchase-order-match
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await matchSupplierInvoiceLineToPurchaseOrder(req.tenant!.tenantId,{...p.data,invoiceLineId:req.params.lineId})});
  }catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-invoice-lines/:lineId/grn-match",requireTenantPermission("finance.supplier.variance.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({invoiceId:z.string().uuid(),receiptLineId:z.string().uuid(),quantity:z.string().regex(/^\\d{1,12}(\\.\\d{1,3})?$/),invoiceUnitPriceMinor:z.string().regex(/^\\d{1,14}$/),idempotencyKey:z.string().min(12).max(120)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await matchSupplierInvoiceLineToGrn(req.tenant!.tenantId,req.auth!.userId,{...p.data,invoiceLineId:req.params.lineId})});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/supplier-invoice-lines/:lineId/grn-matches",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await listSupplierInvoiceGrnMatches(req.tenant!.tenantId,req.params.lineId)});}catch(e){return next(e);}
 });
 financeRouter.post("/finance/supplier-invoice-lines/:lineId/apply-cost-variance",requireTenantPermission("finance.supplier.variance.manage"),requireRecentMfa,async(req,res,next)=>{
  try{return res.json({data:await applySupplierInvoiceCostVariance(req.tenant!.tenantId,req.auth!.userId,req.params.lineId)});}catch(e){return next(e);}

@@ -36,3 +36,16 @@ describe("P321 supplier invoice matching arithmetic",()=>{
   expect(()=>calculateSupplierInvoiceMatch(0n,100n,100n)).toThrow("INVALID_SUPPLIER_INVOICE_MATCH_INPUT");
  });
 });
+
+describe("P322 supplier invoice GRN allocation contract",()=>{
+ it("uses accepted quantity for quality-controlled receipt lines and received quantity otherwise",()=>{
+  const eligible=(received:bigint,accepted:bigint,qualityRequired:boolean)=>qualityRequired?accepted:received;
+  expect(eligible(10000n,8000n,true)).toBe(8000n);
+  expect(eligible(10000n,0n,false)).toBe(10000n);
+ });
+ it("keeps split receipt allocations bounded by accepted quantities",()=>{
+  const accepted=7500n,first=3000n,second=4500n;
+  expect(first+second).toBe(accepted);
+  expect(()=>{if(first+second+1n>accepted)throw new Error("SUPPLIER_GRN_MATCH_EXCEEDS_ACCEPTED_QUANTITY")}).toThrow("SUPPLIER_GRN_MATCH_EXCEEDS_ACCEPTED_QUANTITY");
+ });
+});

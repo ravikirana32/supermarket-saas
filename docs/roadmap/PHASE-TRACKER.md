@@ -2224,3 +2224,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Prevents rematching an already-linked invoice line to a different PO line; exact same request is replay-safe. Match updates are conditional and report a conflict if a concurrent writer wins.
 - Retains supplier/currency/status checks, cumulative invoice match quantity cap against received PO quantity, and exact invoice taxable-line value verification.
 - Added arithmetic contract tests for half-up conversion, positive/negative variance and invalid input. Tests and database concurrency remain user-deferred; GAP-204 remains PARTIAL pending full GRN-level allocation and credit-note workflows.
+
+
+## P322 — Supplier invoice GRN-level allocation (2026-12-03)
+- Added MFA-protected posted invoice-line to completed PO goods-receipt line allocation using existing immutable `procurement.supplier_invoice_receipt_matches` evidence table; posted invoice ledger lines remain immutable.
+- Validates tenant, supplier, currency, PO linkage, receipt completion and accepted quantity for quality-controlled GRNs (received quantity otherwise). Cumulative allocations cannot exceed accepted GRN quantity or declared invoice quantity.
+- Adds idempotency fingerprint, exact P321 integer price-variance calculation, and receipt-allocation read API. Local migration/runtime/build/test and PostgreSQL/RLS/concurrency execution remain deferred.
