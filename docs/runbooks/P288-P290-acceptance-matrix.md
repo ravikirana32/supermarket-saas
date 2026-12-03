@@ -136,3 +136,9 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - When a new OTP issue is permitted, expire prior `sent`, `sending` and `locked` challenges before creating the new challenge.
 - An SMS request that completes after its challenge was superseded must not reactivate that challenge. Only a row still in `sending` may transition to `sent`; a superseded response must be rejected and must not overwrite `expired` with `failed`.
 - Exercise delayed/out-of-order SMS provider responses and concurrent resend attempts. Focused state-policy coverage is included in `src/delivery/otp-issue-policy.test.ts`; authored but not executed.
+
+
+## 7.2 Carrier webhook concurrent replay
+- Deliver the same tenant/carrier/event ID concurrently from multiple provider workers. The first request must persist one outcome; all subsequent identical deliveries must return that stored outcome without applying a second transition or producing a uniqueness error.
+- Reuse the same event ID with a different normalized payload and verify a conflict response with no second state mutation.
+- The route serializes event processing with a transaction-scoped advisory lock. Database concurrency/provider retry acceptance remains pending.
