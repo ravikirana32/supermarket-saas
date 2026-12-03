@@ -37,6 +37,7 @@ Run:
 - `pnpm --dir backend/api typecheck`
 - `pnpm --dir backend/api build`
 - `pnpm --dir backend/api exec vitest run src/marketplace/transfer-reversal-accounting.test.ts`
+- `pnpm --dir backend/api exec vitest run src/marketplace/refund-webhook-policy.test.ts src/marketplace/payment-capture-webhook-policy.test.ts`
 - `pnpm --dir backend/api test`
 
 Also build Store Admin, Storefront, Superadmin and Driver Mobile using their documented workspace scripts. Record command, environment, exit code and sanitized log artifact. GitHub Actions are manually disabled; an empty commit-status list is not a passing CI result.
@@ -122,3 +123,10 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - Exact repeated terminal events are idempotent. A contradictory terminal event (processed after failed or failed after confirmed) must not rewrite the refund's terminal status or parent refunded totals; flag the refund case for operator attention.
 - Mismatched amount/payment/currency must leave the refund out of the confirmed aggregate and flag the case for operator attention.
 - Focused policy tests are in `src/marketplace/refund-webhook-policy.test.ts`; authored but not executed. Include provider-sandbox replay/out-of-order/identity mismatch tests in acceptance.
+
+
+## 4.4 Payment capture attempt correlation
+- A signed `payment.captured` callback must resolve the exact persisted marketplace attempt by Razorpay order ID; it must not select an arbitrary attempt for the parent order.
+- A capture after a failed attempt, a conflicting payment ID, or a capture when another attempt is already captured must be held for operator attention and must not mark child orders paid.
+- Duplicate capture callbacks for the same already-captured payment are idempotent. Verify late webhook delivery across retried checkout attempts and concurrent capture callbacks.
+- Focused policy tests are in `src/marketplace/payment-capture-webhook-policy.test.ts`; authored but not executed.
