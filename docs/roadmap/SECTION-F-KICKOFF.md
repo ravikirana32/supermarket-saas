@@ -144,3 +144,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P358 delivered scope
 - Marketplace carrier webhook progress is now mirrored into the corresponding store-tenant delivery record as external carrier state with immutable evidence and stale-event protection.
 - Internal delivery lifecycle and recipient proof remain authoritative; further native state/POD integration and carrier qualification remain open.
+
+
+## P359 delivered scope
+- Store Admin and customer mobile now expose external carrier state and consolidated multi-store tracking/ETA; customer can prepare an eligible shared delivery route plan. Recipient proof remains authoritative for delivery completion.

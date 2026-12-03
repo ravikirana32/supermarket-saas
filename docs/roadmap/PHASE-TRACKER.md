@@ -1,3 +1,7 @@
+## Section F — P359 implementation update — 2026-12-03
+- Exposed synchronized external carrier status/tracking in the Store Admin delivery queue. Customer mobile marketplace order detail now loads and displays consolidated courier run, shared tracking/ETA and per-store pickup progress; customers can request a route plan when eligible.
+- Carrier-delivered remains recipient-proof pending. Local mobile/browser/build/typecheck and integration acceptance remain owner-deferred.
+
 ## Section F — P358 implementation update — 2026-12-03
 - Added cross-tenant synchronization from signed marketplace carrier events into each child tenant's delivery record using distinct external-carrier status/tracking fields and immutable per-delivery event evidence.
 - Sync is idempotent, timestamp-aware and retries child sync on duplicate parent webhook delivery. Internal delivery status and recipient proof/OTP remain authoritative; provider-delivered stays awaiting recipient proof.

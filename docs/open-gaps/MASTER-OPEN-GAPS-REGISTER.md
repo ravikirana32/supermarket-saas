@@ -2220,3 +2220,5 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - P357 adds HMAC-signed platform carrier webhooks with replay/conflict protection and parent-run pickup-leg status updates. Provider-reported delivery completion remains awaiting recipient proof; child tenant delivery records are not falsely completed. GAP-198 remains PARTIAL for child delivery-state convergence, named carrier qualification and provider acceptance.
 
 - P358 synchronizes signed provider pickup/in-transit/attention/recipient-proof-pending state into each child tenant's delivery record using separate external-carrier fields and immutable per-delivery event evidence. It does not overwrite internal delivery status or bypass POD/OTP. GAP-198 remains PARTIAL for native delivery lifecycle convergence and provider qualification.
+
+- P359 exposes P358 external carrier state in Store Admin delivery queue and customer mobile marketplace order details, including consolidated run/tracking/ETA and per-store pickup status. GAP-198 remains PARTIAL for native internal delivery/POD state convergence and provider certification.
