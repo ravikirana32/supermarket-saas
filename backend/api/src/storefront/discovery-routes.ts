@@ -5,7 +5,8 @@ import {resolveTenantContext} from "../tenancy/context.js";
 import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
 import {rateLimit} from "../security/rate-limit.js";
-import {getDiscoveryProfile,upsertDiscoveryProfile,listMarketplaceStores,getMarketplaceStore} from "./discovery-service.js";
+import {getDiscoveryProfile,upsertDiscoveryProfile} from "./discovery-service.js";
+import {getDiscoveryAnalytics,listMarketplaceStores,getMarketplaceStore} from "./discovery-index-service.js";
 
 export const discoveryRouter=Router();
 const queryFlag=z.enum(["true","false"]).transform(v=>v==="true").default(false);
@@ -46,4 +47,10 @@ discoveryRouter.get("/public/marketplace/stores",rateLimit({windowMs:60_000,max:
 });
 discoveryRouter.get("/public/marketplace/stores/:tenantSlug/:storeSlug/:storeCode",rateLimit({windowMs:60_000,max:120}),async(req,res,next)=>{
  try{return res.json({data:await getMarketplaceStore(req.params.tenantSlug,req.params.storeSlug,req.params.storeCode)});}catch(e){return next(e);}
+});
+
+
+discoveryRouter.get("/stores/:storeId/discovery/analytics",requireAuth,resolveTenantContext,resolveStoreContext,
+ requireStorePermission("storefront.discovery.manage"),async(req,res,next)=>{
+ try{return res.json({data:await getDiscoveryAnalytics(req.tenant!.tenantId,req.store!.id)});}catch(e){return next(e);}
 });

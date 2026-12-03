@@ -383,7 +383,7 @@ P21 orders reserve inventory at checkout. Stock is issued only when the store ma
 | GAP-170 | High | PARTIAL | Delivery service-area profile and approximate distance/radius hints are implemented; authoritative checkout serviceability enforcement, postal validation and delivery capacity are pending | P25 / P28 |
 | GAP-171 | Medium | PARTIAL | Published store operating-hour summaries and current-open calculation are exposed; store-hours CRUD, holiday overrides, special closures and overnight-hour semantics remain incomplete | P25 / P30 |
 | GAP-172 | High | OPEN | Store address geocoding, coordinate validation, customer location permission flow and verified distance accuracy have not been implemented or tested | P25 / P28 |
-| GAP-173 | Medium | OPEN | Cross-tenant discovery currently scans active tenant storefronts sequentially; shared search index, caching, ranking analytics and large-market scale testing remain | P25 / P30 |
+| GAP-173 | Medium | RESOLVED | P295 replaces sequential tenant scans with a shared denormalized full-text/filter projection, source-table synchronization, daily impressions/clicks and click-through ranking. Load/query-plan validation remains deferred under GAP-174. | P25 / P295 |
 | GAP-174 | High | OPEN | PostgreSQL discovery migration, cross-tenant public listing, tenant RLS, geo-distance, postal/service-area filters and mobile discovery E2E tests remain unexecuted | CI / release gate |
 
 
@@ -2035,3 +2035,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - **GAP-239 RESOLVED at source:** loyalty expiry, redemption restoration, campaign lifecycle/award caps, refund clawback and aggregate reporting are implemented; P294 adds repeat-purchase cohorts and recency/frequency segments.
 - **GAP-238 remains PARTIAL:** referral attribution and reward issuance are implemented; device-level abuse scoring and advanced multi-level referral controls remain separate open enhancements.
 - Retention analytics are aggregate-only and limited to completed, paid ecommerce orders; POS cross-channel customer identity consolidation and multi-store wallet consolidation remain out of scope.
+
+
+## P295 — Marketplace discovery scalability — 2026-12-03
+- GAP-173 RESOLVED at source level: public marketplace listing uses a shared indexed search projection instead of sequential per-tenant queries. Storefront, store, registered-address, discovery-profile and operating-hours changes refresh the projection.
+- Added per-store daily impression/click counts, click-through rate and click-based ranking. Store Admin analytics uses the existing store discovery permission and tenant context.
+- GAP-174 remains OPEN for deferred migration/rollback, PostgreSQL/RLS, query-plan/load, geo-filter and browser/mobile acceptance. No production readiness is implied.

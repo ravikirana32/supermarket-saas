@@ -1589,3 +1589,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - **P293 — SaaS administration:** tenant lifecycle, plan changes, usage and entitlement visibility, platform finance/invoice administration, support and operational dashboards.
 - **P294 — Customer retention and reporting:** completed-order retention cohorts, repeat-purchase rates, recency/frequency segments, campaign and loyalty lifecycle reporting.
 - Delivery rule: one consolidated commit per phase; source functionality first. User-run local validation remains a separate acceptance activity.
+
+
+| P295 | Marketplace discovery scalability | Source delivered - runtime pending | Shared indexed cross-tenant search projection, source synchronization, impression/click metrics and ranking analytics |

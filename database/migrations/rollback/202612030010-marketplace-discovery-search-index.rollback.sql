@@ -1,0 +1,12 @@
+BEGIN;
+DROP TRIGGER IF EXISTS marketplace_search_hours_sync ON store.store_operating_hours;
+DROP TRIGGER IF EXISTS marketplace_search_profile_sync ON commerce.store_discovery_profiles;
+DROP TRIGGER IF EXISTS marketplace_search_address_sync ON store.store_addresses;
+DROP TRIGGER IF EXISTS marketplace_search_store_sync ON store.stores;
+DROP TRIGGER IF EXISTS marketplace_search_storefront_sync ON commerce.storefronts;
+DROP FUNCTION IF EXISTS commerce.marketplace_store_search_source_trigger();
+DROP FUNCTION IF EXISTS commerce.refresh_marketplace_store_search_index(UUID,UUID);
+DROP FUNCTION IF EXISTS commerce.record_marketplace_discovery_metrics(UUID,UUID[],TEXT);
+DROP TABLE IF EXISTS commerce.marketplace_discovery_daily_metrics;
+DROP TABLE IF EXISTS commerce.marketplace_store_search_index;
+COMMIT;

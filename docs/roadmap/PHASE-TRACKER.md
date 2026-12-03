@@ -1,3 +1,9 @@
+## Section E — P295 implementation update — 2026-12-03
+- Added a shared denormalized marketplace search projection, generated full-text and filter indexes, source-table synchronization triggers, and replaced sequential tenant-by-tenant listing with one indexed query.
+- Added daily impression/click metrics, click-through analytics and click-based ranking, plus a Store Admin analytics endpoint.
+- GAP-173 is closed at source level; GAP-174 remains open for deferred migration, PostgreSQL/RLS, query-plan/load and browser/mobile acceptance.
+- Local typecheck/build and automated tests are not run per user instruction.
+
 ## Section E — P294 implementation update — 2026-12-03
 - Added a store-scoped customer retention analytics API for completed, paid ecommerce orders: new/repeat customer counts, repeat rate, cohort revenue, monthly cohort activity and recency/frequency customer segments.
 - Added a Store Admin Customer Retention workspace with bounded date range, aggregate cohort activity and customer segment reporting. No customer-identifying fields are exposed.
