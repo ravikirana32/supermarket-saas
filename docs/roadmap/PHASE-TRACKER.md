@@ -2,7 +2,7 @@
 ### P288 payment failure and retry webhook closeout
 - Added signed Razorpay payment.failed handling. It resolves the exact parent payment attempt by provider order ID, verifies amount/currency/payment ID and only marks a non-captured matching attempt failed.
 - Exact repeated failure callbacks are idempotent. A failure after capture or conflicting payment identity is recorded for operator attention without downgrading the captured attempt.
-- This enables the migration 009 retry lifecycle: a customer may start a fresh attempt with a new idempotency key after definitive failure; late capture from the old failed attempt remains blocked from settling child orders.
+- This enables the same-order retry lifecycle: a customer may start a fresh attempt with a same provider order after a failed payment event; late capture from the old failed attempt remains blocked from settling child orders.
 - Added payment.failed to the supported webhook envelope, focused policy coverage and the Razorpay setup/acceptance checklist. Tests are authored but not executed; provider sandbox acceptance remains pending.
 
 ## Section D P288–P290 consolidated source closeout — 2026-12-03
@@ -11,7 +11,7 @@
 - P288 hardening: reversal execution verifies the provider transfer and cumulative reversed balance before creating/replaying a reversal; provider-verified cumulative totals are used as the baseline and confirmed reversals remain idempotent.
 - P288 hardening: refund polling now requires exact refund ID/note, payment ID, amount and INR currency before confirming/failing a local refund; mismatches remain operator-attention cases.
 - P288 checkout retry: a definitive failed attempt may be retried with a new idempotency key while a partial unique index permits only one active/captured attempt per parent order. Older failed attempts remain in history; late capture conflicts remain guarded.
-- Migration 009 and rollback are added. The acceptance matrix now includes transfer identity/state ordering, refund polling identity, failed-checkout retry, and the new focused transfer policy test.
+- The acceptance matrix now includes transfer identity/state ordering, refund polling identity, same-order payment retry, and the focused transfer policy test.
 - Source changes are grouped in one Section D closeout squash commit. Unit tests are authored, not executed; local migrations/rollback, API/mobile builds, PostgreSQL RLS/concurrency, Razorpay Route, SMS/carrier sandboxes, physical Android/iOS and browser/mobile E2E remain unverified.
 - Section D is implementation-complete at source level but NOT acceptance-verified or production-certified. P291/Section E remains blocked until the acceptance matrix has recorded evidence and owner/date for every applicable gate.
 
@@ -32,7 +32,7 @@
 - P288 now persists a parent refund case and correlates each store cancellation request to its parent child order; store approval/refund confirmation remains authoritative and atomic parent PSP refund is still open. Online checkout still uses separate child payment sessions; aggregated PSP split settlement requires a named PSP integration.
 
 ## P277 implementation update — Subscription refund failure recovery (2026-11-29)
-- Added signed provider failure callback handling for subscription refunds, machine-readable failure codes, failed timestamps and immutable audit history. Failed attempts release their reserved credit-note amount so an operator can create a new attempt with a new idempotency key.
+- Added signed provider failure callback handling for subscription refunds, machine-readable failure codes, failed timestamps and immutable audit history. Failed attempts release their reserved credit-note amount so an operator can create a subsequent payment attempt on the same Razorpay Order.
 - Refund callback replay protection now binds provider event ID + payload hash + refund attempt entity. Exact duplicate delivery is idempotent; payload/entity collisions and conflicting terminal states are rejected. Finance invoice details expose provider, reference, failure code and callback timestamps; Superadmin shows refund status and failure details.
 - GAP-225 remains PARTIAL: refund failure recovery is source-implemented, while live provider transport/credentials, statutory filing, e-invoice cancellation and tax/legal sign-off remain. GAP-226 remains OPEN pending local/runtime/DB/browser validation. Register counts unchanged: 197 IDs — 65 OPEN, 98 PARTIAL, 32 RESOLVED, 2 DEFERRED; 163 outstanding.
 - Typecheck/build, migration/rollback, provider sandbox, concurrent webhook replay and refund retry acceptance were not run. GitHub Actions remain manually disabled.
