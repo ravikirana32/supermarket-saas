@@ -219,3 +219,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P373 delivered scope
 - Marketplace multi-currency checkout can retrieve a validated Frankfurter-compatible quote, record its source/as-of snapshot and preserve child local/settlement conversion evidence. Invalid or stale provider responses fail closed.
 - Provider operations, multi-currency PSP settlement reconciliation and finance sign-off remain; local validation is owner-deferred.
+
+
+## P374 delivered scope
+- Customer mobile order details expose P370's optimized route distance/duration, per-store ETA and fallback warning. Live traffic and dynamic rerouting remain future functional gaps; local device/build acceptance remains owner-deferred.

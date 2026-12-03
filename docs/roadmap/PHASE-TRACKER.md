@@ -1,3 +1,7 @@
+## Section F — P374 implementation update — 2026-12-03
+- Customer mobile order details now display optimized road-route distance/duration, per-store estimated arrival and explicit fallback warnings.
+- GAP-185 remains PARTIAL pending live traffic and dynamic rerouting. Local device/build validation remains owner-deferred.
+
 ## Section F — P373 implementation update — 2026-12-03
 - Added Frankfurter-compatible FX quote retrieval with 48-hour freshness and base/quote/rate validation, HTTPS enforcement, timeout and fail-closed provider errors. Static configured rates remain an explicit provider-off fallback.
 - Parent saga context stores an FX quote snapshot; child steps retain local/settlement currencies, rate and source. GAP-184 advances OPEN → PARTIAL.

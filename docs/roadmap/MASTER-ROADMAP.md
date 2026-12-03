@@ -1641,3 +1641,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P373 | Marketplace FX quote sourcing and snapshots | Source delivered - runtime pending | Freshness-validated FX provider, explicit configured-rate fallback, immutable parent quote snapshot and child settlement-rate evidence |
+
+
+| P374 | Customer mobile pickup route visibility | Source delivered - runtime pending | Display route distance/duration, per-store ETA and honest routing fallback warnings |

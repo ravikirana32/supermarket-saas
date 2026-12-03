@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const source=readFileSync(new URL("../App.tsx",import.meta.url),"utf8");
+assert.ok(source.includes('routeSource==="road_route_optimized"'));
+assert.ok(source.includes("routeDistanceMeters"));
+assert.ok(source.includes("routeDurationSeconds"));
+assert.ok(source.includes("routeWarning"));
+assert.ok(source.includes("Estimated arrival:"));
+assert.ok(source.includes("routePlan?.legs"));
+process.stdout.write("P374 customer pickup route UI contract passed\\n");

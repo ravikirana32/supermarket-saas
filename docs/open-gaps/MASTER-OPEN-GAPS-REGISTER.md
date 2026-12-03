@@ -2261,3 +2261,6 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 
 - P373 advances GAP-184 OPEN → PARTIAL: multi-currency parent settlement now supports validated FX quotes, immutable quote snapshots and explicit source/as-of evidence; runtime provider and settlement acceptance remain deferred.
+
+
+- P374 exposes P370's route estimate and per-stop ETA in the customer mobile order detail: optimized road distance/duration when available, and the explicit fallback reason otherwise. The UI contract is wired to a root package script.
