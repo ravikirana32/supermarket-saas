@@ -182,3 +182,6 @@ Apply 202611300220-subscription-payment-failure-lifecycle.sql after P277. It ret
 
 
 - 202612030018-delivery-driver-availability.sql (P304): persists tenant/store-scoped driver availability/leave windows with RLS, a 24-hour bound and lookup index. Store Admin can create/list/change windows; driver assignment checks configured availability for the delivery slot time. Rollback removes the P304 table.
+
+
+- 202612030019-delivery-polygon-geofences.sql (P305): adds optional Polygon GeoJSON to delivery service zones with a geometry-shape guard and partial lookup index. Checkout zone matching evaluates polygon rings and exclusion holes in addition to city/postal/radius criteria. Rollback removes only the polygon index, constraint and column.

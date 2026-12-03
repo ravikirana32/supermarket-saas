@@ -1,0 +1,1 @@
+BEGIN; DROP INDEX IF EXISTS delivery.service_zones_polygon_present_idx; ALTER TABLE delivery.service_zones DROP CONSTRAINT IF EXISTS service_zones_polygon_geojson_check; ALTER TABLE delivery.service_zones DROP COLUMN IF EXISTS polygon_geojson; COMMIT;

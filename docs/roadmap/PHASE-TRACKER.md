@@ -1,3 +1,9 @@
+## Section F — P305 implementation update — 2026-12-03
+- Added optional Polygon GeoJSON service-zone persistence, closed-ring/coordinate validation, point-in-polygon checkout matching and exclusion-hole support. Existing city/postal/radius matching remains supported.
+- Added a Store Admin polygon GeoJSON editor to service-zone create/edit. Checkout remains authoritative for serviceability.
+- GAP-193 advances OPEN → PARTIAL; map drawing and topology/self-intersection validation remain open.
+- Migration/rollback, PostgreSQL, tests, build and browser acceptance remain owner-deferred.
+
 ## Section F — P304 implementation update — 2026-12-03
 - Added tenant/store-scoped driver availability windows, available/unavailable status, active membership validation, 24-hour maximum, overlap prevention and Store Admin schedule management.
 - Driver assignment now respects a configured schedule at the delivery slot time (or current time for unslotted deliveries); drivers without schedules retain legacy assignment behavior.

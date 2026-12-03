@@ -1614,3 +1614,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P304 | Driver availability and shift scheduling | Source delivered - runtime pending | Tenant/store-scoped driver availability and leave windows, overlap prevention, Store Admin controls and schedule-aware driver assignment |
+
+
+| P305 | Polygon delivery service zones | Source delivered - runtime pending | Optional GeoJSON Polygon service zones, closed-ring validation, point-in-polygon checkout matching and Store Admin editor |

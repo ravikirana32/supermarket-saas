@@ -425,7 +425,7 @@ P27 explicitly rejects mixed currencies and restricts multi-store checkout to CO
 | GAP-190 | High | PARTIAL | Customer mobile supports optional GPS, slot selection, fee preview and tracking in source; Expo dependency installation, native permissions, device GPS accuracy and checkout E2E remain unverified | P28 / CI |
 | GAP-191 | High | PARTIAL | P303 adds Store Admin delivery profile, city/postal/radius service-zone CRUD and enable/disable controls, slot generation/listing/closure and integrates them with the existing delivery dispatch/driver assignment workspace. Driver onboarding/availability scheduling, polygon geofences, shift-calendar workflows, automated notifications and broader operational acceptance remain | P28 / P30 / P303 |
 | GAP-192 | High | PARTIAL | P290 provides the dedicated Expo driver mobile app with secure token storage, job lifecycle, offline GPS queue/replay, background tracking and OTP/photo/signature POD. P304 adds store-managed availability/leave windows, overlap prevention and assignment-time schedule enforcement. Driver onboarding/invitation lifecycle, recurring shift templates and full device acceptance remain | P28 / P30 / P290 / P304 |
-| GAP-193 | Medium | OPEN | Service zones support city, postal code and circular radius; arbitrary polygon/geofence editing, boundary validation and map drawing remain | P28 |
+| GAP-193 | Medium | PARTIAL | P305 adds validated Polygon GeoJSON service-zone storage and point-in-polygon checkout matching, including exclusion holes, in Store Admin. Interactive map drawing, polygon self-intersection/topology validation and multipolygon editing remain | P28 / P305 |
 | GAP-194 | High | OPEN | Driver dispatch is manual; route optimization, multi-stop sequencing, workload balancing and dynamic reassignment automation remain | P28 / P30 |
 | GAP-195 | High | OPEN | Proof of delivery via photo, signature, recipient OTP, timestamped evidence and dispute workflow is not implemented | P28 |
 | GAP-196 | High | OPEN | Third-party carrier/last-mile integrations, label generation, carrier webhooks, rate shopping and settlement reconciliation are not implemented | P28 / P30 |
@@ -2099,3 +2099,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P304 — Driver availability and shift scheduling — 2026-12-03
 - GAP-192 advances OPEN → PARTIAL. Driver mobile workflows already include secure sign-in, assigned jobs, status progression, offline GPS buffering/replay, background location and recipient OTP/photo/signature proof. P304 adds persisted availability/leave windows, overlap prevention, Store Admin schedule controls and assignment-time availability enforcement.
 - Driver onboarding/invitation lifecycle, recurring shift templates, physical-device acceptance and owner-deferred migration/build/test checks remain outstanding.
+
+
+## P305 — Polygon delivery service zones — 2026-12-03
+- GAP-193 advances OPEN → PARTIAL. Delivery service zones now support optional closed Polygon GeoJSON rings, coordinate bounds validation, point-in-polygon matching and exclusion holes alongside existing city/postal/radius criteria.
+- Interactive map drawing, self-intersection/topology validation, multipolygon editing and owner-deferred migration/build/browser acceptance remain outstanding.

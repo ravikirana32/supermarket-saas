@@ -19,16 +19,18 @@ const profileSchema=z.object({
  defaultSlotCapacity:z.number().int().min(1).max(1000),preparationMinutes:z.number().int().min(0).max(1440),
  codEnabled:z.boolean(),deliveryTaxCodeId:z.string().uuid().nullable().optional()
 }).strict();
+const polygonSchema=z.object({type:z.literal("Polygon"),coordinates:z.array(z.array(z.tuple([z.number().min(-180).max(180),z.number().min(-90).max(90)])).min(4)).min(1)}).strict().nullable().optional();
 const zoneSchema=z.object({name:z.string().trim().min(2).max(120),stateCode:z.string().length(2).nullable().default(null),enabled:z.boolean().default(true),
  cityNames:z.array(z.string().trim().min(2).max(100)).max(100).default([]),
  postalCodes:z.array(z.string().trim().min(4).max(12)).max(500).default([]),
  centerLatitude:z.number().min(-90).max(90).nullable().default(null),
  centerLongitude:z.number().min(-180).max(180).nullable().default(null),
- radiusKm:z.number().min(0.1).max(250).nullable().default(null)
+ radiusKm:z.number().min(0.1).max(250).nullable().default(null),polygonGeoJson:polygonSchema
 }).superRefine((v,ctx)=>{
  if((v.centerLatitude===null)!==(v.centerLongitude===null))ctx.addIssue({code:z.ZodIssueCode.custom,path:["centerLongitude"],message:"Latitude and longitude must be supplied together"});
  if(v.radiusKm!==null&&v.centerLatitude===null)ctx.addIssue({code:z.ZodIssueCode.custom,path:["radiusKm"],message:"Radius requires a center coordinate"});
  if(v.centerLatitude!==null&&v.radiusKm===null)ctx.addIssue({code:z.ZodIssueCode.custom,path:["radiusKm"],message:"A center coordinate requires a radius"});
+ if(v.polygonGeoJson){for(let r=0;r<v.polygonGeoJson.coordinates.length;r++){const ring=v.polygonGeoJson.coordinates[r];if(ring.length<4||ring[0][0]!==ring[ring.length-1][0]||ring[0][1]!==ring[ring.length-1][1])ctx.addIssue({code:z.ZodIssueCode.custom,path:["polygonGeoJson","coordinates",r],message:"Every polygon ring must contain at least four points and be closed"});}}
 }).strict();
 deliveryRouter.use("/stores",requireAuth,resolveTenantContext);
 deliveryRouter.get("/stores/:storeId/delivery/config",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{

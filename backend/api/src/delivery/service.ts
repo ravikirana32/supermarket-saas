@@ -13,6 +13,23 @@ export const calculateDistanceKm=(a:number,b:number,c:number,d:number)=>{
  const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
  return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
 };
+export function pointInDeliveryPolygon(longitude:number,latitude:number,polygon:any):boolean{
+ const rings=polygon?.type==="Polygon"?polygon.coordinates:null;
+ if(!Array.isArray(rings)||!rings.length)return false;
+ const insideRing=(ring:any[])=>{
+  let inside=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+   const [xi,yi]=ring[i],[xj,yj]=ring[j];
+   const intersects=((yi>latitude)!==(yj>latitude))&&
+    (longitude<(xj-xi)*(latitude-yi)/(yj-yi||Number.EPSILON)+xi);
+   if(intersects)inside=!inside;
+  }
+  return inside;
+ };
+ if(!insideRing(rings[0]))return false;
+ for(let i=1;i<rings.length;i++)if(insideRing(rings[i]))return false;
+ return true;
+}
 export function matchDeliveryZone(address:{city:string;postalCode:string;stateCode?:string;latitude?:number|null;longitude?:number|null},zone:any){
  if(zone.state_code&&address.stateCode&&String(zone.state_code).toUpperCase()!==address.stateCode.toUpperCase())return {matches:false,distanceKm:null};
  const cityMatch=(zone.city_names??[]).some((x:string)=>x.trim().toLocaleLowerCase()===address.city.trim().toLocaleLowerCase());
@@ -20,8 +37,11 @@ export function matchDeliveryZone(address:{city:string;postalCode:string;stateCo
  let distanceKm:number|null=null;
  if(zone.center_latitude!=null&&zone.center_longitude!=null&&address.latitude!=null&&address.longitude!=null)
   distanceKm=calculateDistanceKm(Number(zone.center_latitude),Number(zone.center_longitude),address.latitude,address.longitude);
- if(zone.radius_km!=null&&(distanceKm===null||distanceKm>Number(zone.radius_km)))return {matches:false,distanceKm};
- return {matches:cityMatch||postalMatch||(distanceKm!==null&&zone.radius_km!=null),distanceKm};
+ const radiusMatch=zone.radius_km!=null&&distanceKm!==null&&distanceKm<=Number(zone.radius_km);
+ const polygon=zone.polygon_geojson??zone.polygonGeoJson??null;
+ const polygonMatch=polygon!=null&&address.latitude!=null&&address.longitude!=null&&
+  pointInDeliveryPolygon(address.longitude,address.latitude,polygon);
+ return {matches:cityMatch||postalMatch||radiusMatch||polygonMatch,distanceKm};
 }
 export function calculateDeliveryFee(input:{baseFeeMinor:string|number;perKmFeeMinor:string|number;
  freeThresholdMinor:string|number|null;itemsSubtotalMinor:string;distanceKm:number|null}){
@@ -53,7 +73,7 @@ export async function getDeliveryConfiguration(tenantId:string,storeId:string){
    FROM delivery.store_delivery_profiles WHERE tenant_id=:tenantId AND store_id=:storeId`,
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   const zones=await sequelize.query<any>(`SELECT id,name,state_code AS "stateCode",enabled,city_names AS "cityNames",postal_codes AS "postalCodes",
-   center_latitude AS "centerLatitude",center_longitude AS "centerLongitude",radius_km AS "radiusKm"
+   center_latitude AS "centerLatitude",center_longitude AS "centerLongitude",radius_km AS "radiusKm",polygon_geojson AS "polygonGeoJson"
    FROM delivery.service_zones WHERE tenant_id=:tenantId AND store_id=:storeId ORDER BY name`,
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   return {profile:profiles[0]??null,zones};
@@ -85,29 +105,29 @@ export async function saveDeliveryProfile(tenantId:string,storeId:string,input:{
 }
 export async function createServiceZone(tenantId:string,storeId:string,input:{
  name:string;stateCode:string|null;enabled:boolean;cityNames:string[];postalCodes:string[];centerLatitude:number|null;
- centerLongitude:number|null;radiusKm:number|null;
+ centerLongitude:number|null;radiusKm:number|null;polygonGeoJson?:any|null;
 }){
- if(!input.cityNames.length&&!input.postalCodes.length&&input.radiusKm===null)throw fail("DELIVERY_ZONE_REQUIRES_CITY_POSTAL_OR_RADIUS",400);
+ if(!input.cityNames.length&&!input.postalCodes.length&&input.radiusKm===null&&!input.polygonGeoJson)throw fail("DELIVERY_ZONE_REQUIRES_CITY_POSTAL_RADIUS_OR_POLYGON",400);
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`INSERT INTO delivery.service_zones
-   (tenant_id,store_id,name,state_code,enabled,city_names,postal_codes,center_latitude,center_longitude,radius_km)
-   VALUES(:tenantId,:storeId,:name,:stateCode,:enabled,:cities,:postals,:lat,:lon,:radius) RETURNING *`,
+   (tenant_id,store_id,name,state_code,enabled,city_names,postal_codes,center_latitude,center_longitude,radius_km,polygon_geojson)
+   VALUES(:tenantId,:storeId,:name,:stateCode,:enabled,:cities,:postals,:lat,:lon,:radius,CAST(:polygon AS jsonb)) RETURNING *`,
    {replacements:{tenantId,storeId,name:input.name,stateCode:input.stateCode,enabled:input.enabled,cities:input.cityNames,postals:input.postalCodes,
-    lat:input.centerLatitude,lon:input.centerLongitude,radius:input.radiusKm},type:QueryTypes.SELECT,transaction:tx});
+    lat:input.centerLatitude,lon:input.centerLongitude,radius:input.radiusKm,polygon:input.polygonGeoJson?JSON.stringify(input.polygonGeoJson):null},type:QueryTypes.SELECT,transaction:tx});
   return rows[0];
  });
 }
 export async function updateServiceZone(tenantId:string,storeId:string,zoneId:string,input:{
  name:string;stateCode:string|null;enabled:boolean;cityNames:string[];postalCodes:string[];
- centerLatitude:number|null;centerLongitude:number|null;radiusKm:number|null;
+ centerLatitude:number|null;centerLongitude:number|null;radiusKm:number|null;polygonGeoJson?:any|null;
 }){
- if(!input.cityNames.length&&!input.postalCodes.length&&input.radiusKm===null)throw fail("DELIVERY_ZONE_REQUIRES_CITY_POSTAL_OR_RADIUS",400);
+ if(!input.cityNames.length&&!input.postalCodes.length&&input.radiusKm===null&&!input.polygonGeoJson)throw fail("DELIVERY_ZONE_REQUIRES_CITY_POSTAL_RADIUS_OR_POLYGON",400);
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`UPDATE delivery.service_zones SET name=:name,state_code=:stateCode,
    enabled=:enabled,city_names=:cities,postal_codes=:postals,center_latitude=:lat,center_longitude=:lon,
-   radius_km=:radius,updated_at=now() WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:zoneId RETURNING *`,
+   radius_km=:radius,polygon_geojson=CAST(:polygon AS jsonb),updated_at=now() WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:zoneId RETURNING *`,
    {replacements:{tenantId,storeId,zoneId,name:input.name,stateCode:input.stateCode,enabled:input.enabled,
-    cities:input.cityNames,postals:input.postalCodes,lat:input.centerLatitude,lon:input.centerLongitude,radius:input.radiusKm},
+    cities:input.cityNames,postals:input.postalCodes,lat:input.centerLatitude,lon:input.centerLongitude,radius:input.radiusKm,polygon:input.polygonGeoJson?JSON.stringify(input.polygonGeoJson):null},
     type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("DELIVERY_ZONE_NOT_FOUND",404);
   return rows[0];
