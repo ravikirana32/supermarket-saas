@@ -13,8 +13,8 @@ This addendum supersedes interim source-gap statements earlier in this historica
 - Synchronous reversal execution verifies the provider transfer identity and current cumulative reversal balance before creating a reversal. It records the provider-verified baseline and preserves idempotent replay for already-confirmed reversals.
 - Scheduled/operator reversal recovery verifies the same provider transfer identity before reconciling reversal records.
 - Refund polling requires an exact provider refund identity, parent refund note, payment ID, amount and INR currency before changing refund/case/parent totals. Mismatches remain attention-required.
-- Failed marketplace payment attempts can be retried with a new idempotency key. Razorpay payment.failed callbacks are recorded at payment-event level without terminalizing the parent-order attempt; customers can retry against the same Razorpay Order. A later payment.captured callback for that order can still settle the parent.
-- Added focused transfer policy and refund reconciliation identity tests. Added migration and rollback 202612030009-marketplace-payment-attempt-retries.sql.
+- Razorpay payment.failed callbacks are recorded at payment-event level without terminalizing the parent-order attempt; customers retry against the same Razorpay Order and idempotency key. A later payment.captured callback for another payment entity on that order can still settle the parent.
+- Added focused transfer policy, payment failure and refund reconciliation identity tests. No additional database migration was needed for payment.failed event handling.
 ### P289/P290 closeout boundary
 - P289 dispatch source remains operator-controlled: route preview, workload-aware stop ordering and manual driver assignment/reassignment. Traffic-aware routing and shift-calendar automation are not represented as delivered.
 - P290 source includes OTP/POD completion authority, carrier create/tracking/label, unknown-outcome lookup/reconciliation, raw-body signed webhook validation, normalized carrier status mapping, offline GPS queue/replay and server-side location idempotency.
