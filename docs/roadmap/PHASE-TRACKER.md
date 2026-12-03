@@ -1849,3 +1849,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Dispatcher supplies the origin coordinate; preview shows straight-line great-circle estimates and does not mutate assignments. Assignment uses the existing permission-protected service.
 - P289 source scope is complete for operator-controlled dispatch, workload visibility, route preview and assignment/reassignment. Traffic-aware provider routing and shift-calendar automation are future enhancements; local validation remains deferred.
 - P290 is next; P291 remains not started. Local build/typecheck, API integration, PostgreSQL/RLS and browser acceptance are deferred.
+
+
+## P290 implementation update — Driver app, GPS and proof of delivery (2026-12-03)
+- Added tenant-RLS append-only driver GPS events, assigned-driver authorization and coordinate/timestamp validation.
+- Added atomic POD capture with recipient acknowledgement, typed signature, optional bounded photo evidence and delivery completion; customers can retrieve proof photos only for their own orders.
+- Added printable internal package labels and per-tenant/per-carrier HMAC-signed webhook ingestion with replay/payload conflict checks and guarded delivery status mapping.
+- Added a standalone Expo driver app with login/MFA, assigned jobs, status transitions, foreground GPS sharing and POD photo/signature capture.
+- Carrier booking/paid label purchasing still needs carrier-specific adapters and credentials. Background GPS and object-store photo scaling remain deployment decisions. Local validation is deferred.

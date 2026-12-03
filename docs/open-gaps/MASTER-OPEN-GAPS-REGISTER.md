@@ -1856,3 +1856,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P289 implementation update — Store Admin dispatch board (2026-12-03)
 - Added Store Admin delivery dispatch UI for store-scoped queue, status filters, driver workload, assignment/reassignment and route preview. Assignment remains server-authorized and route preview is explicitly non-mutating.
 - P289 operator-controlled dispatch source scope is complete. Traffic-aware provider routing and shift-calendar automation are future enhancements; local validation remains deferred. No global gap counts are recalculated and no gap is marked RESOLVED.
+
+
+## P290 implementation update — Driver app, GPS and proof of delivery (2026-12-03)
+- Source implementation adds assigned-driver GPS/POD workflows, customer-owned proof photo access, printable package labels and signed carrier webhook ingestion with tenant isolation.
+- Carrier booking and paid shipping labels require provider adapters/credentials; background GPS and object-storage scaling remain. Local migration/build/device/webhook validation is deferred. No global gap counts are recalculated and no gap is marked RESOLVED.
