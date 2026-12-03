@@ -1,0 +1,13 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const migration=readFileSync(new URL("../database/migrations/202612030023-supplier-return-receipt-evidence.sql",import.meta.url),"utf8");
+const service=readFileSync(new URL("../backend/api/src/procurement/supplier-return-receipt-service.ts",import.meta.url),"utf8");
+const routes=readFileSync(new URL("../backend/api/src/procurement/routes.ts",import.meta.url),"utf8");
+assert.match(migration,/FORCE ROW LEVEL SECURITY/);
+assert.match(migration,/supplier_return_receipts_immutable_p320/);
+assert.match(migration,/accepted_quantity\+rejected_quantity=dispatched_quantity/);
+assert.match(service,/SUPPLIER_RETURN_RECEIPT_MUST_COVER_ALL_LINES/);
+assert.match(service,/SUPPLIER_RETURN_RECEIPT_QUANTITY_MISMATCH/);
+assert.match(service,/SUPPLIER_RETURN_RECEIPT_IDEMPOTENCY_CONFLICT/);
+assert.match(routes,/supplier-returns\/:returnId\/receipt/);
+console.log("P320 supplier return receipt contract passed");

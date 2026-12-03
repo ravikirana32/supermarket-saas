@@ -7,6 +7,7 @@ import { requireTenantPermission } from "../tenancy/authorization.js";
 import { createSupplier,listSuppliers,upsertSupplierProduct,addSupplierPrice,createPurchaseOrder,
  addPurchaseOrderLine,transitionPurchaseOrder,markPurchaseOrderSubmitted,supplierPerformance,
  addSupplierAddress,addSupplierContact,createSupplierReturn,addSupplierReturnLine,dispatchSupplierReturn } from "./service.js";
+import {recordSupplierReturnReceipt,getSupplierReturnReceipt} from "./supplier-return-receipt-service.js";
 
 export const procurementRouter=Router();
 procurementRouter.use(requireAuth,resolveTenantContext);
@@ -110,6 +111,21 @@ procurementRouter.post("/procurement/supplier-returns/:returnId/lines",requireTe
 procurementRouter.post("/procurement/supplier-returns/:returnId/dispatch",requireTenantPermission("procurement.return.manage"),async(req,res,next)=>{
  try{return res.json({data:await dispatchSupplierReturn(req.tenant!.tenantId,{returnId:req.params.returnId,actorUserId:req.auth!.userId})});}
  catch(e){return next(e);}
+});
+
+
+procurementRouter.post("/procurement/supplier-returns/:returnId/receipt",requireTenantPermission("procurement.return.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({supplierReference:z.string().trim().min(1).max(120),receivedAt:z.string().datetime(),
+   notes:z.string().trim().max(1000).nullable().optional(),idempotencyKey:z.string().min(12).max(120),
+   lines:z.array(z.object({returnLineId:uuid,acceptedQuantity:z.string().regex(/^\\d{1,12}(\\.\\d{1,3})?$/),
+    rejectedQuantity:z.string().regex(/^\\d{1,12}(\\.\\d{1,3})?$/),discrepancyReason:z.string().trim().max(500).nullable().optional()}).strict()).min(1).max(200)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await recordSupplierReturnReceipt(req.tenant!.tenantId,{...p.data,returnId:req.params.returnId,actorUserId:req.auth!.userId})});
+ }catch(e){return next(e);}
+});
+procurementRouter.get("/procurement/supplier-returns/:returnId/receipt",requireTenantPermission("procurement.return.manage"),async(req,res,next)=>{
+ try{return res.json({data:await getSupplierReturnReceipt(req.tenant!.tenantId,req.params.returnId)});}catch(e){return next(e);}
 });
 
 procurementRouter.get("/procurement/reports/supplier-performance",requireTenantPermission("procurement.report.read"),async(req,res,next)=>{

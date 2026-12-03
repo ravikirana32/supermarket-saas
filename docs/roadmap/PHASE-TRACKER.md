@@ -1,3 +1,9 @@
+## Section F — P320 implementation update — 2026-12-03
+- Added immutable supplier-return receipt header and per-line evidence with supplier reference, received timestamp, accepted/rejected quantities and discrepancy reasons.
+- Receipt must cover every dispatched return line exactly once; accepted plus rejected quantity must match dispatched quantity. Partial/rejected receipts retain discrepancy evidence.
+- Added idempotent receipt recording, read/write API endpoints, RLS and migration/rollback. Return status advances to received_by_supplier only after full receipt evidence is recorded.
+- Supplier credit-note/AP journal application remains outstanding and is explicitly not claimed by P320.
+
 ## Section F — P319 implementation update — 2026-12-03
 - Delivery assignment, status transitions and cancellation now enqueue idempotent customer updates through the existing notification outbox, respecting order-update preferences and verified contacts/push devices.
 - Added tenant-isolated durable 24-hour and 2-hour slot reminder jobs, a bounded scheduler worker and per-delivery/reminder deduplication.

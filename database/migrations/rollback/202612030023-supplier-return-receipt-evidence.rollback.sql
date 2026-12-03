@@ -1,0 +1,11 @@
+BEGIN;
+DROP TRIGGER IF EXISTS supplier_return_receipts_immutable_p320 ON procurement.supplier_return_receipts;
+DROP TRIGGER IF EXISTS supplier_return_receipt_lines_immutable_p320 ON procurement.supplier_return_receipt_lines;
+DROP FUNCTION IF EXISTS procurement.reject_supplier_return_receipt_mutation_p320();
+DROP TABLE IF EXISTS procurement.supplier_return_receipt_lines;
+DROP TABLE IF EXISTS procurement.supplier_return_receipts;
+ALTER TABLE procurement.supplier_return_lines DROP CONSTRAINT IF EXISTS supplier_return_line_receipt_identity_uq;
+ALTER TABLE procurement.supplier_return_lines DROP CONSTRAINT IF EXISTS supplier_return_line_receipt_quantity_check;
+ALTER TABLE procurement.supplier_return_lines DROP COLUMN IF EXISTS accepted_quantity;
+ALTER TABLE procurement.supplier_return_lines DROP COLUMN IF EXISTS rejected_quantity;
+COMMIT;
