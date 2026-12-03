@@ -2282,3 +2282,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Corrected the supplier payment TDS taxable-base validator to match standard numeric minor-unit input syntax.
 - Store Admin rotates credit-note and GRN-match idempotency keys after successful submissions so subsequent operator actions do not collide with earlier payload fingerprints.
 - Browser/build validation remains deferred.
+
+
+## P332 — Section F cumulative source audit (2026-12-03)
+- Audited Section F finance, commerce and delivery gap rows against delivered P189/P214/P273/P283/P298–P331 source changes.
+- Corrected eleven gap descriptions/statuses to PARTIAL where source implementations now exist, without marking any gap RESOLVED or recalculating global counts.
+- Updated Section F kickoff with P303–P331 scope and an explicit prioritized residual list. Section F remains in progress.

@@ -36,3 +36,14 @@ P299 now integrates provider refund initiation and refund status webhooks with t
 - Signed refund.processed/refund.failed webhooks with provider refund/payment API re-fetch and identity validation.
 - Unknown-outcome reconciliation and same-key retry after provider no-match; Store Admin controls require recent MFA for retry.
 - Existing partial refund caps and loyalty/referral reversal logic are reused. Chargeback accounting/evidence remain P300.
+
+
+## P303–P331 cumulative Section F additions
+- P303–P309: Store Admin delivery profile/zones/slots, driver availability, polygon geofences, workload-balanced dispatch, delivery tax summary, customer delivery issue handling and recurring slot calendars.
+- P310–P313: item-level commerce return inspection/restocking, governed Razorpay payment reconciliation, multi-store partial capture and legacy marketplace saga review.
+- P314–P320: driver invitations/shifts, MultiPolygon geometry, interactive delivery-zone map editor, road-aware routing, delivery notifications/slot reminders and supplier-return receipt/discrepancy evidence.
+- P321–P327: exact supplier invoice/PO matching, GRN allocation, supplier credit notes, supplier-accepted return evidence and TDS withholding with migration/contract corrections.
+- P328–P331: Store Admin supplier finance operations, partial PSP settlement allocations/replay and finance request/UI idempotency hardening.
+
+## P332 audit — remaining Section F functional scope
+The source audit confirms Section F is **not yet complete**. Priority residuals include multi-store courier consolidation and shared route/ETA (GAP-183/198), carrier integration (GAP-196), supplier debit-note and approval workflows (GAP-204), marketplace chargeback/seller-settlement convergence (GAP-139/140/177/182/205/207), POS/ecommerce return/exchange finance (GAP-211/217), and delivery serviceability edge cases (GAP-134/170/178). Finance admin UI is now PARTIAL rather than API-only (GAP-202). User-deferred runtime validation is tracked separately and is not used to claim functional completion.
