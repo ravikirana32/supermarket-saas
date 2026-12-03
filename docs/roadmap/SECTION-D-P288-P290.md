@@ -2,7 +2,7 @@
 ### P288 payment failure and retry webhook closeout
 - Added signed Razorpay payment.failed handling. It resolves the exact parent payment attempt by provider order ID, verifies amount/currency/payment ID and only marks a non-captured matching attempt failed.
 - Exact repeated failure callbacks are idempotent. A failure after capture or conflicting payment identity is recorded for operator attention without downgrading the captured attempt.
-- This enables the migration 009 retry lifecycle: a customer may start a fresh attempt with a new idempotency key after definitive failure; late capture from the old failed attempt remains blocked from settling child orders.
+- This enables the same-order retry lifecycle: a customer may start a fresh attempt with a same provider order after a failed payment event; late capture from the old failed attempt remains blocked from settling child orders.
 - Added payment.failed to the supported webhook envelope, focused policy coverage and the Razorpay setup/acceptance checklist. Tests are authored but not executed; provider sandbox acceptance remains pending.
 
 ## Consolidated Section D P288–P290 source closeout — 2026-12-03
@@ -13,7 +13,7 @@ This addendum supersedes interim source-gap statements earlier in this historica
 - Synchronous reversal execution verifies the provider transfer identity and current cumulative reversal balance before creating a reversal. It records the provider-verified baseline and preserves idempotent replay for already-confirmed reversals.
 - Scheduled/operator reversal recovery verifies the same provider transfer identity before reconciling reversal records.
 - Refund polling requires an exact provider refund identity, parent refund note, payment ID, amount and INR currency before changing refund/case/parent totals. Mismatches remain attention-required.
-- Failed marketplace payment attempts can be retried with a new idempotency key. Migration 009 replaces the one-attempt-per-parent constraint with a partial unique index that permits only one creating/created/outcome-unknown/captured attempt. Failed attempts remain durable history and a late capture from an old attempt remains guarded.
+- Failed marketplace payment attempts can be retried with a new idempotency key. Razorpay payment.failed callbacks are recorded at payment-event level without terminalizing the parent-order attempt; customers can retry against the same Razorpay Order. A later payment.captured callback for that order can still settle the parent.
 - Added focused transfer policy and refund reconciliation identity tests. Added migration and rollback 202612030009-marketplace-payment-attempt-retries.sql.
 ### P289/P290 closeout boundary
 - P289 dispatch source remains operator-controlled: route preview, workload-aware stop ordering and manual driver assignment/reassignment. Traffic-aware routing and shift-calendar automation are not represented as delivered.
