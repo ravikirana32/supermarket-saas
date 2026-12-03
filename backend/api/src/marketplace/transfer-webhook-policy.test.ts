@@ -19,6 +19,10 @@ describe("marketplace transfer webhook policy",()=>{
  ] as const)("rejects %s",(_label,key,value)=>{
   expect(matchesMarketplaceTransfer({...provider,[key]:value})).toBe(false);
  });
+ it("accepts a definitive failure for a non-terminal transfer",()=>{
+  expect(assessTransferWebhookTransition({event:"transfer.failed",currentStatus:"created",currentReversed:"0",transferAmount:"7500"}))
+   .toMatchObject({status:"accept",nextStatus:"failed"});
+ });
  it("does not downgrade processed to failed",()=>{
   expect(assessTransferWebhookTransition({event:"transfer.failed",currentStatus:"processed",currentReversed:"0",transferAmount:"7500"}))
    .toMatchObject({status:"conflict",nextStatus:"processed"});
