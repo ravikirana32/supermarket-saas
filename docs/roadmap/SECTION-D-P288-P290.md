@@ -1,8 +1,8 @@
 
 ### P288 payment failure and retry webhook closeout
-- Added signed Razorpay payment.failed handling. It resolves the exact parent payment attempt by provider order ID, verifies amount/currency/payment ID and only marks a non-captured matching attempt failed.
-- Exact repeated failure callbacks are idempotent. A failure after capture or conflicting payment identity is recorded for operator attention without downgrading the captured attempt.
-- This enables the same-order retry lifecycle: a customer may start a fresh attempt with a same provider order after a failed payment event; late capture from the old failed attempt remains blocked from settling child orders.
+- Added signed Razorpay payment.failed handling. It resolves the exact parent payment attempt by provider order ID and verifies amount, INR currency and payment ID before recording a payment-level failure event. It does not mark the Razorpay Order-level attempt terminal.
+- Exact repeated failure callbacks are idempotent. A failure after capture or conflicting payment identity is recorded for operator attention without downgrading the captured attempt; later payment attempts on the same order remain eligible for capture.
+- Customers retry against the same Razorpay Order and local idempotency key. A later payment.captured event for a new payment entity on that order remains eligible to settle the parent and child orders.
 - Added payment.failed to the supported webhook envelope, focused policy coverage and the Razorpay setup/acceptance checklist. Tests are authored but not executed; provider sandbox acceptance remains pending.
 
 ## Consolidated Section D P288–P290 source closeout — 2026-12-03
