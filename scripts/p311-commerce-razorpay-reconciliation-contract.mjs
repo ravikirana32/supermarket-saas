@@ -1,0 +1,14 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const migration=readFileSync(new URL("../database/migrations/202612030017-commerce-razorpay-payment-link-reconciliation.sql",import.meta.url),"utf8");
+const worker=readFileSync(new URL("../backend/api/scripts/commerce-razorpay-payment-link-reconciliation-worker.ts",import.meta.url),"utf8");
+const adapter=readFileSync(new URL("../backend/api/src/commerce/razorpay-payment-service.ts",import.meta.url),"utf8");
+assert.match(migration,/FORCE ROW LEVEL SECURITY/);
+assert.match(migration,/UNIQUE\(tenant_id,payment_id,provider_session_id\)/);
+assert.match(worker,/SKIP LOCKED/);
+assert.match(worker,/confirmOrderPayment/);
+assert.match(worker,/providerSessionId/);
+assert.match(adapter,/RAZORPAY_PAYMENT_LINK_RECONCILIATION_IDENTITY_MISMATCH/);
+assert.match(adapter,/status:"captured"/);
+assert.match(adapter,/provider.read/);
+console.log("P311 Razorpay Payment Link reconciliation contract passed");

@@ -100,3 +100,35 @@ export async function verifyRazorpayPaymentLinkWebhook(raw:Buffer,signature:stri
   status:String(linkEntity.status),returnOrigin:input.returnOrigin});
  return {...verified,ignored:false,event,eventId,payloadHash:createHash("sha256").update(raw).digest("hex")};
 }
+
+
+export async function reconcileRazorpayPaymentLinkStatus(input:{
+ keyId:string;keySecret:string;paymentLinkId:string;tenantId:string;paymentId:string;orderId:string;
+ amountMinor:string;currencyCode:string;
+ execute:<T>(action:"provider.read",operation:(context:{operationId:string})=>Promise<T>)=>Promise<T>;
+}):Promise<{status:"captured"|"pending"|"expired";providerReference:string|null;providerEventId:string|null;payloadHash:string|null}>{
+ const c=credentials({keyId:input.keyId,keySecret:input.keySecret});
+ if(!input.paymentLinkId||!input.tenantId||!input.paymentId||!input.orderId)throw fail("RAZORPAY_PAYMENT_LINK_RECONCILIATION_CONTEXT_INVALID",400);
+ return input.execute("provider.read",async()=>{
+  const link=await razorpayApi(c,"/v1/payment_links/"+encodeURIComponent(input.paymentLinkId),"GET");
+  const notes=link?.notes??{};
+  if(link?.id!==input.paymentLinkId||notes.tenantId!==input.tenantId||notes.paymentId!==input.paymentId||
+   notes.orderId!==input.orderId||!link.reference_id||notes.referenceId!==link.reference_id||String(link.amount)!==input.amountMinor||
+   String(link.currency).toUpperCase()!==input.currencyCode.toUpperCase())
+   throw fail("RAZORPAY_PAYMENT_LINK_RECONCILIATION_IDENTITY_MISMATCH",409);
+  const status=String(link.status??"").toLowerCase();
+  if(["expired","cancelled"].includes(status))return {status:"expired",providerReference:null,providerEventId:null,payloadHash:createHash("sha256").update(JSON.stringify(link)).digest("hex")};
+  if(status!=="paid")return {status:"pending",providerReference:null,providerEventId:null,payloadHash:createHash("sha256").update(JSON.stringify(link)).digest("hex")};
+  const items=Array.isArray(link.payments)?link.payments:[];
+  const ids=[...new Set(items.map((item:any)=>String(item?.payment_id??item?.id??"")).filter(Boolean))];
+  if(ids.length!==1)throw fail(ids.length>1?"RAZORPAY_PAYMENT_LINK_MULTIPLE_PAYMENTS_REQUIRES_REVIEW":"RAZORPAY_PAYMENT_LINK_PAID_WITHOUT_PAYMENT_REFERENCE",409);
+  const payment=await razorpayApi(c,"/v1/payments/"+encodeURIComponent(ids[0]),"GET");
+  if(payment?.id!==ids[0]||(payment.payment_link_id&&payment.payment_link_id!==input.paymentLinkId)||
+   String(payment.amount)!==input.amountMinor||String(payment.currency).toUpperCase()!==input.currencyCode.toUpperCase())
+   throw fail("RAZORPAY_PAYMENT_LINK_CAPTURE_IDENTITY_MISMATCH",409);
+  if(payment.status!=="captured")return {status:"pending",providerReference:null,providerEventId:null,payloadHash:createHash("sha256").update(JSON.stringify({link,payment})).digest("hex")};
+  return {status:"captured",providerReference:String(payment.id),
+   providerEventId:"razorpay-payment-link-reconcile:"+input.paymentLinkId+":"+String(payment.id),
+   payloadHash:createHash("sha256").update(JSON.stringify({link,payment})).digest("hex")};
+ });
+}

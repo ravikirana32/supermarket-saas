@@ -1,3 +1,9 @@
+## Section F — P311 implementation update — 2026-12-03
+- Added durable tenant-scoped reconciliation checkpoints for each commerce Razorpay Payment Link session, with bounded retry scheduling and an explicit late-payment observation window.
+- Added a governed provider-read worker that re-fetches the Payment Link and, when paid, the linked payment; verifies tenant/payment/order/reference identity, session, amount and currency before reusing the existing idempotent payment-confirmation transaction.
+- Late captures after an order has closed continue through the existing late-payment/refund-review path. Expired/not-found/unknown provider state does not infer failure, cancel orders or release stock.
+- Added migration/rollback, worker commands and a focused source contract probe. Provider sandbox, migration/rollback, PostgreSQL/RLS/concurrency, builds, test execution and scheduler operations remain owner-deferred.
+
 ## Section F — P310 implementation update — 2026-12-03
 - Added tenant-isolated return inspection records tied to approved return requests and immutable order-line snapshots, with per-line quantity ceilings and idempotency-key/fingerprint enforcement.
 - Store Admin can inspect each return line and choose saleable restock into an active warehouse/location (including batch-tracked inventory) or disposal without increasing saleable stock. Restocking delegates to the inventory receipt service with a stable return-line idempotency key for crash-safe replay.
