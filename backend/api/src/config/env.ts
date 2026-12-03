@@ -26,6 +26,8 @@ const schema = z.object({
   RAZORPAY_KEY_SECRET: z.preprocess(value=>value===''?undefined:value,z.string().min(16).optional()),
   RAZORPAY_WEBHOOK_SECRET: z.preprocess(value=>value===''?undefined:value,z.string().min(16).optional()),
   RAZORPAY_PAYMENT_LINK_WEBHOOK_SECRET: z.preprocess(value=>value===''?undefined:value,z.string().min(16).optional()),
+  RAZORPAY_REFUNDS_ENABLED: z.enum(['true','false']).default('false'),
+  RAZORPAY_REFUND_WEBHOOK_SECRET: z.preprocess(value=>value===''?undefined:value,z.string().min(16).optional()),
   RAZORPAY_PAYMENT_RETURN_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
   RAZORPAY_PAYMENT_CALLBACK_URL: z.preprocess(value=>value===''?undefined:value,z.string().url().optional()),
   REFUND_PROVIDER_ADAPTERS_JSON: z.string().optional(),
@@ -54,6 +56,11 @@ const schema = z.object({
   if(value.RAZORPAY_STANDARD_CHECKOUT_ENABLED==='true'){
    for(const key of ['RAZORPAY_KEY_ID','RAZORPAY_KEY_SECRET','RAZORPAY_PAYMENT_LINK_WEBHOOK_SECRET','RAZORPAY_PAYMENT_RETURN_URL','RAZORPAY_PAYMENT_CALLBACK_URL'] as const){
     if(!value[key])ctx.addIssue({code:z.ZodIssueCode.custom,path:[key],message:key+' is required when Razorpay Standard Checkout is enabled'});
+   }
+  }
+  if(value.RAZORPAY_REFUNDS_ENABLED==='true'){
+   for(const key of ['RAZORPAY_KEY_ID','RAZORPAY_KEY_SECRET','RAZORPAY_REFUND_WEBHOOK_SECRET'] as const){
+    if(!value[key])ctx.addIssue({code:z.ZodIssueCode.custom,path:[key],message:key+' is required when Razorpay refunds are enabled'});
    }
   }
   if(value.NODE_ENV==='production'&&value.RAZORPAY_STANDARD_CHECKOUT_ENABLED==='true'){

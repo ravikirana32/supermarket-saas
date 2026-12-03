@@ -1,3 +1,10 @@
+## Section F — P299 implementation update — 2026-12-03
+- Added direct Razorpay Standard refund dispatch for captured INR payments using stable local refund UUID idempotency, provider payment preflight and tenant/store/refund correlation notes.
+- Added signed refund.processed/refund.failed webhook verification with provider refund/payment re-fetch and exact payment/refund identity, amount and currency checks.
+- Added reconciliation by provider refund notes for unknown outcomes, same-idempotency retry only after no match, status-preserving webhook/dispatch race handling and provider-reference validation.
+- Added Store Admin refund queue, reconcile/retry controls and recent-MFA protection for retry. Existing partial-refund accounting and loyalty/referral reversals are reused.
+- Chargeback ledger posting, evidence file retention and marketplace saga crash recovery remain next Section F work. Local provider sandbox, builds, tests, migrations/rollback and browser acceptance remain deferred.
+
 ## Section F — P298 implementation update — 2026-12-03
 - Added direct Razorpay Standard Payment Links for authenticated and guest single-store checkout. The generic hosted-session adapter remains supported.
 - Link creation uses per-session-attempt references and lookup recovery after unknown POST outcomes. Added signed Payment Link browser callback and payment_link.paid webhook; both fetch provider entities and verify captured payment identity, amount, currency and stored provider session before local settlement.

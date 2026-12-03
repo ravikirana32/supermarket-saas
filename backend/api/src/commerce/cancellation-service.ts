@@ -8,6 +8,7 @@ import {enqueueFinancePostingInTransaction} from "../finance/service.js";
 import {releaseOrderReservations,queueCustomerOrderNotificationInTransaction} from "./service.js";
 import {parseRefundProviderAdapterConfig,dispatchProviderRefund} from "../billing/refund-provider-adapter.js";
 import {createProviderOperationExecutor} from "../platform/provider-operation-governance-p214.mjs";
+import {dispatchRazorpayRefund,reconcileRazorpayRefund} from "../billing/razorpay-refund-adapter.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode})};
 const fingerprint=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -74,7 +75,7 @@ export async function listStoreCancellationRequests(tenantId:string,storeId:stri
    r.reason,r.status,r.created_at AS "createdAt",r.reviewed_at AS "reviewedAt",
    c.display_name AS "customerName",c.phone AS "customerPhone",o.payment_status AS "paymentStatus",
    o.payment_method AS "paymentMethod",o.total_minor::text AS "totalMinor",o.currency_code AS "currencyCode",
-   f.id AS "refundId",f.status AS "refundStatus",f.amount_minor::text AS "refundAmountMinor",f.method AS "refundMethod"
+   f.id AS "refundId",f.status AS "refundStatus",f.amount_minor::text AS "refundAmountMinor",f.method AS "refundMethod",f.provider_refund_reference AS "providerRefundReference",f.last_dispatch_error AS "refundDispatchError"
   FROM commerce.order_cancellation_requests r
   JOIN commerce.orders o ON o.id=r.order_id AND o.tenant_id=r.tenant_id
   JOIN commerce.customers c ON c.id=r.customer_id AND c.tenant_id=r.tenant_id
@@ -86,13 +87,63 @@ export async function listStoreCancellationRequests(tenantId:string,storeId:stri
 
 async function markCommerceRefundManualReview(tenantId:string,refundId:string,code:string){
  await withTenantTransaction(tenantId,async tx=>{
-  await sequelize.query("UPDATE commerce.order_refunds SET status='manual_review',last_dispatch_error=:code,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+  await sequelize.query("UPDATE commerce.order_refunds SET status=CASE WHEN status='confirmed' THEN status ELSE 'manual_review' END,last_dispatch_error=:code,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
    {replacements:{tenantId,id:refundId,code},transaction:tx});
-  await sequelize.query("UPDATE commerce.order_cancellation_requests SET status='manual_refund_review',updated_at=now() WHERE tenant_id=:tenantId AND refund_id=:id",
+  await sequelize.query("UPDATE commerce.order_cancellation_requests SET status=CASE WHEN status='completed' THEN status ELSE 'manual_refund_review' END,updated_at=now() WHERE tenant_id=:tenantId AND refund_id=:id",
    {replacements:{tenantId,id:refundId},transaction:tx});
  });
 }
 async function dispatchCommerceRefund(tenantId:string,refund:any,actorId:string){
+ if(refund.providerCode==="razorpay"&&process.env.RAZORPAY_REFUNDS_ENABLED==="true"){
+  if(!process.env.RAZORPAY_KEY_ID||!process.env.RAZORPAY_KEY_SECRET||!process.env.RAZORPAY_REFUND_WEBHOOK_SECRET){
+   await markCommerceRefundManualReview(tenantId,refund.id,"RAZORPAY_REFUND_NOT_CONFIGURED");
+   return {status:"manual_review",refundId:refund.id};
+  }
+  try{
+   const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT f.payment_id AS "paymentId",f.order_id AS "orderId",
+    o.store_id AS "storeId" FROM commerce.order_refunds f JOIN commerce.orders o
+    ON o.id=f.order_id AND o.tenant_id=f.tenant_id WHERE f.tenant_id=:tenantId AND f.id=:refundId`,
+    {replacements:{tenantId,refundId:refund.id},type:QueryTypes.SELECT,transaction:tx}));
+   if(!rows.length||!rows[0].paymentId||!refund.originalProviderReference){
+    await markCommerceRefundManualReview(tenantId,refund.id,"RAZORPAY_REFUND_PAYMENT_REFERENCE_MISSING");
+    return {status:"manual_review",refundId:refund.id};
+   }
+   const execute=createProviderOperationExecutor({tenantId,providerCode:"razorpay",actorId,
+    endpoint:"https://api.razorpay.com/v1/payments/"+refund.originalProviderReference+"/refund"});
+   const result=await dispatchRazorpayRefund({keyId:process.env.RAZORPAY_KEY_ID,keySecret:process.env.RAZORPAY_KEY_SECRET,
+    tenantId,storeId:rows[0].storeId,refundId:refund.id,orderId:rows[0].orderId,paymentId:refund.originalProviderReference,
+    amountMinor:String(refund.amountMinor),currencyCode:String(refund.currencyCode).trim().toUpperCase(),execute});
+   const status=result.outcome==="accepted"?"submitted":result.outcome==="rejected"?"failed":"outcome_unknown";
+   await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE commerce.order_refunds SET
+    status=CASE WHEN status IN ('confirmed','failed','manual_review') THEN status ELSE :status END,
+    dispatch_attempts=dispatch_attempts+1,last_dispatch_status_code=:httpStatus,
+    provider_refund_reference=COALESCE(provider_refund_reference,:providerReference),
+    last_dispatch_error=CASE WHEN :status='failed' THEN 'PROVIDER_REJECTED' WHEN :status='outcome_unknown' THEN 'PROVIDER_OUTCOME_UNKNOWN' ELSE NULL END,
+    updated_at=now() WHERE tenant_id=:tenantId AND id=:id`,
+    {replacements:{tenantId,id:refund.id,status,httpStatus:result.statusCode,providerReference:result.providerReference},transaction:tx}));
+   if(result.providerReference&&result.providerStatus&&result.payloadHash&&["processed","failed"].includes(result.providerStatus)){
+    await confirmCommerceOrderRefund(tenantId,{refundId:refund.id,providerCode:"razorpay",
+     providerEventId:"razorpay-refund-response:"+refund.id+":"+result.providerReference,
+     providerReference:result.providerReference,amountMinor:String(refund.amountMinor),
+     currencyCode:String(refund.currencyCode).trim().toUpperCase(),payloadHash:result.payloadHash,
+     success:result.providerStatus==="processed"});
+   }
+   if(status==="failed")await markCommerceRefundManualReview(tenantId,refund.id,"PROVIDER_REJECTED");
+   return {status:result.providerStatus==="processed"?"confirmed":status,refundId:refund.id,providerReference:result.providerReference};
+  }catch(error:any){
+   const code=String(error?.message??"PROVIDER_DISPATCH_EXCEPTION"),statusCode=Number(error?.statusCode??0);
+   if(["RAZORPAY_PAYMENT_NOT_REFUNDABLE","RAZORPAY_REFUND_REQUIRES_INR","RAZORPAY_REFUND_AMOUNT_INVALID",
+    "RAZORPAY_REFUND_PAYMENT_AMOUNT_OR_CURRENCY_MISMATCH"].includes(code)||
+    (statusCode>=400&&statusCode<500&&![408,409,425,429].includes(statusCode))){
+    await markCommerceRefundManualReview(tenantId,refund.id,code);
+    return {status:"manual_review",refundId:refund.id};
+   }
+   await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE commerce.order_refunds SET status=CASE WHEN status='confirmed' THEN status ELSE 'outcome_unknown' END,
+    dispatch_attempts=dispatch_attempts+1,last_dispatch_error='PROVIDER_DISPATCH_EXCEPTION',updated_at=now()
+    WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,id:refund.id},transaction:tx}));
+   return {status:"outcome_unknown",refundId:refund.id};
+  }
+ }
  let config:ReturnType<typeof parseRefundProviderAdapterConfig>;
  try{config=parseRefundProviderAdapterConfig(process.env.REFUND_PROVIDER_ADAPTERS_JSON);}
  catch{await markCommerceRefundManualReview(tenantId,refund.id,"INVALID_REFUND_PROVIDER_CONFIG");return {status:"manual_review",refundId:refund.id};}
@@ -108,22 +159,22 @@ async function dispatchCommerceRefund(tenantId:string,refund:any,actorId:string)
    originalProviderReference:refund.originalProviderReference??null,
    idempotencyKey:"commerce-order-refund:"+refund.id},execute);
   const status=result.outcome==="accepted"?"submitted":result.outcome==="rejected"?"failed":"outcome_unknown";
-  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE commerce.order_refunds SET status=:status,
+  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE commerce.order_refunds SET
+   status=CASE WHEN status IN ('confirmed','failed','manual_review') THEN status ELSE :status END,
    dispatch_attempts=dispatch_attempts+1,last_dispatch_status_code=:httpStatus,
-   provider_refund_reference=COALESCE(:providerReference,provider_refund_reference),
+   provider_refund_reference=COALESCE(provider_refund_reference,:providerReference),
    last_dispatch_error=CASE WHEN :status='failed' THEN 'PROVIDER_REJECTED' WHEN :status='outcome_unknown' THEN 'PROVIDER_OUTCOME_UNKNOWN' ELSE NULL END,
    updated_at=now() WHERE tenant_id=:tenantId AND id=:id`,
    {replacements:{tenantId,id:refund.id,status,httpStatus:result.statusCode,providerReference:result.providerReference},transaction:tx}));
   if(status==="failed")await markCommerceRefundManualReview(tenantId,refund.id,"PROVIDER_REJECTED");
   return {status,refundId:refund.id,providerReference:result.providerReference};
  }catch(error){
-  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE commerce.order_refunds SET status='outcome_unknown',
+  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE commerce.order_refunds SET status=CASE WHEN status='confirmed' THEN status ELSE 'outcome_unknown' END,
    dispatch_attempts=dispatch_attempts+1,last_dispatch_error='PROVIDER_DISPATCH_EXCEPTION',updated_at=now()
    WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,id:refund.id},transaction:tx}));
   return {status:"outcome_unknown",refundId:refund.id};
  }
 }
-
 export async function reviewOrderCancellationRequest(tenantId:string,storeId:string,actorId:string,requestId:string,decision:"approve"|"reject",note:string,refundAmountMinor?:string){
  if(note.trim().length<5)fail("CANCELLATION_REVIEW_NOTE_REQUIRED",400);
  const result=await withTenantTransaction(tenantId,async tx=>{
@@ -230,6 +281,7 @@ export async function confirmCommerceOrderRefund(tenantId:string,input:{refundId
   if(!rows.length)fail("ORDER_REFUND_NOT_FOUND",404);
   const refund=rows[0];
   if(refund.method!=="provider"||refund.provider_code!==input.providerCode)fail("ORDER_REFUND_PROVIDER_MISMATCH");
+  if(refund.provider_refund_reference&&refund.provider_refund_reference!==input.providerReference)fail("ORDER_REFUND_PROVIDER_REFERENCE_MISMATCH",409);
   if(String(refund.amount_minor)!==input.amountMinor||String(refund.currency_code).trim()!==input.currencyCode.toUpperCase())
    fail("ORDER_REFUND_AMOUNT_OR_CURRENCY_MISMATCH");
   if(refund.status==="confirmed")return {replayed:true,status:"confirmed",orderId:refund.order_id};
@@ -315,4 +367,50 @@ export async function confirmManualCommerceOrderRefund(tenantId:string,storeId:s
    currencyCode:String(refund.currency_code).trim(),eventCode:fullyRefunded?"order-refunded":"order-partially-refunded"});
   return {refundId,status:"confirmed",orderId:refund.order_id};
  });
+}
+
+async function getStoreProviderRefund(tenantId:string,storeId:string,refundId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT f.id,f.order_id AS "orderId",f.payment_id AS "paymentId",
+   f.provider_code AS "providerCode",f.original_provider_reference AS "originalProviderReference",
+   f.provider_refund_reference AS "providerRefundReference",f.amount_minor::text AS "amountMinor",
+   f.currency_code AS "currencyCode",f.status,f.method,o.store_id AS "storeId"
+   FROM commerce.order_refunds f JOIN commerce.orders o ON o.id=f.order_id AND o.tenant_id=f.tenant_id
+   WHERE f.tenant_id=:tenantId AND o.store_id=:storeId AND f.id=:refundId FOR UPDATE OF f`,
+   {replacements:{tenantId,storeId,refundId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("ORDER_REFUND_NOT_FOUND",404);
+  return rows[0];
+ });
+}
+export async function reconcileRazorpayCommerceOrderRefund(tenantId:string,storeId:string,refundId:string){
+ if(!process.env.RAZORPAY_KEY_ID||!process.env.RAZORPAY_KEY_SECRET||process.env.RAZORPAY_REFUNDS_ENABLED!=="true")
+  fail("RAZORPAY_REFUNDS_NOT_CONFIGURED",503);
+ const refund=await getStoreProviderRefund(tenantId,storeId,refundId);
+ if(refund.method!=="provider"||refund.providerCode!=="razorpay"||!refund.originalProviderReference)
+  fail("RAZORPAY_REFUND_NOT_ELIGIBLE_FOR_RECONCILIATION",409);
+ const result=await reconcileRazorpayRefund({keyId:process.env.RAZORPAY_KEY_ID,keySecret:process.env.RAZORPAY_KEY_SECRET,
+  paymentId:refund.originalProviderReference,tenantId,refundId,amountMinor:refund.amountMinor,currencyCode:refund.currencyCode});
+ if(result.status==="not_found")return {status:"not_found",refundId};
+ if(result.status==="pending"){
+  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE commerce.order_refunds SET status=CASE WHEN status='confirmed' THEN status ELSE 'submitted' END,
+   provider_refund_reference=COALESCE(provider_refund_reference,:reference),last_dispatch_error=NULL,updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:refundId`,{replacements:{tenantId,refundId,reference:result.providerReference},transaction:tx}));
+  return {status:"submitted",refundId,providerReference:result.providerReference};
+ }
+ const confirmed=await confirmCommerceOrderRefund(tenantId,{refundId,providerCode:"razorpay",
+  providerEventId:"razorpay-refund-reconcile:"+refundId+":"+result.providerReference,
+  providerReference:result.providerReference!,amountMinor:refund.amountMinor,currencyCode:refund.currencyCode,
+  payloadHash:result.payloadHash!,success:result.status==="processed"});
+ return {...confirmed,providerReference:result.providerReference};
+}
+export async function retryRazorpayCommerceOrderRefund(tenantId:string,storeId:string,actorId:string,refundId:string){
+ if(process.env.RAZORPAY_REFUNDS_ENABLED!=="true")fail("RAZORPAY_REFUNDS_NOT_CONFIGURED",503);
+ const refund=await getStoreProviderRefund(tenantId,storeId,refundId);
+ if(refund.method!=="provider"||refund.providerCode!=="razorpay"||refund.status!=="outcome_unknown"||!refund.originalProviderReference)
+  fail("RAZORPAY_REFUND_NOT_RETRYABLE",409);
+ const existing=await reconcileRazorpayCommerceOrderRefund(tenantId,storeId,refundId);
+ if(existing.status!=="not_found")return existing;
+ return dispatchCommerceRefund(tenantId,{id:refund.id,providerCode:refund.providerCode,
+  amountMinor:refund.amountMinor,currencyCode:refund.currencyCode,
+  originalProviderReference:refund.originalProviderReference},actorId);
 }

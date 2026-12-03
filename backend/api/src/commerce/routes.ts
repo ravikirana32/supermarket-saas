@@ -15,8 +15,9 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
  confirmOrderPayment,cancelOrder,listCustomerOrders,getCustomerOrder,listStoreOrders,transitionStoreOrder,
  listCustomerAddresses,saveCustomerAddress,setDefaultCustomerAddress,deleteCustomerAddress,
  getCustomerPreferences,updateCustomerPreferences,createCommercePaymentSession} from "./service.js";
-import {createOrderCancellationRequest,listCustomerCancellationRequests,listStoreCancellationRequests,reviewOrderCancellationRequest,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund} from "./cancellation-service.js";
+import {createOrderCancellationRequest,listCustomerCancellationRequests,listStoreCancellationRequests,reviewOrderCancellationRequest,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {verifyRazorpayPaymentLinkCallback,verifyRazorpayPaymentLinkWebhook} from "./razorpay-payment-service.js";
+import {verifyRazorpayRefundWebhook} from "../billing/razorpay-refund-adapter.js";
 
 declare global { namespace Express { interface Request { rawBody?:Buffer; } } }
 export const commerceRouter=Router();
@@ -114,6 +115,22 @@ commerceRouter.post("/commerce/razorpay/payment-links/webhook",rateLimit({window
   const result=await confirmOrderPayment(verified.tenantId,{paymentId:verified.paymentId,providerCode:"razorpay",
    providerEventId:verified.eventId,providerReference:verified.providerReference,amountMinor:verified.amountMinor,
    currencyCode:verified.currencyCode,payloadHash:verified.payloadHash,success:true,providerSessionId:verified.paymentLinkId});
+  return res.json({data:{...result,event:verified.event}});
+ }catch(e){return next(e);}
+});
+
+commerceRouter.post("/commerce/razorpay/refunds/webhook",rateLimit({windowMs:60_000,max:120}),async(req,res,next)=>{
+ try{
+  if(env.RAZORPAY_REFUNDS_ENABLED!=="true"||!env.RAZORPAY_KEY_ID||!env.RAZORPAY_KEY_SECRET||!env.RAZORPAY_REFUND_WEBHOOK_SECRET)
+   return res.status(503).json({error:"RAZORPAY_REFUNDS_NOT_CONFIGURED"});
+  const raw=req.rawBody,signature=String(req.header("x-razorpay-signature")??""),eventId=String(req.header("x-razorpay-event-id")??"");
+  if(!raw||!signature||!eventId)return res.status(401).json({error:"RAZORPAY_REFUND_WEBHOOK_SIGNATURE_REQUIRED"});
+  const verified=await verifyRazorpayRefundWebhook(raw,signature,eventId,{keyId:env.RAZORPAY_KEY_ID,
+   keySecret:env.RAZORPAY_KEY_SECRET,webhookSecret:env.RAZORPAY_REFUND_WEBHOOK_SECRET});
+  if(verified.ignored)return res.json({data:verified});
+  const result=await confirmCommerceOrderRefund(verified.tenantId,{refundId:verified.refundId,providerCode:"razorpay",
+   providerEventId:verified.eventId,providerReference:verified.providerReference,amountMinor:verified.amountMinor,
+   currencyCode:verified.currencyCode,payloadHash:verified.payloadHash,success:verified.success});
   return res.json({data:{...result,event:verified.event}});
  }catch(e){return next(e);}
 });
@@ -337,6 +354,18 @@ commerceRouter.post("/commerce/stores/:storeId/cancellation-requests/:requestId/
   const p=z.object({note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await reviewOrderCancellationRequest(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.requestId,"reject",p.data.note)});
+ }catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/stores/:storeId/order-refunds/:refundId/reconcile",resolveStoreContext,
+ requireStorePermission("storefront.manage"),async(req,res,next)=>{
+ try{const p=z.string().uuid().safeParse(req.params.refundId);if(!p.success)return res.status(400).json({error:"INVALID_REFUND_ID"});
+  return res.json({data:await reconcileRazorpayCommerceOrderRefund(req.tenant!.tenantId,req.store!.id,p.data)});
+ }catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/stores/:storeId/order-refunds/:refundId/retry",resolveStoreContext,
+ requireStorePermission("storefront.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.string().uuid().safeParse(req.params.refundId);if(!p.success)return res.status(400).json({error:"INVALID_REFUND_ID"});
+  return res.json({data:await retryRazorpayCommerceOrderRefund(req.tenant!.tenantId,req.store!.id,req.auth!.userId,p.data)});
  }catch(e){return next(e);}
 });
 commerceRouter.post("/commerce/stores/:storeId/order-refunds/:refundId/manual-confirm",resolveStoreContext,
