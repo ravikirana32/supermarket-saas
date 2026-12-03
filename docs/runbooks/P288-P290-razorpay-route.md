@@ -33,7 +33,7 @@ Configure \`DELIVERY_OTP_HASH_SECRET\`, tenant SMS adapter JSON, carrier adapter
 ## Customer multi-store storefront
 - Open `/marketplace` in the storefront application. Customers can discover public marketplace stores, browse each store's catalogue and add items into one cross-store cart.
 - The marketplace cart APIs are authenticated: `POST /api/marketplace/carts`, `POST /api/marketplace/carts/:cartId/lines`, and `POST /api/marketplace/carts/:cartId/lines/:lineId/remove`. The cart belongs to the authenticated customer and each cart is tenant/store scoped.
-- Parent checkout: `POST /api/marketplace/orders` accepts 2-10 carts. For online payment, the storefront calls the Razorpay parent-order endpoint and opens Razorpay Checkout. The signed webhook remains the source of truth for capture and store-order confirmation.
+- Parent checkout: `POST /api/marketplace/orders` accepts 2-10 carts. For online payment, the storefront calls the Razorpay parent-order endpoint and opens Razorpay Checkout. Signed payment.captured and payment.failed webhooks are the source of truth for attempt settlement and retry eligibility; a late capture for a failed attempt is held for operator review.
 
 
 ## P290 carrier and driver recovery controls
