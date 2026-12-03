@@ -1581,3 +1581,11 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added tenant-scoped three-way PO/GRN/invoice matching with quantity/price variance and idempotency; timezone-aware supplier delivery calendars and supplier-portal booking; guarded booking lifecycle; supplier rebate agreements/accruals; document expiry notices and email outbox worker.
 - Added tenant RLS, composite foreign keys, delivery-window overlap guard, migration/rollback, contract tests and worker package command.
 - Remaining boundaries: supplier document binary upload/storage-provider signing, supplier ERP/EDI/carrier integrations, rebate settlement journal posting and all local runtime/provider acceptance.
+
+
+## Section E — Customer and SaaS experience completion (P291–P294)
+- **P291 — Customer mobile completion:** push-device lifecycle, order push notifications, delivery updates, address reverse-geocoding, privacy and consent lifecycle.
+- **P292 — Store discovery and engagement:** richer discovery, serviceability-aware search, customer engagement and store conversion workflows.
+- **P293 — SaaS administration:** platform administration, tenant lifecycle, configuration, support and operational visibility.
+- **P294 — Customer retention and reporting:** retention cohorts, repeat-purchase analytics, customer segments, loyalty and engagement reporting.
+- Delivery rule: one consolidated commit per phase; source functionality first. User-run local validation remains a separate acceptance activity.

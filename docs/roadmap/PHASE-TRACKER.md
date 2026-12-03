@@ -1,3 +1,7 @@
+## Section E — P291 implementation update — 2026-12-03
+- P291 adds customer push-device lifecycle APIs, Expo push outbox enqueue/delivery, explicit mobile push opt-in/out, and on-device reverse geocoding for saved-address entry. Existing profile, consent, privacy export/deletion request, and verified email/SMS flows are preserved.
+- Local builds, tests, migrations/rollback, PostgreSQL/RLS, Expo provider and physical-device acceptance are deferred by user instruction and are not represented as passed.
+
 
 ### P288 payment failure and retry webhook closeout
 - Added signed Razorpay payment.failed handling. It resolves the exact parent payment attempt by provider order ID and verifies amount, INR currency and payment ID before recording a payment-level failure event. It does not mark the Razorpay Order-level attempt terminal.
@@ -13,10 +17,10 @@
 - P288 checkout retry: Razorpay payment.failed callbacks are recorded as payment-level events without terminalizing the parent-order attempt. Customers retry against the same provider order and idempotency key; a later capture for that order remains valid, while a failure after capture cannot downgrade it.
 - The acceptance matrix now includes transfer identity/state ordering, refund polling identity, same-order payment retry, and the focused transfer policy test.
 - Source changes are grouped in one Section D closeout squash commit. Unit tests are authored, not executed; local migrations/rollback, API/mobile builds, PostgreSQL RLS/concurrency, Razorpay Route, SMS/carrier sandboxes, physical Android/iOS and browser/mobile E2E remain unverified.
-- Section D is implementation-complete at source level but NOT acceptance-verified or production-certified. P291/Section E remains blocked until the acceptance matrix has recorded evidence and owner/date for every applicable gate.
+- Section D source implementation is complete under the user's agreed criteria. Local typecheck/build, tests, migrations, PostgreSQL/RLS, provider sandbox and device validation are deferred and do not block Section E. Production certification remains separate.
 
 ## Current Section D acceptance status — 2026-12-03
-- **Active scope:** P288–P290 only. P291 and Section E have NOT started and remain blocked until the acceptance matrix in `docs/runbooks/P288-P290-acceptance-matrix.md` is completed with evidence.
+- **Active scope:** Section E P291–P294 is authorized. Section D local validation remains deferred and is not a blocker for source implementation.
 - **P288 source:** Razorpay Route parent-order checkout, seller Linked Account allocation snapshots, commission, signed capture/refund/transfer webhook handling, parent refund-case correlation, seller transfer reversal ledger, reconciliation and customer marketplace discovery/cart/order/cancellation flows are present in source. Seller approval remains mandatory before platform refund execution.
 - **P289 source:** operator-controlled dispatch board, workload-aware driver ordering, route preview and manual assignment/reassignment are delivered. Traffic-aware routing and shift-calendar automation are future enhancements, not evidence of provider/device acceptance.
 - **P290 source:** recipient OTP/POD, carrier booking/tracking/label adapter, unknown-outcome reconciliation, normalized signed carrier webhooks, background/offline GPS buffering and duplicate-event protection are present in source.
