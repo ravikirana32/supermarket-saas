@@ -12,31 +12,27 @@ function withUserTransaction<T>(userId:string,work:(tx:any)=>Promise<T>){return 
 function slotMillis(slot:Slot){const start=new Date(slot.slotStartsAt).getTime(),end=new Date(slot.slotEndsAt).getTime();if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end-start<15*60000||end-start>120*60000)throw fail("MARKETPLACE_PICKUP_SLOT_DURATION_INVALID",400);if(start<Date.now()+5*60000||start>Date.now()+7*86400000)throw fail("MARKETPLACE_PICKUP_SLOT_OUTSIDE_BOOKING_WINDOW",400);return {start,end};}
 
 type PickupRoutePlan={source:"road_route_optimized"|"slot_sequence";distanceMeters:number|null;durationSeconds:number|null;warning:string|null;legs:Array<{childOrderId:string;sequenceNumber:number;travelDistanceMeters:number|null;travelDurationSeconds:number|null;estimatedArrivalAt:string}>};
-async function optimizePickupStops(details:any[]):Promise<{ordered:any[];route:PickupRoutePlan}>{
+async function optimizePickupStops(details:any[],startLocation?:{latitude:number;longitude:number}):Promise<{ordered:any[];route:PickupRoutePlan}>{
  const chronological=[...details].sort((a,b)=>new Date(a.slot.slotStartsAt).getTime()-new Date(b.slot.slotStartsAt).getTime());
  const provider=(process.env.DELIVERY_ROUTING_PROVIDER_URL??"").trim();
  const coordinates=chronological.every(x=>x.pickupAddress?.latitude!==null&&x.pickupAddress?.latitude!==undefined&&x.pickupAddress?.longitude!==null&&x.pickupAddress?.longitude!==undefined&&Number.isFinite(Number(x.pickupAddress.latitude))&&Number.isFinite(Number(x.pickupAddress.longitude)));
- if(!provider||!coordinates)return {ordered:chronological,route:{source:"slot_sequence",distanceMeters:null,durationSeconds:null,warning:!provider?"Road routing provider is not configured; slots remain in chronological order.":"One or more stores lack valid GPS coordinates; slots remain in chronological order.",legs:chronological.map((x,i)=>({childOrderId:x.order_id,sequenceNumber:i+1,travelDistanceMeters:null,travelDurationSeconds:null,estimatedArrivalAt:x.slot.slotStartsAt}))}};
+ const validStart=!!startLocation&&Number.isFinite(startLocation.latitude)&&Number.isFinite(startLocation.longitude)&&Math.abs(startLocation.latitude)<=90&&Math.abs(startLocation.longitude)<=180;
+ if(!provider||!coordinates||(startLocation&&!validStart))return {ordered:chronological,route:{source:"slot_sequence",distanceMeters:null,durationSeconds:null,warning:!provider?"Road routing provider is not configured; slots remain in chronological order.":!coordinates?"One or more stores lack valid GPS coordinates; slots remain in chronological order.":"The supplied starting location is invalid; chronological slot order retained.",legs:chronological.map((x,i)=>({childOrderId:x.order_id,sequenceNumber:i+1,travelDistanceMeters:null,travelDurationSeconds:null,estimatedArrivalAt:x.slot.slotStartsAt}))}};
  if(!/^https:\/\//i.test(provider)&&!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(provider))throw fail("MARKETPLACE_PICKUP_ROUTING_PROVIDER_MUST_USE_HTTPS",503);
- const coords=chronological.map(x=>String(Number(x.pickupAddress.longitude))+","+String(Number(x.pickupAddress.latitude))).join(";");
- let response:Response;
- try{response=await fetch(provider.replace(/\/$/,"")+"/table/v1/driving/"+coords+"?annotations=duration,distance",{headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});}
- catch{throw fail("MARKETPLACE_PICKUP_ROUTING_PROVIDER_UNAVAILABLE",502);}
+ const point=(x:any)=>String(Number(x.longitude))+","+String(Number(x.latitude));
+ const coords=[...(validStart?[point({longitude:startLocation!.longitude,latitude:startLocation!.latitude})]:[]),...chronological.map(x=>point(x.pickupAddress))].join(";");
+ let response:Response;try{response=await fetch(provider.replace(/\/$/,"")+"/table/v1/driving/"+coords+"?annotations=duration,distance",{headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});}catch{throw fail("MARKETPLACE_PICKUP_ROUTING_PROVIDER_UNAVAILABLE",502);}
  if(!response.ok)throw fail("MARKETPLACE_PICKUP_ROUTING_PROVIDER_FAILED",502);
  let body:any;try{body=await response.json();}catch{throw fail("MARKETPLACE_PICKUP_ROUTING_RESPONSE_INVALID",502);}
- const n=chronological.length,durations=body?.durations,distances=body?.distances;
- if(body?.code!=="Ok"||!Array.isArray(durations)||!Array.isArray(distances)||durations.length!==n||distances.length!==n||durations.some((row:any)=>!Array.isArray(row)||row.length!==n)||distances.some((row:any)=>!Array.isArray(row)||row.length!==n))throw fail("MARKETPLACE_PICKUP_ROUTING_MATRIX_INVALID",502);
+ const n=chronological.length,offset=validStart?1:0,size=n+offset,durations=body?.durations,distances=body?.distances;
+ if(body?.code!=="Ok"||!Array.isArray(durations)||!Array.isArray(distances)||durations.length!==size||distances.length!==size||durations.some((row:any)=>!Array.isArray(row)||row.length!==size)||distances.some((row:any)=>!Array.isArray(row)||row.length!==size))throw fail("MARKETPLACE_PICKUP_ROUTING_MATRIX_INVALID",502);
  if(durations.some((row:any)=>row.some((v:any)=>v!==null&&(!Number.isFinite(v)||v<0)))||distances.some((row:any)=>row.some((v:any)=>v!==null&&(!Number.isFinite(v)||v<0))))throw fail("MARKETPLACE_PICKUP_ROUTING_MATRIX_INVALID",502);
- // Keep the earliest published window as the fixed first stop; choose the shortest feasible road-time next stop.
- const remaining=new Set(Array.from({length:n-1},(_,i)=>i+1)),order=[0],legs:any[]=[];
- let current=0,arrival=new Date(chronological[0].slot.slotStartsAt).getTime(),totalDistance=0,totalDuration=0;
- legs.push({childOrderId:chronological[0].order_id,sequenceNumber:1,travelDistanceMeters:0,travelDurationSeconds:0,estimatedArrivalAt:new Date(arrival).toISOString()});
- while(remaining.size){
-  const candidates=[...remaining].map(index=>{const travel=durations[current][index],distance=distances[current][index],slot=chronological[index].slot;const eta=arrival+10*60000+(travel??Number.POSITIVE_INFINITY)*1000;const planned=Math.max(eta,new Date(slot.slotStartsAt).getTime());return {index,travel,distance,eta:planned,feasible:travel!==null&&distance!==null&&planned<=new Date(slot.slotEndsAt).getTime()};}).filter(x=>x.feasible).sort((a,b)=>a.travel!-b.travel!||a.distance!-b.distance!);
-  if(!candidates.length){return {ordered:chronological,route:{source:"slot_sequence",distanceMeters:null,durationSeconds:null,warning:"Road route could not satisfy every published pickup window; chronological slot order retained.",legs:chronological.map((x,i)=>({childOrderId:x.order_id,sequenceNumber:i+1,travelDistanceMeters:null,travelDurationSeconds:null,estimatedArrivalAt:x.slot.slotStartsAt}))}};}
-  const next=candidates[0];order.push(next.index);remaining.delete(next.index);totalDistance+=next.distance!;totalDuration+=next.travel!;
-  arrival=next.eta;legs.push({childOrderId:chronological[next.index].order_id,sequenceNumber:order.length,travelDistanceMeters:Math.round(next.distance!),travelDurationSeconds:Math.round(next.travel!),estimatedArrivalAt:new Date(arrival).toISOString()});current=next.index;
- }
+ const remaining=new Set(Array.from({length:n-1},(_,i)=>i+1)),order=[0],legs:any[]=[];let current=offset,arrival:number,totalDistance=0,totalDuration=0;
+ if(validStart){const travel=durations[0][1],distance=distances[0][1];if(travel===null||distance===null)return {ordered:chronological,route:{source:"slot_sequence",distanceMeters:null,durationSeconds:null,warning:"Routing provider cannot reach the first pickup from the supplied origin; chronological order retained.",legs:chronological.map((x,i)=>({childOrderId:x.order_id,sequenceNumber:i+1,travelDistanceMeters:null,travelDurationSeconds:null,estimatedArrivalAt:x.slot.slotStartsAt}))}};arrival=Math.max(Date.now()+travel*1000,new Date(chronological[0].slot.slotStartsAt).getTime());if(arrival>new Date(chronological[0].slot.slotEndsAt).getTime())return {ordered:chronological,route:{source:"slot_sequence",distanceMeters:null,durationSeconds:null,warning:"The supplied origin cannot reach the first pickup within its published window; chronological order retained.",legs:chronological.map((x,i)=>({childOrderId:x.order_id,sequenceNumber:i+1,travelDistanceMeters:null,travelDurationSeconds:null,estimatedArrivalAt:x.slot.slotStartsAt}))}};totalDistance=Math.round(distance);totalDuration=Math.round(travel);legs.push({childOrderId:chronological[0].order_id,sequenceNumber:1,travelDistanceMeters:Math.round(distance),travelDurationSeconds:Math.round(travel),estimatedArrivalAt:new Date(arrival).toISOString()});}
+ else{arrival=new Date(chronological[0].slot.slotStartsAt).getTime();legs.push({childOrderId:chronological[0].order_id,sequenceNumber:1,travelDistanceMeters:0,travelDurationSeconds:0,estimatedArrivalAt:new Date(arrival).toISOString()});}
+ while(remaining.size){const candidates=[...remaining].map(index=>{const node=index+offset,travel=durations[current][node],distance=distances[current][node],slot=chronological[index].slot,eta=arrival+10*60000+(travel??Number.POSITIVE_INFINITY)*1000,planned=Math.max(eta,new Date(slot.slotStartsAt).getTime());return {index,node,travel,distance,eta:planned,feasible:travel!==null&&distance!==null&&planned<=new Date(slot.slotEndsAt).getTime()};}).filter(x=>x.feasible).sort((a,b)=>a.travel!-b.travel!||a.distance!-b.distance!);
+ if(!candidates.length)return {ordered:chronological,route:{source:"slot_sequence",distanceMeters:null,durationSeconds:null,warning:"Road route could not satisfy every published pickup window; chronological slot order retained.",legs:chronological.map((x,i)=>({childOrderId:x.order_id,sequenceNumber:i+1,travelDistanceMeters:null,travelDurationSeconds:null,estimatedArrivalAt:x.slot.slotStartsAt}))}};
+ const next=candidates[0];order.push(next.index);remaining.delete(next.index);totalDistance+=next.distance!;totalDuration+=next.travel!;arrival=next.eta;legs.push({childOrderId:chronological[next.index].order_id,sequenceNumber:order.length,travelDistanceMeters:Math.round(next.distance!),travelDurationSeconds:Math.round(next.travel!),estimatedArrivalAt:new Date(arrival).toISOString()});current=next.node;}
  return {ordered:order.map(i=>chronological[i]),route:{source:"road_route_optimized",distanceMeters:Math.round(totalDistance),durationSeconds:Math.round(totalDuration),warning:null,legs}};
 }
 
@@ -78,12 +74,12 @@ async function syncMarketplacePickupPlanToStoreTenants(userId:string,plan:any){
  }
 }
 export async function getMarketplacePickupConsolidation(userId:string,parentOrderId:string){const secret=pickupSecret();return withUserTransaction(userId,tx=>loadPickupPlan(tx,userId,parentOrderId,secret));}
-export async function createMarketplacePickupConsolidation(userId:string,parentOrderId:string,idempotencyKey:string,slots:Slot[]){
+export async function createMarketplacePickupConsolidation(userId:string,parentOrderId:string,idempotencyKey:string,slots:Slot[],startLocation?:{latitude:number;longitude:number}){
  const secret=pickupSecret(),sorted=[...slots].sort((a,b)=>new Date(a.slotStartsAt).getTime()-new Date(b.slotStartsAt).getTime());
  if(new Set(slots.map(x=>x.childOrderId)).size!==slots.length)throw fail("MARKETPLACE_PICKUP_CHILD_ORDER_DUPLICATE",400);
  const windows=sorted.map(slot=>({slot,...slotMillis(slot)}));
  for(let i=1;i<windows.length;i++)if(windows[i].start-windows[i-1].end<30*60000)throw fail("MARKETPLACE_PICKUP_SLOTS_REQUIRE_30_MINUTE_TRAVEL_BUFFER",400);
- const fingerprint=createHash("sha256").update(JSON.stringify({parentOrderId,idempotencyKey,slots:sorted})).digest("hex");
+ const fingerprint=createHash("sha256").update(JSON.stringify({parentOrderId,idempotencyKey,slots:sorted,startLocation:startLocation??null})).digest("hex");
  const initial=await withUserTransaction(userId,async tx=>{
   const parent=await sequelize.query<any>("SELECT id,status,fulfilment_method AS \"fulfilmentMethod\" FROM marketplace.parent_orders WHERE id=:parentOrderId AND user_id=:userId FOR UPDATE",
    {replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
@@ -109,7 +105,7 @@ export async function createMarketplacePickupConsolidation(userId:string,parentO
   const cod=["cod","cash_on_delivery"].includes(String(rows[0].paymentMethod).toLowerCase());
   details.push({...child,...rows[0],sequence_number:windows.findIndex(x=>x.slot.childOrderId===child.order_id)+1,slot,pickupSlotWindowId,codAmountMinor:cod?String(rows[0].totalMinor):"0",codStatus:cod?"pending":"not_required"});
  }
- const optimized=await optimizePickupStops(details);details.splice(0,details.length,...optimized.ordered);details.forEach((item,index)=>item.sequence_number=index+1);
+ const optimized=await optimizePickupStops(details,startLocation);details.splice(0,details.length,...optimized.ordered);details.forEach((item,index)=>item.sequence_number=index+1);
  const created=await withUserTransaction(userId,async tx=>{
   const prior=await loadPickupPlan(tx,userId,parentOrderId,secret);
   if(prior&&prior.status!=="cancelled"){if(prior.fingerprint!==fingerprint)throw fail("MARKETPLACE_PICKUP_CONSOLIDATION_ALREADY_CREATED",409);return {plan:prior,replayed:true};}

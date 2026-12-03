@@ -78,9 +78,9 @@ marketplaceRouter.post("/marketplace/orders/:parentOrderId/cancellations",async(
 });
 
 marketplaceRouter.post("/marketplace/orders/:parentOrderId/pickup-consolidation",async(req,res,next)=>{
- try{const id=z.string().uuid().safeParse(req.params.parentOrderId),p=z.object({idempotencyKey:z.string().trim().min(12).max(180),slots:z.array(z.object({childOrderId:z.string().uuid(),slotStartsAt:z.string().datetime(),slotEndsAt:z.string().datetime()}).strict()).min(2).max(12)}).strict().safeParse(req.body);
+ try{const id=z.string().uuid().safeParse(req.params.parentOrderId),p=z.object({idempotencyKey:z.string().trim().min(12).max(180),slots:z.array(z.object({childOrderId:z.string().uuid(),slotStartsAt:z.string().datetime(),slotEndsAt:z.string().datetime()}).strict()).min(2).max(12),startLocation:z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180)}).strict().optional()}).strict().safeParse(req.body);
  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
- return res.status(201).json({data:await createMarketplacePickupConsolidation(req.auth!.userId,id.data,p.data.idempotencyKey,p.data.slots)});
+ return res.status(201).json({data:await createMarketplacePickupConsolidation(req.auth!.userId,id.data,p.data.idempotencyKey,p.data.slots,p.data.startLocation)});
  }catch(e){return next(e);}
 });
 marketplaceRouter.post("/marketplace/orders/:parentOrderId/pickup-consolidation/cancel",async(req,res,next)=>{

@@ -1644,3 +1644,4 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P374 | Customer mobile pickup route visibility | Source delivered - runtime pending | Display route distance/duration, per-store ETA and honest routing fallback warnings |
+| P375 | Customer-origin-aware marketplace pickup routing | Source delivered - runtime pending | Optional validated customer route origin, origin-to-first-stop road metrics, idempotency binding and truthful time-window fallback |

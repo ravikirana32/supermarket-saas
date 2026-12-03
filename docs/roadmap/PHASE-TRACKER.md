@@ -2509,3 +2509,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## Phase numbering reconciliation — P363/P364
 - The main branch already contained P363 (GST outward sales register) before the ecommerce return COGS follow-up was committed. The follow-up commit was accidentally labeled P363 as well; this roadmap normalizes the return COGS work item to P364 and subsequent work continues at P365. No source changes were discarded.
+
+
+## P375 — Customer-origin-aware marketplace pickup routing
+- Added an optional range-validated customer starting coordinate to parent pickup consolidation.
+- Road matrix includes origin-to-first-pickup travel; first-stop ETA/distance and route totals include that leg. The earliest published pickup window remains the first stop.
+- Idempotency fingerprint binds the origin. Infeasible first-stop arrival falls back to chronological slots with an explicit warning.
+- Device GPS acquisition, live traffic and post-dispatch dynamic rerouting remain future capabilities. Local validation is owner-deferred.

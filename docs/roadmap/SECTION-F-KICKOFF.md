@@ -223,3 +223,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 ## P374 delivered scope
 - Customer mobile order details expose P370's optimized route distance/duration, per-store ETA and fallback warning. Live traffic and dynamic rerouting remain future functional gaps; local device/build acceptance remains owner-deferred.
+
+
+## Section F — P375 implementation update — 2026-12-03
+- Added customer-origin-aware route planning for multi-store pickup consolidation. A validated optional start coordinate contributes road distance, duration and ETA to the first pickup and route total.
+- Idempotency binds the supplied origin; infeasible first-stop arrival falls back honestly to chronological slot order.
+- GAP-185 remains PARTIAL for live traffic and post-dispatch rerouting; customer-defined starting point is now source-implemented.
+- Local typecheck/build, contract execution, provider integration and mobile/browser acceptance remain owner-deferred.
