@@ -158,3 +158,9 @@ The remaining blockers are acceptance evidence, not a reason to start P291: appl
 - Added bounded event ID, tracking code and status validation before carrier webhook deduplication/persistence. This prevents empty event IDs from collapsing into the same tenant/carrier ledger key.
 - Raw-body signature verification remains the route-level prerequisite; normalized payload validation now runs before database writes.
 - Focused contract tests are authored but not executed; carrier sandbox acceptance remains pending.
+
+
+## P288 payment capture attempt correlation hardening (2026-12-03)
+- Signed payment-captured events now correlate to the exact persisted Razorpay order ID while holding a parent-order row lock. The webhook no longer selects an arbitrary payment attempt when a parent has retries.
+- Repeated capture for the same payment is idempotent. Late capture after a failed attempt, payment-ID conflict or a competing captured attempt is retained as an operator-attention event and cannot mark child orders paid.
+- Added focused pure-policy tests; they are authored but not executed. Provider sandbox and concurrent webhook acceptance remain pending.
