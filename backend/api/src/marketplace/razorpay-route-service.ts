@@ -215,8 +215,8 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
     return {processed:true,event,transferStatus:"attention_required",reason:transition.reason};
    }
    if(transition.status==="duplicate")return {processed:true,event,duplicate:true,transferStatus:transition.nextStatus};
-   await sequelize.query("UPDATE marketplace.parent_payment_transfers SET reversed_minor=GREATEST(reversed_minor,:reversed::bigint),status=:status,updated_at=now() WHERE id=:id",
-    {replacements:{reversed:transition.reversedMinor,status:transition.nextStatus,id:transfer.id},transaction:tx});
+   await sequelize.query("UPDATE marketplace.parent_payment_transfers SET reversed_minor=GREATEST(reversed_minor,:reversed::bigint),status=:status,updated_at=now() WHERE id=:id",{replacements:{reversed:transition.reversedMinor,status:transition.nextStatus,id:transfer.id},transaction:tx});
+   if(transition.nextStatus==="failed")await recordTransferAttention("PROVIDER_TRANSFER_FAILED");
    return {processed:true,event,transferStatus:transition.nextStatus};
   }
   if(event==="refund.processed"||event==="refund.failed"){
