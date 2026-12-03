@@ -192,33 +192,35 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
     await recordTransferAttention("TRANSFER_IDENTITY_MISMATCH");
     return {processed:true,event,transferStatus:"attention_required",reason:"TRANSFER_IDENTITY_MISMATCH"};
    }
-   const snapshot=assessTransferReversalSnapshot({
-    providerAmountReversed:String(entity.amount_reversed??transfer.reversed_minor),
-    transferAmount:String(transfer.amount_minor),
-    previousAmountReversed:String(transfer.reversed_minor),
-   });
    if(event==="transfer.reversed"&&entity.amount_reversed==null){
     await recordTransferAttention("PROVIDER_REVERSAL_TOTAL_MISSING");
     return {processed:true,event,transferStatus:"attention_required",reason:"PROVIDER_REVERSAL_TOTAL_MISSING"};
    }
-   if(event==="transfer.reversed"&&snapshot.status!=="accepted"){
-    await recordTransferAttention(snapshot.status==="invalid"?snapshot.reason:"STALE_REVERSAL_TOTAL");
-    return {processed:true,event,transferStatus:"attention_required",reason:snapshot.status==="invalid"?snapshot.reason:"STALE_REVERSAL_TOTAL"};
+   const providerReversed=entity.amount_reversed??transfer.reversed_minor;
+   const validProviderReversed=(typeof providerReversed==="number"||typeof providerReversed==="string")&&/^[0-9]+$/.test(String(providerReversed));
+   if(event==="transfer.reversed"&&validProviderReversed&&BigInt(String(providerReversed))===0n){
+    await recordTransferAttention("PROVIDER_REVERSAL_TOTAL_INVALID");
+    return {processed:true,event,transferStatus:"attention_required",reason:"PROVIDER_REVERSAL_TOTAL_INVALID"};
+   }
+   const providerStatus=event==="transfer.failed"?"failed":event==="transfer.reversed"&&validProviderReversed?(BigInt(String(providerReversed))>=BigInt(transfer.amount_minor)?"reversed":"partially_reversed"):"processed";
+   const snapshot=assessMarketplaceTransferSnapshot({currentStatus:String(transfer.status),currentReversed:String(transfer.reversed_minor),transferAmount:String(transfer.amount_minor),providerStatus,providerReversed});
+   if(snapshot.status==="conflict"||snapshot.status==="invalid"){
+    await recordTransferAttention(snapshot.reason);
+    return {processed:true,event,transferStatus:"attention_required",reason:snapshot.reason};
    }
    const transition=assessTransferWebhookTransition({
     event:event as "transfer.processed"|"transfer.failed"|"transfer.reversed",
-    currentStatus:String(transfer.status),currentReversed:String(transfer.reversed_minor),
-    transferAmount:String(transfer.amount_minor),
+    currentStatus:String(transfer.status),currentReversed:String(transfer.reversed_minor),transferAmount:String(transfer.amount_minor),
     ...(event==="transfer.reversed"?{providerReversed:String(entity.amount_reversed)}:{})
    });
    if(transition.status==="conflict"){
     await recordTransferAttention(transition.reason);
     return {processed:true,event,transferStatus:"attention_required",reason:transition.reason};
    }
-   if(transition.status==="duplicate")return {processed:true,event,duplicate:true,transferStatus:transition.nextStatus};
-   await sequelize.query("UPDATE marketplace.parent_payment_transfers SET reversed_minor=GREATEST(reversed_minor,:reversed::bigint),status=:status,updated_at=now() WHERE id=:id",{replacements:{reversed:transition.reversedMinor,status:transition.nextStatus,id:transfer.id},transaction:tx});
-   if(transition.nextStatus==="failed")await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:transfer.parent_order_id,u:userId,event:"marketplace_route_transfer_failed",m:JSON.stringify({parentChildId:transfer.parent_child_id,state:"failed"})},transaction:tx});
-   return {processed:true,event,transferStatus:transition.nextStatus};
+   if(transition.status==="duplicate"&&snapshot.status==="duplicate")return {processed:true,event,duplicate:true,transferStatus:snapshot.nextStatus};
+   await sequelize.query("UPDATE marketplace.parent_payment_transfers SET reversed_minor=GREATEST(reversed_minor,:reversed::bigint),status=:status,updated_at=now() WHERE id=:id",{replacements:{reversed:snapshot.reversedMinor,status:snapshot.nextStatus,id:transfer.id},transaction:tx});
+   if(snapshot.nextStatus==="failed")await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:transfer.parent_order_id,u:userId,event:"marketplace_route_transfer_failed",m:JSON.stringify({parentChildId:transfer.parent_child_id,state:"failed"})},transaction:tx});
+   return {processed:true,event,transferStatus:snapshot.nextStatus};
   }
   if(event==="refund.processed"||event==="refund.failed"){
    const refunds=await sequelize.query<any>("SELECT id,refund_case_id,provider_payment_id,amount_minor::text,status FROM marketplace.parent_payment_refunds WHERE provider_refund_id=:rid AND user_id=:u FOR UPDATE",{replacements:{rid:entity.id,u:userId},type:QueryTypes.SELECT,transaction:tx});
