@@ -1,6 +1,0 @@
-BEGIN;
-DROP INDEX IF EXISTS marketplace.marketplace_parent_payment_attempt_history_idx;
-DROP INDEX IF EXISTS marketplace.marketplace_parent_payment_one_active_attempt_idx;
-ALTER TABLE marketplace.parent_payment_attempts
- ADD CONSTRAINT parent_payment_attempts_parent_order_id_key UNIQUE(parent_order_id);
-COMMIT;
