@@ -42,6 +42,8 @@ import { commerceRouter } from "./commerce/routes.js";
 import { loyaltyRouter } from "./loyalty/routes.js";
 import { customerRouter } from "./commerce/customer-routes.js";
 import { marketplaceRouter } from "./marketplace/routes.js";
+import { marketplaceRazorpayRouter } from "./marketplace/razorpay-routes.js";
+import { marketplaceRouteAdminRouter } from "./marketplace/razorpay-route-admin-routes.js";
 import { deliveryRouter } from "./delivery/routes.js";
 import { financeRouter } from "./finance/routes.js";
 import { rateLimit } from "./security/rate-limit.js";
@@ -115,6 +117,8 @@ app.use("/api", customerRouter);
 app.use("/api", deliveryRouter);
 app.use("/api", financeRouter);
 app.use("/api", marketplaceRouter);
+app.use("/api", marketplaceRazorpayRouter);
+app.use("/api", marketplaceRouteAdminRouter);
 app.use("/api", commerceRouter);
 app.use("/api", loyaltyRouter);
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

@@ -1,0 +1,6 @@
+BEGIN;
+CREATE TABLE delivery.delivery_proof_challenges(id UUID PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id UUID NOT NULL,delivery_id UUID NOT NULL,driver_user_id UUID NOT NULL,recipient_phone VARCHAR(32) NOT NULL,code_hash CHAR(64) NOT NULL,status VARCHAR(16) NOT NULL CHECK(status IN ('sending','sent','failed','consumed','expired','locked')),attempt_count INTEGER NOT NULL DEFAULT 0 CHECK(attempt_count BETWEEN 0 AND 5),expires_at TIMESTAMPTZ NOT NULL,sent_at TIMESTAMPTZ,consumed_at TIMESTAMPTZ,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),FOREIGN KEY(delivery_id,tenant_id) REFERENCES delivery.deliveries(id,tenant_id) ON DELETE RESTRICT,FOREIGN KEY(driver_user_id) REFERENCES identity.users(id) ON DELETE RESTRICT);
+CREATE INDEX delivery_proof_challenge_active_idx ON delivery.delivery_proof_challenges(tenant_id,delivery_id,status,expires_at DESC);
+ALTER TABLE delivery.delivery_proof_challenges ENABLE ROW LEVEL SECURITY;ALTER TABLE delivery.delivery_proof_challenges FORCE ROW LEVEL SECURITY;
+CREATE POLICY delivery_proof_challenges_tenant_isolation ON delivery.delivery_proof_challenges USING(tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid) WITH CHECK(tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid);
+COMMIT;

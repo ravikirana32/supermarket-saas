@@ -1,0 +1,5 @@
+BEGIN;
+ALTER TABLE marketplace.parent_payment_attempts ADD COLUMN reconciliation_checked_at TIMESTAMPTZ;
+CREATE INDEX marketplace_parent_payment_reconciliation_due_idx
+ ON marketplace.parent_payment_attempts(status,COALESCE(reconciliation_checked_at,created_at),parent_order_id);
+COMMIT;

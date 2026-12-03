@@ -1,0 +1,1 @@
+BEGIN;DROP TABLE IF EXISTS marketplace.parent_order_refund_children;DROP TABLE IF EXISTS marketplace.parent_order_refund_cases;COMMIT;

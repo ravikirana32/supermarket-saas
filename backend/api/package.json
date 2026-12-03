@@ -16,6 +16,7 @@
     "replenishment:scheduler-worker": "tsx scripts/replenishment-scheduler-worker.ts",
     "pos:pending-payment-expiry-worker": "tsx scripts/pos-pending-payment-expiry-worker.ts",
     "commerce:pending-payment-expiry-worker": "tsx scripts/commerce-pending-payment-expiry-worker.ts",
+    "marketplace:razorpay-reconciliation-worker": "tsx scripts/marketplace-razorpay-reconciliation-worker.ts",
     "commerce:loyalty-points-expiry-worker": "tsx scripts/loyalty-points-expiry-worker.ts",
     "test:p271-loyalty-analytics": "node --test ../../scripts/p271-loyalty-campaign-analytics-contract.test.mjs",
     "billing:refund-retry-dispatch-worker": "tsx scripts/refund-retry-dispatch-worker.ts",

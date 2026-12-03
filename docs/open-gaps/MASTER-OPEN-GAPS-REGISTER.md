@@ -1,3 +1,8 @@
+## P288/P290 remediation update (2026-12-03)
+- Implemented in source: OTP-secured POD with digest-only challenge storage, expiry, attempt lockout, single-use verification; driver background-location task and permission/foreground-service flow.
+- External configuration: DELIVERY_OTP_SMS_ADAPTER_JSON and DELIVERY_OTP_HASH_SECRET. Mobile OS/device acceptance and all local build/database/provider tests remain deferred.
+- Added durable parent refund case and child cancellation-request correlation. Still OPEN: aggregated/atomic parent refund orchestration and one aggregated PSP charge with provider split settlement. Existing store-owned refund workflows and per-child payment sessions remain in place.
+
 ## P277 implementation update — Subscription refund failure recovery (2026-11-29)
 - Added signed provider failure callback handling for subscription refunds, machine-readable failure codes, failed timestamps and immutable audit history. Failed attempts release their reserved credit-note amount so an operator can create a new attempt with a new idempotency key.
 - Refund callback replay protection now binds provider event ID + payload hash + refund attempt entity. Exact duplicate delivery is idempotent; payload/entity collisions and conflicting terminal states are rejected. Finance invoice details expose provider, reference, failure code and callback timestamps; Superadmin shows refund status and failure details.
@@ -1867,3 +1872,94 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - P288 source coverage now includes online child payment allocation, pickup fulfilment, explicit FX rate snapshots, parent-level payment aggregation, parent cancellation/refund request fan-out and durable compensation recovery. Each store still executes its own cancellation approval/refund, and each child uses the existing payment session/provider callback lifecycle.
 - P290 source coverage now includes carrier shipment booking through a provider-neutral REST adapter, persisted idempotency/unknown outcomes, tracking refresh, label retrieval and existing signed webhook reconciliation.
 - External/deferred acceptance remains: production FX feed/rate governance, carrier credentials/provider-specific sandbox certification, driver background-location policy and OTP/e-signature policy, PostgreSQL/runtime/build/browser/mobile validation. These are not marked RESOLVED by source-only changes.
+
+
+## P288/P290 Razorpay Route and delivery closeout implementation — 2026-12-03
+- P288 source adds a Razorpay Route marketplace parent-payment path: one INR Razorpay Order for the parent checkout with seller Linked Account transfers embedded in the order, platform commission in basis points, persisted allocation snapshots, parent payment attempts, transfer reconciliation and signed webhook idempotency.
+- Superadmin can map tenant/store records to pre-onboarded Razorpay Route Linked Account IDs under recent MFA and dedicated platform permissions. Linked Account KYC/onboarding itself remains a Razorpay Dashboard/provider process; this code does not create or certify seller accounts.
+- Marketplace child orders are now created without separate child checkout sessions when the parent payment method is online; they are marked online/pending and are marked paid only after the signed parent payment capture webhook.
+- Store-approved cancellation/return refund intents are aggregated into one parent Razorpay refund. Linked Account transfers are reversed first, bounded by remaining transferred amount. Parent refund status is confirmed only by signed Razorpay refund webhook; provider ambiguity/failure is retained for operator attention.
+- P290 retains recipient OTP-secured POD, background GPS task and carrier adapter/webhook lifecycle. SMS/carrier credentials, Route activation, linked-account onboarding, sandbox testing and real-device validation remain external acceptance gates.
+- Required secrets: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, DELIVERY_OTP_HASH_SECRET, DELIVERY_OTP_SMS_ADAPTER_JSON and DELIVERY_CARRIER_ADAPTERS_JSON. Do not expose secrets to clients.
+- New APIs and operational prerequisites are documented in docs/runbooks/P288-P290-razorpay-route.md.
+- No global gap counts are recalculated and no gap is marked RESOLVED. Local migrations/rollback, PostgreSQL/RLS, typecheck/build, Razorpay Route sandbox, webhook/refund/reversal concurrency, SMS/carrier sandbox, Android/iOS background GPS and browser/mobile E2E remain deferred and must be executed before production certification.
+
+
+## P288/P290 remaining source gaps (2026-12-03)
+- Added a recent-MFA Superadmin Razorpay reconciliation endpoint. It resolves ambiguous parent-order creation from the immutable provider receipt and exact notes, reconciles a single captured payment and validates seller transfer identity/amount/currency, and recovers provider refund terminal states where the persisted parent refund ID is present.
+- Still OPEN: customer-facing multi-store marketplace discovery/cart/checkout/order experience; carrier shipment-create unknown-outcome lookup (requires carrier reference lookup capability); offline/background GPS buffering and replay; provider reversal ambiguity reconciliation; local build/typecheck/migrations/RLS/concurrency tests; Razorpay Route/SMS/carrier sandbox and real-device certification.
+- Do not mark P288/P290 RESOLVED or start Section E until external acceptance gates are completed. Source-level remediation items are implemented but remain unvalidated locally and against provider/device sandboxes.
+
+
+## P288 customer marketplace storefront implementation (2026-12-03)
+- Added `/marketplace` customer UI: public store discovery, per-store product browsing, cross-store cart (2-10 stores), delivery/pickup selection, customer login/MFA, COD/online checkout, Razorpay Route Checkout launch and parent order history.
+- Added authenticated marketplace cart endpoints that create customer carts across seller tenants without requiring a tenant staff membership. Tenant-scoped customer/cart ownership, published marketplace store visibility and active variant checks remain enforced by commerce services.
+- Browser session retains parent-order and payment idempotency keys across retries. Existing store-specific storefront now links back to the marketplace.
+- Remaining source gaps: populating each carrier's provider-specific field/status map and lookup/idempotency settings from its official contract, plus external acceptance. Local build/typecheck, migrations/RLS, concurrency, browser/mobile E2E and provider/device sandbox validation remain deferred.
+
+
+## P290 carrier and driver recovery controls
+- Carrier adapter configuration may declare `supportsIdempotencyKey` and `shipmentLookupPath` (a same-origin relative path containing `{reference}`). The carrier shipment reference is the durable carrier idempotency key. For a `creating`/`outcome_unknown` shipment, the adapter first looks up that reference; it retries the POST only when the provider explicitly supports idempotency. Otherwise it stops for operator review.
+- Store Admin recovery endpoint: `POST /api/stores/:storeId/carrier-shipments/:shipmentId/reconcile`. A provider lookup must return the exact reference or the expected delivery ID metadata before provider shipment/tracking IDs are persisted.
+- Driver background GPS now stores offline location points in SecureStore and replays them when a later location event or foreground refresh has network access. Each point carries a stable client event key; the API enforces a tenant/delivery unique key so network retries do not create duplicate evidence rows. Points older than 24 hours are discarded to match the server timestamp policy; the local queue is capped at 500 points.
+- Migration: `202612030006-delivery-gps-idempotency.sql`; rollback: `database/migrations/rollback/202612030006-delivery-gps-idempotency.rollback.sql`.
+- These recovery controls are source implementations. Carrier-specific lookup endpoint contracts, idempotency behavior, offline-device behavior and background execution still require sandbox and real-device validation.
+
+
+## P290 follow-up recovery controls
+- Added carrier shipment unknown-outcome recovery. Configure optional `shipmentLookupPath` containing `{reference}` and `supportsIdempotencyKey`; the API checks provider records before a retry and will not blindly rebook when the provider offers neither lookup nor idempotency support.
+- Added Store Admin endpoint `POST /api/stores/:storeId/carrier-shipments/:shipmentId/reconcile` with exact provider-reference/delivery correlation before persisting recovered shipment identifiers.
+- Driver background GPS now queues offline points in SecureStore, replays on later background events/foreground refresh, and uses a durable per-delivery client event key for server-side duplicate suppression. The queue expires points older than 24 hours and caps storage at 500 points.
+- Added `202612030006-delivery-gps-idempotency.sql` and rollback to enforce unique client event keys in immutable GPS evidence.
+
+
+## P290 carrier and offline GPS remediation (2026-12-03)
+- Added provider-reference lookup for carrier shipments in `creating`/`outcome_unknown` state. Retry is permitted only when the carrier adapter explicitly confirms idempotency support; otherwise the operation remains manual-review rather than risking a duplicate booking.
+- Added authenticated Store Admin reconciliation endpoint and exact reference/delivery identity checks.
+- Added SecureStore-backed offline GPS queue, foreground/background replay, 24-hour expiry, 500-point cap and server-enforced idempotency for immutable GPS location events.
+- Remaining source gaps: provider/device acceptance and local builds, migration/RLS, concurrency, browser/mobile E2E and sandbox validation remain deferred. Local builds, migration/RLS, concurrency, browser/mobile and provider/device sandbox validation remain deferred.
+
+
+## P288 transfer-reversal ambiguity remediation (2026-12-03)
+- Added a per-refund/per-transfer reversal ledger with stable idempotency keys and provider reversal references. Ambiguous transfer reversal requests are reconciled by exact refund ID + transfer-row ID + amount before a retry can proceed.
+- Superadmin Razorpay reconciliation now polls pending/unknown reversal records and updates transfer reversed totals exactly once when a provider reversal reaches a confirmed state. Parent refunds resume the existing ledger row and stable idempotency keys; no replacement reversal/refund is generated.
+- Migration `202612030007-marketplace-transfer-reversal-ledger.sql` and rollback added. Remaining source gaps: local/provider/device validation and external acceptance.
+
+
+## P288 reversal ledger safety and concurrency
+- Each reversal row stores `transfer_reversed_before_minor`, the provider-verified transfer balance before that reversal was requested. A reversal is not marked confirmed until the provider reversal is terminal and `GET /v1/transfers/:id` reports cumulative `amount_reversed` at least equal to the stored baseline plus this reversal amount.
+- Transfer aggregate reversal totals are set from the provider's cumulative amount, not incremented from a webhook and then incremented a second time by reconciliation. This avoids double-counting when the signed transfer webhook arrives before the reconciliation call.
+- Parent refund amount reservation is serialized with a parent-order advisory lock and rechecked inside the reservation transaction. Concurrent partial refunds cannot independently pass against the same remaining parent balance.
+
+
+## P288 reversal ledger hardening (2026-12-03)
+- Added a pre-reversal provider balance snapshot and require the provider's cumulative transfer `amount_reversed` to reach the expected baseline + reversal amount before marking a reversal confirmed.
+- Transfer aggregates now reconcile from the provider cumulative amount, avoiding double increments when webhook and polling recovery race.
+- Parent refund reservation now serializes by parent order and rechecks the total under lock, preventing concurrent partial refunds from exceeding the parent payment balance.
+
+
+## P288 customer and transfer safety completion (2026-12-03)
+- Added customer parent-order detail view with per-store order/delivery/tracking status, recent events and a multi-store cancellation/refund request action. The request fans out to seller workflows and reuses the same idempotency key on partial retry; it does not bypass seller approval or Superadmin refund execution.
+- Strengthened capture reconciliation to match each seller transfer exactly by linked account, amount and currency. Unknown/failed/duplicate/extra transfers create unresolved attention events. Parent refund execution is blocked until those events are resolved and every expected transfer is settled.
+- Remaining P288/P290 work is provider/device acceptance and populating each carrier's provider-specific field/status maps and lookup/idempotency settings from its official contract. Local builds, DB/RLS/concurrency tests, browser/mobile E2E and external provider certification remain deferred.
+
+
+## P288 automatic reconciliation worker (2026-12-03)
+- Added a supervised background worker for due Razorpay parent orders, missed capture callbacks, unresolved seller-transfer mismatches, unsettled transfers, pending/unknown transfer reversals and pending/unknown parent refunds.
+- Added `reconciliation_checked_at` checkpoints and due-work indexing to prevent hot-looping while retaining periodic retries. The worker uses persisted idempotency keys and never creates replacement parent orders or refunds.
+- Command: `pnpm --dir backend/api run marketplace:razorpay-reconciliation-worker`; supports `--once` (run with `pnpm --dir backend/api run marketplace:razorpay-reconciliation-worker -- --once`) and bounded poll/batch/min-age environment settings. Deployment must register it with the process supervisor.
+- Migration `202612030008-marketplace-reconciliation-checkpoint.sql` and rollback added. Provider credentials and external validation remain operator dependencies.
+
+
+## P290 carrier webhook mapping implementation (2026-12-03)
+- Added tenant/carrier-configurable dotted field paths for provider event ID, tracking code, status and note, plus canonical status maps for provider-specific status values. The raw-body HMAC check remains before normalization; the existing idempotent event ledger and delivery state machine remain authoritative.
+- The carrier adapter now covers create/lookup, explicit idempotency, label retrieval, tracking refresh and configurable webhook payload/status normalization. Remaining work is provider-contract configuration and sandbox acceptance, not missing generic mapping code.
+
+
+## P288 Superadmin operations UI (2026-12-03)
+- Added a Superadmin `marketplace-route` tab for seller Linked Account mapping/commission setup, parent payment/transfer/reversal/refund reconciliation and approved parent refund execution. Existing backend permission and recent-MFA guards remain authoritative.
+- Provider seller onboarding/KYC and production Route activation remain external Razorpay acceptance gates.
+
+
+## P290 carrier create ambiguity hardening (2026-12-03)
+- Carrier create network exceptions, timeouts and malformed success responses now preserve `outcome_unknown`. The adapter only retries after exact provider-reference lookup or explicit provider idempotency support using the original stable key; ambiguous create attempts are not incorrectly marked failed or blindly rebooked.

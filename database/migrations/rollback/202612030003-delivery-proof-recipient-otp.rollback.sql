@@ -1,0 +1,1 @@
+BEGIN;DROP TABLE IF EXISTS delivery.delivery_proof_challenges;COMMIT;

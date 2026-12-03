@@ -343,7 +343,7 @@ export async function quoteCartDelivery(tenantId:string,userId:string,input:{
 }
 
 export async function checkoutCart(tenantId:string,userId:string,input:{
- cartId:string;idempotencyKey:string;paymentMethod:"online"|"cash_on_delivery";providerCode?:string|null;
+ cartId:string;idempotencyKey:string;paymentMethod:"online"|"cash_on_delivery";providerCode?:string|null;marketplaceParentPayment?:boolean;
  fulfilmentMethod:"pickup"|"delivery";address?:Address|null;customerNote?:string|null;channel?:"ecommerce"|"marketplace";deliverySlotId?:string|null;promotionCode?:string|null;promotionCodes?:string[];loyaltyPointsToRedeem?:string|null;
  profile:{displayName:string;email?:string|null;phone?:string|null};
 }){
@@ -579,7 +579,9 @@ export async function checkoutCart(tenantId:string,userId:string,input:{
    }
   }
   let payment=null;
-  if(input.paymentMethod==="online"){
+  if(input.paymentMethod==="online"&&input.marketplaceParentPayment){
+   if(input.channel!=="marketplace")throw fail("MARKETPLACE_PARENT_PAYMENT_FLAG_NOT_ALLOWED",400);
+  }else if(input.paymentMethod==="online"){
    const provider=input.providerCode?.trim();
    if(!provider)throw fail("PAYMENT_PROVIDER_REQUIRED",400);
    const pay=await sequelize.query<any>(`INSERT INTO commerce.order_payments(tenant_id,order_id,provider_code,amount_minor,currency_code,idempotency_key)

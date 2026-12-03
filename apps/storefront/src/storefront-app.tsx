@@ -343,7 +343,7 @@ export function StorefrontApp(){
  if(!store)return <main className="center error">Storefront unavailable</main>;
  return <div className="app" style={{"--brand":store.primaryColor,"--accent":store.accentColor} as CSSProperties}>
   <header className="top"><div><strong>{store.displayName}</strong><small>{store.tagline}</small></div>
-   <div className="top-actions"><span className="cart-pill">Cart · {cartCount} items</span>{accessToken||guestToken?<button className="secondary" onClick={logout}>Sign out</button>:<span className="account-label">Customer checkout</span>}</div></header>
+   <div className="top-actions"><a href="/marketplace" className="secondary">Marketplace</a><span className="cart-pill">Cart · {cartCount} items</span>{accessToken||guestToken?<button className="secondary" onClick={logout}>Sign out</button>:<span className="account-label">Customer checkout</span>}</div></header>
   <section className="hero"><div><span className="eyebrow">YOUR LOCAL STORE</span><h1>{store.displayName}</h1>
    <p>{store.description||"Fresh essentials, everyday groceries and more."}</p>
    <div className="fulfil">{store.pickupEnabled&&<span>Store pickup</span>}{store.deliveryEnabled&&<span>Delivery available</span>}</div></div></section>

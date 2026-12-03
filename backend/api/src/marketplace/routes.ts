@@ -1,7 +1,7 @@
 import {Router} from "express";
 import {z} from "zod";
 import {requireAuth} from "../auth/middleware.js";
-import {createMarketplaceOrder,listMarketplaceOrders,getMarketplaceOrder,requestMarketplaceCancellation} from "./service.js";
+import {createMarketplaceCart,addMarketplaceCartLine,removeMarketplaceCartLine,createMarketplaceOrder,listMarketplaceOrders,getMarketplaceOrder,requestMarketplaceCancellation} from "./service.js";
 
 export const marketplaceRouter=Router();
 const profile=z.object({displayName:z.string().trim().min(2).max(180),
@@ -15,6 +15,16 @@ const address=z.object({recipientName:z.string().trim().min(2).max(180),phone:z.
 }).refine(v=>(v.latitude==null)===(v.longitude==null),{message:"Latitude and longitude must be supplied together"});
 
 marketplaceRouter.use(requireAuth);
+marketplaceRouter.post("/marketplace/carts",async(req,res,next)=>{
+ try{const p=z.object({tenantSlug:z.string().trim().min(1).max(80),storeId:z.string().uuid(),profile}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.status(201).json({data:await createMarketplaceCart(req.auth!.userId,p.data.tenantSlug,p.data.storeId,p.data.profile)});}catch(e){return next(e);}
+});
+marketplaceRouter.post("/marketplace/carts/:cartId/lines",async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.cartId),p=z.object({tenantSlug:z.string().trim().min(1).max(80),variantId:z.string().uuid(),quantity:z.string().regex(/^[0-9]{1,9}([.][0-9]{1,3})?$/)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.status(201).json({data:await addMarketplaceCartLine(req.auth!.userId,p.data.tenantSlug,id.data,p.data.variantId,p.data.quantity)});}catch(e){return next(e);}
+});
+marketplaceRouter.post("/marketplace/carts/:cartId/lines/:lineId/remove",async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.cartId),line=z.string().uuid().safeParse(req.params.lineId),p=z.object({tenantSlug:z.string().trim().min(1).max(80)}).strict().safeParse(req.body);if(!id.success||!line.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await removeMarketplaceCartLine(req.auth!.userId,p.data.tenantSlug,id.data,line.data)});}catch(e){return next(e);}
+});
+
 marketplaceRouter.post("/marketplace/orders",async(req,res,next)=>{
  try{
   const p=z.object({idempotencyKey:z.string().min(12).max(120),
@@ -24,7 +34,7 @@ marketplaceRouter.post("/marketplace/orders",async(req,res,next)=>{
    settlementCurrencyCode:z.string().length(3).optional(),
    carts:z.array(z.object({tenantSlug:z.string().trim().min(1).max(80),cartId:z.string().uuid(),
     customerNote:z.string().max(500).nullable().optional(),deliverySlotId:z.string().uuid().nullable().optional()})).min(2).max(10),
-   address,profile}).safeParse(req.body);
+   address:address.nullable().optional(),profile}).safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   const result=await createMarketplaceOrder(req.auth!.userId,p.data);
   return res.status(result.replayed?200:201).json({data:result});

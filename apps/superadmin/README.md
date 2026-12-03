@@ -9,3 +9,9 @@ Initial React/Vite dashboard for the protected platform commercialization overvi
 - API operations are documented in `docs/phase-details/P30-SAAS-COMMERCIALIZATION.md`.
 
 This is an initial operational dashboard, not a full billing/tenant administration console.
+
+
+## Marketplace Razorpay Route operations
+- Open the `marketplace-route` tab to load or update seller store-to-Razorpay Linked Account mappings and commission basis points.
+- The same panel provides parent payment/reversal/refund reconciliation and approved parent refund execution. These actions require the corresponding platform marketplace permissions and recent MFA.
+- Seller Linked Account onboarding/KYC is performed in Razorpay Dashboard; the panel only maps the provider-issued account ID after onboarding.
