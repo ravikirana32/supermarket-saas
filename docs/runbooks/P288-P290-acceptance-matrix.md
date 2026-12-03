@@ -50,7 +50,7 @@ Required server-side secrets: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPA
 Prerequisites: activate Route for the platform merchant; complete seller KYC/onboarding and map real Linked Account IDs; assign `platform.marketplace.route.read` and `platform.marketplace.route.manage` to authorized roles.
 
 Register `/api/marketplace/razorpay/webhook` for:
-- `payment.captured`
+- `payment.captured`, `payment.failed`
 - `refund.processed`
 - `refund.failed`
 - `transfer.processed`
@@ -94,13 +94,13 @@ Section D exit requires source defects fixed and all applicable local/database/p
 
 ## 4.1 Transfer reversal webhook ordering
 - `transfer.reversed` must include a valid cumulative `amount_reversed` value. Missing, malformed or above-transfer totals are retained for operator attention without overwriting the stored aggregate.
-- A webhook carrying a lower cumulative total than the already accepted aggregate is treated as stale/out-of-order; the stored total is not reduced. A failed-transfer event still moves the transfer to operator attention.
+- A webhook carrying a lower cumulative total than the already accepted aggregate is treated as stale/out-of-order; the stored total is not reduced. A failed event moves a non-terminal transfer to failed; a contradictory failed event after a processed/reversed state is retained as an unresolved operator-attention event without downgrading that state.
 - The focused snapshot regression cases are in `src/marketplace/transfer-reversal-accounting.test.ts`. They are authored but not executed; sandbox delivery ordering and database behavior remain acceptance gates.
 
 
 ## 4.2 Razorpay webhook envelope validation
 - Reject missing, whitespace-padded, malformed or oversized event IDs before persistence so unrelated events cannot share an empty deduplication key.
-- Accept only the six subscribed event types and select the matching payload entity for that event family.
+- Accept only the seven subscribed event types and select the matching payload entity for that event family.
 - Invalid JSON, unsupported event types and missing/wrong-family entities must return a client error without creating a webhook ledger row.
 - Focused contract tests are in `src/marketplace/razorpay-webhook-contract.test.ts`. They are authored but not executed.
 
@@ -127,7 +127,7 @@ Section D exit requires source defects fixed and all applicable local/database/p
 
 
 ## 4.4 Payment capture attempt correlation
-- A signed `payment.captured` callback must resolve the exact persisted marketplace attempt by Razorpay order ID; it must not select an arbitrary attempt for the parent order.
+- A signed `payment.captured`, `payment.failed` callback must resolve the exact persisted marketplace attempt by Razorpay order ID; it must not select an arbitrary attempt for the parent order.
 - A capture after a failed attempt, a conflicting payment ID, or a capture when another attempt is already captured must be held for operator attention and must not mark child orders paid.
 - Duplicate capture callbacks for the same already-captured payment are idempotent. Verify late webhook delivery across retried checkout attempts and concurrent capture callbacks.
 - Focused policy tests are in `src/marketplace/payment-capture-webhook-policy.test.ts`; authored but not executed.
@@ -144,6 +144,11 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - Reuse the same event ID with a different normalized payload and verify a conflict response with no second state mutation.
 - The route serializes event processing with a transaction-scoped advisory lock. Database concurrency/provider retry acceptance remains pending.
 
+
+## 4.4 Payment failure and retry lifecycle
+- Subscribe to `payment.failed`. A signed failure callback must match the exact persisted Razorpay order ID, amount, INR currency and payment ID before the attempt becomes failed.
+- Exact repeated failure callbacks are idempotent. A failure callback must not downgrade a captured attempt. After definitive failure, a new checkout attempt is allowed only with a new idempotency key; the prior failed attempt remains in history.
+- Verify a late capture for an older failed attempt is held for operator attention and cannot settle the parent or child orders. Focused policy coverage is in `src/marketplace/payment-capture-webhook-policy.test.ts`; authored but not executed.
 
 ## 4.5 Transfer webhook identity and terminal-state integrity
 - For every transfer callback, match the Razorpay transfer ID, source payment ID, seller Linked Account, exact minor-unit amount, INR currency, parent order, child order, customer user and store notes to the persisted allocation before updating transfer state.
