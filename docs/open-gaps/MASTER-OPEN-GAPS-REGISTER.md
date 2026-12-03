@@ -1,3 +1,10 @@
+## Section D P288–P290 consolidated source closeout — 2026-12-03
+- P288 source hardening added exact seller-transfer identity correlation, stale/contradictory transfer terminal-state protection, provider-verified transfer reversal baselines, exact refund polling identity checks and safe retry after definitive failed checkout attempts.
+- Migration 009 adds a partial unique active-attempt constraint so a failed parent payment can be retried with a new idempotency key without losing attempt history.
+- P289 dispatch and P290 carrier/driver source capabilities are retained; P290 source includes OTP/POD, carrier unknown-outcome recovery, webhook signature/envelope validation, GPS offline replay and duplicate suppression.
+- Focused regression tests and acceptance instructions are added. They are authored but not executed. Local build/typecheck, database migration/RLS/concurrency, Razorpay/SMS/carrier sandbox, real-device and browser/mobile E2E remain acceptance gates.
+- This is not a global gap-count recalculation. No GAP ID is marked RESOLVED solely from source changes; retain existing OPEN/PARTIAL classifications until their own evidence requirements are satisfied. Section D acceptance remains NOT VERIFIED; P291/Section E remains gated.
+
 ## Current Section D acceptance status — 2026-12-03
 - **Active scope:** P288–P290 only. P291 and Section E have NOT started and remain blocked until the acceptance matrix in `docs/runbooks/P288-P290-acceptance-matrix.md` is completed with evidence.
 - **P288 source:** Razorpay Route parent-order checkout, seller Linked Account allocation snapshots, commission, signed capture/refund/transfer webhook handling, parent refund-case correlation, seller transfer reversal ledger, reconciliation and customer marketplace discovery/cart/order/cancellation flows are present in source. Seller approval remains mandatory before platform refund execution.
