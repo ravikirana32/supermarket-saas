@@ -10,7 +10,7 @@ process.on("SIGTERM",()=>running=false);
 
 async function runOnce(){
  const result=await expirePendingCommercePayments(batchSize);
- if(result.expired)process.stdout.write(`Commerce pending-payment expiry: expired=${result.expired}\n`);
+ if(result.expired||result.reconciled||result.deferred)process.stdout.write(`Commerce payment expiry: expired=${result.expired} reconciled=${result.reconciled} deferred=${result.deferred}\n`);
 }
 try{
  do{

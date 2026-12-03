@@ -8,7 +8,7 @@ import {evaluatePromotion} from "../pricing/gr03-service.js";
 import {quoteDelivery,reserveDeliveryInTransaction,cancelDeliveryInTransaction} from "../delivery/service.js";
 import {accrueLoyaltyForCompletedOrderInTransaction,consumeLoyaltyPointsForOrderInTransaction,getLoyaltyRedemptionQuote,reverseLoyaltyRedemptionInTransaction} from "../loyalty/service.js";
 import {enqueueFinancePostingInTransaction} from "../finance/service.js";
-import {createRazorpayPaymentLink} from "./razorpay-payment-service.js";
+import {createRazorpayPaymentLink,cancelRazorpayPaymentLink} from "./razorpay-payment-service.js";
 
 const hash=(v:string)=>createHash("sha256").update(v).digest("hex");
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
@@ -771,15 +771,53 @@ export async function getCommercePaymentStatus(tenantId:string,userId:string,pay
 export async function expirePendingCommercePayments(batchSize=50){
  const limit=Math.min(Math.max(Math.trunc(batchSize)||50,1),200);
  const tenants=await sequelize.query<any>("SELECT id FROM tenant.tenants WHERE status='active' ORDER BY id",{type:QueryTypes.SELECT});
- let expired=0;
+ let expired=0,reconciled=0,deferred=0;
  for(const tenant of tenants){
+  const candidates=await withTenantTransaction(tenant.id,tx=>sequelize.query<any>(`SELECT o.id AS "orderId",p.id AS "paymentId",p.provider_code AS "providerCode",p.provider_session_id AS "providerSessionId",
+   p.amount_minor AS "amountMinor",p.currency_code AS "currencyCode",p.session_attempt AS "sessionAttempt"
+   FROM commerce.orders o JOIN commerce.order_payments p ON p.order_id=o.id AND p.tenant_id=o.tenant_id
+   WHERE o.tenant_id=:tenantId AND o.status='awaiting_payment' AND o.payment_method='online' AND o.expires_at IS NOT NULL AND o.expires_at<=now()
+    AND p.status='pending' AND p.provider_code='razorpay' AND p.provider_session_id IS NOT NULL
+    AND (p.session_retry_after IS NULL OR p.session_retry_after<=now())
+   ORDER BY o.expires_at,o.id LIMIT :limit`,
+   {replacements:{tenantId:tenant.id,limit},type:QueryTypes.SELECT,transaction:tx}));
+  for(const payment of candidates){
+   const keyId=process.env.RAZORPAY_KEY_ID,keySecret=process.env.RAZORPAY_KEY_SECRET;
+   if(!keyId||!keySecret){
+    await withTenantTransaction(tenant.id,tx=>sequelize.query("UPDATE commerce.order_payments SET session_retry_after=now()+interval '5 minutes',session_last_error_code='PAYMENT_EXPIRY_RECONCILIATION_CREDENTIALS_MISSING',updated_at=now() WHERE tenant_id=:tenantId AND id=:paymentId AND status='pending'",
+     {replacements:{tenantId:tenant.id,paymentId:payment.paymentId},transaction:tx}));
+    deferred++;continue;
+   }
+   try{
+    const result=await cancelRazorpayPaymentLink({keyId,keySecret,paymentLinkId:payment.providerSessionId,tenantId:tenant.id,paymentId:payment.paymentId,orderId:payment.orderId,
+     amountMinor:String(payment.amountMinor),currencyCode:String(payment.currencyCode),
+     execute:async(_action,operation)=>operation({operationId:"commerce-expiry-reconcile:"+payment.paymentId+":"+payment.sessionAttempt})});
+    if(result.status==="captured"&&result.providerReference&&result.providerEventId&&result.payloadHash){
+     await confirmOrderPayment(tenant.id,{paymentId:payment.paymentId,providerCode:"razorpay",providerEventId:result.providerEventId,providerReference:result.providerReference,
+      amountMinor:String(payment.amountMinor),currencyCode:String(payment.currencyCode),payloadHash:result.payloadHash,success:true,providerSessionId:payment.providerSessionId});
+     reconciled++;continue;
+    }
+    if(result.status==="pending"){
+     await withTenantTransaction(tenant.id,tx=>sequelize.query("UPDATE commerce.order_payments SET session_retry_after=now()+interval '2 minutes',session_last_error_code='PAYMENT_LINK_STILL_PENDING_AFTER_ORDER_DEADLINE',updated_at=now() WHERE tenant_id=:tenantId AND id=:paymentId AND status='pending'",
+      {replacements:{tenantId:tenant.id,paymentId:payment.paymentId},transaction:tx}));
+     deferred++;continue;
+    }
+    await withTenantTransaction(tenant.id,tx=>sequelize.query("UPDATE commerce.order_payments SET session_retry_after=NULL,session_last_error_code=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:paymentId AND status='pending'",
+     {replacements:{tenantId:tenant.id,paymentId:payment.paymentId},transaction:tx}));
+   }catch(error:any){
+    await withTenantTransaction(tenant.id,tx=>sequelize.query("UPDATE commerce.order_payments SET session_retry_after=now()+interval '5 minutes',session_last_error_code=:code,updated_at=now() WHERE tenant_id=:tenantId AND id=:paymentId AND status='pending'",
+     {replacements:{tenantId:tenant.id,paymentId:payment.paymentId,code:String(error?.message??"PAYMENT_EXPIRY_RECONCILIATION_FAILED").slice(0,120)},transaction:tx}));
+    deferred++;
+   }
+  }
   expired+=await withTenantTransaction(tenant.id,async tx=>{
    const rows=await sequelize.query<any>(`SELECT o.id AS "orderId",o.customer_id AS "customerId",o.order_number AS "orderNumber",
-    o.total_minor AS "totalMinor",o.currency_code AS "currencyCode",c.user_id AS "userId",p.id AS "paymentId",p.session_attempt AS "sessionAttempt"
+    o.total_minor AS "totalMinor",o.currency_code AS "currencyCode",c.user_id AS "userId",p.id AS "paymentId"
     FROM commerce.orders o JOIN commerce.order_payments p ON p.order_id=o.id AND p.tenant_id=o.tenant_id
     JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
     WHERE o.tenant_id=:tenantId AND o.status='awaiting_payment' AND o.payment_method='online'
      AND o.expires_at IS NOT NULL AND o.expires_at<=now() AND p.status='pending'
+     AND (p.session_retry_after IS NULL OR p.session_retry_after<=now())
     ORDER BY o.expires_at,o.id LIMIT :limit FOR UPDATE OF o,p SKIP LOCKED`,
     {replacements:{tenantId:tenant.id,limit},type:QueryTypes.SELECT,transaction:tx});
    for(const row of rows){
@@ -794,10 +832,10 @@ export async function expirePendingCommercePayments(batchSize=50){
     await sequelize.query(`UPDATE commerce.orders SET status='payment_failed',payment_status='failed',updated_at=now()
      WHERE tenant_id=:tenantId AND id=:orderId AND status='awaiting_payment'`,
      {replacements:{tenantId:tenant.id,orderId:row.orderId},transaction:tx});
-    await reverseLoyaltyRedemptionInTransaction(tx,tenant.id,row.orderId,"Online payment expired before settlement");
+    await reverseLoyaltyRedemptionInTransaction(tx,tenant.id,row.orderId,"Online payment expired after provider reconciliation");
     await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,metadata)
      VALUES(:tenantId,:orderId,'payment_expired','awaiting_payment','payment_failed',:metadata)`,
-     {replacements:{tenantId:tenant.id,orderId:row.orderId,metadata:JSON.stringify({paymentId:row.paymentId,reason:'ORDER_PAYMENT_DEADLINE_EXCEEDED'})},transaction:tx});
+     {replacements:{tenantId:tenant.id,orderId:row.orderId,metadata:JSON.stringify({paymentId:row.paymentId,reason:'ORDER_PAYMENT_DEADLINE_EXCEEDED',providerReconciled:true})},transaction:tx});
     await queueCustomerOrderNotificationInTransaction(tx,tenant.id,{userId:row.userId,customerId:row.customerId,
      orderId:row.orderId,orderNumber:row.orderNumber,status:'payment_failed',totalMinor:String(row.totalMinor),
      currencyCode:String(row.currencyCode).trim(),eventCode:'payment-expired'});
@@ -805,7 +843,7 @@ export async function expirePendingCommercePayments(batchSize=50){
    return rows.length;
   });
  }
- return {expired};
+ return {expired,reconciled,deferred};
 }
 
 export async function confirmOrderPayment(tenantId:string,input:{

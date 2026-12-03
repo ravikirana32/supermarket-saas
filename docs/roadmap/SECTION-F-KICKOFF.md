@@ -148,3 +148,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 ## P359 delivered scope
 - Store Admin and customer mobile now expose external carrier state and consolidated multi-store tracking/ETA; customer can prepare an eligible shared delivery route plan. Recipient proof remains authoritative for delivery completion.
+
+
+## P360 delivered scope
+- Direct Razorpay payment links are now provider-reconciled and cancelled before expired checkout reservations are released. Captured payments are confirmed; uncertain provider outcomes defer release.
+- Generic custom-adapter reconciliation remains open until adapters expose a safe status/cancel contract.

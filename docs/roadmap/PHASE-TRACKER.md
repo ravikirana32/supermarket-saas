@@ -1,3 +1,7 @@
+## Section F — P360 implementation update — 2026-12-03
+- Extended the commerce pending-payment expiry worker to reconcile and cancel direct Razorpay payment links before stock/loyalty release. Captured payments are confirmed, pending links are cancelled/re-read, and ambiguous states are held with retry-after rather than prematurely expiring the order.
+- GAP-143 advances OPEN → PARTIAL. Custom payment-adapter status/cancel reconciliation and live provider acceptance remain. Local validation remains owner-deferred.
+
 ## Section F — P359 implementation update — 2026-12-03
 - Exposed synchronized external carrier status/tracking in the Store Admin delivery queue. Customer mobile marketplace order detail now loads and displays consolidated courier run, shared tracking/ETA and per-store pickup progress; customers can request a route plan when eligible.
 - Carrier-delivered remains recipient-proof pending. Local mobile/browser/build/typecheck and integration acceptance remain owner-deferred.

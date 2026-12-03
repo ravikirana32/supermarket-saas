@@ -105,7 +105,7 @@ export async function verifyRazorpayPaymentLinkWebhook(raw:Buffer,signature:stri
 export async function reconcileRazorpayPaymentLinkStatus(input:{
  keyId:string;keySecret:string;paymentLinkId:string;tenantId:string;paymentId:string;orderId:string;
  amountMinor:string;currencyCode:string;
- execute:<T>(action:"provider.read",operation:(context:{operationId:string})=>Promise<T>)=>Promise<T>;
+ execute:<T>(action:"provider.read"|"provider.write",operation:(context:{operationId:string})=>Promise<T>)=>Promise<T>;
 }):Promise<{status:"captured"|"pending"|"expired";providerReference:string|null;providerEventId:string|null;payloadHash:string|null}>{
  const c=credentials({keyId:input.keyId,keySecret:input.keySecret});
  if(!input.paymentLinkId||!input.tenantId||!input.paymentId||!input.orderId)throw fail("RAZORPAY_PAYMENT_LINK_RECONCILIATION_CONTEXT_INVALID",400);
@@ -131,4 +131,26 @@ export async function reconcileRazorpayPaymentLinkStatus(input:{
    providerEventId:"razorpay-payment-link-reconcile:"+input.paymentLinkId+":"+String(payment.id),
    payloadHash:createHash("sha256").update(JSON.stringify({link,payment})).digest("hex")};
  });
+}
+
+export async function cancelRazorpayPaymentLink(input:{
+ keyId:string;keySecret:string;paymentLinkId:string;tenantId:string;paymentId:string;orderId:string;
+ amountMinor:string;currencyCode:string;
+ execute:<T>(action:"provider.read"|"provider.write",operation:(context:{operationId:string})=>Promise<T>)=>Promise<T>;
+}){
+ const before=await reconcileRazorpayPaymentLinkStatus(input);
+ if(before.status!=="pending")return before;
+ const c=credentials({keyId:input.keyId,keySecret:input.keySecret});
+ await input.execute("provider.write",async({operationId})=>{
+  const link=await razorpayApi(c,"/v1/payment_links/"+encodeURIComponent(input.paymentLinkId),"GET");
+  const notes=link?.notes??{};
+  if(link?.id!==input.paymentLinkId||notes.tenantId!==input.tenantId||notes.paymentId!==input.paymentId||notes.orderId!==input.orderId||
+   !link.reference_id||notes.referenceId!==link.reference_id||String(link.amount)!==input.amountMinor||String(link.currency).toUpperCase()!==input.currencyCode.toUpperCase())
+   throw fail("RAZORPAY_PAYMENT_LINK_CANCEL_IDENTITY_MISMATCH",409);
+  const status=String(link.status??"").toLowerCase();
+  if(status==="paid"||status==="expired"||status==="cancelled")return {operationId,status};
+  await razorpayApi(c,"/v1/payment_links/"+encodeURIComponent(input.paymentLinkId)+"/cancel","POST",{}, "cancel-payment-link:"+input.paymentLinkId);
+  return {operationId,status:"cancel_requested"};
+ });
+ return reconcileRazorpayPaymentLinkStatus(input);
 }
