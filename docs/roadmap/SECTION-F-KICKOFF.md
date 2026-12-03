@@ -104,3 +104,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - The preview is advisory and does not yet replace the payment request's manually supplied TDS values. The next phase must bind an approved rule snapshot to the maker-checker payment request and payment ledger, including lower/nil deduction certificate governance.
 - Existing manual TDS withholding and payment maker-checker behavior are preserved.
 - PostgreSQL migration/RLS, concurrency, typecheck/build, automated tests and browser acceptance remain owner-deferred.
+
+
+## P348 delivered scope
+- Selected effective-dated TDS rules now drive maker-checker supplier payment withholding. Server-calculated rate, threshold-adjusted base, amount and liability account are persisted with the selected rule snapshot.
+- Supplier-level row locking serializes annual threshold consumption. Existing manual withholding remains supported for compatibility; lower/nil certificate and statutory reporting work remains.

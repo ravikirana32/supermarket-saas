@@ -4,16 +4,33 @@ import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {paySupplierInvoice} from "./service.js";
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
-type Payload={invoiceId:string;paymentDate:string;amountMinor:string;paymentAccountCode:string;reference?:string|null;idempotencyKey:string;tdsBaseMinor:string;tdsSection?:string;tdsRateBasisPoints:number;tdsAccountCode?:string;tdsCertificateNumber?:string};
+type Payload={invoiceId:string;paymentDate:string;amountMinor:string;paymentAccountCode:string;reference?:string|null;idempotencyKey:string;tdsBaseMinor:string;tdsSection?:string;tdsRateBasisPoints:number;tdsAccountCode?:string;tdsCertificateNumber?:string;tdsRuleId?:string;tdsRuleSnapshot?:Record<string,unknown>};
 const hash=(p:Payload)=>createHash("sha256").update(JSON.stringify(p)).digest("hex");
 export async function createSupplierPaymentApprovalRequest(tenantId:string,userId:string,payload:Payload){
  const fingerprint=hash(payload);
  return withTenantTransaction(tenantId,async tx=>{
   const old=await sequelize.query<any>(`SELECT id,status,request_fingerprint AS "fingerprint" FROM finance.supplier_payment_approval_requests WHERE tenant_id=:tenantId AND idempotency_key=:key`,{replacements:{tenantId,key:payload.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
   if(old.length){if(old[0].fingerprint!==fingerprint)throw fail("SUPPLIER_PAYMENT_APPROVAL_IDEMPOTENCY_CONFLICT");return {requestId:old[0].id,status:old[0].status,replayed:true};}
-  const inv=await sequelize.query<any>(`SELECT id,status,approval_status AS "approvalStatus" FROM finance.supplier_invoices WHERE tenant_id=:tenantId AND id=:id FOR UPDATE`,{replacements:{tenantId,id:payload.invoiceId},type:QueryTypes.SELECT,transaction:tx});
+  const inv=await sequelize.query<any>(`SELECT id,supplier_id AS "supplierId",status,approval_status AS "approvalStatus" FROM finance.supplier_invoices WHERE tenant_id=:tenantId AND id=:id FOR UPDATE`,{replacements:{tenantId,id:payload.invoiceId},type:QueryTypes.SELECT,transaction:tx});
   if(!inv.length||!["posted","partially_paid"].includes(inv[0].status))throw fail("POSTED_SUPPLIER_INVOICE_NOT_FOUND",404);
   if(inv[0].approvalStatus!=="approved")throw fail("SUPPLIER_INVOICE_APPROVAL_REQUIRED");
+  if(payload.tdsRuleId){
+   await sequelize.query(`SELECT id FROM procurement.suppliers WHERE tenant_id=:tenantId AND id=:supplierId FOR UPDATE`,{replacements:{tenantId,supplierId:inv[0].supplierId},type:QueryTypes.SELECT,transaction:tx});
+   const rules=await sequelize.query<any>(`SELECT r.id,r.section_code AS "sectionCode",r.rate_basis_points AS "rateBasisPoints",r.threshold_minor::text AS "thresholdMinor",r.liability_account_id AS "liabilityAccountId",a.code AS "liabilityAccountCode"
+    FROM finance.supplier_tds_rules r JOIN finance.accounts a ON a.id=r.liability_account_id AND a.tenant_id=r.tenant_id
+    WHERE r.tenant_id=:tenantId AND r.id=:ruleId AND r.enabled=true AND r.effective_from<=:date AND (r.effective_to IS NULL OR r.effective_to>=:date) FOR SHARE`,
+    {replacements:{tenantId,ruleId:payload.tdsRuleId,date:payload.paymentDate},type:QueryTypes.SELECT,transaction:tx});
+   if(!rules.length)throw fail("SUPPLIER_TDS_RULE_NOT_ACTIVE_FOR_PAYMENT_DATE",400);
+   const year=Number(payload.paymentDate.slice(0,4))-(payload.paymentDate.slice(5,7)>="04"?0:1),from=`${year}-04-01`,to=`${year+1}-04-01`;
+   const paid=await sequelize.query<any>(`SELECT COALESCE(SUM(p.amount_minor),0)::text AS total FROM finance.supplier_payments p JOIN finance.supplier_invoices i ON i.id=p.invoice_id AND i.tenant_id=p.tenant_id WHERE p.tenant_id=:tenantId AND i.supplier_id=:supplierId AND p.payment_date>=:from AND p.payment_date<:to`,
+    {replacements:{tenantId,supplierId:inv[0].supplierId,from,to},type:QueryTypes.SELECT,transaction:tx});
+   const prior=BigInt(paid[0].total),gross=BigInt(payload.amountMinor),threshold=BigInt(rules[0].thresholdMinor);
+   const taxable=(prior+gross>threshold?prior+gross-threshold:0n)-(prior>threshold?prior-threshold:0n);
+   const rate=BigInt(rules[0].rateBasisPoints),tds=(taxable*rate+5000n)/10000n;
+   payload.tdsBaseMinor=taxable.toString();payload.tdsSection=rules[0].sectionCode;payload.tdsRateBasisPoints=Number(rate);
+   payload.tdsAccountCode=rules[0].liabilityAccountCode;payload.tdsRuleSnapshot={ruleId:rules[0].id,sectionCode:rules[0].sectionCode,rateBasisPoints:Number(rate),thresholdMinor:threshold.toString(),financialYearStart:from,priorSupplierPaymentsMinor:prior.toString(),taxableBaseMinor:taxable.toString(),tdsAmountMinor:tds.toString(),liabilityAccountId:rules[0].liabilityAccountId};
+  }
+  const fingerprint=hash(payload);
   const rows=await sequelize.query<any>(`INSERT INTO finance.supplier_payment_approval_requests(tenant_id,invoice_id,requested_by,idempotency_key,request_fingerprint,payload) VALUES(:tenantId,:invoiceId,:userId,:key,:fingerprint,CAST(:payload AS jsonb)) RETURNING id,status`,{replacements:{tenantId,invoiceId:payload.invoiceId,userId,key:payload.idempotencyKey,fingerprint,payload:JSON.stringify(payload)},type:QueryTypes.SELECT,transaction:tx});
   await sequelize.query(`INSERT INTO finance.supplier_payment_approval_events(tenant_id,request_id,actor_user_id,decision,note) VALUES(:tenantId,:id,:userId,'requested','Supplier payment approval requested')`,{replacements:{tenantId,id:rows[0].id,userId},transaction:tx});
   return {requestId:rows[0].id,status:rows[0].status,replayed:false};

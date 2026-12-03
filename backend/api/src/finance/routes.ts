@@ -286,7 +286,7 @@ financeRouter.post("/finance/supplier-invoices/:invoiceId/payments",requireTenan
   paymentAccountCode:z.string().min(2).max(24),reference:z.string().max(160).nullable().optional(),idempotencyKey:z.string().min(12).max(120),
   tdsBaseMinor:z.string().regex(/^\\d{1,14}$/).default("0"),tdsSection:z.string().trim().min(3).max(20).optional(),
   tdsRateBasisPoints:z.number().int().min(0).max(10000).default(0),tdsAccountCode:z.string().min(2).max(24).optional(),
-  tdsCertificateNumber:z.string().max(100).optional()}).strict().safeParse(req.body);
+  tdsCertificateNumber:z.string().max(100).optional(),tdsRuleId:z.string().uuid().optional()}).strict().safeParse(req.body);
   if(!invoiceId.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
   return res.status(202).json({data:await createSupplierPaymentApprovalRequest(req.tenant!.tenantId,req.auth!.userId,{...p.data,invoiceId:invoiceId.data})});
  }catch(e){return next(e);}

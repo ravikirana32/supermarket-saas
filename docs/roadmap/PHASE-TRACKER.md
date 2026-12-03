@@ -1,3 +1,8 @@
+## Section F — P348 implementation update — 2026-12-03
+- Bound selected effective-dated TDS rules to maker-checker supplier payment requests. The server derives rate, threshold-adjusted base, amount and liability account; approved postings persist the rule reference and calculation snapshot.
+- Supplier-row locking serializes annual threshold consumption. Existing manual TDS remains supported; lower/nil certificates and statutory reporting remain. GAP-204 stays PARTIAL.
+- Local migration/RLS/concurrency/build/test/browser acceptance remains owner-deferred.
+
 ## Section F — P347 implementation update — 2026-12-03
 - Added tenant-scoped effective-dated supplier TDS rule catalogue with section, rate, annual threshold and liability account configuration.
 - Rule creation requires recent MFA and rejects overlapping enabled periods; append-only creation evidence and tenant RLS are included.

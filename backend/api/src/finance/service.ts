@@ -949,7 +949,7 @@ export async function listSupplierInvoices(tenantId:string,input:{status?:string
 
 export async function paySupplierInvoice(tenantId:string,userId:string,input:{
  invoiceId:string;paymentDate:string;amountMinor:string;paymentAccountCode:string;reference?:string|null;idempotencyKey:string;
- tdsBaseMinor?:string;tdsSection?:string;tdsRateBasisPoints?:number;tdsAccountCode?:string;tdsCertificateNumber?:string;
+ tdsBaseMinor?:string;tdsSection?:string;tdsRateBasisPoints?:number;tdsAccountCode?:string;tdsCertificateNumber?:string;tdsRuleId?:string;tdsRuleSnapshot?:Record<string,unknown>;
 }){
  const tdsBase=BigInt(input.tdsBaseMinor??"0"),tdsRate=BigInt(input.tdsRateBasisPoints??0);
  const tdsSection=String(input.tdsSection??"").trim(),tdsCertificate=String(input.tdsCertificateNumber??"").trim();
@@ -1015,15 +1015,15 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
    (tenant_id,invoice_id,payment_date,amount_minor,currency_code,payment_account_id,reference,idempotency_key,
     functional_amount_minor,exchange_rate,exchange_rate_id,carrying_ap_minor,realized_fx_minor,created_by,
     request_fingerprint,tds_section,tds_rate_basis_points,tds_base_minor,tds_amount_minor,tds_functional_minor,
-    tds_account_id,tds_certificate_number)
+    tds_account_id,tds_certificate_number,tds_rule_id,tds_rule_snapshot)
    VALUES(:tenantId,:invoice,:date,:amount,:currency,:account,:reference,:key,
     :functionalAmount,:rate,:rateId,:carryingAp,:fxDifference,:userId,
-    :fingerprint,:tdsSection,:tdsRate,:tdsBase,:tdsAmount,:tdsFunctional,:tdsAccount,:tdsCertificate)
+    :fingerprint,:tdsSection,:tdsRate,:tdsBase,:tdsAmount,:tdsFunctional,:tdsAccount,:tdsCertificate,:tdsRuleId,CAST(:tdsRuleSnapshot AS jsonb))
    RETURNING id`,{replacements:{tenantId,invoice:input.invoiceId,date:input.paymentDate,amount:input.amountMinor,
     currency:invoice.currency_code,account:paymentAccount,reference:input.reference??null,key:input.idempotencyKey,functionalAmount:functionalAmount.toString(),rate:fx.rate,rateId:fx.rateId,carryingAp:carryingAp.toString(),fxDifference:fxDifference.toString(),userId,
     fingerprint:requestFingerprint,tdsSection:tdsMinor>0n?tdsSection:null,tdsRate:tdsMinor>0n?tdsRate.toString():null,
     tdsBase:tdsBase.toString(),tdsAmount:tdsMinor.toString(),tdsFunctional:functionalTds.toString(),
-    tdsAccount:tdsAccountId,tdsCertificate:tdsCertificate||null},
+    tdsAccount:tdsAccountId,tdsCertificate:tdsCertificate||null,tdsRuleId:input.tdsRuleId??null,tdsRuleSnapshot:JSON.stringify(input.tdsRuleSnapshot??{})},
     type:QueryTypes.SELECT,transaction:tx});
   const journal=await createJournalInTransaction(tx,tenantId,userId,{entryDate:input.paymentDate,
    description:`Supplier payment ${input.invoiceId}`,reference:input.reference??null,currencyCode:functionalCurrency,

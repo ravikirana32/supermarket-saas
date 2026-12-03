@@ -2192,3 +2192,5 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
  
 - P347 adds an effective-dated, tenant-scoped supplier TDS rule catalogue and an annual threshold preview with integer arithmetic and append-only configuration evidence. This is governance foundation only: payment requests still accept manual TDS values until a follow-up binds the selected rule/certificate snapshot to approval and posting. GAP-204 remains PARTIAL.
+
+- P348 binds configured TDS rule calculations to maker-checker supplier payment requests and persists the selected rule/calculation snapshot on the payment ledger. Supplier-row locking serializes threshold consumption. Manual legacy TDS remains available; lower/nil certificates, PAN classification and statutory reporting remain. GAP-204 stays PARTIAL.
