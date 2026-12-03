@@ -1,3 +1,7 @@
+## Section F — P367 implementation update — 2026-12-03
+- Added store-published dated pickup windows with capacity, store-admin list/create/cancel endpoints and a marketplace per-store pickup availability API. Parent pickup-plan creation now requires an active published window.
+- GAP-185 remains PARTIAL pending atomic capacity reservation/release, customer mobile slot selection and pickup route optimization. Local validation remains owner-deferred.
+
 ## Section F — P366 implementation update — 2026-12-03
 - Added tenant-scoped Store Admin pickup queues, ready/collected transitions, HMAC pickup-code verification and COD receipt settlement through the existing idempotent commerce payment flow. Parent pickup run/leg states and append-only events synchronize across tenant and customer scopes. Store Admin UI now exposes the pickup queue.
 - GAP-185 remains PARTIAL pending customer mobile pickup UX, pickup slot availability and route optimization. Local validation remains owner-deferred.

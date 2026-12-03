@@ -7,6 +7,7 @@ import {requireTenantPermission} from "../tenancy/authorization.js";
 import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
 import {listStoreMarketplacePickups,markStoreMarketplacePickupReady,collectStoreMarketplacePickup} from "./marketplace-pickup-service.js";
+import {listStorePickupWindows,createStorePickupWindow,cancelStorePickupWindow} from "./store-pickup-availability-service.js";
 import {env} from "../config/env.js";
 import {rateLimit} from "../security/rate-limit.js";
 import {verifyRefundDisputeWebhookSignature} from "../billing/refund-dispute-webhook-contract.js";
@@ -295,6 +296,15 @@ commerceRouter.post("/commerce/orders/:orderId/cancel",requireTenantPermission("
 
 
 
+commerceRouter.get("/commerce/stores/:storeId/pickup-windows",resolveStoreContext,requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listStorePickupWindows(req.tenant!.tenantId,req.params.storeId)});}catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/stores/:storeId/pickup-windows",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({startsAt:z.string().datetime(),endsAt:z.string().datetime(),capacity:z.number().int().min(1).max(50)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.status(201).json({data:await createStorePickupWindow(req.tenant!.tenantId,req.params.storeId,req.auth!.userId,p.data)});}catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/stores/:storeId/pickup-windows/:windowId/cancel",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.windowId);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await cancelStorePickupWindow(req.tenant!.tenantId,req.params.storeId,id.data)});}catch(e){return next(e);}
+});
 commerceRouter.get("/commerce/stores/:storeId/marketplace-pickups",resolveStoreContext,
  requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
   try{return res.json({data:await listStoreMarketplacePickups(req.tenant!.tenantId,req.params.storeId)});}catch(e){return next(e);}

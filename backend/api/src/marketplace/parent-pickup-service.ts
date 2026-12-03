@@ -2,6 +2,7 @@ import {createHash,createHmac,randomUUID} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
+import {assertPickupSlotWindowAvailable} from "../commerce/store-pickup-availability-service.js";
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
 type Slot={childOrderId:string;slotStartsAt:string;slotEndsAt:string};
 type Child={tenant_id:string;store_id:string;order_id:string;store_name:string;sequence_number:number};
@@ -58,6 +59,7 @@ export async function createMarketplacePickupConsolidation(userId:string,parentO
    {replacements:{tenantId:child.tenant_id,storeId:child.store_id,orderId:child.order_id},type:QueryTypes.SELECT,transaction:tx}));
   if(!rows.length||["cancelled","payment_failed","refunded"].includes(String(rows[0].status)))throw fail("MARKETPLACE_PICKUP_CHILD_ORDER_NOT_ELIGIBLE",409);
   if(!rows[0].pickupAddress?.line1||!rows[0].pickupAddress?.city)throw fail("MARKETPLACE_STORE_PICKUP_ADDRESS_REQUIRED",409);
+  await assertPickupSlotWindowAvailable(child.tenant_id,child.store_id,slot.slot.slotStartsAt,slot.slot.slotEndsAt);
   const cod=["cod","cash_on_delivery"].includes(String(rows[0].paymentMethod).toLowerCase());
   details.push({...child,...rows[0],slot,codAmountMinor:cod?String(rows[0].totalMinor):"0",codStatus:cod?"pending":"not_required"});
  }

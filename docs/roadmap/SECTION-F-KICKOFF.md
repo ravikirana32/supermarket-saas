@@ -185,3 +185,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P366 delivered scope
 - Store Admin can prepare and hand over multi-store marketplace pickup orders, verify customer pickup codes and record exact COD receipts. Parent pickup progress is synchronized for the customer.
 - Customer mobile pickup UI and store availability/route optimization remain.
+
+
+## P367 delivered scope
+- Store admins can publish dated pickup windows; marketplace customers can retrieve available windows per child store, and plan creation validates the selected windows.
+- Atomic slot capacity holds/releases and customer mobile selection remain.
