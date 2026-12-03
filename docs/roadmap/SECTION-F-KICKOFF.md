@@ -83,3 +83,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Extended marketplace delivery preflight to return selected slot windows and require all child stores to select a slot when any store selects one; the requested windows must overlap before the parent saga starts.
 - This is a coordination guard only. Each store still reserves its own capacity during child checkout; no cross-store capacity pool, single courier, shared route or ETA is claimed.
 - GAP-183 remains PARTIAL and GAP-198 remains OPEN. Local typecheck/build, tests, PostgreSQL/RLS, concurrent slot-capacity and browser acceptance remain owner-deferred.
+
+
+## Section F — P346 implementation update — 2026-12-03
+- Supplier payment initiation is maker-checker gated: a different MFA-verified finance user must approve/reject before posting.
+- Approval replay uses the original payment idempotency key. GAP-204 remains PARTIAL for statutory TDS governance and supplier portal workflow.
+- Migration, RLS, concurrency, build/test and browser acceptance remain owner-deferred.

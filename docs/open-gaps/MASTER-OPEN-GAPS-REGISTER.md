@@ -2184,3 +2184,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 
 - P345 extends GAP-183 partial delivery coordination: multi-store marketplace preflight now requires all stores to select a slot when any one does and verifies that all selected windows overlap before parent saga creation. Per-store slot reservations remain separate; cross-store capacity pooling and courier/route/ETA consolidation remain open. GAP-198 stays OPEN.
+
+
+## P346 implementation update — Supplier payment maker-checker approval (2026-12-03)
+- Added pending supplier payment requests, distinct-user MFA review, approval/rejection notes, tenant-isolated queue, append-only evidence and retry-safe payment posting.
+- GAP-204 remains PARTIAL. Effective-dated statutory TDS sections/rates/thresholds/exemptions, supplier portal workflow and operational acceptance remain outstanding. No global counts recalculated.

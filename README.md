@@ -289,3 +289,6 @@ P344 reconciles delivery gap status: GAP-183 is PARTIAL after P342's per-store s
 
 
 P345 adds multi-store marketplace delivery slot-window coordination during preflight, rejecting incomplete or non-overlapping selected slots before parent-order creation. Slot capacity remains reserved per store; shared courier/route/ETA remain open (GAP-198).
+
+
+P346 adds supplier payment maker-checker approval: requests queue under tenant isolation and a distinct MFA-verified finance user must approve/reject before the existing idempotent payment posting service executes. GAP-204 remains PARTIAL pending statutory TDS governance and supplier portal workflow.

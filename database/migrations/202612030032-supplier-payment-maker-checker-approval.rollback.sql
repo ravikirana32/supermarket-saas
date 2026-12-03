@@ -1,0 +1,1 @@
+BEGIN;DROP TRIGGER IF EXISTS supplier_payment_approval_events_no_update_delete ON finance.supplier_payment_approval_events;DROP FUNCTION IF EXISTS finance.reject_supplier_payment_approval_event_mutation();DROP TABLE IF EXISTS finance.supplier_payment_approval_events;DROP TABLE IF EXISTS finance.supplier_payment_approval_requests;COMMIT;

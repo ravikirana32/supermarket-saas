@@ -2364,3 +2364,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Delivery quote now exposes the selected slot start/end timestamps. Multi-store marketplace preflight rejects partially selected slot sets and non-overlapping delivery windows before creating the parent-order saga.
 - Each child checkout still owns and reserves its own slot capacity transactionally. Shared capacity pools, courier dispatch, route and ETA remain open.
 - GAP-183 remains PARTIAL; GAP-198 remains OPEN. Validation execution remains owner-deferred.
+
+
+## P346 — Supplier payment maker-checker approval (2026-12-03)
+- Supplier payments require distinct-user MFA review before the existing payment posting service executes.
+- Added idempotent requests, tenant-isolated queue, append-only review events and migration/rollback.
+- GAP-204 remains PARTIAL pending statutory TDS governance, supplier portal workflow and local acceptance.
