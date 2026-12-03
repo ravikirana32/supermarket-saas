@@ -1,6 +1,7 @@
 export type RazorpayWebhookEnvelopeError = "INVALID_EVENT_ID" | "UNSUPPORTED_EVENT";
 const SUPPORTED_RAZORPAY_WEBHOOK_EVENTS = new Set([
   "payment.captured",
+  "payment.failed",
   "refund.processed",
   "refund.failed",
   "transfer.processed",
