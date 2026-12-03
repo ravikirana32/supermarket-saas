@@ -1,3 +1,8 @@
+## Section F — P307 implementation update — 2026-12-03
+- Added customer order tax detail and print view covering merchandise GST, delivery taxable value, delivery CGST/SGST/IGST/cess, discounts and order total.
+- Audited the existing source path: checkout persists delivery tax snapshots; customer order detail returns them; finance journals separate delivery revenue (4010) and output GST liabilities.
+- GAP-199 is resolved at source level. Statutory GST/legal certification and local validation remain explicitly deferred.
+
 ## Section F — P306 implementation update — 2026-12-03
 - Added workload-balanced multi-driver dispatch planning for eligible queued/assigned/failed deliveries, honoring configured availability windows and sequencing each driver's stops with nearest-neighbour great-circle distance.
 - Added a preview/confirm Store Admin flow and atomic apply endpoint. Apply revalidates delivery status, active store membership and schedule availability for the complete batch before changing assignments.

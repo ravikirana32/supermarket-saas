@@ -41,3 +41,6 @@
 .redemption-panel h3{margin:0 0 10px}.redemption-panel label{display:flex;flex-direction:column;gap:6px;margin:10px 0;font-size:13px;font-weight:650}
 .redemption-panel input{max-width:260px;padding:10px 12px;border:1px solid #d3dfed;border-radius:8px;font:inherit}
 .redemption-panel button{margin:4px 0}.redemption-panel p{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.invoice-breakdown{max-width:620px;margin:16px 0 24px auto}.invoice-breakdown p{display:flex;justify-content:space-between;gap:20px;border-bottom:1px solid var(--border,#ddd);padding:8px 0;margin:0}.invoice-grand-total{font-size:1.1rem;font-weight:800}.invoice-summary{background:white;color:#111}.invoice-summary .table-wrap{overflow-x:auto}.invoice-summary table{width:100%;border-collapse:collapse}.invoice-summary th,.invoice-summary td{padding:8px;border-bottom:1px solid #ddd;text-align:left}
+@media print{body *{visibility:hidden!important}.invoice-summary,.invoice-summary *{visibility:visible!important}.invoice-summary{position:absolute!important;left:0!important;top:0!important;width:100%!important;margin:0!important;padding:12px!important;border:0!important;box-shadow:none!important}.invoice-summary .no-print{display:none!important}}

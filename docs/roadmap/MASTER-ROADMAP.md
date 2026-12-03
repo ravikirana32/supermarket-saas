@@ -1620,3 +1620,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P306 | Workload-balanced multi-driver dispatch | Source delivered - runtime pending | Multi-driver workload-balanced stop allocation, schedule-aware preview, nearest-neighbour per-driver routes and atomic confirmed assignment |
+
+
+| P307 | Customer delivery tax summary and accounting trace | Source delivered - runtime pending | Customer-printable order tax summary, delivery GST component visibility and verified separate delivery revenue/output-tax journal mapping |

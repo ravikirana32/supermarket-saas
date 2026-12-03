@@ -434,7 +434,7 @@ P27 explicitly rejects mixed currencies and restricts multi-store checkout to CO
 
 P28 delivery checkout requires an enabled store delivery profile and an active matching service zone. It does not treat P25 discovery hints as authoritative. Slot capacity is reserved transactionally where a slot is selected, and can be made mandatory per store. GPS coordinates are required for radius, maximum-distance and per-kilometre fee policies; city/postal zones can work without GPS.
 
-| GAP-199 | High | OPEN | Delivery-fee tax classification, GST treatment, invoice presentation and accounting allocation are not yet modeled as a dedicated taxable charge component | P29 |
+| GAP-199 | High | RESOLVED | Checkout persists delivery taxable value and GST component snapshots separately on the order; customer order detail now exposes a printable delivery tax summary; finance posting separates delivery service revenue (4010) and posts delivery CGST/SGST/IGST/cess to output tax liabilities. Statutory GST/legal certification remains owner-deferred. | P29 / P307 |
 
 
 ## P29 — Integrated Finance gaps (added 2026-11-25)
@@ -2109,3 +2109,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P306 — Workload-balanced multi-driver dispatch — 2026-12-03
 - GAP-194 advances OPEN → PARTIAL. Store Admin can preview balanced stop allocation across active drivers using current workload and route distance, then apply the confirmed batch atomically after server-side delivery/member/availability revalidation.
 - Traffic-aware routing, live ETA, continuous dynamic reassignment and automated shift-calendar orchestration remain future work. Owner-deferred database/build/test/browser acceptance remains separate.
+
+
+## P307 — Customer delivery tax summary and accounting trace — 2026-12-03
+- GAP-199 RESOLVED at source level: delivery fee is a separately calculated taxable service component, its taxable value and GST components are persisted, exposed in customer order details and separately posted in finance journals. Storefront now displays and prints the item and delivery tax breakdown.
+- This is an order tax summary, not legal certification or a replacement for statutory GST invoice controls. Tax-code configuration, legal review and local/runtime acceptance remain deferred.
