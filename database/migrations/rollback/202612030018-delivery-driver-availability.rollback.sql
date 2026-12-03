@@ -1,0 +1,1 @@
+BEGIN; DROP TABLE IF EXISTS delivery.driver_availability_windows; COMMIT;

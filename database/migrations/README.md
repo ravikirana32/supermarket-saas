@@ -179,3 +179,6 @@ Apply 202611300220-subscription-payment-failure-lifecycle.sql after P277. It ret
 
 
 - 202612030017-marketplace-operations-console-read.sql (P302): adds a SECURITY DEFINER platform-role permission predicate and SELECT-only RLS policy extensions for marketplace parent orders, child links, lifecycle events and saga context/checkpoints. Adds operational search indexes. Customer write ownership remains unchanged; rollback removes only P302 policies, function and indexes.
+
+
+- 202612030018-delivery-driver-availability.sql (P304): persists tenant/store-scoped driver availability/leave windows with RLS, a 24-hour bound and lookup index. Store Admin can create/list/change windows; driver assignment checks configured availability for the delivery slot time. Rollback removes the P304 table.

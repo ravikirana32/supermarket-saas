@@ -8,7 +8,7 @@ import {requireStorePermission} from "../stores/authorization.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
 import {createCarrierShipment,reconcileCarrierShipment,refreshCarrierTracking,getCarrierLabel,normalizeCarrierWebhook,applyCarrierDeliveryWebhook} from "./carrier-adapter.js";
 import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,
- listAvailableDeliverySlots,quoteDelivery,listStoreDeliveries,assignDeliveryDriver,transitionDelivery,
+ listAvailableDeliverySlots,quoteDelivery,listStoreDeliveries,assignDeliveryDriver,transitionDelivery,listDriverAvailability,createDriverAvailability,setDriverAvailabilityStatus,
  getCustomerDelivery,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot,recordDriverLocation,issueDeliveryProofOtp,submitDeliveryProof,getCustomerDeliveryProofPhoto,getDeliveryLabelData} from "./service.js";
 
 export const deliveryRouter=Router();
@@ -60,6 +60,23 @@ deliveryRouter.get("/stores/:storeId/delivery/slots",resolveStoreContext,require
  try{const p=z.object({from:z.string().datetime(),to:z.string().datetime()}).safeParse(req.query);
  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
  return res.json({data:await listAvailableDeliverySlots(req.tenant!.tenantId,req.store!.id,p.data.from,p.data.to)});}catch(e){return next(e);}
+});
+
+
+deliveryRouter.get("/stores/:storeId/delivery/driver-availability",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().datetime(),to:z.string().datetime()}).refine(v=>new Date(v.to)>new Date(v.from)).safeParse(req.query);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.json({data:await listDriverAvailability(req.tenant!.tenantId,req.store!.id,p.data.from,p.data.to)});}catch(e){return next(e);}
+});
+deliveryRouter.post("/stores/:storeId/delivery/drivers/:driverUserId/availability",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const p=z.object({startsAt:z.string().datetime(),endsAt:z.string().datetime(),status:z.enum(["available","unavailable"]).default("available"),note:z.string().trim().max(240).nullable().optional()}).strict().safeParse(req.body);
+ const driver=z.string().uuid().safeParse(req.params.driverUserId);if(!p.success||!driver.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+ return res.status(201).json({data:await createDriverAvailability(req.tenant!.tenantId,req.store!.id,driver.data,{...p.data,actorUserId:req.auth!.userId})});}catch(e){return next(e);}
+});
+deliveryRouter.patch("/stores/:storeId/delivery/driver-availability/:windowId",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.windowId),p=z.object({status:z.enum(["available","unavailable"])}).strict().safeParse(req.body);
+ if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ return res.json({data:await setDriverAvailabilityStatus(req.tenant!.tenantId,req.store!.id,id.data,p.data.status)});}catch(e){return next(e);}
 });
 
 deliveryRouter.get("/stores/:storeId/delivery/drivers",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{

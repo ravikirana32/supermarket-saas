@@ -1,3 +1,9 @@
+## Section F — P304 implementation update — 2026-12-03
+- Added tenant/store-scoped driver availability windows, available/unavailable status, active membership validation, 24-hour maximum, overlap prevention and Store Admin schedule management.
+- Driver assignment now respects a configured schedule at the delivery slot time (or current time for unslotted deliveries); drivers without schedules retain legacy assignment behavior.
+- GAP-192 advances OPEN → PARTIAL. Driver onboarding and recurring shift templates remain open.
+- Migration/rollback, PostgreSQL RLS/concurrency, typecheck/build, automated tests and mobile/browser acceptance remain owner-deferred.
+
 ## Section F — P303 implementation update — 2026-12-03
 - Added Store Admin delivery profile editing, service-zone create/edit/enable/disable, delivery-slot generation, date-range listing and slot closure.
 - Integrated the setup workspace with the existing dispatch board and reused the tenant/store-scoped `delivery.manage` APIs. No migration or permission bypass was introduced.

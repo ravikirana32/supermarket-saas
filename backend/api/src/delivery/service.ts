@@ -332,6 +332,10 @@ export async function assignDeliveryDriver(tenantId:string,storeId:string,delive
    {replacements:{tenantId,storeId,deliveryId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("DELIVERY_NOT_FOUND",404);
   if(!["queued","assigned","failed"].includes(rows[0].status))throw fail("DELIVERY_CANNOT_BE_REASSIGNED_IN_CURRENT_STATUS");
+  const schedule=await sequelize.query<any>(`SELECT EXISTS(SELECT 1 FROM delivery.driver_availability_windows WHERE tenant_id=:tenantId AND store_id=:storeId AND driver_user_id=:driver) AS "hasSchedule",
+   EXISTS(SELECT 1 FROM delivery.driver_availability_windows WHERE tenant_id=:tenantId AND store_id=:storeId AND driver_user_id=:driver AND status='available' AND starts_at<=:scheduledAt AND ends_at>:scheduledAt) AS available`,
+   {replacements:{tenantId,storeId,driver:driverUserId,scheduledAt:rows[0].scheduled_start??new Date()},type:QueryTypes.SELECT,transaction:tx});
+  if(schedule[0]?.hasSchedule&&!schedule[0]?.available)throw fail("DELIVERY_DRIVER_NOT_AVAILABLE_FOR_SCHEDULED_WINDOW",409);
   await sequelize.query(`UPDATE delivery.deliveries SET assigned_driver_user_id=:driver,assigned_at=now(),status='assigned',failure_reason=NULL,updated_at=now()
    WHERE tenant_id=:tenantId AND id=:deliveryId`,
    {replacements:{tenantId,driver:driverUserId,deliveryId},transaction:tx});
@@ -468,3 +472,44 @@ export async function submitDeliveryProof(t:string,u:string,d:string,i:{recipien
 export async function getCustomerDeliveryProofPhoto(t:string,u:string,o:string){return withTenantTransaction(t,async tx=>{const r=await sequelize.query<any>(`SELECT p.photo_mime AS "mimeType",p.photo_bytes AS bytes FROM delivery.delivery_proofs p JOIN delivery.deliveries d ON d.id=p.delivery_id AND d.tenant_id=p.tenant_id JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id WHERE p.tenant_id=:t AND o.id=:o AND c.user_id=:u AND p.photo_bytes IS NOT NULL`,{replacements:{t,u,o},type:QueryTypes.SELECT,transaction:tx});if(!r.length)throw fail("DELIVERY_PROOF_PHOTO_NOT_FOUND",404);return r[0];});}
 export async function applyCarrierDeliveryWebhook(t:string,c:string,i:{eventId:string;trackingCode:string;status:string;note?:string|null}){const validation=validateCarrierWebhookInput(i);if(validation!=="valid")throw fail(validation==="INVALID_EVENT_ID"?"CARRIER_EVENT_ID_INVALID":"CARRIER_WEBHOOK_PAYLOAD_INVALID",400);const hash=createHash("sha256").update(JSON.stringify(i)).digest("hex");return withTenantTransaction(t,async tx=>{await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",{replacements:{key:"carrier-webhook:"+t+":"+c+":"+i.eventId},transaction:tx});const old=await sequelize.query<any>(`SELECT payload_hash AS hash,outcome FROM delivery.carrier_webhook_events WHERE tenant_id=:t AND carrier_code=:c AND event_id=:e`,{replacements:{t,c,e:i.eventId},type:QueryTypes.SELECT,transaction:tx});if(old.length){if(old[0].hash!==hash)throw fail("CARRIER_EVENT_ID_PAYLOAD_CONFLICT",409);return {duplicate:true,outcome:old[0].outcome};}const r=await sequelize.query<any>(`SELECT id,status FROM delivery.deliveries WHERE tenant_id=:t AND tracking_code=:tracking FOR UPDATE`,{replacements:{t,tracking:i.trackingCode},type:QueryTypes.SELECT,transaction:tx});if(!r.length)throw fail("CARRIER_TRACKING_CODE_NOT_FOUND",404);const next=mapCarrierDeliveryStatus(i.status),current=r[0].status,allowed:Record<string,string[]>={queued:["accepted","failed"],assigned:["accepted","failed"],accepted:["picked_up","failed"],picked_up:["in_transit","failed","returned"],in_transit:["delivered","failed","returned"],failed:["returned"]};let outcome="ignored_unknown_status";if(next){if(current===next)outcome="duplicate_status";else if(requiresRecipientProofForDeliveryCompletion(next))outcome="awaiting_recipient_proof";else if(!allowed[current]?.includes(next))throw fail("CARRIER_STATUS_TRANSITION_NOT_ALLOWED",409);else{await sequelize.query(`UPDATE delivery.deliveries SET status=:s,delivered_at=CASE WHEN :s='delivered' THEN now() ELSE delivered_at END,failure_reason=CASE WHEN :s='failed' THEN :note ELSE failure_reason END,updated_at=now() WHERE tenant_id=:t AND id=:id`,{replacements:{t,s:next,note:i.note??null,id:r[0].id},transaction:tx});await sequelize.query(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,note) VALUES(:t,:id,'carrier_status_update',:from,:to,:note)`,{replacements:{t,id:r[0].id,from:current,to:next,note:i.note??null},transaction:tx});outcome="applied";}}await sequelize.query(`INSERT INTO delivery.carrier_webhook_events(tenant_id,carrier_code,event_id,payload_hash,delivery_id,outcome) VALUES(:t,:c,:e,:h,:d,:o)`,{replacements:{t,c,e:i.eventId,h:hash,d:r[0].id,o:outcome},transaction:tx});return {duplicate:false,outcome,deliveryId:r[0].id};});}
 export async function getDeliveryLabelData(t:string,s:string,d:string){return withTenantTransaction(t,async tx=>{const r=await sequelize.query<any>(`SELECT d.tracking_code AS "trackingCode",d.recipient_name AS "recipientName",d.recipient_phone AS "recipientPhone",d.address_snapshot AS address,o.order_number AS "orderNumber",st.name AS "storeName" FROM delivery.deliveries d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id JOIN store.stores st ON st.id=d.store_id AND st.tenant_id=d.tenant_id WHERE d.tenant_id=:t AND d.store_id=:s AND d.id=:d`,{replacements:{t,s,d},type:QueryTypes.SELECT,transaction:tx});if(!r.length)throw fail("DELIVERY_NOT_FOUND",404);return r[0];});}
+
+export async function listDriverAvailability(tenantId:string,storeId:string,from:string,to:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT w.id,w.driver_user_id AS "driverUserId",u.display_name AS "driverName",u.email,
+  w.starts_at AS "startsAt",w.ends_at AS "endsAt",w.status,w.note,w.created_at AS "createdAt"
+  FROM delivery.driver_availability_windows w JOIN store.store_memberships sm
+   ON sm.tenant_id=w.tenant_id AND sm.store_id=w.store_id AND sm.user_id=w.driver_user_id AND sm.status='active'
+  JOIN identity.users u ON u.id=w.driver_user_id
+  WHERE w.tenant_id=:tenantId AND w.store_id=:storeId AND w.starts_at<:to AND w.ends_at>:from
+  ORDER BY w.starts_at,u.display_name LIMIT 500`,
+  {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}));
+}
+export async function createDriverAvailability(tenantId:string,storeId:string,driverUserId:string,input:{
+ startsAt:string;endsAt:string;status:"available"|"unavailable";note?:string|null;actorUserId:string}){
+ const start=new Date(input.startsAt),end=new Date(input.endsAt);
+ if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||start.getTime()<=Date.now()||end<=start)throw fail("DRIVER_AVAILABILITY_WINDOW_INVALID",400);
+ if(end.getTime()-start.getTime()>86400000)throw fail("DRIVER_AVAILABILITY_WINDOW_EXCEEDS_24_HOURS",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const members=await sequelize.query<any>(`SELECT 1 FROM store.store_memberships WHERE tenant_id=:tenantId AND store_id=:storeId AND user_id=:driverUserId AND status='active' FOR UPDATE`,
+   {replacements:{tenantId,storeId,driverUserId},type:QueryTypes.SELECT,transaction:tx});
+  if(!members.length)throw fail("DELIVERY_DRIVER_NOT_ACTIVE_STORE_MEMBER",403);
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",{replacements:{key:`driver-availability:${tenantId}:${storeId}:${driverUserId}`},transaction:tx});
+  const overlap=await sequelize.query<any>(`SELECT id FROM delivery.driver_availability_windows WHERE tenant_id=:tenantId AND store_id=:storeId AND driver_user_id=:driverUserId AND starts_at<:endsAt AND ends_at>:startsAt LIMIT 1 FOR UPDATE`,
+   {replacements:{tenantId,storeId,driverUserId,startsAt:start.toISOString(),endsAt:end.toISOString()},type:QueryTypes.SELECT,transaction:tx});
+  if(overlap.length)throw fail("DRIVER_AVAILABILITY_WINDOW_OVERLAP",409);
+  const rows=await sequelize.query<any>(`INSERT INTO delivery.driver_availability_windows(tenant_id,store_id,driver_user_id,starts_at,ends_at,status,note,created_by)
+   VALUES(:tenantId,:storeId,:driverUserId,:startsAt,:endsAt,:status,:note,:actor)
+   RETURNING id,driver_user_id AS "driverUserId",starts_at AS "startsAt",ends_at AS "endsAt",status,note`,
+   {replacements:{tenantId,storeId,driverUserId,startsAt:start.toISOString(),endsAt:end.toISOString(),status:input.status,note:input.note?.trim()||null,actor:input.actorUserId},type:QueryTypes.SELECT,transaction:tx});
+  return rows[0];
+ });
+}
+export async function setDriverAvailabilityStatus(tenantId:string,storeId:string,windowId:string,status:"available"|"unavailable"){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`UPDATE delivery.driver_availability_windows SET status=:status,updated_at=now()
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:windowId
+   RETURNING id,status,starts_at AS "startsAt",ends_at AS "endsAt"`,
+   {replacements:{tenantId,storeId,windowId,status},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("DRIVER_AVAILABILITY_WINDOW_NOT_FOUND",404);
+  return rows[0];
+ });
+}

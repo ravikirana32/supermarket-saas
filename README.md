@@ -1,6 +1,6 @@
 # Supermarket SaaS — Cumulative Development
 
-Current delivered cumulative source phase: **P303 — Store Delivery Configuration Workspace**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
+Current delivered cumulative source phase: **P304 — Driver Availability and Shift Scheduling**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
 
 **Current implementation scope: Section F P298 onward.** Section E P291–P297 source implementation is complete. P298 adds direct Razorpay Standard Payment Links for authenticated and guest checkout. Customer mobile, discovery, SaaS administration, retention analytics, marketplace discovery scalability, referral reward integrity and privacy lifecycle are implemented at source level. User-deferred migrations, builds, tests, PostgreSQL/RLS, provider, browser/mobile and device acceptance remain unverified. Section D acceptance is tracked separately in `docs/runbooks/P288-P290-acceptance-matrix.md`.
 
@@ -13,7 +13,7 @@ See:
 
 Cumulative archives preserve previous phases. Source delivery does not imply runtime or production verification; consult each phase report.
 
-Current activity: Section E source implementation is complete through P297; Section F P298–P303 source implementation is delivered. P300 adds chargeback reserve/release/write-off journals and a tenant-configured dispute evidence retention/legal-hold lifecycle. P301 adds durable marketplace saga crash recovery; P302 adds a permission-gated cross-store marketplace operations console; P303 adds Store Admin delivery configuration, service-zone and slot management. Local migrations, builds, tests, PostgreSQL/RLS, storage gateway and browser acceptance remain deferred and are not certified. The master gap register distinguishes open/partial source work from user-deferred validation. Production remains RELEASE_BLOCKED until local builds/tests/migrations, PostgreSQL/RLS, provider, browser/mobile and operational acceptance are evidenced. GitHub Actions remain manually disabled.
+Current activity: Section E source implementation is complete through P297; Section F P298–P304 source implementation is delivered. P300 adds chargeback reserve/release/write-off journals and a tenant-configured dispute evidence retention/legal-hold lifecycle. P301 adds durable marketplace saga crash recovery; P302 adds a permission-gated cross-store marketplace operations console; P303 adds Store Admin delivery configuration, service-zone and slot management; P304 adds driver availability and shift scheduling. Local migrations, builds, tests, PostgreSQL/RLS, storage gateway and browser acceptance remain deferred and are not certified. The master gap register distinguishes open/partial source work from user-deferred validation. Production remains RELEASE_BLOCKED until local builds/tests/migrations, PostgreSQL/RLS, provider, browser/mobile and operational acceptance are evidenced. GitHub Actions remain manually disabled.
 
 
 ## P19 — Offline synchronization

@@ -1611,3 +1611,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P303 | Store delivery configuration workspace | Source delivered - runtime pending | Store Admin delivery fee/COD profile, city/postal/radius service zones, slot generation/closure integrated with existing dispatch operations |
+
+
+| P304 | Driver availability and shift scheduling | Source delivered - runtime pending | Tenant/store-scoped driver availability and leave windows, overlap prevention, Store Admin controls and schedule-aware driver assignment |
