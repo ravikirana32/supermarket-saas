@@ -114,7 +114,7 @@ Configure \`DELIVERY_OTP_HASH_SECRET\`, tenant SMS adapter JSON, carrier adapter
 
 ## Required Razorpay webhook subscriptions
 Register all event types consumed by the application:
-- `payment.captured`
+- `payment.captured`, `payment.failed`
 - `refund.processed`
 - `refund.failed`
 - `transfer.processed`
