@@ -17,6 +17,19 @@ async function loadPickupPlan(tx:any,userId:string,parentOrderId:string,secret:s
   {replacements:{runId:run.id,userId},type:QueryTypes.SELECT,transaction:tx});
  return {...run,legs:legs.map((leg:any)=>({...leg,pickupCode:pickupCode(secret,userId,run.id,leg.id)}))};
 }
+
+async function syncMarketplacePickupPlanToStoreTenants(userId:string,plan:any){
+ for(const leg of plan.legs??[]){
+  const codeHash=createHash("sha256").update(leg.pickupCode).digest("hex");
+  await withTenantTransaction(leg.tenantId,async tx=>{
+   await sequelize.query("INSERT INTO commerce.marketplace_pickup_legs(tenant_id,store_id,parent_user_id,parent_run_id,parent_leg_id,parent_order_id,child_order_id,pickup_code_hash,slot_starts_at,slot_ends_at,status,cod_amount_minor,currency_code,cod_status) VALUES(:tenantId,:storeId,:userId,:runId,:legId,:parentOrderId,:childOrderId,:codeHash,:slotStart,:slotEnd,'scheduled',:codAmount,:currency,:codStatus) ON CONFLICT(tenant_id,parent_run_id,parent_leg_id) DO NOTHING",
+    {replacements:{tenantId:leg.tenantId,storeId:leg.storeId,userId,runId:plan.id,legId:leg.id,parentOrderId:plan.parentOrderId,childOrderId:leg.childOrderId,codeHash,slotStart:leg.slotStartsAt,slotEnd:leg.slotEndsAt,codAmount:leg.codAmountMinor,currency:leg.currencyCode,codStatus:leg.codStatus},transaction:tx});
+   const rows=await sequelize.query<any>("SELECT pickup_code_hash AS hash,child_order_id AS \"childOrderId\" FROM commerce.marketplace_pickup_legs WHERE tenant_id=:tenantId AND parent_run_id=:runId AND parent_leg_id=:legId FOR UPDATE",
+    {replacements:{tenantId:leg.tenantId,runId:plan.id,legId:leg.id},type:QueryTypes.SELECT,transaction:tx});
+   if(!rows.length||rows[0].hash!==codeHash||rows[0].childOrderId!==leg.childOrderId)throw fail("MARKETPLACE_PICKUP_TENANT_MIRROR_CONFLICT",409);
+  });
+ }
+}
 export async function getMarketplacePickupConsolidation(userId:string,parentOrderId:string){const secret=pickupSecret();return withUserTransaction(userId,tx=>loadPickupPlan(tx,userId,parentOrderId,secret));}
 export async function createMarketplacePickupConsolidation(userId:string,parentOrderId:string,idempotencyKey:string,slots:Slot[]){
  const secret=pickupSecret(),sorted=[...slots].sort((a,b)=>new Date(a.slotStartsAt).getTime()-new Date(b.slotStartsAt).getTime());
@@ -37,7 +50,7 @@ export async function createMarketplacePickupConsolidation(userId:string,parentO
   const childIds=new Set(children.map(x=>x.order_id));if(slots.some(x=>!childIds.has(x.childOrderId)))throw fail("MARKETPLACE_PICKUP_SLOT_CHILD_ORDER_MISMATCH",400);
   return {children};
  });
- if(initial.existing)return {...initial.existing,replayed:true};
+ if(initial.existing){await syncMarketplacePickupPlanToStoreTenants(userId,initial.existing);return {...initial.existing,replayed:true};}
  const details:any[]=[];
  for(const child of initial.children){
   const slot=windows.find(x=>x.slot.childOrderId===child.order_id);if(!slot)throw fail("MARKETPLACE_PICKUP_SLOT_MISSING",400);
@@ -63,5 +76,5 @@ export async function createMarketplacePickupConsolidation(userId:string,parentO
    {replacements:{runId:run.id,parentOrderId,userId,metadata:JSON.stringify({pickupCount:details.length,travelBufferMinutes:30})},transaction:tx});
   return {plan:await loadPickupPlan(tx,userId,parentOrderId,secret),replayed:false};
  });
- return {...created.plan,replayed:created.replayed};
+ await syncMarketplacePickupPlanToStoreTenants(userId,created.plan);return {...created.plan,replayed:created.replayed};
 }

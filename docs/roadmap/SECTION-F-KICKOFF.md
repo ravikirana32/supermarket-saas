@@ -180,3 +180,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 ## P365 delivered scope
 - Parent-level multi-store pickup planning now coordinates a pickup slot and secure pickup code for every child store and captures COD due per store. Store-side hand-off and COD collection remain next.
+
+
+## P366 delivered scope
+- Store Admin can prepare and hand over multi-store marketplace pickup orders, verify customer pickup codes and record exact COD receipts. Parent pickup progress is synchronized for the customer.
+- Customer mobile pickup UI and store availability/route optimization remain.

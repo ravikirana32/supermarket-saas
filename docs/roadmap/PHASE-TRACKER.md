@@ -1,3 +1,7 @@
+## Section F — P366 implementation update — 2026-12-03
+- Added tenant-scoped Store Admin pickup queues, ready/collected transitions, HMAC pickup-code verification and COD receipt settlement through the existing idempotent commerce payment flow. Parent pickup run/leg states and append-only events synchronize across tenant and customer scopes. Store Admin UI now exposes the pickup queue.
+- GAP-185 remains PARTIAL pending customer mobile pickup UX, pickup slot availability and route optimization. Local validation remains owner-deferred.
+
 ## Section F — P365 implementation update — 2026-12-03
 - Added customer-scoped multi-store pickup plans with per-child pickup windows, store pickup addresses, HMAC-derived pickup codes, inter-store travel buffers and COD amount capture. Added idempotent create/read endpoints and append-only events.
 - GAP-185 advances OPEN → PARTIAL. Store-side hand-off, pickup verification, COD settlement and customer/store UI remain. Local validation remains owner-deferred.
