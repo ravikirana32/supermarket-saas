@@ -2243,3 +2243,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Tightened P323 credit-note issuance: each credit allocation now requires P320 supplier-return receipt evidence showing supplier acceptance of the returned quantity; the accepted return item must match the original GRN match variant and supplier identity.
 - Cumulative credit quantities are capped against both the matched GRN quantity and supplier-accepted return quantity. Immutable credit-note lines retain the supplier-return receipt-line evidence under a tenant-composite FK.
 - API request schema, migration/rollback and tracker/gap documentation updated. Local PostgreSQL/RLS/build/test acceptance remains deferred.
+
+
+## P325 — Supplier payment TDS withholding (2026-12-03)
+- Added optional TDS withholding on supplier payments with section, base amount, basis-point rate, liability account and certificate reference. Withholding amount is calculated server-side using integer arithmetic.
+- Supplier payment journal now credits net bank settlement and TDS liability separately while settling gross AP and preserving gross-basis realized FX calculation.
+- Persisted TDS evidence and added request-fingerprint idempotency conflict protection. Local migration/build/test/PostgreSQL and statutory tax configuration/sign-off remain deferred.

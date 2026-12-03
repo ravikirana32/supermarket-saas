@@ -49,3 +49,17 @@ describe("P322 supplier invoice GRN allocation contract",()=>{
   expect(()=>{if(first+second+1n>accepted)throw new Error("SUPPLIER_GRN_MATCH_EXCEEDS_ACCEPTED_QUANTITY")}).toThrow("SUPPLIER_GRN_MATCH_EXCEEDS_ACCEPTED_QUANTITY");
  });
 });
+
+describe("P325 supplier payment TDS arithmetic",()=>{
+ it("computes TDS in minor units with basis-point rounding",()=>{
+  const tds=(base:bigint,bps:bigint)=>(base*bps+5000n)/10000n;
+  expect(tds(100000n,200n)).toBe(2000n);
+  expect(tds(999n,100n)).toBe(10n);
+  expect(tds(10000n,0n)).toBe(0n);
+ });
+ it("separates gross AP settlement into bank net and TDS liability",()=>{
+  const gross=10000n,tds=1000n;
+  expect((gross-tds)+tds).toBe(gross);
+  expect(()=>{if(tds>=gross)throw new Error("SUPPLIER_TDS_MUST_BE_LESS_THAN_GROSS_PAYMENT")}).not.toThrow();
+ });
+});

@@ -1,0 +1,13 @@
+BEGIN;
+DROP INDEX IF EXISTS finance.supplier_payments_tds_section_idx;
+ALTER TABLE finance.supplier_payments DROP CONSTRAINT IF EXISTS supplier_payment_tds_consistency_ck;
+ALTER TABLE finance.supplier_payments DROP CONSTRAINT IF EXISTS supplier_payment_tds_account_fk;
+ALTER TABLE finance.supplier_payments DROP COLUMN IF EXISTS tds_certificate_number;
+ALTER TABLE finance.supplier_payments DROP COLUMN IF EXISTS tds_account_id;
+ALTER TABLE finance.supplier_payments DROP COLUMN IF EXISTS tds_functional_minor;
+ALTER TABLE finance.supplier_payments DROP COLUMN IF EXISTS tds_amount_minor;
+ALTER TABLE finance.supplier_payments DROP COLUMN IF EXISTS tds_base_minor;
+ALTER TABLE finance.supplier_payments DROP COLUMN IF EXISTS tds_rate_basis_points;
+ALTER TABLE finance.supplier_payments DROP COLUMN IF EXISTS tds_section;
+ALTER TABLE finance.supplier_payments DROP COLUMN IF EXISTS request_fingerprint;
+COMMIT;

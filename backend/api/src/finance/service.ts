@@ -936,11 +936,22 @@ export async function listSupplierInvoices(tenantId:string,input:{status?:string
 export async function paySupplierInvoice(tenantId:string,userId:string,input:{
  invoiceId:string;paymentDate:string;amountMinor:string;paymentAccountCode:string;reference?:string|null;idempotencyKey:string;
 }){
+ const tdsBase=BigInt(input.tdsBaseMinor??"0"),tdsRate=BigInt(input.tdsRateBasisPoints??0);
+ const tdsSection=String(input.tdsSection??"").trim(),tdsCertificate=String(input.tdsCertificateNumber??"").trim();
+ if(tdsBase<0n||tdsBase>BigInt(input.amountMinor)||tdsRate<0n||tdsRate>10000n)throw fail("SUPPLIER_TDS_INPUT_INVALID",400);
+ if(tdsBase===0n&&(tdsRate!==0n||tdsSection||tdsCertificate))throw fail("SUPPLIER_TDS_METADATA_WITHOUT_BASE",400);
+ if(tdsBase>0n&&(!tdsSection||tdsRate<=0n))throw fail("SUPPLIER_TDS_SECTION_AND_RATE_REQUIRED",400);
+ const tdsMinor=(tdsBase*tdsRate+5000n)/10000n;
+ if(tdsMinor>=BigInt(input.amountMinor))throw fail("SUPPLIER_TDS_MUST_BE_LESS_THAN_GROSS_PAYMENT",400);
+ const requestFingerprint=createHash("sha256").update(JSON.stringify({invoiceId:input.invoiceId,paymentDate:input.paymentDate,
+  amountMinor:input.amountMinor,paymentAccountCode:input.paymentAccountCode,reference:input.reference??null,
+  tdsBaseMinor:tdsBase.toString(),tdsRateBasisPoints:tdsRate.toString(),tdsSection,tdsCertificateNumber:tdsCertificate})).digest("hex");
  return withTenantTransaction(tenantId,async tx=>{
-  const prior=await sequelize.query<any>(`SELECT id,journal_entry_id AS "journalEntryId" FROM finance.supplier_payments
+  const prior=await sequelize.query<any>(`SELECT id,journal_entry_id AS "journalEntryId",request_fingerprint AS "requestFingerprint"
+   FROM finance.supplier_payments
    WHERE tenant_id=:tenantId AND idempotency_key=:key`,
    {replacements:{tenantId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
-  if(prior.length)return {...prior[0],replayed:true};
+  if(prior.length){if(prior[0].requestFingerprint!==requestFingerprint)throw fail("SUPPLIER_PAYMENT_IDEMPOTENCY_CONFLICT",409);return {...prior[0],replayed:true};}
   const invoices=await sequelize.query<any>(`SELECT * FROM finance.supplier_invoices
    WHERE tenant_id=:tenantId AND id=:id AND status IN ('posted','partially_paid') FOR UPDATE`,
    {replacements:{tenantId,id:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
@@ -963,11 +974,33 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
   const accountRows=await sequelize.query<any>(`SELECT account_type FROM finance.accounts
    WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,id:paymentAccount},type:QueryTypes.SELECT,transaction:tx});
   if(accountRows[0]?.account_type!=="asset")throw fail("SUPPLIER_PAYMENT_ACCOUNT_MUST_BE_ASSET",400);
+  const tdsAccountCode=input.tdsAccountCode??null;
+  let tdsAccountId:string|null=null;
+  if(tdsMinor>0n){
+   const account=map.get(String(tdsAccountCode??""));
+   if(!account)throw fail("SUPPLIER_TDS_LIABILITY_ACCOUNT_REQUIRED",400);
+   const tdsAccountRows=await sequelize.query<any>(`SELECT account_type FROM finance.accounts
+    WHERE tenant_id=:tenantId AND id=:id AND is_active=true`,
+    {replacements:{tenantId,id:account},type:QueryTypes.SELECT,transaction:tx});
+   if(tdsAccountRows[0]?.account_type!=="liability")throw fail("SUPPLIER_TDS_ACCOUNT_MUST_BE_LIABILITY",400);
+   tdsAccountId=account;
+  }else if(tdsAccountCode)throw fail("SUPPLIER_TDS_ACCOUNT_WITHOUT_TDS",400);
+  const functionalTds=BigInt(convertMinor283(tdsMinor.toString(),fx.rate));
+  const bankNet=functionalAmount-functionalTds;
+  if(bankNet<0n)throw fail("SUPPLIER_TDS_EXCEEDS_FUNCTIONAL_PAYMENT",409);
   const number=await sequelize.query<any>(`INSERT INTO finance.supplier_payments
-   (tenant_id,invoice_id,payment_date,amount_minor,currency_code,payment_account_id,reference,idempotency_key,functional_amount_minor,exchange_rate,exchange_rate_id,carrying_ap_minor,realized_fx_minor,created_by)
-   VALUES(:tenantId,:invoice,:date,:amount,:currency,:account,:reference,:key,:functionalAmount,:rate,:rateId,:carryingAp,:fxDifference,:userId)
+   (tenant_id,invoice_id,payment_date,amount_minor,currency_code,payment_account_id,reference,idempotency_key,
+    functional_amount_minor,exchange_rate,exchange_rate_id,carrying_ap_minor,realized_fx_minor,created_by,
+    request_fingerprint,tds_section,tds_rate_basis_points,tds_base_minor,tds_amount_minor,tds_functional_minor,
+    tds_account_id,tds_certificate_number)
+   VALUES(:tenantId,:invoice,:date,:amount,:currency,:account,:reference,:key,
+    :functionalAmount,:rate,:rateId,:carryingAp,:fxDifference,:userId,
+    :fingerprint,:tdsSection,:tdsRate,:tdsBase,:tdsAmount,:tdsFunctional,:tdsAccount,:tdsCertificate)
    RETURNING id`,{replacements:{tenantId,invoice:input.invoiceId,date:input.paymentDate,amount:input.amountMinor,
-    currency:invoice.currency_code,account:paymentAccount,reference:input.reference??null,key:input.idempotencyKey,functionalAmount:functionalAmount.toString(),rate:fx.rate,rateId:fx.rateId,carryingAp:carryingAp.toString(),fxDifference:fxDifference.toString(),userId},
+    currency:invoice.currency_code,account:paymentAccount,reference:input.reference??null,key:input.idempotencyKey,functionalAmount:functionalAmount.toString(),rate:fx.rate,rateId:fx.rateId,carryingAp:carryingAp.toString(),fxDifference:fxDifference.toString(),userId,
+    fingerprint:requestFingerprint,tdsSection:tdsMinor>0n?tdsSection:null,tdsRate:tdsMinor>0n?tdsRate.toString():null,
+    tdsBase:tdsBase.toString(),tdsAmount:tdsMinor.toString(),tdsFunctional:functionalTds.toString(),
+    tdsAccount:tdsAccountId,tdsCertificate:tdsCertificate||null},
     type:QueryTypes.SELECT,transaction:tx});
   const journal=await createJournalInTransaction(tx,tenantId,userId,{entryDate:input.paymentDate,
    description:`Supplier payment ${input.invoiceId}`,reference:input.reference??null,currencyCode:functionalCurrency,
@@ -975,7 +1008,8 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
     {accountCode:"2000",debitMinor:carryingAp.toString(),creditMinor:"0",description:"Reduce supplier payable at carrying value"},
     ...(fxDifference>0n?[{accountCode:"5700",debitMinor:fxDifference.toString(),creditMinor:"0",description:"Realized foreign exchange loss"}]:[]),
     ...(fxDifference<0n?[{accountCode:"4210",debitMinor:"0",creditMinor:(-fxDifference).toString(),description:"Realized foreign exchange gain"}]:[]),
-    {accountCode:input.paymentAccountCode,debitMinor:"0",creditMinor:functionalAmount.toString(),description:"Payment from bank/cash"}
+    {accountCode:input.paymentAccountCode,debitMinor:"0",creditMinor:bankNet.toString(),description:"Net supplier payment from bank/cash"},
+    ...(functionalTds>0n?[{accountCode:String(tdsAccountCode),debitMinor:"0",creditMinor:functionalTds.toString(),description:"TDS withheld and payable to tax authority"}]:[])
    ],post:true});
   await sequelize.query(`UPDATE finance.supplier_payments SET journal_entry_id=:journal WHERE tenant_id=:tenantId AND id=:id`,
    {replacements:{tenantId,journal:journal.id,id:number[0].id},transaction:tx});
