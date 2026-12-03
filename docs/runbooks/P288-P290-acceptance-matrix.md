@@ -26,6 +26,7 @@ Apply migrations in order using the repository migration runner:
 4. `202612030006-delivery-gps-idempotency.sql`
 5. `202612030007-marketplace-transfer-reversal-ledger.sql`
 6. `202612030008-marketplace-reconciliation-checkpoint.sql`
+7. `202612030009-marketplace-payment-attempt-retries.sql`
 
 Command: `pnpm --dir backend/api db:migrate`
 
@@ -37,7 +38,7 @@ Run:
 - `pnpm --dir backend/api typecheck`
 - `pnpm --dir backend/api build`
 - `pnpm --dir backend/api exec vitest run src/marketplace/transfer-reversal-accounting.test.ts`
-- `pnpm --dir backend/api exec vitest run src/marketplace/refund-webhook-policy.test.ts src/marketplace/payment-capture-webhook-policy.test.ts`
+- `pnpm --dir backend/api exec vitest run src/marketplace/refund-webhook-policy.test.ts src/marketplace/payment-capture-webhook-policy.test.ts src/marketplace/transfer-webhook-policy.test.ts`
 - `pnpm --dir backend/api test`
 
 Also build Store Admin, Storefront, Superadmin and Driver Mobile using their documented workspace scripts. Record command, environment, exit code and sanitized log artifact. GitHub Actions are manually disabled; an empty commit-status list is not a passing CI result.
@@ -142,3 +143,21 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - Deliver the same tenant/carrier/event ID concurrently from multiple provider workers. The first request must persist one outcome; all subsequent identical deliveries must return that stored outcome without applying a second transition or producing a uniqueness error.
 - Reuse the same event ID with a different normalized payload and verify a conflict response with no second state mutation.
 - The route serializes event processing with a transaction-scoped advisory lock. Database concurrency/provider retry acceptance remains pending.
+
+
+## 4.5 Transfer webhook identity and terminal-state integrity
+- For every transfer callback, match the Razorpay transfer ID, source payment ID, seller Linked Account, exact minor-unit amount, INR currency, parent order, child order, customer user and store notes to the persisted allocation before updating transfer state.
+- A delayed `transfer.processed` must not resurrect a failed/attention-required transfer or downgrade a partial/full reversal. A delayed `transfer.failed` must not overwrite a previously processed/reversed transfer; retain an unresolved reconciliation event for operator review.
+- `transfer.reversed` must contain a valid cumulative reversal total. Accept only monotonic totals within the original transfer amount.
+- The same exact allocation policy is used by capture reconciliation, reversal recovery and transfer webhooks. Focused tests are in `src/marketplace/transfer-webhook-policy.test.ts`; authored but not executed.
+
+## 4.6 Refund reconciliation identity
+- Provider polling must match exactly one refund by local parent refund ID and provider refund ID, amount, payment ID and INR currency before changing local refund/case/parent totals.
+- Missing, duplicate or mismatched provider records remain `attention_required`; polling must not confirm a refund solely because a matching note or provider ID exists.
+- Focused policy tests are in `src/marketplace/refund-webhook-policy.test.ts`; authored but not executed.
+
+## 4.7 Failed checkout retry
+- After a definitive failed payment attempt, a customer may create a new Razorpay order using a new idempotency key. The previous attempt remains immutable history.
+- Concurrent attempts for the same parent order must be serialized; at most one creating/created/outcome-unknown/captured attempt may exist.
+- Reusing the failed attempt's original idempotency key must not create a second provider order. Ambiguous and captured attempts require reconciliation rather than a new attempt.
+- Migration `202612030009-marketplace-payment-attempt-retries.sql` and rollback add the partial unique active-attempt index. Validate repeated failure/retry, simultaneous retry requests and late capture from an older failed attempt.
