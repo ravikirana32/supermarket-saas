@@ -5,7 +5,7 @@ import {withTenantTransaction} from "../tenancy/context.js";
 import {assessTransferReversalSnapshot,assessTransferReversalTotal} from "./transfer-reversal-accounting.js";
 import {validateRazorpayWebhookEnvelope} from "./razorpay-webhook-contract.js";
 import {assessRefundWebhook} from "./refund-webhook-policy.js";
-import {assessPaymentAttemptReuse,assessPaymentCapture} from "./payment-capture-webhook-policy.js";
+import {assessPaymentAttemptReuse,assessPaymentCapture,assessPaymentFailure} from "./payment-capture-webhook-policy.js";
 import {assessTransferWebhookTransition,matchesMarketplaceTransfer} from "./transfer-webhook-policy.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
@@ -89,7 +89,7 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
  const event=String(body?.event??"");
  const envelope=validateRazorpayWebhookEnvelope(eventId,event);
  if(envelope!=="valid")fail(envelope==="INVALID_EVENT_ID"?"RAZORPAY_WEBHOOK_EVENT_ID_INVALID":"RAZORPAY_WEBHOOK_EVENT_UNSUPPORTED",400);
- const entity=event==="payment.captured"?body.payload?.payment?.entity:
+ const entity=event==="payment.captured"||event==="payment.failed"?body.payload?.payment?.entity:
   event==="refund.processed"||event==="refund.failed"?body.payload?.refund?.entity:
   body.payload?.transfer?.entity;
  if(!entity||typeof entity!=="object"||Array.isArray(entity))fail("RAZORPAY_WEBHOOK_ENTITY_MISSING",400);
@@ -103,6 +103,23 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
  return userTx(userId,async tx=>{
   const inserted=await sequelize.query<any>("INSERT INTO marketplace.razorpay_webhook_events(user_id,event_id,event_type,payload_hash) VALUES(:u,:e,:type,:hash) ON CONFLICT(event_id) DO NOTHING RETURNING event_id",{replacements:{u:userId,e:eventId,type:event,hash},type:QueryTypes.SELECT,transaction:tx});
   if(!inserted.length){const old=await sequelize.query<any>("SELECT user_id,payload_hash FROM marketplace.razorpay_webhook_events WHERE event_id=:e",{replacements:{e:eventId},type:QueryTypes.SELECT,transaction:tx});if(old[0]?.user_id!==userId||old[0]?.payload_hash!==hash)fail("RAZORPAY_WEBHOOK_EVENT_COLLISION",409);return {duplicate:true,event};}
+  if(event==="payment.failed"){
+   await sequelize.query("SELECT id FROM marketplace.parent_orders WHERE id=:p AND user_id=:u FOR UPDATE",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
+   const attempts=await sequelize.query<any>("SELECT id,provider_order_id,provider_payment_id,amount_minor::text,status FROM marketplace.parent_payment_attempts WHERE parent_order_id=:p AND user_id=:u AND provider_order_id=:orderId FOR UPDATE",{replacements:{p:parentOrderId,u:userId,orderId:String(entity.order_id??"")},type:QueryTypes.SELECT,transaction:tx});
+   if(!attempts.length)return {ignored:true,reason:"PAYMENT_ORDER_NOT_FOR_MARKETPLACE"};
+   const attempt=attempts[0];
+   if(!entity.order_id||String(entity.amount)!==attempt.amount_minor||String(entity.currency).toUpperCase()!=="INR")fail("RAZORPAY_PAYMENT_FAILURE_AMOUNT_OR_ORDER_MISMATCH",409);
+   const assessment=assessPaymentFailure({attemptStatus:String(attempt.status),storedPaymentId:attempt.provider_payment_id??null,incomingPaymentId:entity.id,providerStatus:entity.status});
+   if(assessment.status==="duplicate")return {processed:true,event,duplicate:true};
+   if(assessment.status!=="failed"){
+    await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_razorpay_payment_failure_conflict",m:JSON.stringify({reason:assessment.reason,providerOrderId:entity.order_id,providerPaymentId:entity.id,attemptId:attempt.id})},transaction:tx});
+    return {processed:true,event,status:"attention_required",reason:assessment.reason};
+   }
+   await sequelize.query("UPDATE marketplace.parent_payment_attempts SET provider_payment_id=:pid,status='failed',failure_code='RAZORPAY_PAYMENT_FAILED',provider_response=CAST(:response AS jsonb),updated_at=now() WHERE id=:id AND status<>'captured'",{replacements:{pid:entity.id,response:JSON.stringify({id:entity.id,status:entity.status,orderId:entity.order_id,amount:entity.amount,currency:entity.currency}),id:attempt.id},transaction:tx});
+   await sequelize.query("UPDATE marketplace.razorpay_webhook_lookup SET provider_payment_id=:pid WHERE provider_order_id=:oid",{replacements:{pid:entity.id,oid:entity.order_id},transaction:tx});
+   await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_razorpay_payment_failed",m:JSON.stringify({attemptId:attempt.id,providerOrderId:entity.order_id,providerPaymentId:entity.id})},transaction:tx});
+   return {processed:true,event,status:"failed",retryAllowed:true};
+  }
   if(event==="payment.captured"){
    await sequelize.query("SELECT id FROM marketplace.parent_orders WHERE id=:p AND user_id=:u FOR UPDATE",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
    const attempts=await sequelize.query<any>("SELECT id,provider_order_id,provider_payment_id,amount_minor::text,status FROM marketplace.parent_payment_attempts WHERE parent_order_id=:p AND user_id=:u AND provider_order_id=:orderId FOR UPDATE",{replacements:{p:parentOrderId,u:userId,orderId:String(entity.order_id??"")},type:QueryTypes.SELECT,transaction:tx});
