@@ -166,3 +166,8 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - The local parent order continues to own one provider order; repeated retries must reuse that exact provider order and idempotency key.
 - A payment.failed callback must not mark the local parent-order attempt terminal. A later capture for the same Razorpay Order must still be accepted; a failure callback after capture must not downgrade it.
 - No additional migration is required for payment.failed event recording; validate repeated payment.failed callbacks, retries on the same Razorpay Order, subsequent capture, and out-of-order failure after capture.
+
+## 3.5 Customer marketplace order and refund history
+- As the authenticated customer, open a multi-store parent order and verify per-store child order status, delivery/tracking details, cancellation/refund case status and reason, each store's cancellation approval status, and parent payment-refund amount/status.
+- Verify the order detail and refund history are scoped to the owning customer under forced user RLS; a different customer cannot retrieve the parent order, refund cases, child requests or payment refund records.
+- Submit a cancellation/refund request, refresh the order detail, and verify the persisted case/request status is shown without exposing provider credentials or raw webhook payloads.
