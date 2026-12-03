@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const source=readFileSync(new URL("../backend/api/src/marketplace/service.ts",import.meta.url),"utf8");
+assert.match(source,/function summarizeMarketplaceDeliveryLegs/);
+assert.match(source,/configuredDeliveryLegs/);
+assert.match(source,/attentionRequiredLegs/);
+assert.match(source,/consolidationStatus:"not_consolidated"/);
+assert.match(source,/sharedCourier:false/);
+assert.match(source,/sharedRouteAvailable:false/);
+assert.match(source,/sharedEtaAvailable:false/);
+assert.match(source,/deliverySummary,children:hydrated/);
+console.log("P341 marketplace parent delivery rollup source contract passed");

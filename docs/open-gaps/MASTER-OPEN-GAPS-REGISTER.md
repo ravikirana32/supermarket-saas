@@ -2166,3 +2166,6 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - P338 adds database-level supplier debit-note claim transition/settlement invariants, concurrent over-settlement prevention and immutable settlement evidence. GAP-204 remains PARTIAL pending approval workflows and statutory/operational acceptance.
 
 - P339 permits an acknowledged supplier debit-note claim to transition directly to settled when a single accepted supplier credit note fully covers it. GAP-204 remains PARTIAL for invoice/payment approvals and runtime acceptance.
+
+
+- P341 adds a parent-order delivery visibility rollup for marketplace orders, aggregating child-store delivery-leg status/counts, tracking codes and timestamps. It explicitly identifies that legs remain independent; no shared courier/route/ETA is claimed. GAP-183 and GAP-198 remain PARTIAL pending cross-store serviceability, single-courier orchestration, shared routing/ETA and operational acceptance.

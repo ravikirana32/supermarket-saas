@@ -256,6 +256,27 @@ export async function listMarketplaceOrders(userId:string){
  }
  return result;
 }
+function summarizeMarketplaceDeliveryLegs(children:any[]){
+ const legs=children.map((child:any)=>({
+  parentChildId:child.parentChildId,tenantSlug:child.tenantSlug,storeId:child.storeId,storeName:child.storeName,
+  orderId:child.order?.id??null,orderNumber:child.order?.order_number??null,
+  deliveryId:child.delivery?.id??null,status:child.delivery?.status??"not_configured",
+  trackingCode:child.delivery?.trackingCode??null,createdAt:child.delivery?.createdAt??null,
+  deliveredAt:child.delivery?.deliveredAt??null
+ }));
+ const configured=legs.filter((leg:any)=>leg.status!=="not_configured");
+ const count=(predicate:(status:string)=>boolean)=>configured.filter((leg:any)=>predicate(String(leg.status))).length;
+ const delivered=count(status=>status==="delivered");
+ const attention=count(status=>["failed","returned","cancelled"].includes(status));
+ const active=count(status=>["assigned","accepted","picked_up","in_transit"].includes(status));
+ const queued=count(status=>status==="queued");
+ const status=!configured.length?"not_configured":delivered===configured.length?"delivered":attention?"attention_required":active?"in_transit":queued?"preparing":"mixed";
+ return {status,totalStoreOrders:legs.length,configuredDeliveryLegs:configured.length,notConfiguredLegs:legs.length-configured.length,
+  deliveredLegs:delivered,activeLegs:active,queuedLegs:queued,attentionRequiredLegs:attention,
+  consolidationStatus:"not_consolidated",sharedCourier:false,sharedRouteAvailable:false,sharedEtaAvailable:false,
+  legs};
+}
+
 export async function getMarketplaceOrder(userId:string,parentOrderId:string){
  const parents=await withUserTransaction(userId,tx=>sequelize.query<any>(`SELECT id,order_number AS "orderNumber",status,payment_method AS "paymentMethod",
   total_minor AS "totalMinor",currency_code AS "currencyCode",child_count AS "childCount",placed_at AS "placedAt",
@@ -271,12 +292,9 @@ export async function getMarketplaceOrder(userId:string,parentOrderId:string){
  const refundCases=await withUserTransaction(userId,tx=>sequelize.query<any>('SELECT id,status,reason,created_at AS "createdAt",updated_at AS "updatedAt" FROM marketplace.parent_order_refund_cases WHERE parent_order_id=:parentOrderId AND user_id=:userId ORDER BY created_at DESC',{replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx}));
  const refundRequests=await withUserTransaction(userId,tx=>sequelize.query<any>('SELECT r.id,r.refund_case_id AS "refundCaseId",r.parent_child_id AS "parentChildId",r.status,r.order_id AS "orderId",r.cancellation_request_id AS "cancellationRequestId",c.store_name AS "storeName" FROM marketplace.parent_order_refund_children r JOIN marketplace.parent_order_children c ON c.id=r.parent_child_id AND c.parent_order_id=r.parent_order_id AND c.user_id=r.user_id WHERE r.parent_order_id=:parentOrderId AND r.user_id=:userId ORDER BY r.created_at,r.id',{replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx}));
  const refunds=await withUserTransaction(userId,tx=>sequelize.query<any>('SELECT id,refund_case_id AS "refundCaseId",status,amount_minor::text AS "amountMinor",created_at AS "createdAt" FROM marketplace.parent_payment_refunds WHERE parent_order_id=:parentOrderId AND user_id=:userId ORDER BY created_at DESC',{replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx}));
- const deliveryStates=hydrated.map((x:any)=>x.delivery?.status).filter(Boolean);
- const deliveryStatus=!deliveryStates.length?"not_configured":
-  deliveryStates.every((x:string)=>x==="delivered")?"delivered":
-  deliveryStates.some((x:string)=>["in_transit","picked_up"].includes(x))?"in_transit":
-  deliveryStates.some((x:string)=>["failed","returned","cancelled"].includes(x))?"attention_required":"preparing";
- const pay=hydrated.map((x:any)=>String(x.order?.payment_status??"unpaid"));const paymentStatus=pay.length&&pay.every((x:string)=>x==="paid")?"paid":pay.some((x:string)=>x==="paid")?"partially_paid":pay.some((x:string)=>x==="pending")?"pending":"unpaid";if(parents[0].paymentMethod==="online"){const parentStatus=paymentStatus==="paid"?"paid":paymentStatus==="partially_paid"?"partially_paid":parents[0].status;await withUserTransaction(userId,tx=>sequelize.query("UPDATE marketplace.parent_orders SET status=:status,updated_at=now() WHERE id=:id AND user_id=:u",{replacements:{status:parentStatus,id:parentOrderId,u:userId},transaction:tx}));}return {...parents[0],paymentStatus,fulfilmentStatus:summarizeChildren(hydrated),deliveryStatus,children:hydrated,events,refundCases,refundRequests,refunds};
+ const deliverySummary=summarizeMarketplaceDeliveryLegs(hydrated);
+ const deliveryStatus=deliverySummary.status;
+ const pay=hydrated.map((x:any)=>String(x.order?.payment_status??"unpaid"));const paymentStatus=pay.length&&pay.every((x:string)=>x==="paid")?"paid":pay.some((x:string)=>x==="paid")?"partially_paid":pay.some((x:string)=>x==="pending")?"pending":"unpaid";if(parents[0].paymentMethod==="online"){const parentStatus=paymentStatus==="paid"?"paid":paymentStatus==="partially_paid"?"partially_paid":parents[0].status;await withUserTransaction(userId,tx=>sequelize.query("UPDATE marketplace.parent_orders SET status=:status,updated_at=now() WHERE id=:id AND user_id=:u",{replacements:{status:parentStatus,id:parentOrderId,u:userId},transaction:tx}));}return {...parents[0],paymentStatus,fulfilmentStatus:summarizeChildren(hydrated),deliveryStatus,deliverySummary,children:hydrated,events,refundCases,refundRequests,refunds};
 }
 
 export async function requestMarketplaceCancellation(userId:string,parentOrderId:string,input:{idempotencyKey:string;reason:string}){

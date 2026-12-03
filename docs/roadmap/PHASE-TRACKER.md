@@ -2331,3 +2331,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P340 — Master gap register column correction (2026-12-03)
 - Corrected the Section F gap register priority/status column placement for GAP-082, 142, 145, 178, 196, 201, 202, 204, 205, 208, 211 and 216.
 - Restored High priority and set the actual status column to PARTIAL where source delivery is partial. No gap is marked RESOLVED and global totals are not recalculated.
+
+
+## P341 — Marketplace parent-order delivery visibility rollup (2026-12-03)
+- Added a normalized parent-level delivery summary derived from the existing independently authorized child-store delivery details.
+- Exposes store-leg counts, statuses, tracking codes and delivery timestamps without claiming a shared courier, route or ETA.
+- No cross-tenant delivery mutation or store ownership change is introduced. GAP-183/GAP-198 remain PARTIAL pending actual courier consolidation and serviceability orchestration.
+- Validation execution remains owner-deferred.

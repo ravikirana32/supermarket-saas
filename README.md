@@ -274,3 +274,6 @@ P339 permits direct full settlement of acknowledged supplier debit-note claims w
 
 
 P340 corrects priority/status column placement for twelve Section F gap rows; source statuses remain PARTIAL and no global counts are recalculated.
+
+
+P341 adds consolidated customer visibility for marketplace delivery legs across child stores, including tracking/status rollups while explicitly preserving the fact that courier dispatch, route and ETA are still independent per store. GAP-183/GAP-198 remain PARTIAL; see `docs/roadmap/SECTION-F-KICKOFF.md`.

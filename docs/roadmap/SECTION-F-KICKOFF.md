@@ -48,3 +48,10 @@ P299 now integrates provider refund initiation and refund status webhooks with t
 
 ## P332 audit — remaining Section F functional scope
 The source audit confirms Section F is **not yet complete**. Priority residuals include multi-store courier consolidation and shared route/ETA (GAP-183/198), carrier integration (GAP-196), supplier invoice/payment approval workflows and statutory TDS governance (GAP-204), marketplace chargeback/seller-settlement convergence (GAP-139/140/177/182/205/207), POS/ecommerce return/exchange finance (GAP-211/217), and delivery serviceability edge cases (GAP-134/170/178). Finance admin UI is now PARTIAL rather than API-only (GAP-202). User-deferred runtime validation is tracked separately and is not used to claim functional completion.
+
+
+## Section F — P341 implementation update — 2026-12-03
+- Added a customer-facing marketplace parent-order delivery rollup across all child-store deliveries: configured/missing legs, queued/active/delivered/attention counts, per-store tracking identifiers and delivery timestamps.
+- The rollup explicitly reports that courier, shared route and shared ETA are not consolidated yet; existing store-owned delivery legs and authorization boundaries remain unchanged.
+- GAP-183/GAP-198 remain PARTIAL. This is a visibility foundation only; multi-store serviceability/fee aggregation, single-courier dispatch, shared route/ETA and cross-store operational orchestration remain functional work.
+- Local typecheck/build, tests, PostgreSQL/RLS and browser acceptance remain owner-deferred.
