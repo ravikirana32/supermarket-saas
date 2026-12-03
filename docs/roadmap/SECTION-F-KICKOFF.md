@@ -167,3 +167,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P363 implementation update — 2026-12-03
 - Added the audited GST outward sales register for POS, ecommerce and separately itemized delivery-service tax snapshots.
 - GAP-213 remains PARTIAL: GST return/credit-note adjustments, HSN/SAC classification, e-invoice/e-way bill and filing integrations remain. Local acceptance remains owner-deferred.
+
+
+## P363 delivered scope
+- Confirmed ecommerce refunds now reverse COGS for restocked returned quantities using original inventory issue cost, and historical missing reversals can be backfilled through the finance posting outbox.
+- Ecommerce exchange replacement/price-difference settlement and disposal-loss accounting remain open.

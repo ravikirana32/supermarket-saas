@@ -1,3 +1,7 @@
+## Section F — P363 implementation update — 2026-12-03
+- Added ecommerce restocked-return COGS reversal on confirmed refund, based on original weighted issue cost with landed-cost adjustments, currency conversion and cumulative partial-return allocation. Finance reconciliation can backfill missing return COGS journals; outbox source type is extended.
+- GAP-211 remains PARTIAL pending ecommerce exchange replacement/price-difference settlement, disposal-loss accounting and full lifecycle/POD convergence. Local validation remains owner-deferred.
+
 ## Section F — P362 implementation update — 2026-12-03
 - Corrected trial-balance aggregation to include only posted journal lines within the requested period. Added a read-only, tenant-scoped accounting export audit-history endpoint with SHA-256 and creator metadata.
 - GAP-213 remains PARTIAL; Tally/Zoho import certification, GST sales/return, e-invoice/e-way bill and statutory filing remain open. Local acceptance remains owner-deferred.

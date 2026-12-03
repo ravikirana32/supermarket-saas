@@ -240,7 +240,7 @@ export async function postJournal(tenantId:string,userId:string,entryId:string){
  });
 }
 
-export type FinancePostingSourceType="pos_bill"|"commerce_order"|"pos_refund"|"commerce_refund";
+export type FinancePostingSourceType="pos_bill"|"commerce_order"|"pos_refund"|"commerce_refund"|"commerce_return_cogs";
 export async function enqueueFinancePostingInTransaction(tx:any,tenantId:string,sourceType:FinancePostingSourceType,
  sourceId:string,storeId:string){
  const key="finance:"+sourceType+":"+sourceId;
@@ -275,9 +275,9 @@ async function createJournalWithSavepoint(tx:any,tenantId:string,userId:string|n
  catch(error:any){return {skipped:true,reason:"JOURNAL_POST_DEFERRED",error:String(error?.message??error).slice(0,500)};}
 }
 
-async function getInventoryIssueCostInTransaction(tx:any,tenantId:string,referenceType:string,referenceId:string,currencyCode:string,entryDate:string){
+async function getInventoryIssueCostInTransaction(tx:any,tenantId:string,referenceType:string,referenceId:string,currencyCode:string,entryDate:string,variantId?:string|null){
  const rows=await sequelize.query<any>(`WITH movements AS(SELECT id,abs(quantity_delta) quantity FROM inventory.stock_movements
-  WHERE tenant_id=:tenantId AND reference_type=:referenceType AND reference_id=:referenceId AND movement_type='issue'),
+  WHERE tenant_id=:tenantId AND reference_type=:referenceType AND reference_id=:referenceId AND movement_type='issue' AND (:variantId IS NULL OR variant_id=:variantId)),
  costs AS(
   SELECT c.stock_movement_id,c.quantity,c.extended_cost_minor+COALESCE(a.adjusted_minor,0) extended_cost_minor,c.costed,l.currency_code
    FROM inventory.batch_cost_consumptions c LEFT JOIN inventory.batch_cost_layers l ON l.id=c.cost_layer_id AND l.tenant_id=c.tenant_id
@@ -295,13 +295,13 @@ async function getInventoryIssueCostInTransaction(tx:any,tenantId:string,referen
   GREATEST(COALESCE(MAX(g.currency_count),0),COUNT(DISTINCT g.currency_code))::int currency_count,
   MIN(g.currency_code) currency_code
  FROM movements m LEFT JOIN grouped g ON g.stock_movement_id=m.id`,
- {replacements:{tenantId,referenceType,referenceId},type:QueryTypes.SELECT,transaction:tx});
- const r=rows[0],count=Number(r?.movement_count??0);if(!count)return {movementCount:0,costMinor:"0"};
+ {replacements:{tenantId,referenceType,referenceId,variantId:variantId??null},type:QueryTypes.SELECT,transaction:tx});
+ const r=rows[0],count=Number(r?.movement_count??0);if(!count)return {movementCount:0,costMinor:"0",issuedMilli:"0"};
  if(BigInt(r.issued_milli)!==BigInt(r.costed_milli)||BigInt(r.uncosted_milli)>0n||Number(r.currency_count)!==1)
   throw fail("INVENTORY_COSTING_INCOMPLETE_OR_CURRENCY_MISMATCH",409);
  const costCurrency=String(r.currency_code??"").trim();let costMinor=String(r.cost_minor);
  if(costCurrency!==currencyCode){const fx=await fxRate283(tx,tenantId,costCurrency,currencyCode,entryDate);costMinor=convertMinor283(costMinor,fx.rate);}
- return {movementCount:count,costMinor,currencyCode};
+ return {movementCount:count,costMinor,currencyCode,issuedMilli:String(r.issued_milli)};
 }
 
 export async function postSalesSource(tenantId:string,userId:string|null,input:{sourceType:"pos_bill"|"commerce_order";sourceId:string}){
@@ -557,6 +557,7 @@ export async function postRefundJournalInTransaction(tx:any,tenantId:string,user
   {replacements:{tenantId,billId:r.bill_id},type:QueryTypes.SELECT,transaction:tx});
  if(!saleJournal.length)return {queued:true,skipped:true,reason:"SOURCE_SALES_JOURNAL_PENDING",sourceType:"pos_refund",sourceId:refundIntentId};
  if(saleJournal[0].status!=="posted")throw fail("SOURCE_JOURNAL_REQUIRES_OPERATOR_REVIEW",409);
+ const returnCogsReversals=await postCommerceReturnCogsReversalInTransaction(tx,tenantId,userId,refundId);
  await postReturnCogsReversalInTransaction(tx,tenantId,userId,r.adjustment_id);
  const amount=BigInt(r.amount),adjustmentTotal=BigInt(r.adjustment_total);
  if(adjustmentTotal<=0n||amount>adjustmentTotal)throw fail("REFUND_ACCOUNTING_ALLOCATION_INVALID",409);
@@ -578,11 +579,58 @@ export async function postRefundJournalInTransaction(tx:any,tenantId:string,user
  return {...entry,replayed:false};
 }
 
+async function postCommerceReturnCogsReversalInTransaction(tx:any,tenantId:string,userId:string|null,refundId:string){
+ const returns=await sequelize.query<any>(`SELECT rl.id,rl.order_id AS "orderId",rl.variant_id AS "variantId",rl.quantity::text AS quantity,
+  o.store_id AS "storeId",o.currency_code AS "currencyCode",rl.processed_at::date AS "entryDate"
+  FROM commerce.order_return_lines rl
+  JOIN commerce.order_cancellation_requests r ON r.id=rl.request_id AND r.tenant_id=rl.tenant_id
+  JOIN commerce.orders o ON o.id=rl.order_id AND o.tenant_id=rl.tenant_id
+  WHERE rl.tenant_id=:tenantId AND r.refund_id=:refundId AND r.request_type='return'
+   AND rl.status='restocked' AND rl.disposition='restock' AND rl.stock_movement_id IS NOT NULL
+  ORDER BY rl.processed_at,rl.id FOR SHARE OF rl,r,o`,
+  {replacements:{tenantId,refundId},type:QueryTypes.SELECT,transaction:tx});
+ const posted:any[]=[];
+ for(const line of returns){
+  const priorEntry=await sequelize.query<any>(`SELECT id,status FROM finance.journal_entries
+   WHERE tenant_id=:tenantId AND source_type='commerce_return_cogs' AND source_id=:sourceId`,
+   {replacements:{tenantId,sourceId:line.id},type:QueryTypes.SELECT,transaction:tx});
+  if(priorEntry.length){if(priorEntry[0].status!=="posted")throw fail("COMMERCE_RETURN_COGS_JOURNAL_REQUIRES_REVIEW",409);continue;}
+  const issue=await getInventoryIssueCostInTransaction(tx,tenantId,"ecommerce_order",line.orderId,
+   String(line.currencyCode).trim(),String(line.entryDate).slice(0,10),line.variantId);
+  if(!issue.movementCount||BigInt(issue.issuedMilli)<=0n)throw fail("COMMERCE_RETURN_ORIGINAL_STOCK_ISSUE_NOT_FOUND",409);
+  const [whole,frac=""]=String(line.quantity).split(".");
+  const returnMilli=BigInt(whole)*1000n+BigInt((frac+"000").slice(0,3));
+  if(returnMilli<=0n||returnMilli>BigInt(issue.issuedMilli))throw fail("COMMERCE_RETURN_COGS_QUANTITY_EXCEEDS_ISSUED_STOCK",409);
+  const prior=await sequelize.query<any>(`SELECT ROUND(COALESCE(SUM(rl.quantity),0)*1000)::bigint::text AS prior_milli,
+   COALESCE(SUM(jl.debit_minor),0)::text AS prior_cost
+   FROM commerce.order_return_lines rl
+   JOIN commerce.order_cancellation_requests rr ON rr.id=rl.request_id AND rr.tenant_id=rl.tenant_id
+   JOIN finance.journal_entries j ON j.tenant_id=rl.tenant_id AND j.source_type='commerce_return_cogs' AND j.source_id=rl.id::text AND j.status='posted'
+   JOIN finance.journal_lines jl ON jl.journal_entry_id=j.id AND jl.tenant_id=j.tenant_id
+   JOIN finance.accounts a ON a.id=jl.account_id AND a.tenant_id=jl.tenant_id AND a.code='1200'
+   WHERE rl.tenant_id=:tenantId AND rl.order_id=:orderId AND rl.variant_id=:variantId AND rl.status='restocked'`,
+   {replacements:{tenantId,orderId:line.orderId,variantId:line.variantId},type:QueryTypes.SELECT,transaction:tx});
+  const priorQty=BigInt(prior[0]?.prior_milli??"0");
+  const cumulativeQty=priorQty+returnMilli;if(cumulativeQty>BigInt(issue.issuedMilli))throw fail("COMMERCE_RETURN_COGS_CUMULATIVE_QUANTITY_EXCEEDED",409);
+  const targetCost=(BigInt(issue.costMinor)*cumulativeQty+BigInt(issue.issuedMilli)/2n)/BigInt(issue.issuedMilli);
+  const delta=targetCost-BigInt(prior[0]?.prior_cost??"0");if(delta<0n)throw fail("COMMERCE_RETURN_COGS_ALLOCATION_INVALID",409);
+  if(delta===0n)continue;
+  const entry=await createJournalInTransaction(tx,tenantId,userId,{entryDate:String(line.entryDate).slice(0,10),
+   description:"Ecommerce returned inventory COGS reversal "+line.id,reference:line.id,sourceType:"commerce_return_cogs",sourceId:line.id,
+   currencyCode:String(line.currencyCode).trim(),lines:[
+    {accountCode:"1200",storeId:line.storeId,debitMinor:delta.toString(),creditMinor:"0",description:"Returned ecommerce inventory at original weighted cost"},
+    {accountCode:"5000",storeId:line.storeId,debitMinor:"0",creditMinor:delta.toString(),description:"Reverse ecommerce cost of goods sold"}
+   ],post:true});
+  posted.push({...entry,replayed:false,returnLineId:line.id,cogsReversalMinor:delta.toString()});
+ }
+ return posted;
+}
+
 export async function postCommerceRefundJournalInTransaction(tx:any,tenantId:string,userId:string|null,refundId:string){
  const existing=await sequelize.query<any>(`SELECT id,journal_number AS "journalNumber",status FROM finance.journal_entries
   WHERE tenant_id=:tenantId AND source_type='commerce_refund' AND source_id=:sourceId`,
   {replacements:{tenantId,sourceId:refundId},type:QueryTypes.SELECT,transaction:tx});
- if(existing.length){if(existing[0].status!=="posted")throw fail("SOURCE_JOURNAL_REQUIRES_OPERATOR_REVIEW",409);return {...existing[0],replayed:true};}
+ if(existing.length){if(existing[0].status!=="posted")throw fail("SOURCE_JOURNAL_REQUIRES_OPERATOR_REVIEW",409);const returnCogsReversals=await postCommerceReturnCogsReversalInTransaction(tx,tenantId,userId,refundId);return {...existing[0],replayed:true,returnCogsReversals};}
  const rows=await sequelize.query<any>(`SELECT f.id,f.amount_minor::text AS amount,f.currency_code,f.confirmed_at::date AS entry_date,
   o.id AS order_id,o.store_id,o.total_minor::text AS order_total,o.payment_method,o.tax_minor::text AS merchandise_tax,
   o.delivery_tax_minor::text AS delivery_tax,o.delivery_cgst_minor::text AS delivery_cgst,
@@ -644,7 +692,7 @@ export async function postCommerceRefundJournalInTransaction(tx:any,tenantId:str
  const entry=await createJournalInTransaction(tx,tenantId,userId,{entryDate:String(r.entry_date).slice(0,10),
   description:`Ecommerce refund ${refundId}`,reference:refundId,sourceType:"commerce_refund",sourceId:refundId,
   currencyCode:String(r.currency_code).trim(),lines,post:true});
- return {...entry,replayed:false};
+ return {...entry,replayed:false,returnCogsReversals};
 }
 
 
@@ -680,6 +728,16 @@ export async function reconcileFinancePostingSources(tenantId:string,input:{from
     WHERE f.tenant_id=:tenantId AND f.status='confirmed' AND f.confirmed_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
      AND NOT EXISTS(SELECT 1 FROM finance.journal_entries j WHERE j.tenant_id=f.tenant_id
       AND j.source_type='commerce_refund' AND j.source_id=f.id::text AND j.status='posted')
+   UNION ALL
+   SELECT 'commerce_return_cogs'::text,rl.id,o.store_id,rl.processed_at FROM commerce.order_return_lines rl
+    JOIN commerce.order_cancellation_requests r ON r.id=rl.request_id AND r.tenant_id=rl.tenant_id
+    JOIN commerce.order_refunds f ON f.id=r.refund_id AND f.tenant_id=r.tenant_id
+    JOIN commerce.orders o ON o.id=rl.order_id AND o.tenant_id=rl.tenant_id
+    WHERE rl.tenant_id=:tenantId AND rl.status='restocked' AND rl.disposition='restock'
+     AND rl.stock_movement_id IS NOT NULL AND r.request_type='return' AND f.status='confirmed'
+     AND rl.processed_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
+     AND NOT EXISTS(SELECT 1 FROM finance.journal_entries j WHERE j.tenant_id=rl.tenant_id
+      AND j.source_type='commerce_return_cogs' AND j.source_id=rl.id::text AND j.status='posted')
   ) candidates ORDER BY source_date,source_type,source_id LIMIT :limit`,
   {replacements:{tenantId,fromDate:input.from,toDate:input.to,limit:Math.min(Math.max(Math.floor(input.limit),1),500)},
    type:QueryTypes.SELECT,transaction:tx});
@@ -728,6 +786,13 @@ export async function processFinancePostingOutboxItem(tenantId:string,workerId="
    result=await withTenantTransaction(tenantId,tx=>postRefundJournalInTransaction(tx,tenantId,null,event.source_id));
   }else if(event.source_type==="commerce_refund"){
    result=await withTenantTransaction(tenantId,tx=>postCommerceRefundJournalInTransaction(tx,tenantId,null,event.source_id));
+  }else if(event.source_type==="commerce_return_cogs"){
+   result=await withTenantTransaction(tenantId,async tx=>{
+    const rows=await sequelize.query<any>("SELECT r.refund_id AS \"refundId\" FROM commerce.order_return_lines rl JOIN commerce.order_cancellation_requests r ON r.id=rl.request_id AND r.tenant_id=rl.tenant_id JOIN commerce.order_refunds f ON f.id=r.refund_id AND f.tenant_id=r.tenant_id WHERE rl.tenant_id=:tenantId AND rl.id=:returnLineId AND f.status='confirmed'",
+     {replacements:{tenantId,returnLineId:event.source_id},type:QueryTypes.SELECT,transaction:tx});
+    if(!rows.length)throw fail("CONFIRMED_COMMERCE_RETURN_REFUND_NOT_FOUND",409);
+    return postCommerceReturnCogsReversalInTransaction(tx,tenantId,null,rows[0].refundId);
+   });
   }else throw fail("FINANCE_POSTING_OUTBOX_SOURCE_TYPE_UNSUPPORTED",409);
   if(result?.skipped)throw fail(String(result.reason??"FINANCE_NOT_INITIALIZED")+(result.error?": "+String(result.error):""),409);
   await withTenantTransaction(tenantId,async tx=>{
