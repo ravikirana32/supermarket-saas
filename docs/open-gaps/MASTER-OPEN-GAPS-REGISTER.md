@@ -2138,3 +2138,5 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - P326 corrects P325 supplier-payment TDS contract details: includes posted supplier credits in payable balances, preserves legacy idempotent replays, validates nonzero functional withholding and constrains TDS to its taxable base. GAP-204 remains PARTIAL; no global counts/statuses promoted.
 
 - P327 corrects the TDS migration chain and minor-unit request validator after P325/P326. GAP-204 remains PARTIAL; no global status/count promotion.
+
+- P328 extends Store Admin Accounting UI for GRN invoice matching, supplier credit notes and TDS-aware supplier payments. GAP-202 remains PARTIAL for broader finance workbench completeness, UX polish and runtime acceptance; GAP-204 remains PARTIAL for supplier debit notes, approval workflows and statutory governance. No global counts/statuses promoted.

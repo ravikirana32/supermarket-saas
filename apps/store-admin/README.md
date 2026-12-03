@@ -9,3 +9,7 @@ pnpm finance:posting-outbox-worker
 ```
 
 Tokens remain in memory only. The app does not store credentials or access tokens in browser storage.
+
+
+## P328 — Supplier finance operations UI
+The Accounting workspace now exposes accepted-GRN invoice matching, supplier credit-note issuance/readback, and optional TDS inputs during supplier invoice payment. Credit-note allocation JSON must include the P322 `matchId`, P320 `supplierReturnReceiptLineId`, and accepted quantity. TDS is optional; when used, provide a taxable base, statutory section, rate basis points and an existing liability account code. These actions use existing MFA/permission-gated finance APIs.

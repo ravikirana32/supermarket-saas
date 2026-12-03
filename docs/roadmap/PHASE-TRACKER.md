@@ -2260,3 +2260,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Corrected the P326 migration/rollback to modify only the existing TDS consistency constraint; it no longer re-adds P325 columns or indexes.
 - Corrected the TDS base amount route regex to match the existing finance minor-unit validators.
 - This is a migration-chain corrective phase. Runtime migration/build/test execution remains deferred.
+
+
+## P328 — Supplier finance operations UI (2026-12-03)
+- Extended the existing Store Admin Accounting workspace with supplier invoice-to-GRN allocation, supplier credit note create/read workflows, and optional TDS capture during supplier payment.
+- Added UI guidance for supplier-accepted return evidence and the existing MFA/permission-gated API contracts. UI runtime/browser acceptance remains user-deferred.
