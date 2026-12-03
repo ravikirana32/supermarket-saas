@@ -8,13 +8,21 @@
     "scheme": "supermarket",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.supermarket.marketplace"
+      "bundleIdentifier": "com.supermarket.marketplace",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Use your location to fill your delivery address. Your location is used only when you choose this action."
+      }
     },
     "android": {
-      "package": "com.supermarket.marketplace"
+      "package": "com.supermarket.marketplace",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-notifications"
     ]
   }
 }

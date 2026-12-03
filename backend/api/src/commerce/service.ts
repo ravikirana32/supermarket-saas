@@ -191,6 +191,19 @@ export async function queueCustomerOrderNotificationInTransaction(tx:any,tenantI
     type:QueryTypes.SELECT,transaction:tx});
   queued+=rows.length;
  }
+ const pushDevices=await sequelize.query<any>(`SELECT device_id,expo_push_token FROM commerce.customer_push_devices
+  WHERE tenant_id=:tenantId AND customer_id=:customerId AND user_id=:userId AND revoked_at IS NULL`,
+  {replacements:{tenantId,userId:input.userId,customerId:input.customerId},type:QueryTypes.SELECT,transaction:tx});
+ for(const device of pushDevices){
+  const payload={title:"Order update",body:`${input.orderNumber}: ${input.status.replaceAll("_"," ")}`,data:{orderId:input.orderId,eventCode:input.eventCode}};
+  const rows=await sequelize.query<any>(`INSERT INTO identity.notification_outbox
+   (tenant_id,user_id,channel,template_code,destination,payload,idempotency_key)
+   VALUES(:tenantId,:userId,'push','CUSTOMER_ORDER_UPDATE',:destination,CAST(:payload AS jsonb),:key)
+   ON CONFLICT(idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id`,
+   {replacements:{tenantId,userId:input.userId,destination:device.expo_push_token,payload:JSON.stringify(payload),key:`customer-order:${input.orderId}:${input.eventCode}:push:${device.device_id}`},
+    type:QueryTypes.SELECT,transaction:tx});
+  queued+=rows.length;
+ }
  return queued;
 }
 async function getStore(tenantId:string,storeId:string){

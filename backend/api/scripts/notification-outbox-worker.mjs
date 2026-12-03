@@ -20,13 +20,14 @@ const pollMs = Number(process.env.NOTIFICATION_POLL_MS ?? 3000);
 const batchSize = Math.min(50, Math.max(1, Number(process.env.NOTIFICATION_BATCH_SIZE ?? 10)));
 const providers = {
   email: { url: process.env.EMAIL_PROVIDER_URL, key: process.env.EMAIL_PROVIDER_API_KEY },
-  sms: { url: process.env.SMS_PROVIDER_URL, key: process.env.SMS_PROVIDER_API_KEY }
+  sms: { url: process.env.SMS_PROVIDER_URL, key: process.env.SMS_PROVIDER_API_KEY },
+  push: { url: process.env.EXPO_PUSH_URL ?? 'https://exp.host/--/api/v2/push/send', key: process.env.EXPO_ACCESS_TOKEN }
 };
 if (!databaseUrl) throw new Error('DATABASE_URL is required');
 const enabledChannels = Object.entries(providers)
-  .filter(([, config]) => Boolean(config.url && config.key))
+  .filter(([channel, config]) => channel === 'push' ? process.env.EXPO_PUSH_ENABLED === 'true' : Boolean(config.url && config.key))
   .map(([channel]) => channel);
-if (!enabledChannels.length) throw new Error('Configure EMAIL_PROVIDER_URL/EMAIL_PROVIDER_API_KEY or SMS_PROVIDER_URL/SMS_PROVIDER_API_KEY');
+if (!enabledChannels.length) throw new Error('Configure email/SMS providers or set EXPO_PUSH_ENABLED=true for Expo push delivery');
 for (const channel of enabledChannels) {
   const url = new URL(providers[channel].url);
   if (url.protocol !== 'https:' && !(process.env.NODE_ENV === 'development' && ['localhost', '127.0.0.1'].includes(url.hostname)))
@@ -115,6 +116,27 @@ async function deliver(row) {
     return;
   }
   const provider = providers[row.channel];
+  if (row.channel === 'push') {
+    let httpStatus = null;
+    try {
+      const payload = row.payload && typeof row.payload === 'object' ? row.payload : {};
+      const headers = { 'content-type': 'application/json', ...(provider.key ? { authorization: `Bearer ${provider.key}` } : {}) };
+      const response = await fetch(provider.url, { method: 'POST', headers,
+        body: JSON.stringify({ to: row.destination, title: String(payload.title ?? 'Order update').slice(0, 100),
+          body: String(payload.body ?? 'Your order has an update.').slice(0, 240), data: payload.data ?? {},
+          sound: 'default', priority: 'high', channelId: 'orders' }) });
+      httpStatus = response.status;
+      const result = await response.json().catch(() => ({}));
+      const ticket = Array.isArray(result.data) ? result.data[0] : result.data;
+      if (!response.ok || ticket?.status === 'error') throw new Error(`EXPO_PUSH_${ticket?.details?.error ?? response.status}`);
+      await updateDeliveryOutcome(row, 'sent'); return;
+    } catch (error) {
+      const code = String(error?.message ?? 'EXPO_PUSH_FAILED').replace(/[^A-Za-z0-9_:-]/g, '_').slice(0, 80);
+      const failureClass = classifyNotificationFailure({ httpStatus, networkFailure: httpStatus === null });
+      const terminal = failureClass === 'permanent' || row.attempts + 1 >= row.max_attempts;
+      await updateDeliveryOutcome(row, terminal ? 'dead_letter' : 'failed', code, failureClass); return;
+    }
+  }
   let deliveryError = null;
   let httpStatus = null;
   try {

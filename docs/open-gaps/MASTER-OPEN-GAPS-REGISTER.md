@@ -2010,3 +2010,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P290 follow-up source audit — carrier webhook envelope (2026-12-03)
 - Added bounded event ID, tracking code and status validation before carrier webhook persistence, preventing empty/invalid event identifiers from being used as deduplication keys.
 - The provider signature must be checked against the exact raw request body before normalization. Added focused contract tests; not executed. No gap count recalculation or RESOLVED status is claimed.
+
+
+## Section E P291 gap disposition — 2026-12-03
+- **P291 source gaps closed:** customer mobile push registration/revocation and active-device lookup; transactional order push enqueue with per-device idempotency; opt-in Expo push outbox delivery; explicit mobile permission controls; on-device reverse geocoding to prefill saved-address forms.
+- **Preserved controls:** tenant RLS, authenticated customer ownership, verified email/SMS fallback, order-update preference, no inline provider calls, no location permission request before user action.
+- **Deferred acceptance (not source gaps):** dependency install/native rebuild, typecheck/build, tests, migration/rollback execution, PostgreSQL RLS/concurrency, Expo provider credentials/receipts, and real-device delivery.
+- **P292–P294 remain planned and must be implemented in their own single-commit phases.**
