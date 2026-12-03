@@ -1,7 +1,7 @@
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {assessTransferReversalTotal} from "./transfer-reversal-accounting.js";
-import {assessRefundWebhook} from "./refund-webhook-policy.js";
+import {assessRefundWebhook,matchesMarketplaceRefund} from "./refund-webhook-policy.js";
 import {matchesMarketplaceTransfer} from "./transfer-webhook-policy.js";
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
 const auth=()=>{const id=process.env.RAZORPAY_KEY_ID?.trim(),secret=process.env.RAZORPAY_KEY_SECRET?.trim();if(!id||!secret)fail("RAZORPAY_NOT_CONFIGURED",503);return "Basic "+Buffer.from(id+":"+secret).toString("base64");};
@@ -82,10 +82,11 @@ export async function reconcileMarketplaceRazorpayOrder(userId:string,parentOrde
   const matches=(refunds.items??[]).filter((r:any)=>r.notes?.parentRefundId===row.id||Boolean(row.provider_refund_id&&r.id===row.provider_refund_id));
   if(!matches.length)continue;
   const found=matches[0];
-  const exactIdentity=matches.length===1&&found.notes?.parentRefundId===row.id&&
-   String(found.amount)===String(row.amount_minor)&&String(found.payment_id)===String(row.provider_payment_id)&&
-   String(found.currency??"").toUpperCase()==="INR"&&
-   (!row.provider_refund_id||String(found.id)===String(row.provider_refund_id));
+  const exactIdentity=matches.length===1&&matchesMarketplaceRefund({
+   providerRefundId:found.id,expectedProviderRefundId:row.provider_refund_id??null,notes:found.notes,expectedRefundId:String(row.id),
+   providerAmount:found.amount,expectedAmount:String(row.amount_minor),providerPaymentId:found.payment_id,
+   expectedPaymentId:String(row.provider_payment_id),currency:found.currency
+  });
   let status="refund_pending",failureCode:string|null=null;
   if(!exactIdentity){status="attention_required";failureCode="RAZORPAY_REFUND_RECONCILIATION_IDENTITY_MISMATCH";}
   else if(found.status==="processed"||found.status==="failed"){
