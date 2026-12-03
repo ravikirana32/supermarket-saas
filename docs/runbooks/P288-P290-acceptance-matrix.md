@@ -154,7 +154,7 @@ Section D exit requires source defects fixed and all applicable local/database/p
 - A delayed `transfer.processed` must not resurrect a failed/attention-required transfer or downgrade a partial/full reversal. A delayed `transfer.failed` must not overwrite a previously processed/reversed transfer; retain an unresolved reconciliation event for operator review.
 - `transfer.reversed` must contain a valid cumulative reversal total. Accept only monotonic totals within the original transfer amount.
 - The same exact allocation policy is used by capture reconciliation, reversal recovery and transfer webhooks. Focused tests are in `src/marketplace/transfer-webhook-policy.test.ts`; authored but not executed.
-- Capture webhook and polling reconciliation must persist Razorpay's cumulative `amount_reversed` into the transfer ledger monotonically; they must not reset a partial/full reversal to zero. A definitive failed transfer must remain unsettled and create an operator-attention event.
+- Capture webhook and polling reconciliation must persist Razorpay's cumulative `amount_reversed` into the transfer ledger monotonically; they must not reset a partial/full reversal to zero. A definitively failed transfer is recorded as a seller-transfer failure event, counts as reconciled with no seller funds to reverse, and must not block a valid parent customer refund when the exact provider identity is confirmed. A failed event contradicting a prior processed/reversed state remains unresolved and blocks refund execution.
 
 ## 4.6 Refund reconciliation identity
 - Provider polling must match exactly one refund by local parent refund ID and provider refund ID, amount, payment ID and INR currency before changing local refund/case/parent totals.
