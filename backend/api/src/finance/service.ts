@@ -879,8 +879,8 @@ export async function createSupplierInvoice(tenantId:string,userId:string,input:
    if(component>0n&&component!==b)throw fail("SUPPLIER_INVOICE_TAX_COMPONENTS_MISMATCH",400);
    subtotal+=a;tax+=b;functionalSubtotal+=BigInt(convertMinor283(a.toString(),fx.rate));functionalTax+=BigInt(convertMinor283(b.toString(),fx.rate));}
   const head=await sequelize.query<any>(`INSERT INTO finance.supplier_invoices
-   (tenant_id,supplier_id,warehouse_id,invoice_number,invoice_date,due_date,currency_code,subtotal_minor,input_tax_minor,total_minor,functional_currency_code,exchange_rate,exchange_rate_id,functional_subtotal_minor,functional_input_tax_minor,functional_total_minor,notes,created_by)
-   VALUES(:tenantId,:supplierId,:warehouse,:number,:date,:due,:currency,:subtotal,:tax,:total,:functionalCurrency,:rate,:rateId,:functionalSubtotal,:functionalTax,:functionalTotal,:notes,:userId)
+   (tenant_id,supplier_id,warehouse_id,invoice_number,invoice_date,due_date,currency_code,subtotal_minor,input_tax_minor,total_minor,functional_currency_code,exchange_rate,exchange_rate_id,functional_subtotal_minor,functional_input_tax_minor,functional_total_minor,notes,created_by,approval_status)
+   VALUES(:tenantId,:supplierId,:warehouse,:number,:date,:due,:currency,:subtotal,:tax,:total,:functionalCurrency,:rate,:rateId,:functionalSubtotal,:functionalTax,:functionalTotal,:notes,:userId,'pending')
    RETURNING id,invoice_number AS "invoiceNumber",total_minor AS "totalMinor",status`,
    {replacements:{tenantId,supplierId:input.supplierId,warehouse:input.warehouseId??null,number:input.invoiceNumber,date:input.invoiceDate,due:input.dueDate??null,
     currency:input.currencyCode,subtotal:subtotal.toString(),tax:tax.toString(),total:(subtotal+tax).toString(),
@@ -919,11 +919,25 @@ export async function createSupplierInvoice(tenantId:string,userId:string,input:
   return {...head[0],status:"posted",functionalCurrencyCode:functionalCurrency,exchangeRate:fx.rate,exchangeRateId:fx.rateId,functionalTotalMinor:(functionalSubtotal+functionalTax).toString(),journal};
  });
 }
+export async function reviewSupplierInvoice(tenantId:string,userId:string,invoiceId:string,input:{decision:"approved"|"rejected";note:string}){
+ const note=input.note.trim();if(note.length<5||note.length>500)throw fail("SUPPLIER_INVOICE_APPROVAL_NOTE_REQUIRED",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT id,status,created_by AS "createdBy",approval_status AS "approvalStatus",approval_reviewed_by AS "approvalReviewedBy" FROM finance.supplier_invoices WHERE tenant_id=:tenantId AND id=:invoiceId FOR UPDATE`,{replacements:{tenantId,invoiceId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("SUPPLIER_INVOICE_NOT_FOUND",404);
+  const invoice=rows[0];if(invoice.status!=="posted")throw fail("SUPPLIER_INVOICE_MUST_BE_POSTED_BEFORE_REVIEW",409);
+  if(invoice.createdBy===userId)throw fail("SUPPLIER_INVOICE_MAKER_CANNOT_APPROVE_OWN_INVOICE",403);
+  if(invoice.approvalStatus!=="pending"){if(invoice.approvalStatus===input.decision&&invoice.approvalReviewedBy===userId)return {invoiceId,approvalStatus:invoice.approvalStatus,replayed:true};throw fail("SUPPLIER_INVOICE_ALREADY_REVIEWED",409);}
+  await sequelize.query(`UPDATE finance.supplier_invoices SET approval_status=:decision,approval_reviewed_by=:userId,approval_reviewed_at=now(),approval_note=:note,updated_at=now() WHERE tenant_id=:tenantId AND id=:invoiceId`,{replacements:{tenantId,invoiceId,userId,decision:input.decision,note},transaction:tx});
+  await sequelize.query(`INSERT INTO finance.supplier_invoice_approval_events(tenant_id,invoice_id,actor_user_id,decision,note) VALUES(:tenantId,:invoiceId,:userId,:decision,:note)`,{replacements:{tenantId,invoiceId,userId,decision:input.decision,note},transaction:tx});
+  return {invoiceId,approvalStatus:input.decision,replayed:false};
+ });
+}
+
 export async function listSupplierInvoices(tenantId:string,input:{status?:string;limit?:number}){
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT i.id,i.invoice_number AS "invoiceNumber",
   i.invoice_date AS "invoiceDate",i.due_date AS "dueDate",i.currency_code AS "currencyCode",
   i.subtotal_minor AS "subtotalMinor",i.input_tax_minor AS "inputTaxMinor",i.total_minor AS "totalMinor",
-  i.status,s.name AS "supplierName",i.warehouse_id AS "warehouseId",
+  i.status,i.approval_status AS "approvalStatus",i.approval_reviewed_at AS "approvalReviewedAt",s.name AS "supplierName",i.warehouse_id AS "warehouseId",
   COALESCE(SUM(p.amount_minor),0)::text AS "paidMinor",
   (i.total_minor-COALESCE(SUM(p.amount_minor),0))::text AS "outstandingMinor"
   FROM finance.supplier_invoices i JOIN procurement.suppliers s ON s.id=i.supplier_id AND s.tenant_id=i.tenant_id
@@ -959,6 +973,7 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
    {replacements:{tenantId,id:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
   if(!invoices.length)throw fail("POSTED_SUPPLIER_INVOICE_NOT_FOUND",404);
   const invoice=invoices[0];
+  if(invoice.approval_status!=="approved")throw fail("SUPPLIER_INVOICE_APPROVAL_REQUIRED",409);
   const paid=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS paid,
    COALESCE(SUM(carrying_ap_minor),0)::text AS carrying_paid,
    (SELECT COALESCE(SUM(total_minor),0)::text FROM finance.supplier_credit_notes

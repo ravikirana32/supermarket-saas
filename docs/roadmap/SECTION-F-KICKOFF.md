@@ -63,3 +63,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Fixed propagation of each cart's requested delivery slot through marketplace cart resolution so both preflight and child checkout use the same selected slot.
 - GAP-183/GAP-198 remain PARTIAL: this prevents avoidable partial parent-order creation when one store cannot serve the address, but does not aggregate a shared delivery fee or dispatch a shared courier/route/ETA.
 - Local typecheck/build, tests, PostgreSQL/RLS, slot-race and browser acceptance remain owner-deferred.
+
+
+## Section F — P343 implementation update — 2026-12-03
+- Added maker-checker approval for newly created supplier invoices: new invoices enter pending approval, and a different authenticated user with finance invoice-management permission and recent MFA must approve or reject with a reason.
+- Supplier payments are blocked until the invoice is approved. Existing invoices are backfilled as approved to preserve historical payment behavior.
+- Added tenant-isolated append-only approval evidence and rollback migration. Supplier payment approvals and statutory TDS governance remain outstanding.
+- GAP-204 remains PARTIAL. Local migration/rollback, PostgreSQL/RLS/concurrency, typecheck/build, tests and Store Admin browser acceptance remain owner-deferred.

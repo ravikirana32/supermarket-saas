@@ -280,3 +280,6 @@ P341 adds consolidated customer visibility for marketplace delivery legs across 
 
 
 P342 validates delivery serviceability and the requested slot for every child store before creating a marketplace parent-order saga, reducing avoidable partial multi-store checkouts. Shared courier/route/ETA remain open under GAP-183/GAP-198.
+
+
+P343 introduces maker-checker supplier invoice approval with MFA, immutable tenant-isolated review evidence and a payment gate; existing invoices remain approved for compatibility. Supplier payment approvals and statutory TDS governance remain open under GAP-204.

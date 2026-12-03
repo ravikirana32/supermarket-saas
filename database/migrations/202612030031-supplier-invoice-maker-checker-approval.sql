@@ -1,0 +1,9 @@
+BEGIN;
+ALTER TABLE finance.supplier_invoices ADD COLUMN approval_status VARCHAR(16) NOT NULL DEFAULT 'approved' CHECK(approval_status IN ('pending','approved','rejected')), ADD COLUMN approval_reviewed_by UUID REFERENCES identity.users(id) ON DELETE RESTRICT, ADD COLUMN approval_reviewed_at TIMESTAMPTZ, ADD COLUMN approval_note VARCHAR(500);
+CREATE TABLE finance.supplier_invoice_approval_events(id UUID PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id UUID NOT NULL,invoice_id UUID NOT NULL,actor_user_id UUID NOT NULL REFERENCES identity.users(id) ON DELETE RESTRICT,decision VARCHAR(16) NOT NULL CHECK(decision IN ('approved','rejected')),note VARCHAR(500) NOT NULL CHECK(length(trim(note))>=5),created_at TIMESTAMPTZ NOT NULL DEFAULT now(),FOREIGN KEY(invoice_id,tenant_id) REFERENCES finance.supplier_invoices(id,tenant_id) ON DELETE RESTRICT);
+CREATE INDEX supplier_invoice_approval_events_invoice_idx ON finance.supplier_invoice_approval_events(tenant_id,invoice_id,created_at DESC);
+ALTER TABLE finance.supplier_invoice_approval_events ENABLE ROW LEVEL SECURITY;ALTER TABLE finance.supplier_invoice_approval_events FORCE ROW LEVEL SECURITY;
+CREATE POLICY supplier_invoice_approval_events_tenant_isolation ON finance.supplier_invoice_approval_events USING(tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid) WITH CHECK(tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid);
+CREATE OR REPLACE FUNCTION finance.reject_supplier_invoice_approval_event_mutation() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'supplier_invoice_approval_events_are_append_only'; END $$;
+CREATE TRIGGER supplier_invoice_approval_events_no_update_delete BEFORE UPDATE OR DELETE ON finance.supplier_invoice_approval_events FOR EACH ROW EXECUTE FUNCTION finance.reject_supplier_invoice_approval_event_mutation();
+COMMIT;

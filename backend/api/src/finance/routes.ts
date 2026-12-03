@@ -12,7 +12,7 @@ import {requireTenantPermission} from "../tenancy/authorization.js";
 import {
  initializeFinance,getFinanceSettings,listAccounts,createAccount,createFiscalPeriod,listFiscalPeriods,closeFiscalPeriod,
  createManualJournal,updateDraftJournal,postJournal,postSalesSource,trialBalance,financialStatement,reverseJournal,payMarketplaceCommission,
- createSupplierInvoice,paySupplierInvoice,listSupplierInvoices,createSettlement,listSettlements,reconcileSettlement,
+ createSupplierInvoice,paySupplierInvoice,listSupplierInvoices,reviewSupplierInvoice,createSettlement,listSettlements,reconcileSettlement,
  postInventoryValuation,postInventoryValuationFromBatchCosts,getFinanceJournal,listJournalEntries,createCommissionPolicy,accrueMarketplaceCommission,getGstSummary,listMarketplaceCommissions
 } from "./service.js";
 
@@ -255,6 +255,9 @@ financeRouter.post("/finance/supplier-debit-note-claims/:claimId/settlements",re
 });
 financeRouter.get("/finance/supplier-invoices/:invoiceId/credit-notes",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
  try{return res.json({data:await listSupplierCreditNotes(req.tenant!.tenantId,req.params.invoiceId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-invoices/:invoiceId/approval",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.invoiceId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await reviewSupplierInvoice(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});}catch(e){return next(e);}
 });
 financeRouter.get("/finance/supplier-invoices",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
  try{const p=z.object({status:z.enum(["draft","posted","partially_paid","paid","void"]).optional(),

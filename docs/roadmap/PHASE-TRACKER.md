@@ -2345,3 +2345,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Validates service profile, address/zone/distance, COD, slot and delivery-tax prerequisites for every participating store. The existing checkout quote remains authoritative and performs the slot reservation.
 - GAP-183/GAP-198 remain PARTIAL; shared courier, route/ETA and consolidated fee orchestration are not delivered.
 - Validation execution remains owner-deferred.
+
+
+## P343 — Supplier invoice maker-checker approval (2026-12-03)
+- Newly created supplier invoices enter pending approval. A different user must approve/reject with a mandatory note and recent MFA; the creator cannot approve their own invoice.
+- Supplier invoice payment is blocked until approval. Historical invoices are backfilled approved to avoid retroactively blocking existing payment workflows.
+- Added tenant-scoped append-only approval evidence and rollback migration. Supplier payment approvals, statutory TDS controls and supplier portal workflow remain outstanding.
+- GAP-204 remains PARTIAL; validation execution remains owner-deferred.

@@ -2172,3 +2172,6 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 
 - P342 preflights every child store's marketplace delivery quote before creating a multi-store parent-order saga, validating each store's delivery availability, service zone, distance, COD, selected slot and tax prerequisites. The requested slot is now preserved from cart resolution into both preflight and checkout. GAP-183/GAP-198 remain PARTIAL pending shared fee calculation, single-courier dispatch and shared route/ETA.
+
+
+- P343 adds maker-checker approval for new supplier invoices, prevents self-approval, requires a reason and recent MFA, records append-only tenant-isolated evidence, and blocks supplier payment until approval. Existing invoices are backfilled approved. GAP-204 remains PARTIAL for payment approvals, statutory TDS governance, supplier portal automation and runtime acceptance.
