@@ -1,3 +1,7 @@
+## Section F — P353 implementation update — 2026-12-03
+- Added a dedicated supplier portal React/Vite workspace with tenant-scoped authentication/MFA, purchase-order accept/reject, and supplier-owned TDS certificate listing/submission.
+- Certificate submissions remain pending until finance verification; binary upload/storage and issuer signature verification remain open. Local dependency/build/browser acceptance remains owner-deferred.
+
 ## Section F — P352 implementation update — 2026-12-03
 - Added supplier-portal TDS certificate list/submission APIs scoped to verified supplier-contact identity, with recent MFA, idempotency, active-rule/validity checks and pending finance verification.
 - Supplier portal submission does not activate certificates; independent finance verification remains mandatory. Actual document upload/storage and issuer-side validation remain open. GAP-204 remains PARTIAL.

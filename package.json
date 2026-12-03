@@ -14,6 +14,8 @@
     "pos:dev": "pnpm --dir apps/pos-desktop electron:dev",
     "pos:build": "pnpm --dir apps/pos-desktop build",
     "storefront:dev": "pnpm --dir apps/storefront dev",
+    "supplier-portal:dev": "pnpm --dir apps/supplier-portal dev",
+    "supplier-portal:build": "pnpm --dir apps/supplier-portal build",
     "storefront:build": "pnpm --dir apps/storefront build",
     "mobile:dev": "pnpm --dir apps/customer-mobile start",
     "mobile:typecheck": "pnpm --dir apps/customer-mobile typecheck",
