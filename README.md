@@ -1,6 +1,6 @@
 # Supermarket SaaS — Cumulative Development
 
-Current delivered cumulative source phase: **P339 — Supplier Debit-Note Claim Full-Settlement Transition** The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
+Current delivered cumulative source phase: **P340 — Master Gap Register Column Correction** The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
 
 **Current implementation scope: Section F P298 onward.** Section E P291–P297 source implementation is complete. P298 adds direct Razorpay Standard Payment Links for authenticated and guest checkout. Customer mobile, discovery, SaaS administration, retention analytics, marketplace discovery scalability, referral reward integrity and privacy lifecycle are implemented at source level. User-deferred migrations, builds, tests, PostgreSQL/RLS, provider, browser/mobile and device acceptance remain unverified. Section D acceptance is tracked separately in `docs/runbooks/P288-P290-acceptance-matrix.md`.
 
@@ -271,3 +271,6 @@ P338 adds database-enforced supplier debit-note claim state transitions, settlem
 
 
 P339 permits direct full settlement of acknowledged supplier debit-note claims when covered by one supplier credit note.
+
+
+P340 corrects priority/status column placement for twelve Section F gap rows; source statuses remain PARTIAL and no global counts are recalculated.

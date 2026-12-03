@@ -2326,3 +2326,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P339 — Supplier debit claim full-settlement transition (2026-12-03)
 - Corrected the P338 state-transition guard to allow acknowledged→settled when one incoming supplier credit note fully settles the claim; partial settlement transitions remain unchanged.
 - Migration source updated; runtime database acceptance remains deferred.
+
+
+## P340 — Master gap register column correction (2026-12-03)
+- Corrected the Section F gap register priority/status column placement for GAP-082, 142, 145, 178, 196, 201, 202, 204, 205, 208, 211 and 216.
+- Restored High priority and set the actual status column to PARTIAL where source delivery is partial. No gap is marked RESOLVED and global totals are not recalculated.
