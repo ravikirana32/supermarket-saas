@@ -1,3 +1,8 @@
+## Section F — P352 implementation update — 2026-12-03
+- Added supplier-portal TDS certificate list/submission APIs scoped to verified supplier-contact identity, with recent MFA, idempotency, active-rule/validity checks and pending finance verification.
+- Supplier portal submission does not activate certificates; independent finance verification remains mandatory. Actual document upload/storage and issuer-side validation remain open. GAP-204 remains PARTIAL.
+- Local validation remains owner-deferred.
+
 ## Section F — P351 implementation update — 2026-12-03
 - Repaired the P349 Accounting workspace JSX insertion boundary and completed the Store Admin lower/nil TDS certificate workbench with pending-record creation and independent MFA verification actions.
 - Certificate status is loaded alongside payment approvals and TDS rules. Browser/build/typecheck and role/MFA acceptance remain owner-deferred.

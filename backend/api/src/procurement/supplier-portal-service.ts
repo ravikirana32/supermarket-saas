@@ -127,3 +127,35 @@ export async function respondToSupplierPortalPurchaseOrder(tenantId: string, use
     return { ...response, replayed: inserted.length === 0 };
   });
 }
+
+export async function listSupplierPortalTdsCertificates(tenantId:string,userId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const suppliers=await supplierContactQuery(tenantId,userId,tx);if(!suppliers.length)fail("SUPPLIER_PORTAL_CONTACT_NOT_LINKED",403);
+  const ids=suppliers.map((s:any)=>s.id);
+  return sequelize.query<any>(`SELECT id,supplier_id AS "supplierId",section_code AS "sectionCode",certificate_number AS "certificateNumber",authorized_rate_basis_points AS "authorizedRateBasisPoints",max_base_minor::text AS "maxBaseMinor",valid_from AS "validFrom",valid_to AS "validTo",status,evidence_reference AS "evidenceReference",created_at AS "createdAt",verified_at AS "verifiedAt" FROM finance.supplier_tds_certificates WHERE tenant_id=:tenantId AND supplier_id IN (:supplierIds) ORDER BY created_at DESC`,
+   {replacements:{tenantId,supplierIds:ids},type:QueryTypes.SELECT,transaction:tx});
+ });
+}
+export async function submitSupplierPortalTdsCertificate(tenantId:string,userId:string,input:{
+ supplierId:string;sectionCode:string;certificateNumber:string;authorizedRateBasisPoints:number;maxBaseMinor?:string|null;validFrom:string;validTo:string;evidenceReference:string;idempotencyKey:string;
+}){
+ const section=input.sectionCode.trim().toUpperCase(),number=input.certificateNumber.trim();
+ const fingerprint=createHash("sha256").update(JSON.stringify({supplierId:input.supplierId,section,number,rate:input.authorizedRateBasisPoints,cap:input.maxBaseMinor??null,from:input.validFrom,to:input.validTo,evidence:input.evidenceReference.trim()})).digest("hex");
+ if(!/^[A-Z0-9]{2,20}$/.test(section)||!number||input.authorizedRateBasisPoints<0||input.authorizedRateBasisPoints>10000||input.validTo<input.validFrom||input.evidenceReference.trim().length<4)fail("SUPPLIER_TDS_CERTIFICATE_INPUT_INVALID",400);
+ if(input.maxBaseMinor!=null&&BigInt(input.maxBaseMinor)<=0n)fail("SUPPLIER_TDS_CERTIFICATE_CAP_INVALID",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const suppliers=await supplierContactQuery(tenantId,userId,tx);
+  if(!suppliers.some((s:any)=>s.id===input.supplierId))fail("SUPPLIER_PORTAL_SUPPLIER_ACCESS_DENIED",403);
+  const prior=await sequelize.query<any>(`SELECT id,status,request_fingerprint AS fingerprint FROM finance.supplier_tds_certificates WHERE tenant_id=:tenantId AND idempotency_key=:key`,
+   {replacements:{tenantId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){if(prior[0].fingerprint!==fingerprint)fail("SUPPLIER_TDS_CERTIFICATE_IDEMPOTENCY_CONFLICT");return {certificateId:prior[0].id,status:prior[0].status,replayed:true};}
+  const rules=await sequelize.query<any>(`SELECT id FROM finance.supplier_tds_rules WHERE tenant_id=:tenantId AND section_code=:section AND enabled=true AND effective_from<=:to AND (effective_to IS NULL OR effective_to>=:from) LIMIT 1`,
+   {replacements:{tenantId,section,from:input.validFrom,to:input.validTo},type:QueryTypes.SELECT,transaction:tx});
+  if(!rules.length)fail("SUPPLIER_TDS_RULE_REQUIRED_FOR_CERTIFICATE",409);
+  const rows=await sequelize.query<any>(`INSERT INTO finance.supplier_tds_certificates(tenant_id,supplier_id,section_code,certificate_number,authorized_rate_basis_points,max_base_minor,valid_from,valid_to,evidence_reference,created_by,idempotency_key,request_fingerprint)
+   VALUES(:tenantId,:supplierId,:section,:number,:rate,:cap,:from,:to,:evidence,:userId,:key,:fingerprint) RETURNING id,status`,
+   {replacements:{tenantId,supplierId:input.supplierId,section,number,rate:input.authorizedRateBasisPoints,cap:input.maxBaseMinor??null,from:input.validFrom,to:input.validTo,evidence:input.evidenceReference.trim(),userId,key:input.idempotencyKey,fingerprint},type:QueryTypes.SELECT,transaction:tx});
+  await sequelize.query(`INSERT INTO finance.supplier_tds_certificate_events(tenant_id,certificate_id,actor_user_id,event_type,note) VALUES(:tenantId,:id,:userId,'created','Supplier portal certificate submission; awaiting finance verification')`,{replacements:{tenantId,id:rows[0].id,userId},transaction:tx});
+  return {certificateId:rows[0].id,status:rows[0].status,replayed:false};
+ });
+}

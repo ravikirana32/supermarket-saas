@@ -2200,3 +2200,5 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - P350 adds supplier lower/nil TDS certificate records, independent MFA verification/revocation, validity/cap evidence and tenant-isolated append-only events. Rule-backed payment approval applies verified certificate rates and caps, and retains certificate evidence in the payment snapshot. Supplier portal upload/issuer verification, PAN classification and statutory reporting remain; GAP-204 remains PARTIAL.
 
 - P351 completes the Store Admin certificate workbench for P350's certificate API: pending certificate creation, status display and independent verification action. Browser/MFA/role acceptance remains deferred; GAP-204 remains PARTIAL for supplier portal intake, issuer verification and statutory reporting.
+
+- P352 adds supplier-portal TDS certificate submission/listing scoped to the authenticated supplier contact, with idempotency and pending finance verification. It does not claim file upload/storage or issuer-side certificate verification; GAP-204 remains PARTIAL.

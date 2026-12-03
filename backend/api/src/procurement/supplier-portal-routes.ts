@@ -54,3 +54,17 @@ supplierPortalRouter.post("/procurement/supplier-portal/purchase-orders/:purchas
   return res.status(201).json({data:await bookSupplierPortalDelivery(req.tenant!.tenantId,req.auth!.userId,{purchaseOrderId:req.params.purchaseOrderId,...parsed.data})});
  }catch(error){return next(error);}
 });
+
+supplierPortalRouter.get("/procurement/supplier-portal/tds-certificates",async(req,res,next)=>{
+ try{return res.json({data:await listSupplierPortalTdsCertificates(req.tenant!.tenantId,req.auth!.userId)});}
+ catch(error){return next(error);}
+});
+supplierPortalRouter.post("/procurement/supplier-portal/tds-certificates",requireRecentMfa,async(req,res,next)=>{
+ try{
+  const parsed=z.object({supplierId:z.string().uuid(),sectionCode:z.string().trim().min(2).max(20),certificateNumber:z.string().trim().min(1).max(100),
+   authorizedRateBasisPoints:z.number().int().min(0).max(10000),maxBaseMinor:z.string().regex(/^\\d{1,16}$/).nullable().optional(),
+   validFrom:z.string().date(),validTo:z.string().date(),evidenceReference:z.string().trim().min(4).max(500),idempotencyKey:z.string().min(12).max(120)}).strict().safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:"VALIDATION_ERROR",details:parsed.error.flatten()});
+  return res.status(201).json({data:await submitSupplierPortalTdsCertificate(req.tenant!.tenantId,req.auth!.userId,parsed.data)});
+ }catch(error){return next(error);}
+});
