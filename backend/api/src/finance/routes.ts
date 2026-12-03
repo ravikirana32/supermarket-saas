@@ -9,7 +9,7 @@ import {createSupplierTdsCertificate,verifySupplierTdsCertificate,revokeSupplier
 import {createSupplierTdsRule,listSupplierTdsRules,previewSupplierTds} from "./supplier-tds-governance-service.js";
 import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
 import {z} from "zod";
-import {createAccountingExport} from "./accounting-export-service.js";
+import {createAccountingExport,listAccountingExportRuns} from "./accounting-export-service.js";
 import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
 import {resolveTenantContext} from "../tenancy/context.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
@@ -405,6 +405,12 @@ financeRouter.post("/finance/marketplace-commissions/:orderId/accrue",requireTen
  catch(e){return next(e);}
 });
 
+financeRouter.get("/finance/accounting-exports",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({limit:z.coerce.number().int().min(1).max(500).default(100)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listAccountingExportRuns(req.tenant!.tenantId,p.data.limit)});
+ }catch(e){return next(e);}
+});
 financeRouter.get("/finance/accounting-exports/:pack",requireTenantPermission("finance.journal.read"),requireRecentMfa,async(req,res,next)=>{
  try{
   const p=z.object({from:z.string().date(),to:z.string().date(),companyName:z.string().trim().min(1).max(120).optional()}).strict().safeParse(req.query);

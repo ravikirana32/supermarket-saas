@@ -54,3 +54,8 @@ export async function createAccountingExport(tenantId:string,userId:string,pack:
   return {filename,contentType,content,sha256,rowCount:rows.length,format};
  });
 }
+
+export async function listAccountingExportRuns(tenantId:string,limit=100){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,pack_code,export_format,from_date,to_date,row_count,sha256,created_by,created_at FROM finance.accounting_export_runs WHERE tenant_id=:tenantId ORDER BY created_at DESC LIMIT :limit",
+  {replacements:{tenantId,limit:Math.min(Math.max(Math.trunc(limit)||100,1),500)},type:QueryTypes.SELECT,transaction:tx}));
+}

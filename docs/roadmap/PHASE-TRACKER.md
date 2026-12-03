@@ -1,3 +1,7 @@
+## Section F — P362 implementation update — 2026-12-03
+- Corrected trial-balance aggregation to include only posted journal lines within the requested period. Added a read-only, tenant-scoped accounting export audit-history endpoint with SHA-256 and creator metadata.
+- GAP-213 remains PARTIAL; Tally/Zoho import certification, GST sales/return, e-invoice/e-way bill and statutory filing remain open. Local acceptance remains owner-deferred.
+
 ## Section F — P361 implementation update — 2026-12-03
 - Added audited finance export packs for trial balance, posted journals, Tally XML vouchers, normalized Zoho journal CSV, GST purchase, TDS deduction and provider settlement registers. CSV formula injection and XML escaping are handled; exports require finance journal-read permission plus recent MFA and are SHA-256 audited.
 - GAP-213 advances OPEN → PARTIAL. E-invoice/e-way bill, GST sales/return files, statutory provider filing and certified Tally/Zoho import acceptance remain. Local validation remains owner-deferred.

@@ -2226,3 +2226,5 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - P360 advances GAP-143 OPEN → PARTIAL: expired direct-Razorpay orders are reconciled against the provider before stock/loyalty release; captured payments are confirmed, active links are cancelled and re-read, and ambiguous/pending provider states are deferred with bounded retry. Custom payment-adapter reconciliation remains.
 
 - P361 advances GAP-213 OPEN → PARTIAL with audited export packs (Tally XML journal vouchers, normalized Zoho journal CSV, trial balance, posted journal register, GST purchase, TDS and provider settlement registers). Live e-invoice/e-way bill, GST sales/return, statutory filing/provider submission and certified import acceptance remain.
+
+- P362 adds tenant-scoped read-only export history and corrects trial balance to exclude draft/reversed/out-of-range journals. GAP-213 remains PARTIAL pending full statutory/e-invoice/e-way bill and certified import formats.

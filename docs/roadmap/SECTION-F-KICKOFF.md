@@ -158,3 +158,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P361 delivered scope
 - Finance users can generate audited trial-balance, journal, Tally XML, Zoho CSV, GST purchase, TDS and provider-settlement exports over a bounded date range.
 - E-invoice/e-way bill and statutory filing provider integrations, GST sales/return packs and certified accounting-product import acceptance remain.
+
+
+## P362 delivered scope
+- Accounting export audit runs can be listed by finance users; trial-balance exports now aggregate only posted entries within the selected date range.
