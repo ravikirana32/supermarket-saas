@@ -1,3 +1,9 @@
+## Section E — P293 implementation update — 2026-12-03
+- Added Superadmin tenant administration: tenant listing with current subscription/plan state, activate/suspend actions, plan catalogue selection, immediate/period-end subscription changes and tenant usage/entitlement inspection.
+- Added a platform-permission-protected tenant usage API with bounded reporting window and usage/entitlement data. Existing platform finance, invoices, billing operations and notification/on-call operational panels are retained.
+- Tenant status changes continue to use the existing tenant-specific session revocation service. Plan changes continue through existing proration/credit-note/payment confirmation rules.
+- Local UI/API builds, database migrations, tests and PostgreSQL/runtime acceptance are deferred by user instruction.
+
 ## Section E — P292 implementation update — 2026-12-03
 - Added Store Admin discovery profile workspace for marketplace visibility, accepting-orders state, featured placement, category codes, service cities/postal codes, delivery radius and pickup/delivery instructions.
 - Uses the existing authenticated tenant/store-scoped discovery API and preserves checkout as the authoritative serviceability decision. GAP-169 admin UI source gap is closed; high-scale cross-tenant search indexing and runtime validation remain separate.

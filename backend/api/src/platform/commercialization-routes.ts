@@ -21,6 +21,18 @@ export const subscriptionWebhookRouter=Router();
 export const commercializationRouter=Router();
 commercializationRouter.use(requireAuth);
 
+commercializationRouter.get("/platform/tenants/:tenantId/usage",requirePlatformPermission("platform.tenants.read"),async(req,res,next)=>{
+ try{
+  const tenantId=z.string().uuid().safeParse(req.params.tenantId);
+  const range=z.object({from:z.string().datetime().optional(),to:z.string().datetime().optional()}).safeParse(req.query);
+  if(!tenantId.success||!range.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const to=range.data.to?new Date(range.data.to):new Date();
+  const from=range.data.from?new Date(range.data.from):new Date(to.getTime()-30*86400000);
+  if(!(from<to)||to.getTime()-from.getTime()>366*86400000)return res.status(400).json({error:"INVALID_USAGE_PERIOD"});
+  return res.json({data:{tenantId:tenantId.data,from:from.toISOString(),to:to.toISOString(),
+   usage:await usageSummary(tenantId.data,from,to),limits:await tenantUsageLimits(tenantId.data)}});
+ }catch(e){return next(e);}
+});
 commercializationRouter.get("/platform/finance/config",requirePlatformPermission("platform.finance.read"),async(_req,res,next)=>{
  try{return res.json({data:await getPlatformFinanceConfiguration()});}catch(e){return next(e);}
 });
