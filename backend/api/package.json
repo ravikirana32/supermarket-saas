@@ -233,7 +233,8 @@
     "test:p301-marketplace-saga-recovery-contract": "node --test ../../scripts/p301-marketplace-saga-recovery-contract.test.mjs",
     "test:p310-return-inspection-contract": "node ../../scripts/p310-commerce-return-inspection-contract.mjs",
     "commerce:razorpay-payment-link-reconciliation-worker": "tsx scripts/commerce-razorpay-payment-link-reconciliation-worker.ts",
-    "test:p311-razorpay-payment-link-reconciliation-contract": "node ../../scripts/p311-commerce-razorpay-reconciliation-contract.mjs"
+    "test:p311-razorpay-payment-link-reconciliation-contract": "node ../../scripts/p311-commerce-razorpay-reconciliation-contract.mjs",
+    "test:p312-marketplace-partial-capture-contract": "node ../../scripts/p312-marketplace-partial-capture-contract.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

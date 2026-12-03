@@ -1,3 +1,11 @@
+## Section F — P312 implementation update — 2026-12-03
+- Replaced the one-payment-attempt-per-parent restriction with sequential, idempotent payment attempts and durable attempt numbering.
+- Checkout payment endpoint accepts an optional minor-unit amount; omitted amount requests the outstanding balance. Over-balance, invalid and unsafe provider amounts are rejected.
+- Each attempt receives deterministic integer-proportional allocations across child stores' remaining balances, with stable remainder distribution and per-store commission calculation.
+- Captures are correlated to the exact provider order/attempt, validated against attempt amount/currency and cumulative parent/child caps. Parent stays partially_paid until the total is received; child orders are only confirmed when fully paid.
+- Migration backfills cumulative capture totals from existing captured attempts and allocation snapshots before applying constraints. Added rollback and source contract probe.
+- Razorpay sandbox/Route transfer settlement, migration/rollback, PostgreSQL/RLS/concurrency, typecheck/build and automated test execution remain deferred.
+
 ## Section F — P311 implementation update — 2026-12-03
 - Added durable tenant-scoped reconciliation checkpoints for each commerce Razorpay Payment Link session, with bounded retry scheduling and an explicit late-payment observation window.
 - Added a governed provider-read worker that re-fetches the Payment Link and, when paid, the linked payment; verifies tenant/payment/order/reference identity, session, amount and currency before reusing the existing idempotent payment-confirmation transaction.

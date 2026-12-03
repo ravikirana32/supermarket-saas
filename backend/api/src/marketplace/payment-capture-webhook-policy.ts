@@ -18,7 +18,6 @@ export function assessPaymentCapture(input: {
   }
   if (input.attemptStatus === "captured") return { status: "duplicate" };
   if (input.attemptStatus === "failed") return { status: "attention_required", reason: "CAPTURE_AFTER_FAILED_ATTEMPT" };
-  if (input.anotherAttemptCaptured) return { status: "attention_required", reason: "ANOTHER_ATTEMPT_ALREADY_CAPTURED" };
   return { status: "accept" };
 }
 export type PaymentFailureAssessment =

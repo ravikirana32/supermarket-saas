@@ -1,0 +1,18 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const migration=readFileSync(new URL("../database/migrations/202612030018-marketplace-partial-capture.sql",import.meta.url),"utf8");
+const service=readFileSync(new URL("../backend/api/src/marketplace/razorpay-route-service.ts",import.meta.url),"utf8");
+const routes=readFileSync(new URL("../backend/api/src/marketplace/razorpay-routes.ts",import.meta.url),"utf8");
+const policy=readFileSync(new URL("../backend/api/src/marketplace/payment-capture-webhook-policy.ts",import.meta.url),"utf8");
+assert.match(migration,/DROP CONSTRAINT IF EXISTS parent_payment_attempts_parent_order_id_key/);
+assert.match(migration,/UNIQUE\(parent_order_id,attempt_number\)/);
+assert.match(migration,/captured_total_minor/);
+assert.match(migration,/jsonb_array_elements\(a\.allocation_snapshot\)/);
+assert.match(service,/MARKETPLACE_PARTIAL_PAYMENT_EXCEEDS_REMAINING_BALANCE/);
+assert.match(service,/MARKETPLACE_CHILD_CAPTURE_LIMIT_EXCEEDED/);
+assert.match(service,/marketplace_partial_capture_recorded/);
+assert.match(service,/capturedBefore\+attemptAmount>parentTotal/);
+assert.match(service,/BigInt\(a\.child\.amount\)-BigInt/);
+assert.match(routes,/amountMinor:z\.string/);
+assert.doesNotMatch(policy,/if \(input\.anotherAttemptCaptured\)/);
+console.log("P312 marketplace partial-capture contract passed");

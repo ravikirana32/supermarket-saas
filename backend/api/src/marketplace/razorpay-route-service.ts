@@ -34,48 +34,71 @@ export async function configureRouteAccount(input:{tenantId:string;storeId:strin
  });
 }
 
-export async function createMarketplaceRazorpayOrder(userId:string,parentOrderId:string,idempotencyKey:string){
+export async function createMarketplaceRazorpayOrder(userId:string,parentOrderId:string,idempotencyKey:string,requestedAmountMinor?:string){
  if(!/^[A-Za-z0-9._:-]{12,120}$/.test(idempotencyKey))fail("INVALID_IDEMPOTENCY_KEY",400);
+ if(requestedAmountMinor!==undefined&&(!/^[1-9][0-9]{0,17}$/.test(requestedAmountMinor)))fail("INVALID_MARKETPLACE_PARTIAL_PAYMENT_AMOUNT",400);
  const prepared=await userTx(userId,async tx=>{
   await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:k,0))",{replacements:{k:"marketplace-razorpay:"+parentOrderId},transaction:tx});
-  const parents=await sequelize.query<any>("SELECT id,order_number,status,payment_method,total_minor::text,currency_code,created_at FROM marketplace.parent_orders WHERE id=:id AND user_id=:u FOR UPDATE",{replacements:{id:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
+  const parents=await sequelize.query<any>("SELECT id,order_number,status,payment_method,total_minor::text,currency_code,captured_total_minor::text,created_at FROM marketplace.parent_orders WHERE id=:id AND user_id=:u FOR UPDATE",{replacements:{id:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
   const p=parents[0];if(!p)fail("MARKETPLACE_ORDER_NOT_FOUND",404);
   if(p.payment_method!=="online"||!["payment_pending","partially_paid"].includes(p.status))fail("MARKETPLACE_ORDER_NOT_PAYABLE",409);
   if(String(p.currency_code).trim().toUpperCase()!=="INR")fail("RAZORPAY_ROUTE_REQUIRES_INR_SETTLEMENT",409);
-  const prior=await sequelize.query<any>("SELECT id,idempotency_key,provider_order_id,status,amount_minor::text FROM marketplace.parent_payment_attempts WHERE parent_order_id=:id AND user_id=:u ORDER BY created_at DESC FOR UPDATE",{replacements:{id:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
-  if(prior.length){
-   const latest=prior[0];
-   if(latest.idempotency_key!==idempotencyKey)fail("MARKETPLACE_PAYMENT_IDEMPOTENCY_CONFLICT",409);
-   if(latest.status==="created"&&latest.provider_order_id)return {existing:true,parent:p,attempt:latest};
-   if(["creating","outcome_unknown","captured"].includes(latest.status))fail("MARKETPLACE_PAYMENT_ATTEMPT_REQUIRES_RECONCILIATION",409);
-   if(latest.status==="failed")fail("MARKETPLACE_PAYMENT_ATTEMPT_FAILED_CONTACT_SUPPORT",409);
+  const priorKey=await sequelize.query<any>("SELECT id,idempotency_key,provider_order_id,status,amount_minor::text FROM marketplace.parent_payment_attempts WHERE parent_order_id=:id AND user_id=:u AND idempotency_key=:key FOR UPDATE",{replacements:{id:parentOrderId,u:userId,key:idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  if(priorKey.length){
+   const old=priorKey[0];
+   if(old.status==="created"&&old.provider_order_id)return {existing:true,parent:p,attempt:old};
+   if(old.status==="captured")return {existing:true,parent:p,attempt:old};
+   fail("MARKETPLACE_PAYMENT_ATTEMPT_REQUIRES_RECONCILIATION",409);
   }
-  const children=await sequelize.query<any>(`SELECT c.id,c.tenant_id,c.store_id,c.order_id,c.store_name,c.settlement_amount_minor::text AS amount,c.currency_code
-   FROM marketplace.parent_order_children c WHERE c.parent_order_id=:id AND c.user_id=:u ORDER BY c.sequence_number`,
+  const active=await sequelize.query<any>("SELECT id FROM marketplace.parent_payment_attempts WHERE parent_order_id=:id AND user_id=:u AND status IN ('creating','created','outcome_unknown') LIMIT 1 FOR UPDATE",{replacements:{id:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
+  if(active.length)fail("MARKETPLACE_PAYMENT_ATTEMPT_REQUIRES_RECONCILIATION",409);
+  const captured=BigInt(String(p.captured_total_minor??"0"));
+  const total=BigInt(p.total_minor);const remaining=total-captured;
+  if(remaining<=0n)fail("MARKETPLACE_ORDER_ALREADY_PAID",409);
+  const paymentAmount=requestedAmountMinor===undefined?remaining:BigInt(requestedAmountMinor);
+  if(paymentAmount<=0n||paymentAmount>remaining)fail("MARKETPLACE_PARTIAL_PAYMENT_EXCEEDS_REMAINING_BALANCE",409);
+  if(paymentAmount>9007199254740991n)fail("MARKETPLACE_PAYMENT_AMOUNT_OUT_OF_PROVIDER_RANGE",409);
+  const children=await sequelize.query<any>(`SELECT c.id,c.tenant_id,c.store_id,c.order_id,c.store_name,
+   c.settlement_amount_minor::text AS amount,c.captured_amount_minor::text AS capturedAmount,c.currency_code,c.sequence_number
+   FROM marketplace.parent_order_children c WHERE c.parent_order_id=:id AND c.user_id=:u ORDER BY c.sequence_number FOR UPDATE`,
    {replacements:{id:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
   if(children.length<2)fail("MARKETPLACE_ORDER_CHILDREN_INCOMPLETE",409);
   if(children.some((c:any)=>String(c.currency_code).trim().toUpperCase()!=="INR"))fail("RAZORPAY_ROUTE_CHILD_CURRENCY_MUST_BE_INR",409);
-  const sum=children.reduce((n:bigint,c:any)=>n+BigInt(c.amount),0n);if(sum!==BigInt(p.total_minor))fail("MARKETPLACE_PARENT_TOTAL_MISMATCH",409);
+  const remainingByChild=children.map((c:any)=>({child:c,remaining:BigInt(c.amount)-BigInt(c.capturedAmount??"0")}));
+  if(remainingByChild.some((x:any)=>x.remaining<0n))fail("MARKETPLACE_CHILD_CAPTURE_TOTAL_INVALID",409);
+  const remainingSum=remainingByChild.reduce((n:bigint,x:any)=>n+x.remaining,0n);
+  if(remainingSum!==remaining)fail("MARKETPLACE_PARENT_CHILD_CAPTURE_TOTAL_MISMATCH",409);
+  const allocations=remainingByChild.map((x:any)=>({child:x.child,gross:(paymentAmount*x.remaining)/remaining,rem:(paymentAmount*x.remaining)%remaining}));
+  let allocated=allocations.reduce((n:bigint,x:any)=>n+x.gross,0n);
+  let pennies=paymentAmount-allocated;
+  for(const a of [...allocations].sort((x:any,y:any)=>x.rem===y.rem?Number(x.child.sequence_number)-Number(y.child.sequence_number):x.rem>y.rem?-1:1)){
+   if(pennies<=0n)break;if(a.gross<BigInt(a.child.amount)-BigInt(a.child.capturedAmount??"0")){a.gross++;pennies--;}
+  }
+  if(pennies!==0n)fail("MARKETPLACE_PARTIAL_PAYMENT_ALLOCATION_FAILED",500);
   const transfers=[];
-  for(const child of children){
+  for(const a of allocations){
+   const gross=a.gross;if(gross<=0n)continue;
+   const child=a.child;
    await sequelize.query("SELECT set_config('app.tenant_id',:t,true)",{replacements:{t:child.tenant_id},transaction:tx});
    const account=await sequelize.query<any>("SELECT linked_account_id,commission_bps FROM marketplace.razorpay_route_accounts WHERE tenant_id=:t AND store_id=:s AND enabled=true",{replacements:{t:child.tenant_id,s:child.store_id},type:QueryTypes.SELECT,transaction:tx});
    if(!account.length)fail("MARKETPLACE_STORE_RAZORPAY_LINKED_ACCOUNT_MISSING",409);
-   const gross=BigInt(child.amount),bps=BigInt(account[0].commission_bps),net=(gross*(10000n-bps))/10000n;
-   if(net>0n)transfers.push({parentChildId:child.id,tenantId:child.tenant_id,storeId:child.store_id,account:account[0].linked_account_id,amount:net.toString(),gross:gross.toString(),commission:(gross-net).toString()});
+   const bps=BigInt(account[0].commission_bps),net=(gross*(10000n-bps))/10000n;
+   if(net>0n)transfers.push({parentChildId:child.id,tenantId:child.tenant_id,storeId:child.store_id,sequenceNumber:child.sequence_number,account:account[0].linked_account_id,amount:net.toString(),gross:gross.toString(),commission:(gross-net).toString()});
+   else transfers.push({parentChildId:child.id,tenantId:child.tenant_id,storeId:child.store_id,sequenceNumber:child.sequence_number,account:account[0].linked_account_id,amount:"0",gross:gross.toString(),commission:gross.toString()});
   }
-  const created=await sequelize.query<any>(`INSERT INTO marketplace.parent_payment_attempts(parent_order_id,user_id,idempotency_key,amount_minor,currency_code,status,allocation_snapshot)
-   VALUES(:id,:u,:key,:amount,'INR','creating',CAST(:snapshot AS jsonb)) RETURNING id`,
-   {replacements:{id:parentOrderId,u:userId,key:idempotencyKey,amount:sum.toString(),snapshot:JSON.stringify(transfers)},type:QueryTypes.SELECT,transaction:tx});
-  return {existing:false,parent:p,attempt:{id:created[0].id},transfers};
+  const attemptNumber=await sequelize.query<any>("SELECT COALESCE(MAX(attempt_number),0)::int+1 AS n FROM marketplace.parent_payment_attempts WHERE parent_order_id=:id AND user_id=:u",{replacements:{id:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
+  const created=await sequelize.query<any>(`INSERT INTO marketplace.parent_payment_attempts(parent_order_id,user_id,idempotency_key,attempt_number,amount_minor,currency_code,status,allocation_snapshot)
+   VALUES(:id,:u,:key,:attemptNumber,:amount,'INR','creating',CAST(:snapshot AS jsonb)) RETURNING id`,
+   {replacements:{id:parentOrderId,u:userId,key:idempotencyKey,attemptNumber:attemptNumber[0].n,amount:paymentAmount.toString(),snapshot:JSON.stringify(transfers)},type:QueryTypes.SELECT,transaction:tx});
+  return {existing:false,parent:p,attempt:{id:created[0].id,amountMinor:paymentAmount.toString(),attemptNumber:attemptNumber[0].n},transfers};
  });
- if(prepared.existing)return {attemptId:prepared.attempt.id,providerOrderId:prepared.attempt.provider_order_id,status:prepared.attempt.status,replayed:true,keyId:credentials().keyId};
+ if(prepared.existing)return {attemptId:prepared.attempt.id,providerOrderId:prepared.attempt.provider_order_id,status:prepared.attempt.status,amountMinor:Number(prepared.attempt.amount_minor),replayed:true,keyId:credentials().keyId};
  try{
-  const orderAmount=Number(prepared.parent.total_minor);if(!Number.isSafeInteger(orderAmount)||orderAmount<=0)fail("MARKETPLACE_PAYMENT_AMOUNT_OUT_OF_RANGE",409);
-  const order=await api("/v1/orders","POST",{amount:orderAmount,currency:"INR",receipt:String(prepared.parent.order_number).slice(0,40),payment_capture:1,notes:{parentOrderId,userId,attemptId:prepared.attempt.id},transfers:prepared.transfers.map((t:any)=>({account:t.account,amount:Number(t.amount),currency:"INR",notes:{parentOrderId,parentChildId:t.parentChildId,storeId:t.storeId,userId},linked_account_notes:["storeId"]}))},idempotencyKey);
+  const orderAmount=Number(prepared.attempt.amountMinor);if(!Number.isSafeInteger(orderAmount)||orderAmount<=0)fail("MARKETPLACE_PAYMENT_AMOUNT_OUT_OF_RANGE",409);
+  const order=await api("/v1/orders","POST",{amount:orderAmount,currency:"INR",receipt:String(prepared.parent.order_number).slice(0,40),payment_capture:1,notes:{parentOrderId,userId,attemptId:prepared.attempt.id,attemptNumber:String(prepared.attempt.attemptNumber)},transfers:prepared.transfers.filter((t:any)=>Number(t.amount)>0).map((t:any)=>({account:t.account,amount:Number(t.amount),currency:"INR",notes:{parentOrderId,parentChildId:t.parentChildId,storeId:t.storeId,userId},linked_account_notes:["storeId"]}))},idempotencyKey);
   await userTx(userId,tx=>sequelize.query("UPDATE marketplace.parent_payment_attempts SET provider_order_id=:oid,status='created',provider_response=CAST(:response AS jsonb),updated_at=now() WHERE id=:id AND parent_order_id=:parentId",{replacements:{oid:order.id,response:JSON.stringify({id:order.id,status:order.status}),id:prepared.attempt.id,parentId:parentOrderId},transaction:tx}));
   await sequelize.query("INSERT INTO marketplace.razorpay_webhook_lookup(provider_order_id,parent_order_id,user_id) VALUES(:oid,:parent,:u) ON CONFLICT(provider_order_id) DO NOTHING",{replacements:{oid:order.id,parent:parentOrderId,u:userId}});
-  return {attemptId:prepared.attempt.id,providerOrderId:order.id,keyId:credentials().keyId,amountMinor:Number(prepared.parent.total_minor),currencyCode:"INR",status:"created",replayed:false};
+  return {attemptId:prepared.attempt.id,attemptNumber:prepared.attempt.attemptNumber,providerOrderId:order.id,keyId:credentials().keyId,amountMinor:orderAmount,currencyCode:"INR",status:"created",replayed:false};
  }catch(error:any){
   await userTx(userId,tx=>sequelize.query("UPDATE marketplace.parent_payment_attempts SET status='outcome_unknown',failure_code=:code,updated_at=now() WHERE id=:id",{replacements:{code:String(error?.message??"PROVIDER_ERROR").slice(0,80),id:prepared.attempt.id},transaction:tx}));
   throw error;
@@ -123,24 +146,39 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
    return {processed:true,event,paymentAttemptStatus:attempt.status,retrySameProviderOrder:true};
   }
    if(event==="payment.captured"){
-   await sequelize.query("SELECT id FROM marketplace.parent_orders WHERE id=:p AND user_id=:u FOR UPDATE",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
-   const attempts=await sequelize.query<any>("SELECT id,provider_order_id,provider_payment_id,amount_minor::text,status FROM marketplace.parent_payment_attempts WHERE parent_order_id=:p AND user_id=:u AND provider_order_id=:orderId FOR UPDATE",{replacements:{p:parentOrderId,u:userId,orderId:String(entity.order_id??"")},type:QueryTypes.SELECT,transaction:tx});
+   const parents=await sequelize.query<any>("SELECT id,total_minor::text,captured_total_minor::text,status FROM marketplace.parent_orders WHERE id=:p AND user_id=:u FOR UPDATE",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
+   if(!parents.length)return {ignored:true,reason:"MARKETPLACE_PARENT_ORDER_NOT_FOUND"};
+   const parent=parents[0];
+   const attempts=await sequelize.query<any>("SELECT id,provider_order_id,provider_payment_id,amount_minor::text,status,allocation_snapshot FROM marketplace.parent_payment_attempts WHERE parent_order_id=:p AND user_id=:u AND provider_order_id=:orderId FOR UPDATE",{replacements:{p:parentOrderId,u:userId,orderId:String(entity.order_id??"")},type:QueryTypes.SELECT,transaction:tx});
    if(!attempts.length)return {ignored:true,reason:"PAYMENT_ORDER_NOT_FOR_MARKETPLACE"};
    const attempt=attempts[0];
    if(!entity.order_id||String(entity.amount)!==attempt.amount_minor||String(entity.currency).toUpperCase()!=="INR")fail("RAZORPAY_CAPTURE_AMOUNT_OR_ORDER_MISMATCH",409);
-   const competing=await sequelize.query<any>("SELECT id FROM marketplace.parent_payment_attempts WHERE parent_order_id=:p AND user_id=:u AND id<>:id AND status='captured' LIMIT 1 FOR UPDATE",{replacements:{p:parentOrderId,u:userId,id:attempt.id},type:QueryTypes.SELECT,transaction:tx});
-   const capture=assessPaymentCapture({attemptStatus:String(attempt.status),storedPaymentId:attempt.provider_payment_id??null,incomingPaymentId:entity.id,anotherAttemptCaptured:competing.length>0});
+   const capture=assessPaymentCapture({attemptStatus:String(attempt.status),storedPaymentId:attempt.provider_payment_id??null,incomingPaymentId:entity.id,anotherAttemptCaptured:false});
    if(capture.status==="duplicate")return {processed:true,event,duplicate:true};
    if(capture.status!=="accept"){
-    await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:metadata AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_razorpay_capture_conflict",metadata:JSON.stringify({reason:capture.reason,providerOrderId:entity.order_id,providerPaymentId:entity.id,attemptId:attempt.id})},transaction:tx});
-    return {processed:true,event,status:"attention_required",reason:capture.reason};
+    await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:metadata AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_razorpay_capture_conflict",metadata:JSON.stringify({reason:capture.status,providerOrderId:entity.order_id,providerPaymentId:entity.id,attemptId:attempt.id})},transaction:tx});
+    return {processed:true,event,status:"attention_required",reason:capture.status};
    }
-   await sequelize.query("UPDATE marketplace.parent_payment_attempts SET provider_payment_id=:pid,status='captured',captured_at=COALESCE(captured_at,now()),updated_at=now() WHERE id=:id",{replacements:{pid:entity.id,id:attempt.id},transaction:tx});
+   const capturedBefore=BigInt(String(parent.captured_total_minor??"0")),parentTotal=BigInt(parent.total_minor),attemptAmount=BigInt(attempt.amount_minor);
+   if(capturedBefore+attemptAmount>parentTotal){
+    await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,'marketplace_razorpay_capture_overpayment',CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,m:JSON.stringify({attemptId:attempt.id,attemptAmount:attempt.amount_minor,capturedBefore:capturedBefore.toString(),parentTotal:parentTotal.toString(),providerPaymentId:entity.id})},transaction:tx});
+    return {processed:true,event,status:"attention_required",reason:"PARENT_CAPTURE_LIMIT_EXCEEDED"};
+   }
+   const snapshot=Array.isArray(attempt.allocation_snapshot)?attempt.allocation_snapshot:[];
+   const grossTotal=snapshot.reduce((n:bigint,x:any)=>n+BigInt(String(x.gross??"0")),0n);
+   if(grossTotal!==attemptAmount)fail("MARKETPLACE_CAPTURE_ALLOCATION_TOTAL_MISMATCH",409);
+   await sequelize.query("UPDATE marketplace.parent_payment_attempts SET provider_payment_id=:pid,status='captured',captured_amount_minor=amount_minor,captured_at=COALESCE(captured_at,now()),updated_at=now() WHERE id=:id",{replacements:{pid:entity.id,id:attempt.id},transaction:tx});
    await sequelize.query("UPDATE marketplace.razorpay_webhook_lookup SET provider_payment_id=:pid WHERE provider_order_id=:oid",{replacements:{pid:entity.id,oid:entity.order_id},transaction:tx});
+   for(const item of snapshot){
+    const gross=String(item.gross??"0");if(BigInt(gross)<=0n)continue;
+    const changed=await sequelize.query<any>("UPDATE marketplace.parent_order_children SET captured_amount_minor=captured_amount_minor+:gross::bigint,updated_at=now() WHERE id=:child AND parent_order_id=:parent AND user_id=:u AND captured_amount_minor+:gross::bigint<=settlement_amount_minor RETURNING captured_amount_minor::text,settlement_amount_minor::text",{replacements:{gross,child:item.parentChildId,parent:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
+    if(!changed.length)fail("MARKETPLACE_CHILD_CAPTURE_LIMIT_EXCEEDED",409);
+   }
+   const capturedAfter=capturedBefore+attemptAmount;
+   const fullyPaid=capturedAfter===parentTotal;
+   await sequelize.query("UPDATE marketplace.parent_orders SET captured_total_minor=:captured,status=:status,updated_at=now() WHERE id=:p AND user_id=:u",{replacements:{captured:capturedAfter.toString(),status:fullyPaid?"paid":"partially_paid",p:parentOrderId,u:userId},transaction:tx});
    const transfers=await api("/v1/payments/"+encodeURIComponent(entity.id)+"/transfers","GET");
-   const expectedSnapshot=await sequelize.query<any>("SELECT allocation_snapshot FROM marketplace.parent_payment_attempts WHERE id=:id",{replacements:{id:attempt.id},type:QueryTypes.SELECT,transaction:tx});
-   const snapshot=expectedSnapshot[0].allocation_snapshot??[];
-   const expected=snapshot.filter((x:any)=>BigInt(x.amount)>0n),actual=transfers.items??[];
+   const expected=snapshot.filter((x:any)=>BigInt(String(x.amount??"0"))>0n),actual=transfers.items??[];
    let mismatch=actual.length!==expected.length;
    for(const item of expected){
     const matches=actual.filter((v:any)=>matchesMarketplaceTransfer({
@@ -151,23 +189,22 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
     if(matches.length!==1){mismatch=true;continue;}
     const found=matches[0];
     const priorTransfer=await sequelize.query<any>("SELECT reversed_minor::text,status FROM marketplace.parent_payment_transfers WHERE attempt_id=:attempt AND parent_child_id=:child FOR UPDATE",{replacements:{attempt:attempt.id,child:item.parentChildId},type:QueryTypes.SELECT,transaction:tx});
-    const reversedValue=found.amount_reversed??0;
-    const reversal=assessMarketplaceTransferSnapshot({currentStatus:String(priorTransfer[0]?.status??"pending"),currentReversed:String(priorTransfer[0]?.reversed_minor??"0"),transferAmount:String(item.amount),providerStatus:found.status,providerReversed:reversedValue});
+    const reversal=assessMarketplaceTransferSnapshot({currentStatus:String(priorTransfer[0]?.status??"pending"),currentReversed:String(priorTransfer[0]?.reversed_minor??"0"),transferAmount:String(item.amount),providerStatus:found.status,providerReversed:found.amount_reversed??0});
     if(reversal.status==="conflict"||reversal.status==="invalid"){mismatch=true;continue;}
-    const transferStatus=reversal.nextStatus;
     if(!["created","pending","processed","failed","partially_reversed","reversed"].includes(String(found.status)))mismatch=true;
-    if(found.status==="failed")await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_failed",m:JSON.stringify({parentChildId:item.parentChildId,state:"failed"})},transaction:tx});
     await sequelize.query(`INSERT INTO marketplace.parent_payment_transfers(attempt_id,parent_order_id,user_id,parent_child_id,razorpay_account_id,amount_minor,commission_minor,transfer_id,reversed_minor,status)
      VALUES(:attempt,:parent,:u,:child,:account,:amount,:commission,:transfer,:reversed,:transferStatus)
-     ON CONFLICT(attempt_id,parent_child_id) DO UPDATE SET transfer_id=EXCLUDED.transfer_id,reversed_minor=GREATEST(parent_payment_transfers.reversed_minor,EXCLUDED.reversed_minor),status=EXCLUDED.status,updated_at=now()` ,
-     {replacements:{attempt:attempt.id,parent:parentOrderId,u:userId,child:item.parentChildId,account:item.account,amount:item.amount,commission:item.commission,transfer:found.id,reversed:reversal.reversedMinor,transferStatus},transaction:tx});
+     ON CONFLICT(attempt_id,parent_child_id) DO UPDATE SET transfer_id=EXCLUDED.transfer_id,reversed_minor=GREATEST(parent_payment_transfers.reversed_minor,EXCLUDED.reversed_minor),status=EXCLUDED.status,updated_at=now()`,
+     {replacements:{attempt:attempt.id,parent:parentOrderId,u:userId,child:item.parentChildId,account:item.account,amount:item.amount,commission:item.commission,transfer:found.id,reversed:reversal.reversedMinor,transferStatus:reversal.nextStatus},transaction:tx});
    }
-   await sequelize.query("UPDATE marketplace.parent_orders SET status='paid',updated_at=now() WHERE id=:p AND user_id=:u",{replacements:{p:parentOrderId,u:userId},transaction:tx});
-   const children=await sequelize.query<any>("SELECT tenant_id,order_id FROM marketplace.parent_order_children WHERE parent_order_id=:p AND user_id=:u",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
-   for(const child of children){await sequelize.query("SELECT set_config('app.tenant_id',:t,true)",{replacements:{t:child.tenant_id},transaction:tx});await sequelize.query("UPDATE commerce.orders SET status='confirmed',payment_status='paid',payment_method='online',expires_at=NULL,updated_at=now() WHERE tenant_id=:t AND id=:o",{replacements:{t:child.tenant_id,o:child.order_id},transaction:tx});}
-   if(mismatch)await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_attention",m:JSON.stringify({expectedCount:expected.length,actualCount:actual.length,paymentId:entity.id})},transaction:tx});
+   if(fullyPaid){
+    const children=await sequelize.query<any>("SELECT tenant_id,order_id FROM marketplace.parent_order_children WHERE parent_order_id=:p AND user_id=:u",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
+    for(const child of children){await sequelize.query("SELECT set_config('app.tenant_id',:t,true)",{replacements:{t:child.tenant_id},transaction:tx});await sequelize.query("UPDATE commerce.orders SET status='confirmed',payment_status='paid',payment_method='online',expires_at=NULL,updated_at=now() WHERE tenant_id=:t AND id=:o",{replacements:{t:child.tenant_id,o:child.order_id},transaction:tx});}
+   }
+   if(mismatch)await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_attention",m:JSON.stringify({expectedCount:expected.length,actualCount:actual.length,paymentId:entity.id,attemptId:attempt.id})},transaction:tx});
    else await sequelize.query("UPDATE marketplace.parent_order_events SET metadata=metadata||jsonb_build_object('resolved',true,'resolvedAt',now()) WHERE parent_order_id=:p AND user_id=:u AND event_type=:event AND COALESCE(metadata->>'resolved','false')<>'true'",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_attention"},transaction:tx});
-   return {processed:true,event,transferReconciliation:mismatch?"attention_required":"matched"};
+   await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_partial_capture_recorded",m:JSON.stringify({attemptId:attempt.id,attemptAmount:attempt.amount_minor,capturedTotal:capturedAfter.toString(),parentTotal:parentTotal.toString(),fullyPaid})},transaction:tx});
+   return {processed:true,event,capturedAmount:attempt.amount_minor,capturedTotal:capturedAfter.toString(),remainingAmount:(parentTotal-capturedAfter).toString(),parentStatus:fullyPaid?"paid":"partially_paid",transferReconciliation:mismatch?"attention_required":"matched"};
   }
   if(event==="transfer.reversed"||event==="transfer.processed"||event==="transfer.failed"){
    const transfers=await sequelize.query<any>(`SELECT t.id,t.transfer_id,t.amount_minor::text,t.reversed_minor::text,t.status,t.razorpay_account_id,t.parent_order_id,t.parent_child_id,a.provider_payment_id,c.store_id

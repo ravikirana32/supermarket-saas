@@ -1,0 +1,13 @@
+BEGIN;
+DROP INDEX IF EXISTS marketplace_parent_order_children_capture_idx;
+DROP INDEX IF EXISTS marketplace_parent_payment_attempts_recovery_idx;
+ALTER TABLE marketplace.parent_payment_attempts DROP CONSTRAINT IF EXISTS parent_payment_attempts_captured_amount_check;
+ALTER TABLE marketplace.parent_payment_attempts DROP CONSTRAINT IF EXISTS parent_payment_attempts_parent_attempt_number_key;
+ALTER TABLE marketplace.parent_payment_attempts DROP COLUMN IF EXISTS captured_amount_minor;
+ALTER TABLE marketplace.parent_payment_attempts DROP COLUMN IF EXISTS attempt_number;
+ALTER TABLE marketplace.parent_payment_attempts ADD CONSTRAINT parent_payment_attempts_parent_order_id_key UNIQUE(parent_order_id);
+ALTER TABLE marketplace.parent_order_children DROP CONSTRAINT IF EXISTS parent_order_children_captured_amount_check;
+ALTER TABLE marketplace.parent_order_children DROP COLUMN IF EXISTS captured_amount_minor;
+ALTER TABLE marketplace.parent_orders DROP CONSTRAINT IF EXISTS parent_orders_captured_total_check;
+ALTER TABLE marketplace.parent_orders DROP COLUMN IF EXISTS captured_total_minor;
+COMMIT;
