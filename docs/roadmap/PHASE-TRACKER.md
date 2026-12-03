@@ -1857,3 +1857,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added printable internal package labels and per-tenant/per-carrier HMAC-signed webhook ingestion with replay/payload conflict checks and guarded delivery status mapping.
 - Added a standalone Expo driver app with login/MFA, assigned jobs, status transitions, foreground GPS sharing and POD photo/signature capture.
 - Carrier booking/paid label purchasing still needs carrier-specific adapters and credentials. Background GPS and object-store photo scaling remain deployment decisions. Local validation is deferred.
+
+
+## P288/P290 consolidated implementation update — 2026-12-03
+- P288: marketplace checkout now supports online child-order payments and pickup fulfilment; store-wise payment allocations are persisted; parent totals support explicit configured FX conversion with per-child rate/source snapshots; parent payment status is derived from child orders; parent cancellation requests fan out to each store's existing cancellation/refund approval lifecycle; durable saga attempt records and a recovery worker retry incomplete compensation.
+- P290: added provider-neutral carrier shipment creation, durable idempotency/outcome state, tracking refresh and carrier-label retrieval with HTTPS/origin/content-type/size guards. Existing signed carrier webhooks remain active.
+- Deployment configuration: MARKETPLACE_FX_RATES_JSON and DELIVERY_CARRIER_ADAPTERS_JSON must be configured through the deployment secret manager. See docs/roadmap/SECTION-D-P288-P290.md for adapter contracts.
+- P288/P290 source implementation is consolidated in one Git commit. Provider-specific live carrier credentials/sandbox acceptance and external FX feed configuration remain deployment dependencies. Local TypeScript/build, PostgreSQL migration/RLS, payment/refund callback, carrier sandbox and browser/mobile E2E validation were not run. GitHub Actions remain manually disabled.

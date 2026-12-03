@@ -1861,3 +1861,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P290 implementation update — Driver app, GPS and proof of delivery (2026-12-03)
 - Source implementation adds assigned-driver GPS/POD workflows, customer-owned proof photo access, printable package labels and signed carrier webhook ingestion with tenant isolation.
 - Carrier booking and paid shipping labels require provider adapters/credentials; background GPS and object-storage scaling remain. Local migration/build/device/webhook validation is deferred. No global gap counts are recalculated and no gap is marked RESOLVED.
+
+
+## P288/P290 consolidated implementation update — 2026-12-03
+- P288 source coverage now includes online child payment allocation, pickup fulfilment, explicit FX rate snapshots, parent-level payment aggregation, parent cancellation/refund request fan-out and durable compensation recovery. Each store still executes its own cancellation approval/refund, and each child uses the existing payment session/provider callback lifecycle.
+- P290 source coverage now includes carrier shipment booking through a provider-neutral REST adapter, persisted idempotency/unknown outcomes, tracking refresh, label retrieval and existing signed webhook reconciliation.
+- External/deferred acceptance remains: production FX feed/rate governance, carrier credentials/provider-specific sandbox certification, driver background-location policy and OTP/e-signature policy, PostgreSQL/runtime/build/browser/mobile validation. These are not marked RESOLVED by source-only changes.

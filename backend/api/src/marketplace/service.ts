@@ -3,6 +3,7 @@ import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {getCart,checkoutCart,cancelOrder,getCustomerOrder} from "../commerce/service.js";
+import {createOrderCancellationRequest} from "../commerce/cancellation-service.js";
 
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
 type Address={recipientName:string;phone:string;line1:string;line2?:string|null;locality?:string|null;city:string;district?:string|null;stateCode:string;postalCode:string;countryCode?:string;latitude?:number|null;longitude?:number|null};
@@ -67,7 +68,7 @@ async function hydrateChildren(userId:string,children:any[],withDetails=false){
 }
 
 export async function createMarketplaceOrder(userId:string,input:{
- carts:CartInput[];idempotencyKey:string;address:Address;profile:Profile;
+ carts:CartInput[];idempotencyKey:string;address?:Address|null;profile:Profile;paymentMethod?:"cash_on_delivery"|"online";providerCode?:string|null;fulfilmentMethod?:"delivery"|"pickup";settlementCurrencyCode?:string;
 }){
  if(!/^[A-Za-z0-9._:-]{12,120}$/.test(input.idempotencyKey))throw fail("INVALID_IDEMPOTENCY_KEY",400);
  if(input.carts.length<2||input.carts.length>10)throw fail("MARKETPLACE_REQUIRES_TWO_TO_TEN_STORE_CARTS",400);
@@ -76,11 +77,17 @@ export async function createMarketplaceOrder(userId:string,input:{
  const uniqueStores=new Set(resolved.map(x=>`${x.tenantId}:${x.store.id}`));
  if(uniqueStores.size!==resolved.length)throw fail("DUPLICATE_STORE_CART",400);
  const currencies=new Set(resolved.map(x=>String(x.store.currency_code).trim()));
- if(currencies.size!==1)throw fail("MARKETPLACE_MIXED_CURRENCY_NOT_SUPPORTED",409);
  for(const item of resolved){
   if(!item.store.accepting_orders)throw fail("STORE_NOT_ACCEPTING_ORDERS");
  }
- const currency=[...currencies][0];
+ const paymentMethod=input.paymentMethod??"cash_on_delivery",fulfilmentMethod=input.fulfilmentMethod??"delivery";
+ if(paymentMethod==="cash_on_delivery"&&fulfilmentMethod==="pickup")throw fail("CASH_ON_DELIVERY_REQUIRES_DELIVERY",400);
+ if(paymentMethod==="online"&&!input.providerCode?.trim())throw fail("MARKETPLACE_PAYMENT_PROVIDER_REQUIRED",400);
+ if(fulfilmentMethod==="delivery"&&!input.address)throw fail("MARKETPLACE_DELIVERY_ADDRESS_REQUIRED",400);
+ const currency=(input.settlementCurrencyCode??[...currencies][0]).toUpperCase();
+ let fxRates:any={};try{fxRates=JSON.parse(process.env.MARKETPLACE_FX_RATES_JSON??"{}");}catch{throw fail("MARKETPLACE_FX_CONFIGURATION_INVALID",503);}
+ const fx=(source:string)=>{if(source===currency)return 1;const rate=Number(fxRates[source+":"+currency]);if(!Number.isFinite(rate)||rate<=0)throw fail("MARKETPLACE_FX_RATE_NOT_CONFIGURED",409);return rate;};
+ const convert=(minor:string,rate:number)=>((BigInt(minor)*BigInt(Math.round(rate*100000000))+50000000n)/100000000n).toString();
  const parent=await withUserTransaction(userId,async tx=>{
   await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
    {replacements:{key:`marketplace:${userId}:${input.idempotencyKey}`},transaction:tx});
@@ -91,9 +98,9 @@ export async function createMarketplaceOrder(userId:string,input:{
   const number=`MKT-${new Date().toISOString().replace(/\D/g,"").slice(0,14)}-${randomUUID().slice(0,8).toUpperCase()}`;
   const rows=await sequelize.query<any>(`INSERT INTO marketplace.parent_orders
    (user_id,order_number,status,payment_method,fulfilment_method,currency_code,idempotency_key)
-   VALUES(:userId,:number,'preparing','cash_on_delivery','delivery',:currency,:key)
+   VALUES(:userId,:number,'preparing',:paymentMethod,:fulfilmentMethod,:currency,:key)
    RETURNING id,order_number,status,total_minor,currency_code,child_count`,
-   {replacements:{userId,number,currency,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+   {replacements:{userId,number,currency,paymentMethod,fulfilmentMethod,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
   await sequelize.query(`INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata)
    VALUES(:id,:userId,'marketplace_order_preparing',CAST(:metadata AS jsonb))`,
    {replacements:{id:rows[0].id,userId,metadata:JSON.stringify({storeCount:resolved.length})},transaction:tx});
@@ -112,32 +119,33 @@ export async function createMarketplaceOrder(userId:string,input:{
    const item=resolved[index];
    const result=await checkoutCart(item.tenantId,userId,{
     cartId:item.cart.id,idempotencyKey:`mkt-${parent.id}-${index+1}`,
-    paymentMethod:"cash_on_delivery",fulfilmentMethod:"delivery",address:input.address,
+    paymentMethod,providerCode:input.providerCode??null,fulfilmentMethod,address:input.address??null,
     customerNote:item.customerNote,channel:"marketplace",deliverySlotId:item.deliverySlotId??null,profile:input.profile
    });
    const order=result.order;
    if(!order?.id)throw fail("MARKETPLACE_CHILD_ORDER_NOT_CREATED",500);
    created.push({tenantId:item.tenantId,orderId:order.id});
+   if(paymentMethod==="online"&&result.payment?.id)await withUserTransaction(userId,tx=>sequelize.query("INSERT INTO marketplace.parent_order_payment_allocations(parent_order_id,user_id,tenant_id,store_id,order_id,payment_id,amount_minor,currency_code,status) VALUES(:parentId,:userId,:tenantId,:storeId,:orderId,:paymentId,:amount,:localCurrency,'pending') ON CONFLICT(tenant_id,payment_id) DO NOTHING",{replacements:{parentId:parent.id,userId,tenantId:item.tenantId,storeId:item.store.id,orderId:order.id,paymentId:result.payment.id,amount:result.payment.amountMinor??order.total_minor,localCurrency:String(item.store.currency_code).trim()},transaction:tx}));
    await withUserTransaction(userId,tx=>sequelize.query(`INSERT INTO marketplace.parent_order_children
-    (parent_order_id,user_id,tenant_id,store_id,order_id,tenant_slug,store_name,amount_minor,currency_code,sequence_number)
-    VALUES(:parentId,:userId,:tenantId,:storeId,:orderId,:tenantSlug,:storeName,:amount,:currency,:sequence)`,
+    (parent_order_id,user_id,tenant_id,store_id,order_id,tenant_slug,store_name,amount_minor,currency_code,sequence_number,settlement_amount_minor,fx_rate,fx_source)
+    VALUES(:parentId,:userId,:tenantId,:storeId,:orderId,:tenantSlug,:storeName,:amount,:localCurrency,:sequence,:settlementAmount,:fxRate,:fxSource)`,
     {replacements:{parentId:parent.id,userId,tenantId:item.tenantId,storeId:item.store.id,orderId:order.id,
-     tenantSlug:item.tenantSlug,storeName:item.store.name,amount:order.total_minor,currency,sequence:index+1},transaction:tx}));
+     tenantSlug:item.tenantSlug,storeName:item.store.name,amount:order.total_minor,localCurrency:String(item.store.currency_code).trim(),sequence:index+1,settlementAmount:convert(String(order.total_minor),fx(String(item.store.currency_code).trim())),fxRate:fx(String(item.store.currency_code).trim()).toFixed(8),fxSource:"MARKETPLACE_FX_RATES_JSON"},transaction:tx}));
   }
   const total=created.length?await withUserTransaction(userId,async tx=>{
-   const rows=await sequelize.query<any>(`SELECT COALESCE(sum(amount_minor),0)::text AS total,count(*)::int AS count
+   const rows=await sequelize.query<any>(`SELECT COALESCE(sum(settlement_amount_minor),0)::text AS total,count(*)::int AS count
     FROM marketplace.parent_order_children WHERE parent_order_id=:parentId AND user_id=:userId`,
     {replacements:{parentId:parent.id,userId},type:QueryTypes.SELECT,transaction:tx});
-   await sequelize.query(`UPDATE marketplace.parent_orders SET status='placed',total_minor=:total,child_count=:count,
+   await sequelize.query(`UPDATE marketplace.parent_orders SET status=:parentStatus,total_minor=:total,child_count=:count,
     placed_at=now(),updated_at=now() WHERE id=:parentId AND user_id=:userId`,
-    {replacements:{parentId:parent.id,userId,total:rows[0].total,count:rows[0].count},transaction:tx});
+    {replacements:{parentId:parent.id,userId,total:rows[0].total,count:rows[0].count,parentStatus:paymentMethod==="online"?"payment_pending":"placed"},transaction:tx});
    await sequelize.query(`INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata)
-    VALUES(:parentId,:userId,'marketplace_order_placed',CAST(:metadata AS jsonb))`,
-    {replacements:{parentId:parent.id,userId,metadata:JSON.stringify({childCount:rows[0].count,totalMinor:rows[0].total})},transaction:tx});
+    VALUES(:parentId,:userId,:eventType,CAST(:metadata AS jsonb))`,
+    {replacements:{parentId:parent.id,userId,eventType:paymentMethod==="online"?"marketplace_payment_pending":"marketplace_order_placed",metadata:JSON.stringify({childCount:rows[0].count,totalMinor:rows[0].total,currencyCode:currency})},transaction:tx});
    return rows[0];
   }):{total:"0",count:0};
   const children=await parentChildren(userId,parent.id);
-  return {replayed:false,parentOrder:{...parent,status:"placed",total_minor:total.total,child_count:total.count},children:await hydrateChildren(userId,children)};
+  return {replayed:false,parentOrder:{...parent,status:paymentMethod==="online"?"payment_pending":"placed",total_minor:total.total,currency_code:currency,child_count:total.count},children:await hydrateChildren(userId,children)};
  }catch(error:any){
   for(const child of created.reverse()){
    try{await cancelOrder(child.tenantId,userId,child.orderId)}catch{compensationFailed=true;}
@@ -166,7 +174,7 @@ function summarizeChildren(children:any[]){
  return "placed";
 }
 export async function listMarketplaceOrders(userId:string){
- const parents=await withUserTransaction(userId,tx=>sequelize.query<any>(`SELECT id,order_number AS "orderNumber",status,
+ const parents=await withUserTransaction(userId,tx=>sequelize.query<any>(`SELECT id,order_number AS "orderNumber",status,payment_method AS "paymentMethod",
   total_minor AS "totalMinor",currency_code AS "currencyCode",child_count AS "childCount",placed_at AS "placedAt",
   created_at AS "createdAt",compensation_required AS "compensationRequired"
   FROM marketplace.parent_orders WHERE user_id=:userId
@@ -180,7 +188,7 @@ export async function listMarketplaceOrders(userId:string){
  return result;
 }
 export async function getMarketplaceOrder(userId:string,parentOrderId:string){
- const parents=await withUserTransaction(userId,tx=>sequelize.query<any>(`SELECT id,order_number AS "orderNumber",status,
+ const parents=await withUserTransaction(userId,tx=>sequelize.query<any>(`SELECT id,order_number AS "orderNumber",status,payment_method AS "paymentMethod",
   total_minor AS "totalMinor",currency_code AS "currencyCode",child_count AS "childCount",placed_at AS "placedAt",
   created_at AS "createdAt",compensation_required AS "compensationRequired"
   FROM marketplace.parent_orders WHERE id=:parentOrderId AND user_id=:userId`,
@@ -196,5 +204,56 @@ export async function getMarketplaceOrder(userId:string,parentOrderId:string){
   deliveryStates.every((x:string)=>x==="delivered")?"delivered":
   deliveryStates.some((x:string)=>["in_transit","picked_up"].includes(x))?"in_transit":
   deliveryStates.some((x:string)=>["failed","returned","cancelled"].includes(x))?"attention_required":"preparing";
- return {...parents[0],fulfilmentStatus:summarizeChildren(hydrated),deliveryStatus,children:hydrated,events};
+ const pay=hydrated.map((x:any)=>String(x.order?.payment_status??"unpaid"));const paymentStatus=pay.length&&pay.every((x:string)=>x==="paid")?"paid":pay.some((x:string)=>x==="paid")?"partially_paid":pay.some((x:string)=>x==="pending")?"pending":"unpaid";if(parents[0].paymentMethod==="online"){const parentStatus=paymentStatus==="paid"?"paid":paymentStatus==="partially_paid"?"partially_paid":parents[0].status;await withUserTransaction(userId,tx=>sequelize.query("UPDATE marketplace.parent_orders SET status=:status,updated_at=now() WHERE id=:id AND user_id=:u",{replacements:{status:parentStatus,id:parentOrderId,u:userId},transaction:tx}));}return {...parents[0],paymentStatus,fulfilmentStatus:summarizeChildren(hydrated),deliveryStatus,children:hydrated,events};
+}
+
+export async function requestMarketplaceCancellation(userId:string,parentOrderId:string,input:{idempotencyKey:string;reason:string}){
+ if(!/^[A-Za-z0-9._:-]{12,120}$/.test(input.idempotencyKey))throw fail("INVALID_MARKETPLACE_CANCELLATION_KEY",400);
+ const parents=await withUserTransaction(userId,tx=>sequelize.query<any>("SELECT id,status FROM marketplace.parent_orders WHERE id=:id AND user_id=:u",{replacements:{id:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!parents.length)throw fail("MARKETPLACE_ORDER_NOT_FOUND",404);
+ const children=await parentChildren(userId,parentOrderId);if(!children.length)throw fail("MARKETPLACE_ORDER_CHILDREN_NOT_FOUND",404);
+ const requests=[];
+ for(const child of children){
+  try{const request=await createOrderCancellationRequest(child.tenant_id,userId,child.order_id,{idempotencyKey:input.idempotencyKey.slice(0,100)+"-"+child.id.slice(0,8),reason:input.reason});requests.push({storeId:child.store_id,tenantSlug:child.tenant_slug,orderId:child.order_id,...request});}
+  catch(error:any){requests.push({storeId:child.store_id,tenantSlug:child.tenant_slug,orderId:child.order_id,error:String(error?.message??"CANCELLATION_REQUEST_FAILED")});}
+ }
+ await withUserTransaction(userId,tx=>sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:id,:u,'marketplace_cancellation_requested',CAST(:metadata AS jsonb))",{replacements:{id:parentOrderId,u:userId,metadata:JSON.stringify({requests:requests.map(x=>({storeId:x.storeId,status:(x as any).status??"failed"}))})},transaction:tx}));
+ return {parentOrderId,requests,allRequested:requests.every(x=>"status" in x)};
+}
+
+export async function runMarketplaceSagaRecovery(batchSize=25){
+ const limit=Math.min(Math.max(Math.trunc(batchSize)||25,1),100);
+ const users=await sequelize.query<any>("SELECT id AS user_id FROM identity.users ORDER BY id LIMIT 5000",{type:QueryTypes.SELECT});
+ const parents:any[]=[];
+ for(const user of users){const remaining=limit-parents.length;if(remaining<=0)break;
+  const rows=await withUserTransaction(user.user_id,tx=>sequelize.query<any>(`SELECT id,user_id AS "userId" FROM marketplace.parent_orders
+   WHERE user_id=:userId AND compensation_required=true ORDER BY updated_at,id LIMIT :limit`,
+   {replacements:{userId:user.user_id,limit:remaining},type:QueryTypes.SELECT,transaction:tx}));
+  parents.push(...rows);
+ }
+ let recovered=0,failed=0;
+ for(const parent of parents){
+  const attempt=await withUserTransaction(parent.userId,async tx=>{
+   await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",{replacements:{key:"marketplace-saga:"+parent.id},transaction:tx});
+   const p=await sequelize.query<any>("SELECT compensation_required FROM marketplace.parent_orders WHERE id=:id AND user_id=:u FOR UPDATE",{replacements:{id:parent.id,u:parent.userId},type:QueryTypes.SELECT,transaction:tx});
+   if(!p.length||!p[0].compensation_required)return null;
+   const n=await sequelize.query<any>("SELECT COALESCE(MAX(attempt_number),0)::int+1 AS n FROM marketplace.parent_order_saga_attempts WHERE parent_order_id=:id AND user_id=:u",{replacements:{id:parent.id,u:parent.userId},type:QueryTypes.SELECT,transaction:tx});
+   const a=await sequelize.query<any>("INSERT INTO marketplace.parent_order_saga_attempts(parent_order_id,user_id,attempt_number,outcome) VALUES(:id,:u,:n,'started') RETURNING id",{replacements:{id:parent.id,u:parent.userId,n:n[0].n},type:QueryTypes.SELECT,transaction:tx});
+   return {id:a[0].id,number:n[0].n};
+  });
+  if(!attempt)continue;
+  const children=await parentChildren(parent.userId,parent.id);let tried=0,errors=0;
+  for(const child of children){
+   const state=await withTenantTransaction(child.tenant_id,tx=>sequelize.query<any>("SELECT status FROM commerce.orders WHERE tenant_id=:tenantId AND id=:orderId",{replacements:{tenantId:child.tenant_id,orderId:child.order_id},type:QueryTypes.SELECT,transaction:tx}));
+   if(state[0]?.status==="cancelled"||state[0]?.status==="payment_failed")continue;
+   tried++;try{await cancelOrder(child.tenant_id,parent.userId,child.order_id)}catch{errors++;}
+  }
+  await withUserTransaction(parent.userId,async tx=>{
+   await sequelize.query("UPDATE marketplace.parent_order_saga_attempts SET outcome=:outcome,attempted_children=:tried,failed_children=:errors,completed_at=now(),error_code=:code WHERE id=:id AND parent_order_id=:parentId",{replacements:{outcome:errors?"partial":"completed",tried,errors,code:errors?"COMPENSATION_REQUIRES_MANUAL_REVIEW":null,id:attempt.id,parentId:parent.id},transaction:tx});
+   await sequelize.query("UPDATE marketplace.parent_orders SET compensation_required=:required,updated_at=now() WHERE id=:id AND user_id=:u",{replacements:{required:errors>0,id:parent.id,u:parent.userId},transaction:tx});
+   await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:id,:u,'marketplace_saga_recovery_attempt',CAST(:metadata AS jsonb))",{replacements:{id:parent.id,u:parent.userId,metadata:JSON.stringify({attempt:attempt.number,attemptedChildren:tried,failedChildren:errors})},transaction:tx});
+  });
+  if(errors)failed++;else recovered++;
+ }
+ return {examined:parents.length,recovered,failed};
 }

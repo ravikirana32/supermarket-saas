@@ -1,7 +1,7 @@
 import {Router} from "express";
 import {z} from "zod";
 import {requireAuth} from "../auth/middleware.js";
-import {createMarketplaceOrder,listMarketplaceOrders,getMarketplaceOrder} from "./service.js";
+import {createMarketplaceOrder,listMarketplaceOrders,getMarketplaceOrder,requestMarketplaceCancellation} from "./service.js";
 
 export const marketplaceRouter=Router();
 const profile=z.object({displayName:z.string().trim().min(2).max(180),
@@ -18,8 +18,10 @@ marketplaceRouter.use(requireAuth);
 marketplaceRouter.post("/marketplace/orders",async(req,res,next)=>{
  try{
   const p=z.object({idempotencyKey:z.string().min(12).max(120),
-   paymentMethod:z.literal("cash_on_delivery").default("cash_on_delivery"),
-   fulfilmentMethod:z.literal("delivery").default("delivery"),
+   paymentMethod:z.enum(["cash_on_delivery","online"]).default("cash_on_delivery"),
+   providerCode:z.string().trim().min(2).max(60).nullable().optional(),
+   fulfilmentMethod:z.enum(["delivery","pickup"]).default("delivery"),
+   settlementCurrencyCode:z.string().length(3).optional(),
    carts:z.array(z.object({tenantSlug:z.string().trim().min(1).max(80),cartId:z.string().uuid(),
     customerNote:z.string().max(500).nullable().optional(),deliverySlotId:z.string().uuid().nullable().optional()})).min(2).max(10),
    address,profile}).safeParse(req.body);
@@ -37,4 +39,8 @@ marketplaceRouter.get("/marketplace/orders/:parentOrderId",async(req,res,next)=>
   if(!p.success)return res.status(400).json({error:"INVALID_MARKETPLACE_ORDER_ID"});
   return res.json({data:await getMarketplaceOrder(req.auth!.userId,p.data)});
  }catch(e){return next(e);}
+});
+
+marketplaceRouter.post("/marketplace/orders/:parentOrderId/cancellations",async(req,res,next)=>{
+ try{const p=z.object({idempotencyKey:z.string().min(12).max(120),reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.status(202).json({data:await requestMarketplaceCancellation(req.auth!.userId,req.params.parentOrderId,p.data)});}catch(e){return next(e);}
 });

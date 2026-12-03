@@ -3,8 +3,8 @@ import {z} from "zod";
 
 const request=z.object({
  idempotencyKey:z.string().min(12).max(120),
- paymentMethod:z.literal("cash_on_delivery"),
- fulfilmentMethod:z.literal("delivery"),
+ paymentMethod:z.enum(["cash_on_delivery","online"]),
+ fulfilmentMethod:z.enum(["delivery","pickup"]),
  carts:z.array(z.object({tenantSlug:z.string().min(1).max(80),cartId:z.string().uuid()})).min(2).max(10),
  address:z.object({recipientName:z.string().min(2),phone:z.string().min(7),line1:z.string().min(3),
   city:z.string().min(2),stateCode:z.string().length(2),postalCode:z.string().min(4),countryCode:z.string().length(2)}),
@@ -20,9 +20,9 @@ describe("P27 marketplace parent-order contracts",()=>{
   expect(request.safeParse({...valid,carts:[valid.carts[0]]}).success).toBe(false);
   expect(request.safeParse({...valid,carts:Array.from({length:11},(_,i)=>({tenantSlug:`store-${i}`,cartId:"00000000-0000-4000-8000-000000000001"}))}).success).toBe(false);
  });
- it("does not permit online or pickup until split settlement and pickup coordination exist",()=>{
-  expect(request.safeParse({...valid,paymentMethod:"online"}).success).toBe(false);
-  expect(request.safeParse({...valid,fulfilmentMethod:"pickup"}).success).toBe(false);
+ it("accepts online store allocations and pickup fulfilment",()=>{
+  expect(request.safeParse({...valid,paymentMethod:"online"}).success).toBe(true);
+  expect(request.safeParse({...valid,fulfilmentMethod:"pickup"}).success).toBe(true);
  });
  it("requires a stable parent idempotency key and valid cart identifiers",()=>{
   expect(request.safeParse({...valid,idempotencyKey:"short"}).success).toBe(false);

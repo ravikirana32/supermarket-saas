@@ -1,0 +1,13 @@
+BEGIN;
+DROP TABLE IF EXISTS marketplace.parent_order_saga_attempts;
+DROP TABLE IF EXISTS marketplace.parent_order_payment_allocations;
+ALTER TABLE marketplace.parent_order_children DROP COLUMN IF EXISTS fx_source;
+ALTER TABLE marketplace.parent_order_children DROP COLUMN IF EXISTS fx_rate;
+ALTER TABLE marketplace.parent_order_children DROP COLUMN IF EXISTS settlement_amount_minor;
+ALTER TABLE marketplace.parent_orders DROP CONSTRAINT IF EXISTS parent_orders_status_check;
+ALTER TABLE marketplace.parent_orders ADD CONSTRAINT parent_orders_status_check CHECK(status IN ('preparing','placed','failed'));
+ALTER TABLE marketplace.parent_orders DROP CONSTRAINT IF EXISTS parent_orders_fulfilment_method_check;
+ALTER TABLE marketplace.parent_orders ADD CONSTRAINT parent_orders_fulfilment_method_check CHECK(fulfilment_method='delivery');
+ALTER TABLE marketplace.parent_orders DROP CONSTRAINT IF EXISTS parent_orders_payment_method_check;
+ALTER TABLE marketplace.parent_orders ADD CONSTRAINT parent_orders_payment_method_check CHECK(payment_method='cash_on_delivery');
+COMMIT;
