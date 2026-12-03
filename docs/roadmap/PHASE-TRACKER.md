@@ -1,3 +1,9 @@
+## Section F — P313 implementation update — 2026-12-03
+- Added an RLS-protected Superadmin legacy saga review queue for P301 missing-context failures, with recorded child/step counts and previous review disposition.
+- Added MFA-protected, idempotent escalation and terminal-failure disposition. Terminal closure requires zero recorded child orders and saga steps plus explicit operator attestation that external reconciliation found no orphan child order.
+- Recorded append-only parent-order event evidence. This workflow does not invent checkout context, replay unknown carts, cancel orders or issue refunds.
+- GAP-187 remains PARTIAL for runtime/RLS/concurrency and operational acceptance.
+
 ## Section F — P312 implementation update — 2026-12-03
 - Replaced the one-payment-attempt-per-parent restriction with sequential, idempotent payment attempts and durable attempt numbering.
 - Checkout payment endpoint accepts an optional minor-unit amount; omitted amount requests the outstanding balance. Over-balance, invalid and unsafe provider amounts are rejected.

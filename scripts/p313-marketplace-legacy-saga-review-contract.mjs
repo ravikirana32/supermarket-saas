@@ -1,0 +1,14 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const migration=readFileSync(new URL("../database/migrations/202612030019-marketplace-legacy-saga-review.sql",import.meta.url),"utf8");
+const service=readFileSync(new URL("../backend/api/src/marketplace/legacy-saga-review-service.ts",import.meta.url),"utf8");
+const routes=readFileSync(new URL("../backend/api/src/marketplace/razorpay-route-admin-routes.ts",import.meta.url),"utf8");
+assert.match(migration,/FORCE ROW LEVEL SECURITY/);
+assert.match(migration,/UNIQUE\(user_id,idempotency_key\)/);
+assert.match(service,/LEGACY_SAGA_HAS_RECORDED_CHILD_ACTIVITY_ESCALATE_INSTEAD/);
+assert.match(service,/LEGACY_SAGA_NO_CHILD_ATTESTATION_REQUIRED/);
+assert.match(service,/pg_advisory_xact_lock/);
+assert.match(service,/marketplace_legacy_saga_review_recorded/);
+assert.match(routes,/legacy-review/);
+assert.match(routes,/requireRecentMfa/);
+console.log("P313 legacy saga review contract passed");

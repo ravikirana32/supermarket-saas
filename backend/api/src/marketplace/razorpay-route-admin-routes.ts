@@ -5,6 +5,7 @@ import {requirePlatformPermission} from "../platform/authorization.js";
 import {configureRouteAccount,executeMarketplaceParentRefund} from "./razorpay-route-service.js";
 import {reconcileMarketplaceRazorpayOrder} from "./razorpay-reconciliation-service.js";
 import {runMarketplaceSagaRecovery} from "./service.js";
+import {listLegacySagaReviewCandidates,recordLegacySagaReview} from "./legacy-saga-review-service.js";
 import {sequelize} from "../db/index.js";
 import {QueryTypes} from "sequelize";
 
@@ -73,6 +74,25 @@ marketplaceRouteAdminRouter.post("/platform/marketplace/orders/:parentOrderId/re
 });
 marketplaceRouteAdminRouter.post("/platform/marketplace/orders/:parentOrderId/razorpay/reconcile",requireRecentMfa,requirePlatformPermission("platform.marketplace.route.manage"),async(req,res,next)=>{
  try{const id=z.string().uuid().safeParse(req.params.parentOrderId),p=z.object({userId:z.string().uuid()}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await reconcileMarketplaceRazorpayOrder(p.data.userId,id.data,req.auth!.userId)});}catch(e){return next(e);}
+});
+
+
+marketplaceRouteAdminRouter.get("/platform/marketplace/sagas/legacy-review",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({userId:z.string().uuid(),limit:z.coerce.number().int().min(1).max(100).default(50)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listLegacySagaReviewCandidates(p.data.userId,p.data.limit)});
+ }catch(e){return next(e);}
+});
+marketplaceRouteAdminRouter.post("/platform/marketplace/sagas/:parentOrderId/legacy-review",requireRecentMfa,requirePlatformPermission("platform.marketplace.route.manage"),async(req,res,next)=>{
+ try{
+  const id=z.string().uuid().safeParse(req.params.parentOrderId);
+  const p=z.object({userId:z.string().uuid(),action:z.enum(["close_no_child_orders","escalate"]),
+   note:z.string().trim().min(20).max(1000),idempotencyKey:z.string().trim().min(12).max(120),
+   attestsNoChildOrders:z.boolean().optional().default(false)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.status(202).json({data:await recordLegacySagaReview({...p.data,parentOrderId:id.data,actorId:req.auth!.userId})});
+ }catch(e){return next(e);}
 });
 
 marketplaceRouteAdminRouter.post("/platform/marketplace/sagas/reconcile",requireRecentMfa,requirePlatformPermission("platform.marketplace.route.manage"),async(req,res,next)=>{
