@@ -69,7 +69,7 @@ export async function reconcileMarketplaceRazorpayOrder(userId:string,parentOrde
  const prior=await sequelize.query<any>("SELECT reversed_minor::text,status FROM marketplace.parent_payment_transfers WHERE attempt_id=:attempt AND parent_child_id=:child FOR UPDATE",{replacements:{attempt:a.id,child:x.parentChildId},type:QueryTypes.SELECT,transaction:tx});
  const reversal=assessMarketplaceTransferSnapshot({currentStatus:String(prior[0]?.status??"pending"),currentReversed:String(prior[0]?.reversed_minor??"0"),transferAmount:String(x.amount),providerStatus:found[0].status,providerReversed:found[0].amount_reversed??0});
  if(reversal.status==="conflict"||reversal.status==="invalid"){mismatch=true;continue;}
- if(found[0].status==="failed")mismatch=true;
+ if(found[0].status==="failed")await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_failed",m:JSON.stringify({transferId:found[0].id,parentChildId:x.parentChildId,providerPaymentId:payment.id,source:"provider_reconciliation"})},transaction:tx});
  matched.push({x,t:found[0],status:reversal.nextStatus,reversedMinor:reversal.reversedMinor});
 }
  await txUser(userId,async tx=>{
