@@ -75,3 +75,15 @@ describe("P329 partial PSP settlement allocations",()=>{
   expect(()=>{const next=251n;if(next<=0n||allocated+next>source)throw new Error("INVALID")}).toThrow("INVALID");
  });
 });
+
+describe("P337 cumulative supplier debit claim GST allocation",()=>{
+ it("uses cumulative rounded tax deltas across split invoice-line claims",()=>{
+  const round=(n:bigint,d:bigint)=>(n+d/2n)/d;
+  const taxable=1000n,tax=180n;
+  const first=round(333n*tax,taxable);
+  const second=round(666n*tax,taxable)-first;
+  const third=round(1000n*tax,taxable)-round(666n*tax,taxable);
+  expect(first+second+third).toBe(tax);
+  expect([first,second,third]).toEqual([60n,60n,60n]);
+ });
+});

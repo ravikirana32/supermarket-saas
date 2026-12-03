@@ -2311,3 +2311,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Debit-note claim value caps now aggregate across all GRN matches for the same original invoice line, preventing split-receipt overclaim.
 - Input-tax amount uses cumulative proportional rounding deltas across active claims, preventing repeated small claims from exceeding original invoice-line GST.
 - Runtime database/build/test acceptance remains deferred.
+
+
+## P337 — Supplier debit claim tax mutability correction (2026-12-03)
+- Corrected the cumulative supplier debit claim tax accumulator to be mutable while computing the invoice-line cumulative rounding delta.
+- Added a focused arithmetic contract for split claims summing to the original input tax. Execution remains user-deferred.

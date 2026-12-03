@@ -66,7 +66,7 @@ export async function createSupplierDebitNoteClaim(tenantId:string,userId:string
     fail("SUPPLIER_DEBIT_CLAIM_EXCEEDS_ACCEPTED_RETURN_QUANTITY",409);
    const taxable=(q*BigInt(matches[0].invoice_unit_price_minor)+500n)/1000n;
    const originalTaxable=BigInt(matches[0].taxable_minor),originalTax=BigInt(matches[0].tax_minor);
-   const tax=round(taxable*originalTax,originalTaxable);
+   let tax=round(taxable*originalTax,originalTaxable);
    if(taxable<=0n||taxable>originalTaxable)fail("SUPPLIER_DEBIT_CLAIM_VALUE_INVALID",409);
    const previousValue=await sequelize.query<any>(`SELECT COALESCE(sum(l.taxable_minor),0)::text taxable,
     COALESCE(sum(l.tax_minor),0)::text tax
