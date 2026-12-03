@@ -27,8 +27,8 @@ export async function createSupplierPaymentApprovalRequest(tenantId:string,userI
    const prior=BigInt(paid[0].total),gross=BigInt(payload.amountMinor),threshold=BigInt(rules[0].thresholdMinor);
    const taxable=(prior+gross>threshold?prior+gross-threshold:0n)-(prior>threshold?prior-threshold:0n);
    const rate=BigInt(rules[0].rateBasisPoints),tds=(taxable*rate+5000n)/10000n;
-   payload.tdsBaseMinor=taxable.toString();payload.tdsSection=rules[0].sectionCode;payload.tdsRateBasisPoints=Number(rate);
-   payload.tdsAccountCode=rules[0].liabilityAccountCode;payload.tdsRuleSnapshot={ruleId:rules[0].id,sectionCode:rules[0].sectionCode,rateBasisPoints:Number(rate),thresholdMinor:threshold.toString(),financialYearStart:from,priorSupplierPaymentsMinor:prior.toString(),taxableBaseMinor:taxable.toString(),tdsAmountMinor:tds.toString(),liabilityAccountId:rules[0].liabilityAccountId};
+   payload.tdsBaseMinor=taxable.toString();payload.tdsSection=taxable>0n?rules[0].sectionCode:undefined;payload.tdsRateBasisPoints=taxable>0n?Number(rate):0;
+   payload.tdsAccountCode=taxable>0n?rules[0].liabilityAccountCode:undefined;payload.tdsRuleSnapshot={ruleId:rules[0].id,sectionCode:rules[0].sectionCode,rateBasisPoints:Number(rate),thresholdMinor:threshold.toString(),financialYearStart:from,priorSupplierPaymentsMinor:prior.toString(),taxableBaseMinor:taxable.toString(),tdsAmountMinor:tds.toString(),liabilityAccountId:rules[0].liabilityAccountId};
   }
   const fingerprint=hash(payload);
   const rows=await sequelize.query<any>(`INSERT INTO finance.supplier_payment_approval_requests(tenant_id,invoice_id,requested_by,idempotency_key,request_fingerprint,payload) VALUES(:tenantId,:invoiceId,:userId,:key,:fingerprint,CAST(:payload AS jsonb)) RETURNING id,status`,{replacements:{tenantId,invoiceId:payload.invoiceId,userId,key:payload.idempotencyKey,fingerprint,payload:JSON.stringify(payload)},type:QueryTypes.SELECT,transaction:tx});

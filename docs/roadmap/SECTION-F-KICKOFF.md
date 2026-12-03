@@ -109,3 +109,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P348 delivered scope
 - Selected effective-dated TDS rules now drive maker-checker supplier payment withholding. Server-calculated rate, threshold-adjusted base, amount and liability account are persisted with the selected rule snapshot.
 - Supplier-level row locking serializes annual threshold consumption. Existing manual withholding remains supported for compatibility; lower/nil certificate and statutory reporting work remains.
+
+
+## P349 delivered scope
+- Store Admin now exposes the supplier payment maker-checker queue and effective-dated TDS rule creation/listing. Rule-backed payment initiation selects a configured rule ID and the server owns the calculation.
+- Corrected replay fingerprinting and zero-taxable threshold behavior. Lower/nil certificates, PAN classification, supplier portal and statutory reporting remain open.

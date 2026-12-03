@@ -1,3 +1,8 @@
+## Section F — P349 implementation update — 2026-12-03
+- Added Store Admin payment approval queue and TDS rule workbench; reviewers can approve/reject with required notes while server enforces distinct-user recent-MFA checks.
+- Payment initiation supports selected TDS rule IDs; server-side calculation and ledger snapshots are used. Fixed exact maker-request replay fingerprinting and zero-taxable threshold handling.
+- GAP-204 remains PARTIAL for certificates, PAN classification, supplier portal and statutory reporting. Local validation remains owner-deferred.
+
 ## Section F — P348 implementation update — 2026-12-03
 - Bound selected effective-dated TDS rules to maker-checker supplier payment requests. The server derives rate, threshold-adjusted base, amount and liability account; approved postings persist the rule reference and calculation snapshot.
 - Supplier-row locking serializes annual threshold consumption. Existing manual TDS remains supported; lower/nil certificates and statutory reporting remain. GAP-204 stays PARTIAL.
