@@ -1973,3 +1973,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P290 carrier create ambiguity hardening (2026-12-03)
 - Carrier create network exceptions, timeouts and malformed success responses now preserve `outcome_unknown`. The adapter only retries after exact provider-reference lookup or explicit provider idempotency support using the original stable key; ambiguous create attempts are not incorrectly marked failed or blindly rebooked.
+
+
+## P288/P290 follow-up source audit — Razorpay reversal webhook monotonicity (2026-12-03)
+- Fixed a source defect where signed transfer reversal webhooks could overwrite the stored cumulative reversal amount with an invalid or stale lower/higher value.
+- The webhook now validates the provider total against the transfer amount and last accepted total, flags invalid/missing totals for operator attention, ignores stale lower totals, and applies accepted totals monotonically.
+- Added focused source regression cases; they have not been executed. No global gap counts are recalculated and no gap is marked RESOLVED. Section D remains active pending full acceptance evidence.
