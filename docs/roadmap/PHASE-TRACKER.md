@@ -1,3 +1,10 @@
+## Section F — P347 implementation update — 2026-12-03
+- Added tenant-scoped effective-dated supplier TDS rule catalogue with section, rate, annual threshold and liability account configuration.
+- Rule creation requires recent MFA and rejects overlapping enabled periods; append-only creation evidence and tenant RLS are included.
+- Added an integer-arithmetic preview that calculates incremental supplier annual threshold consumption across India's April–March financial year.
+- Configured rates/thresholds remain finance-admin verified inputs. P347 preview does not yet bind the rule snapshot into payment posting; lower/nil certificate governance and payment enforcement remain.
+- GAP-204 remains PARTIAL. Local migration/RLS/concurrency/build/test/browser acceptance remains owner-deferred.
+
 ## Section F — P320 implementation update — 2026-12-03
 - Added immutable supplier-return receipt header and per-line evidence with supplier reference, received timestamp, accepted/rejected quantities and discrepancy reasons.
 - Receipt must cover every dispatched return line exactly once; accepted plus rejected quantity must match dispatched quantity. Partial/rejected receipts retain discrepancy evidence.

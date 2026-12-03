@@ -2189,3 +2189,6 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P346 implementation update — Supplier payment maker-checker approval (2026-12-03)
 - Added pending supplier payment requests, distinct-user MFA review, approval/rejection notes, tenant-isolated queue, append-only evidence and retry-safe payment posting.
 - GAP-204 remains PARTIAL. Effective-dated statutory TDS sections/rates/thresholds/exemptions, supplier portal workflow and operational acceptance remain outstanding. No global counts recalculated.
+
+ 
+- P347 adds an effective-dated, tenant-scoped supplier TDS rule catalogue and an annual threshold preview with integer arithmetic and append-only configuration evidence. This is governance foundation only: payment requests still accept manual TDS values until a follow-up binds the selected rule/certificate snapshot to approval and posting. GAP-204 remains PARTIAL.

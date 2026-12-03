@@ -5,6 +5,7 @@ import {Router} from "express";
 import {chargebackFinanceRouter} from "./chargeback-routes.js";
 import {issueSupplierCreditNote,listSupplierCreditNotes} from "./supplier-credit-note-service.js";
 import {createSupplierPaymentApprovalRequest,reviewSupplierPaymentApprovalRequest,listSupplierPaymentApprovalRequests} from "./supplier-payment-approval-service.js";
+import {createSupplierTdsRule,listSupplierTdsRules,previewSupplierTds} from "./supplier-tds-governance-service.js";
 import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
 import {z} from "zod";
 import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
@@ -288,6 +289,23 @@ financeRouter.post("/finance/supplier-invoices/:invoiceId/payments",requireTenan
   tdsCertificateNumber:z.string().max(100).optional()}).strict().safeParse(req.body);
   if(!invoiceId.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
   return res.status(202).json({data:await createSupplierPaymentApprovalRequest(req.tenant!.tenantId,req.auth!.userId,{...p.data,invoiceId:invoiceId.data})});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/supplier-tds-rules",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listSupplierTdsRules(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-tds-rules",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({sectionCode:z.string().trim().min(2).max(20),description:z.string().trim().min(3).max(240),
+  rateBasisPoints:z.number().int().min(1).max(10000),thresholdMinor:z.string().regex(/^\\d{1,16}$/),
+  effectiveFrom:z.string().date(),effectiveTo:z.string().date().nullable().optional(),liabilityAccountCode:z.string().trim().min(2).max(24),enabled:z.boolean().optional()}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createSupplierTdsRule(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-tds-rules/preview",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
+ try{const p=z.object({sectionCode:z.string().trim().min(2).max(20),paymentDate:z.string().date(),supplierId:z.string().uuid(),taxableBaseMinor:z.string().regex(/^\\d{1,16}$/)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await previewSupplierTds(req.tenant!.tenantId,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/supplier-payment-requests",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
