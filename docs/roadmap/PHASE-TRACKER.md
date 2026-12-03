@@ -1,3 +1,8 @@
+## Section F — P373 implementation update — 2026-12-03
+- Added Frankfurter-compatible FX quote retrieval with 48-hour freshness and base/quote/rate validation, HTTPS enforcement, timeout and fail-closed provider errors. Static configured rates remain an explicit provider-off fallback.
+- Parent saga context stores an FX quote snapshot; child steps retain local/settlement currencies, rate and source. GAP-184 advances OPEN → PARTIAL.
+- Provider sandbox, settlement reconciliation and local runtime validation remain outstanding.
+
 ## Section F — P372 implementation update — 2026-12-03
 - Corrected invitation creation to load the organization's approval policy before choosing approval-pending versus immediate delivery. Added a focused regression contract.
 - GAP-236 remains RESOLVED in source. Local validation remains owner-deferred.

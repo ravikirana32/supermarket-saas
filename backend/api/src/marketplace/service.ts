@@ -119,8 +119,29 @@ export async function createMarketplaceOrder(userId:string,input:{
   }
  }
  const currency=(input.settlementCurrencyCode??[...currencies][0]).toUpperCase();
- let fxRates:any={};try{fxRates=JSON.parse(process.env.MARKETPLACE_FX_RATES_JSON??"{}");}catch{throw fail("MARKETPLACE_FX_CONFIGURATION_INVALID",503);}
- const fx=(source:string)=>{if(source===currency)return 1;const rate=Number(fxRates[source+":"+currency]);if(!Number.isFinite(rate)||rate<=0)throw fail("MARKETPLACE_FX_RATE_NOT_CONFIGURED",409);return rate;};
+ if(!/^[A-Z]{3}$/.test(currency)||[...currencies].some(code=>!/^[A-Z]{3}$/.test(String(code).trim().toUpperCase())))throw fail("MARKETPLACE_CURRENCY_CODE_INVALID",400);
+ let configuredRates:any={};try{configuredRates=JSON.parse(process.env.MARKETPLACE_FX_RATES_JSON??"{}");}catch{throw fail("MARKETPLACE_FX_CONFIGURATION_INVALID",503);}
+ const fxSnapshot:Record<string,{base:string;quote:string;rate:number;source:string;asOf:string}>={};
+ const routingBase=(process.env.MARKETPLACE_FX_PROVIDER_URL??"").trim();
+ for(const sourceValue of currencies){
+  const source=String(sourceValue).trim().toUpperCase();if(source===currency){fxSnapshot[source]={base:source,quote:currency,rate:1,source:"identity",asOf:new Date().toISOString()};continue;}
+  if(routingBase){
+   let base:URL;try{base=new URL(routingBase);}catch{throw fail("MARKETPLACE_FX_PROVIDER_URL_INVALID",503);}
+   if(base.protocol!=="https:"&&!(["localhost","127.0.0.1"].includes(base.hostname)&&["http:","https:"].includes(base.protocol)))throw fail("MARKETPLACE_FX_PROVIDER_HTTPS_REQUIRED",503);
+   const endpoint=new URL("latest",base.toString().endsWith("/")?base.toString():base.toString()+"/");endpoint.searchParams.set("from",source);endpoint.searchParams.set("to",currency);
+   let response:Response;try{response=await fetch(endpoint,{headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});}catch{throw fail("MARKETPLACE_FX_PROVIDER_UNAVAILABLE",502);}
+   if(!response.ok)throw fail("MARKETPLACE_FX_PROVIDER_FAILED",502);
+   let body:any;try{body=await response.json();}catch{throw fail("MARKETPLACE_FX_PROVIDER_RESPONSE_INVALID",502);}
+   const asOf=String(body?.date??"");const date=Date.parse(asOf+"T00:00:00Z"),age=Date.now()-date,rate=Number(body?.rates?.[currency]);
+   if(body?.base!==source||!Number.isFinite(date)||age< -5*60*1000||age>48*60*60*1000||!Number.isFinite(rate)||rate<=0)throw fail("MARKETPLACE_FX_QUOTE_INVALID_OR_STALE",502);
+   fxSnapshot[source]={base:source,quote:currency,rate,source:"frankfurter-compatible-provider",asOf:new Date(date).toISOString()};
+  }else{
+   const rate=Number(configuredRates[source+":"+currency]);if(!Number.isFinite(rate)||rate<=0)throw fail("MARKETPLACE_FX_RATE_NOT_CONFIGURED",409);
+   fxSnapshot[source]={base:source,quote:currency,rate,source:"MARKETPLACE_FX_RATES_JSON",asOf:new Date().toISOString()};
+  }
+ }
+ const fx=(source:string)=>{const quote=fxSnapshot[source.toUpperCase()];if(!quote)throw fail("MARKETPLACE_FX_RATE_NOT_CONFIGURED",409);return quote.rate;};
+ const fxSource=(source:string)=>fxSnapshot[source.toUpperCase()]?.source??"identity";
  const convert=(minor:string,rate:number)=>((BigInt(minor)*BigInt(Math.round(rate*100000000))+50000000n)/100000000n).toString();
  const parent=await withUserTransaction(userId,async tx=>{
   await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
@@ -138,9 +159,9 @@ export async function createMarketplaceOrder(userId:string,input:{
   await sequelize.query(\`INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata)
    VALUES(:id,:userId,'marketplace_order_preparing',CAST(:metadata AS jsonb))\`,
    {replacements:{id:rows[0].id,userId,metadata:JSON.stringify({storeCount:resolved.length})},transaction:tx});
-  await sequelize.query(\`INSERT INTO marketplace.parent_order_saga_context(parent_order_id,user_id,payment_method,fulfilment_method,currency_code,address,profile,provider_code)
-   VALUES(:parentId,:userId,:paymentMethod,:fulfilmentMethod,:currency,CAST(:address AS jsonb),CAST(:profile AS jsonb),:providerCode)\`,
-   {replacements:{parentId:rows[0].id,userId,paymentMethod,fulfilmentMethod,currency,address:input.address?JSON.stringify(input.address):null,profile:JSON.stringify(input.profile),providerCode:input.providerCode??null},transaction:tx});
+  await sequelize.query(\`INSERT INTO marketplace.parent_order_saga_context(parent_order_id,user_id,payment_method,fulfilment_method,currency_code,address,profile,provider_code,fx_snapshot)
+   VALUES(:parentId,:userId,:paymentMethod,:fulfilmentMethod,:currency,CAST(:address AS jsonb),CAST(:profile AS jsonb),:providerCode,CAST(:fxSnapshot AS jsonb))\`,
+   {replacements:{parentId:rows[0].id,userId,paymentMethod,fulfilmentMethod,currency,address:input.address?JSON.stringify(input.address):null,profile:JSON.stringify(input.profile),providerCode:input.providerCode??null,fxSnapshot:JSON.stringify(fxSnapshot)},transaction:tx});
   for(let index=0;index<resolved.length;index++){
    const item=resolved[index],localCurrency=String(item.store.currency_code).trim().toUpperCase();
    await sequelize.query(\`INSERT INTO marketplace.parent_order_saga_steps
@@ -151,7 +172,7 @@ export async function createMarketplaceOrder(userId:string,input:{
     {replacements:{parentId:rows[0].id,userId,tenantId:item.tenantId,storeId:item.store.id,sequence:index+1,
      tenantSlug:item.tenantSlug,storeName:item.store.name,cartId:item.cart.id,customerNote:item.customerNote,
      deliverySlotId:item.deliverySlotId??null,localCurrency,settlementCurrency:currency,fxRate:fx(localCurrency).toFixed(8),
-     fxSource:localCurrency===currency?"identity":"MARKETPLACE_FX_RATES_JSON"},transaction:tx});
+     fxSource:fxSource(localCurrency)},transaction:tx});
   }
   return {existing:false,...rows[0]};
  });
@@ -201,7 +222,7 @@ export async function createMarketplaceOrder(userId:string,input:{
      {replacements:{parentId:parent.id,userId,tenantId:item.tenantId,storeId:item.store.id,orderId:order.id,
       tenantSlug:item.tenantSlug,storeName:item.store.name,amount:order.total_minor,localCurrency:String(item.store.currency_code).trim(),sequence:index+1,
       settlementAmount:convert(String(order.total_minor),fx(String(item.store.currency_code).trim())),fxRate:fx(String(item.store.currency_code).trim()).toFixed(8),
-      fxSource:String(item.store.currency_code).trim()===currency?"identity":"MARKETPLACE_FX_RATES_JSON"},transaction:tx});
+      fxSource:fxSource(String(item.store.currency_code).trim())},transaction:tx});
     await sequelize.query(\`UPDATE marketplace.parent_order_saga_steps SET status='created',order_id=:orderId,amount_minor=:amount,
      settlement_amount_minor=:settlementAmount,lease_expires_at=NULL,last_error=NULL,updated_at=now()
      WHERE parent_order_id=:parentId AND user_id=:userId AND sequence_number=:sequence\`,

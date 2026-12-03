@@ -214,3 +214,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 ## P372 regression hardening
 - Invitation creation now reads the organization approval policy in its own route transaction before deciding whether to queue email.
+
+
+## P373 delivered scope
+- Marketplace multi-currency checkout can retrieve a validated Frankfurter-compatible quote, record its source/as-of snapshot and preserve child local/settlement conversion evidence. Invalid or stale provider responses fail closed.
+- Provider operations, multi-currency PSP settlement reconciliation and finance sign-off remain; local validation is owner-deferred.

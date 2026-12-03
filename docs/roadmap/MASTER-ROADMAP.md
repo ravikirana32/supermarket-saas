@@ -1638,3 +1638,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P372 | Invitation approval policy regression hardening | Source delivered - runtime pending | Correct policy lookup and regression contract for approval-gated email delivery |
+
+
+| P373 | Marketplace FX quote sourcing and snapshots | Source delivered - runtime pending | Freshness-validated FX provider, explicit configured-rate fallback, immutable parent quote snapshot and child settlement-rate evidence |
