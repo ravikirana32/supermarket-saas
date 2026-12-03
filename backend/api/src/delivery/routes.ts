@@ -24,7 +24,9 @@ const profileSchema=z.object({
   opensAt:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),closesAt:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)}).strict()).max(7).default([]),
  slotCutoffMinutes:z.number().int().min(0).max(1440).default(0),slotGenerationDays:z.number().int().min(1).max(30).default(14)
 }).strict().superRefine((v,ctx)=>{const days=v.weeklySlotSchedule.map(x=>x.weekday);if(new Set(days).size!==days.length)ctx.addIssue({code:z.ZodIssueCode.custom,path:["weeklySlotSchedule"],message:"Each weekday may be configured once"});for(let i=0;i<v.weeklySlotSchedule.length;i++)if(v.weeklySlotSchedule[i].enabled&&v.weeklySlotSchedule[i].closesAt<=v.weeklySlotSchedule[i].opensAt)ctx.addIssue({code:z.ZodIssueCode.custom,path:["weeklySlotSchedule",i,"closesAt"],message:"Closing time must be after opening time"});});
-const polygonSchema=z.object({type:z.literal("Polygon"),coordinates:z.array(z.array(z.tuple([z.number().min(-180).max(180),z.number().min(-90).max(90)])).min(4)).min(1)}).strict().nullable().optional();
+const coordinateSchema=z.tuple([z.number().min(-180).max(180),z.number().min(-90).max(90)]);
+const ringSchema=z.array(coordinateSchema).min(4);
+const polygonSchema=z.union([z.object({type:z.literal("Polygon"),coordinates:z.array(ringSchema).min(1)}).strict(),z.object({type:z.literal("MultiPolygon"),coordinates:z.array(z.array(ringSchema).min(1)).min(1)}).strict()]).nullable().optional();
 const zoneSchema=z.object({name:z.string().trim().min(2).max(120),stateCode:z.string().length(2).nullable().default(null),enabled:z.boolean().default(true),
  cityNames:z.array(z.string().trim().min(2).max(100)).max(100).default([]),
  postalCodes:z.array(z.string().trim().min(4).max(12)).max(500).default([]),
@@ -35,7 +37,7 @@ const zoneSchema=z.object({name:z.string().trim().min(2).max(120),stateCode:z.st
  if((v.centerLatitude===null)!==(v.centerLongitude===null))ctx.addIssue({code:z.ZodIssueCode.custom,path:["centerLongitude"],message:"Latitude and longitude must be supplied together"});
  if(v.radiusKm!==null&&v.centerLatitude===null)ctx.addIssue({code:z.ZodIssueCode.custom,path:["radiusKm"],message:"Radius requires a center coordinate"});
  if(v.centerLatitude!==null&&v.radiusKm===null)ctx.addIssue({code:z.ZodIssueCode.custom,path:["radiusKm"],message:"A center coordinate requires a radius"});
- if(v.polygonGeoJson){for(let r=0;r<v.polygonGeoJson.coordinates.length;r++){const ring=v.polygonGeoJson.coordinates[r];if(ring.length<4||ring[0][0]!==ring[ring.length-1][0]||ring[0][1]!==ring[ring.length-1][1])ctx.addIssue({code:z.ZodIssueCode.custom,path:["polygonGeoJson","coordinates",r],message:"Every polygon ring must contain at least four points and be closed"});}}
+
 }).strict();
 deliveryRouter.use("/stores",requireAuth,resolveTenantContext);
 

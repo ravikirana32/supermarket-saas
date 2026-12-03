@@ -1,3 +1,9 @@
+## Section F — P316 implementation update — 2026-12-03
+- Added Polygon/MultiPolygon GeoJSON geometry validation: coordinate ranges, closed rings, non-zero area, self-intersection, hole containment/overlap and MultiPolygon part overlap.
+- Extended checkout point-in-polygon matching to MultiPolygon while preserving hole exclusions.
+- Enforced validation for service-zone create/update and expanded API input schema.
+- Added geometry unit tests and a source contract probe. Interactive map drawing remains a distinct follow-up; local tests/builds/browser acceptance are deferred.
+
 ## Section F — P315 implementation update — 2026-12-03
 - Added weekly driver shift templates scoped to onboarded driver/store, including weekday, local times, IANA timezone and effective dates.
 - Added overlap validation and Store Admin list/create/pause/resume endpoints.

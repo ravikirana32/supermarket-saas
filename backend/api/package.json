@@ -237,7 +237,8 @@
     "test:p312-marketplace-partial-capture-contract": "node ../../scripts/p312-marketplace-partial-capture-contract.mjs",
     "test:p313-marketplace-legacy-saga-review-contract": "node ../../scripts/p313-marketplace-legacy-saga-review-contract.mjs",
     "test:p314-driver-onboarding-contract": "node ../../scripts/p314-driver-onboarding-contract.mjs",
-    "test:p315-driver-shift-template-contract": "node ../../scripts/p315-driver-shift-template-contract.mjs"
+    "test:p315-driver-shift-template-contract": "node ../../scripts/p315-driver-shift-template-contract.mjs",
+    "test:p316-delivery-polygon-topology-contract": "node ../../scripts/p316-delivery-polygon-topology-contract.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

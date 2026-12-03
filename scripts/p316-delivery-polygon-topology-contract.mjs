@@ -1,0 +1,12 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const geometry=readFileSync(new URL("../backend/api/src/delivery/geometry.ts",import.meta.url),"utf8");
+const service=readFileSync(new URL("../backend/api/src/delivery/service.ts",import.meta.url),"utf8");
+const routes=readFileSync(new URL("../backend/api/src/delivery/routes.ts",import.meta.url),"utf8");
+assert.match(geometry,/DELIVERY_POLYGON_RING_SELF_INTERSECTION/);
+assert.match(geometry,/DELIVERY_POLYGON_HOLE_OUTSIDE_OUTER_RING/);
+assert.match(geometry,/DELIVERY_MULTIPOLYGON_PARTS_OVERLAP/);
+assert.match(geometry,/MultiPolygon/);
+assert.match(service,/validateDeliveryPolygonGeometry/);
+assert.match(routes,/z\.literal\("MultiPolygon"\)/);
+console.log("P316 delivery polygon topology contract passed");

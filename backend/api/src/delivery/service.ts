@@ -6,6 +6,7 @@ import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {calculateTaxMinor} from "../finance/calculations.js";
+import {pointInDeliveryPolygon as pointInPolygon,validateDeliveryPolygonGeometry} from "./geometry.js";
 
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
 export const calculateDistanceKm=(a:number,b:number,c:number,d:number)=>{
@@ -13,23 +14,7 @@ export const calculateDistanceKm=(a:number,b:number,c:number,d:number)=>{
  const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
  return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
 };
-export function pointInDeliveryPolygon(longitude:number,latitude:number,polygon:any):boolean{
- const rings=polygon?.type==="Polygon"?polygon.coordinates:null;
- if(!Array.isArray(rings)||!rings.length)return false;
- const insideRing=(ring:any[])=>{
-  let inside=false;
-  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-   const [xi,yi]=ring[i],[xj,yj]=ring[j];
-   const intersects=((yi>latitude)!==(yj>latitude))&&
-    (longitude<(xj-xi)*(latitude-yi)/(yj-yi||Number.EPSILON)+xi);
-   if(intersects)inside=!inside;
-  }
-  return inside;
- };
- if(!insideRing(rings[0]))return false;
- for(let i=1;i<rings.length;i++)if(insideRing(rings[i]))return false;
- return true;
-}
+export function pointInDeliveryPolygon(longitude:number,latitude:number,polygon:any):boolean{return pointInPolygon(longitude,latitude,polygon);}
 export function matchDeliveryZone(address:{city:string;postalCode:string;stateCode?:string;latitude?:number|null;longitude?:number|null},zone:any){
  if(zone.state_code&&address.stateCode&&String(zone.state_code).toUpperCase()!==address.stateCode.toUpperCase())return {matches:false,distanceKm:null};
  const cityMatch=(zone.city_names??[]).some((x:string)=>x.trim().toLocaleLowerCase()===address.city.trim().toLocaleLowerCase());
@@ -108,6 +93,7 @@ export async function createServiceZone(tenantId:string,storeId:string,input:{
  centerLongitude:number|null;radiusKm:number|null;polygonGeoJson?:any|null;
 }){
  if(!input.cityNames.length&&!input.postalCodes.length&&input.radiusKm===null&&!input.polygonGeoJson)throw fail("DELIVERY_ZONE_REQUIRES_CITY_POSTAL_RADIUS_OR_POLYGON",400);
+ if(input.polygonGeoJson){const geometryError=validateDeliveryPolygonGeometry(input.polygonGeoJson);if(geometryError)throw fail(geometryError,400);}
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`INSERT INTO delivery.service_zones
    (tenant_id,store_id,name,state_code,enabled,city_names,postal_codes,center_latitude,center_longitude,radius_km,polygon_geojson)
@@ -122,6 +108,7 @@ export async function updateServiceZone(tenantId:string,storeId:string,zoneId:st
  centerLatitude:number|null;centerLongitude:number|null;radiusKm:number|null;polygonGeoJson?:any|null;
 }){
  if(!input.cityNames.length&&!input.postalCodes.length&&input.radiusKm===null&&!input.polygonGeoJson)throw fail("DELIVERY_ZONE_REQUIRES_CITY_POSTAL_RADIUS_OR_POLYGON",400);
+ if(input.polygonGeoJson){const geometryError=validateDeliveryPolygonGeometry(input.polygonGeoJson);if(geometryError)throw fail(geometryError,400);}
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`UPDATE delivery.service_zones SET name=:name,state_code=:stateCode,
    enabled=:enabled,city_names=:cities,postal_codes=:postals,center_latitude=:lat,center_longitude=:lon,
