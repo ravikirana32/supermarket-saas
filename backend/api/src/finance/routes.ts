@@ -414,7 +414,7 @@ financeRouter.get("/finance/accounting-exports",requireTenantPermission("finance
 financeRouter.get("/finance/accounting-exports/:pack",requireTenantPermission("finance.journal.read"),requireRecentMfa,async(req,res,next)=>{
  try{
   const p=z.object({from:z.string().date(),to:z.string().date(),companyName:z.string().trim().min(1).max(120).optional()}).strict().safeParse(req.query);
-  const pack=z.enum(["trial-balance","journal-register","tally-vouchers","zoho-journals","gst-purchase-register","tds-register","provider-settlements"]).safeParse(req.params.pack);
+  const pack=z.enum(["trial-balance","journal-register","tally-vouchers","zoho-journals","gst-purchase-register","gst-sales-register","tds-register","provider-settlements"]).safeParse(req.params.pack);
   if(!p.success||!pack.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
   if(p.data.to<p.data.from)return res.status(400).json({error:"INVALID_EXPORT_DATE_RANGE"});
   const file=await createAccountingExport(req.tenant!.tenantId,req.auth!.userId,pack.data,p.data);

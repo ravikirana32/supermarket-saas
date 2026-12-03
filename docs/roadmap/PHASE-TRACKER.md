@@ -2447,3 +2447,15 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Supplier payments require distinct-user MFA review before the existing payment posting service executes.
 - Added idempotent requests, tenant-isolated queue, append-only review events and migration/rollback.
 - GAP-204 remains PARTIAL pending statutory TDS governance, supplier portal workflow and local acceptance.
+
+
+## P347–P362 cumulative continuation (source history reconciliation)
+- P347–P351: effective-dated supplier TDS rules, rule-backed payment withholding, Store Admin approval/rule workbench and lower/nil certificate governance.
+- P352–P353: supplier-portal TDS certificate intake and dedicated supplier portal workspace; independent finance verification remains required.
+- P354–P359: consolidated multi-store delivery runs, multi-pickup carrier dispatch/reconciliation, signed carrier webhooks, child-tenant carrier-state sync and customer/store tracking.
+- P360–P362: Razorpay payment-link reconciliation before reservation release; audited accounting export packs; export audit-history listing and posted-only trial-balance correction.
+
+## P363 — GST outward sales register
+- Added a tenant-scoped, date-bounded CSV export of POS and ecommerce outward sales at line level, including merchandise GST components and separately itemized delivery-service GST snapshots.
+- Reuses existing MFA-protected accounting-export route, 50,000-row bound, CSV formula-injection protection, SHA-256 content digest and immutable export audit history.
+- GAP-213 remains PARTIAL for GST return/credit-note adjustments, HSN/SAC statutory classification, e-invoice/e-way bill, filing-provider submission and certified import acceptance. Local validation remains owner-deferred.

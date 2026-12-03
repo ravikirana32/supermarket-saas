@@ -162,3 +162,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 ## P362 delivered scope
 - Accounting export audit runs can be listed by finance users; trial-balance exports now aggregate only posted entries within the selected date range.
+
+
+## Section F — P363 implementation update — 2026-12-03
+- Added the audited GST outward sales register for POS, ecommerce and separately itemized delivery-service tax snapshots.
+- GAP-213 remains PARTIAL: GST return/credit-note adjustments, HSN/SAC classification, e-invoice/e-way bill and filing integrations remain. Local acceptance remains owner-deferred.
