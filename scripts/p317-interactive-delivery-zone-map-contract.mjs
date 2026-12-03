@@ -1,0 +1,14 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const component=readFileSync(new URL("../apps/store-admin/src/DeliveryZoneMapEditor.tsx",import.meta.url),"utf8");
+const setup=readFileSync(new URL("../apps/store-admin/src/DeliverySetupPanel.tsx",import.meta.url),"utf8");
+const pkg=JSON.parse(readFileSync(new URL("../apps/store-admin/package.json",import.meta.url),"utf8"));
+assert.match(component,/L\.map/);
+assert.match(component,/tileLayer/);
+assert.match(component,/map\.on\("click"/);
+assert.match(component,/Add hole/);
+assert.match(component,/Add area/);
+assert.match(component,/toGeometry/);
+assert.match(setup,/DeliveryZoneMapEditor/);
+assert.equal(pkg.dependencies.leaflet,"^1.9.4");
+console.log("P317 interactive delivery zone map contract passed");

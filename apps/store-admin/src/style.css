@@ -6,3 +6,10 @@
 .data{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;background:#f5f7f9;border:1px solid #e1e8ed;border-radius:8px;padding:12px;font-size:12px}.panel textarea{width:100%;font:12px/1.45 ui-monospace,monospace;min-height:80px;border:1px solid #d7e0e7;border-radius:8px;padding:10px;margin:8px 0 12px}.panel h3{margin-top:24px}
 
 .dispatch-assignment{display:flex;gap:8px;align-items:center;min-width:280px}.dispatch-assignment select{max-width:220px;border:1px solid #cbd6de;border-radius:8px;padding:9px;background:white;font:inherit}@media(max-width:680px){.dispatch-assignment{min-width:0;flex-direction:column;align-items:stretch}.dispatch-assignment select{max-width:none}}
+
+.delivery-zone-map-editor{display:grid;gap:10px;margin:12px 0 20px}
+.delivery-zone-map-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+.delivery-zone-map-toolbar label{display:grid;gap:4px;min-width:110px}
+.delivery-zone-map-canvas{height:360px;width:100%;border:1px solid var(--border,#cbd5e1);border-radius:10px;z-index:0;background:#e2e8f0}
+.delivery-zone-map-editor .sub{margin:0}
+.delivery-zone-map-editor small{color:var(--muted,#64748b)}

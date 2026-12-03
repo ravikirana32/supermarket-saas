@@ -1,3 +1,9 @@
+## Section F — P317 implementation update — 2026-12-03
+- Added Store Admin Leaflet map editor with click-to-add vertices, outer/hole ring closure, undo, clear and multiple polygon areas.
+- Saves a single area as Polygon and multiple areas as MultiPolygon; raw GeoJSON remains available for advanced editing.
+- Uses a configurable tile URL with OpenStreetMap fallback and attribution. P316 backend topology validation remains authoritative.
+- Map provider/network/CSP, browser and build acceptance remain deferred.
+
 ## Section F — P316 implementation update — 2026-12-03
 - Added Polygon/MultiPolygon GeoJSON geometry validation: coordinate ranges, closed rings, non-zero area, self-intersection, hole containment/overlap and MultiPolygon part overlap.
 - Extended checkout point-in-polygon matching to MultiPolygon while preserving hole exclusions.
