@@ -2154,3 +2154,5 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Highest remaining Section F functional work: multi-store courier consolidation (GAP-183/198), carrier integrations (GAP-196), supplier debit-note/approval workflows (GAP-204), marketplace chargeback/seller settlement convergence (GAP-139/140/177/182/205/207), complete return/exchange finance (GAP-211/217), and remaining delivery serviceability/operations edge cases (GAP-134/170/178/183).
 
 - P333 adds bounded carrier response parsing, streamed label-size enforcement and deterministic rejection vs ambiguous outcome classification. GAP-196 remains PARTIAL pending named provider connectors, rate shopping, carrier settlement and runtime certification.
+
+- P334 allows empty non-2xx carrier responses to use status-based outcome classification while successful responses still require bounded JSON objects. GAP-196 remains PARTIAL pending named providers, rate shopping and carrier settlement.

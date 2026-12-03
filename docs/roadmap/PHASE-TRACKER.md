@@ -2294,3 +2294,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added streamed bounded JSON response parsing (64 KiB), strict object-body validation and bounded carrier label streaming (5 MiB).
 - Classified deterministic 4xx shipment-creation rejection separately from ambiguous 408/409/425/429/5xx outcomes, preserving reconciliation for ambiguous provider outcomes.
 - Added carrier response/outcome contract coverage. Named carrier connectors, rate shopping, carrier settlement and runtime provider acceptance remain outstanding.
+
+
+## P334 — Carrier empty error-response compatibility (2026-12-03)
+- Allows empty non-2xx carrier responses to be classified by HTTP status (including 404 lookup misses and deterministic 4xx rejections); successful responses still require a bounded JSON object.
+- Preserves rejection of malformed/oversized non-empty bodies and ambiguous outcome reconciliation. Runtime carrier contract acceptance remains deferred.

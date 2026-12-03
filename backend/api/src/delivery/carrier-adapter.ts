@@ -30,7 +30,8 @@ async function readBoundedBytes(response:Response,limit:number){
  return merged;
 }
 async function readBoundedJson(response:Response,limit=65536){
- const bytes=await readBoundedBytes(response,limit);if(!bytes.byteLength)throw fail("CARRIER_RESPONSE_BODY_REQUIRED",502);
+ const bytes=await readBoundedBytes(response,limit);
+ if(!bytes.byteLength){if(response.ok)throw fail("CARRIER_RESPONSE_BODY_REQUIRED",502);return null;}
  let value:any;try{value=JSON.parse(new TextDecoder().decode(bytes));}catch{throw fail("CARRIER_RESPONSE_JSON_INVALID",502);}
  if(!value||typeof value!=="object"||Array.isArray(value))throw fail("CARRIER_RESPONSE_OBJECT_REQUIRED",502);
  return value;
