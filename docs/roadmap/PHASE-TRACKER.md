@@ -1,3 +1,8 @@
+## Section F — P355 implementation update — 2026-12-03
+- Added configurable platform multi-pickup carrier dispatch for P354 parent delivery runs. The adapter sends all store pickup legs and one customer drop-off using a stable run UUID idempotency key.
+- Requires explicit provider multi-pickup/idempotency support and HTTPS. Persists provider run/tracking/ETA on valid success; ambiguous outcomes are held as outcome_unknown and deterministic rejections as attention_required.
+- GAP-198 remains PARTIAL pending provider reconciliation/webhooks and child delivery-state convergence; GAP-196 remains PARTIAL pending named carrier adapters/rate shopping/provider certification. Local acceptance remains owner-deferred.
+
 ## Section F — P354 implementation update — 2026-12-03
 - Added customer-owned consolidated parent delivery runs with one pickup leg per child store, pickup address snapshots, destination snapshot and coordinated slot revalidation.
 - Road-route preview and ETA are calculated only with complete GPS coordinates and a configured routing provider; otherwise route metrics remain null and the run is explicitly slot-sequence only.

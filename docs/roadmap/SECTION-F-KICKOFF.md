@@ -123,3 +123,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P354 delivered scope
 - Multi-store parent delivery now has a tenant-safe consolidated route-plan model with child pickup legs, destination, slot-window revalidation and optional provider-backed road-route preview/ETA.
 - This does not yet book a courier or update child delivery states. GAP-198 is PARTIAL until a multi-pickup carrier connector and tracking convergence are delivered.
+
+
+## P355 delivered scope
+- Consolidated parent delivery plans can now be submitted to a configured HTTPS carrier that explicitly supports multi-pickup and provider idempotency. One provider run/tracking reference is persisted for the multi-store delivery.
+- Unknown outcomes are held for reconciliation; no blind retry. Named carrier configuration, provider lookup/webhooks and child delivery-state convergence remain open.

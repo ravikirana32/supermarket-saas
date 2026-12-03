@@ -2206,3 +2206,5 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - P353 adds a dedicated supplier portal UI for supplier sign-in/MFA, purchase-order responses and TDS certificate submission/listing. Binary document upload/storage and issuer-side verification remain outstanding; GAP-204 remains PARTIAL.
 
 - P354 adds customer-owned, tenant-safe consolidated delivery run planning for marketplace parent orders. It snapshots all child-store pickup legs and the customer destination, validates coordinated slot windows, and calculates a road-route preview/ETA only when configured routing and complete GPS coordinates are available. GAP-198 advances OPEN → PARTIAL; actual single-courier dispatch and provider tracking remain.
+
+- P355 adds configurable multi-pickup carrier dispatch for consolidated parent delivery runs, with stable idempotency and explicit ambiguous-outcome holding. No named carrier is claimed active; provider lookup/webhooks and child delivery-state convergence remain. GAP-198 stays PARTIAL; GAP-196 stays PARTIAL.
