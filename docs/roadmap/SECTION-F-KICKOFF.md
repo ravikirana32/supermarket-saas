@@ -139,3 +139,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P357 delivered scope
 - Signed carrier callbacks now update per-store pickup legs on the consolidated parent delivery run with immutable, idempotent event evidence.
 - Provider-delivered callbacks require recipient proof and do not complete child delivery records. Store-level delivery convergence and named carrier qualification remain.
+
+
+## P358 delivered scope
+- Marketplace carrier webhook progress is now mirrored into the corresponding store-tenant delivery record as external carrier state with immutable evidence and stale-event protection.
+- Internal delivery lifecycle and recipient proof remain authoritative; further native state/POD integration and carrier qualification remain open.

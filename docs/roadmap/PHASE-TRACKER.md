@@ -1,3 +1,8 @@
+## Section F — P358 implementation update — 2026-12-03
+- Added cross-tenant synchronization from signed marketplace carrier events into each child tenant's delivery record using distinct external-carrier status/tracking fields and immutable per-delivery event evidence.
+- Sync is idempotent, timestamp-aware and retries child sync on duplicate parent webhook delivery. Internal delivery status and recipient proof/OTP remain authoritative; provider-delivered stays awaiting recipient proof.
+- GAP-198 remains PARTIAL for native delivery lifecycle/POD convergence and named carrier/provider acceptance. Local validation remains owner-deferred.
+
 ## Section F — P357 implementation update — 2026-12-03
 - Added HMAC-SHA256 signed carrier webhook ingestion with raw-body signature verification, timing-safe comparison, configurable field mapping, idempotent event IDs and payload-conflict detection.
 - Provider updates advance per-pickup parent-run legs and shared run status. Provider-delivered is held as attention_required pending recipient proof; child tenant delivery records and POD gates are not bypassed.

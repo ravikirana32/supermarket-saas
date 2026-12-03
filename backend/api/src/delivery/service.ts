@@ -358,7 +358,7 @@ export async function listStoreDeliveries(tenantId:string,storeId:string,status?
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT d.id,d.order_id AS "orderId",o.order_number AS "orderNumber",
   d.status,d.tracking_code AS "trackingCode",d.delivery_fee_minor AS "deliveryFeeMinor",d.recipient_name AS "recipientName",
   d.recipient_phone AS "recipientPhone",d.assigned_driver_user_id AS "driverUserId",d.created_at AS "createdAt",
-  d.delivered_at AS "deliveredAt",d.slot_id AS "slotId"
+  d.delivered_at AS "deliveredAt",d.slot_id AS "slotId",d.external_carrier_status AS "externalCarrierStatus",d.external_carrier_tracking_code AS "externalCarrierTrackingCode",d.external_carrier_updated_at AS "externalCarrierUpdatedAt"
   FROM delivery.deliveries d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
   WHERE d.tenant_id=:tenantId AND d.store_id=:storeId AND (:status IS NULL OR d.status=:status)
   ORDER BY d.created_at DESC LIMIT 200`,
@@ -452,7 +452,7 @@ export async function getCustomerDelivery(tenantId:string,userId:string,orderId:
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`SELECT d.id,d.status,d.tracking_code AS "trackingCode",d.delivery_fee_minor AS "deliveryFeeMinor",
    d.distance_km AS "distanceKm",d.recipient_name AS "recipientName",d.created_at AS "createdAt",
-   d.delivered_at AS "deliveredAt",s.name AS "storeName",o.order_number AS "orderNumber"
+   d.delivered_at AS "deliveredAt",d.external_carrier_status AS "externalCarrierStatus",d.external_carrier_tracking_code AS "externalCarrierTrackingCode",d.external_carrier_updated_at AS "externalCarrierUpdatedAt",s.name AS "storeName",o.order_number AS "orderNumber"
    FROM delivery.deliveries d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
    JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
    JOIN store.stores s ON s.id=d.store_id AND s.tenant_id=d.tenant_id

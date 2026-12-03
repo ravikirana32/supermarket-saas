@@ -191,40 +191,68 @@ export async function reconcileMarketplaceDeliveryRun(userId:string,parentOrderI
  return {runId:snapshot.run.id,status:mapped,providerStatus,providerRunId,trackingCode,estimatedDeliveryAt:eta?.toISOString()??null,recipientProofRequired:providerStatus==="delivered",reconciled:true};
 }
 
-export async function applyMarketplaceCarrierWebhook(carrierCode:string,input:{runId:string;userId:string;eventId:string;trackingCode:string;providerRunId?:string|null;status:string;pickupReference?:string|null;note?:string|null}){
+export async function applyMarketplaceCarrierWebhook(carrierCode:string,input:{runId:string;userId:string;eventId:string;trackingCode:string;providerRunId?:string|null;status:string;pickupReference?:string|null;note?:string|null;occurredAt?:string|null}){
  if(!/^[A-Za-z0-9._:/-]{1,180}$/.test(input.eventId)||input.eventId.trim()!==input.eventId)throw fail("MARKETPLACE_CARRIER_EVENT_ID_INVALID",400);
- const rawStatus=input.status.trim().toLowerCase();
- const mapped=({"created":"dispatched","accepted":"dispatched","booked":"dispatched","picked_up":"picked_up","collected":"picked_up","in_transit":"in_transit","out_for_delivery":"in_transit","delivered":"delivered","failed":"attention_required","cancelled":"attention_required","returned":"attention_required"} as Record<string,string>)[rawStatus];
+ const rawStatus=input.status.trim().toLowerCase(),mapped=({"created":"dispatched","accepted":"dispatched","booked":"dispatched","picked_up":"picked_up","collected":"picked_up","in_transit":"in_transit","out_for_delivery":"in_transit","delivered":"delivered","failed":"attention_required","cancelled":"attention_required","returned":"attention_required"} as Record<string,string>)[rawStatus];
  if(!mapped)throw fail("MARKETPLACE_CARRIER_STATUS_UNSUPPORTED",422);
- const payloadHash=createHash("sha256").update(JSON.stringify(input)).digest("hex");
- return withUserTransaction(input.userId,async tx=>{
+ const eventTime=input.occurredAt?new Date(input.occurredAt):new Date();if(!Number.isFinite(eventTime.getTime())||eventTime.getTime()>Date.now()+300000||eventTime.getTime()<Date.now()-2592000000)throw fail("MARKETPLACE_CARRIER_EVENT_TIME_INVALID",400);
+ const payloadHash=createHash("sha256").update(JSON.stringify({...input,occurredAt:input.occurredAt??null})).digest("hex");
+ const central=await withUserTransaction(input.userId,async tx=>{
   const rows=await sequelize.query<any>("SELECT id,parent_order_id AS \"parentOrderId\",status,provider_code AS \"providerCode\",provider_run_id AS \"providerRunId\",tracking_code AS \"trackingCode\" FROM marketplace.parent_order_delivery_runs WHERE id=:runId AND user_id=:userId FOR UPDATE",
    {replacements:{runId:input.runId,userId:input.userId},type:QueryTypes.SELECT,transaction:tx});
-  if(!rows.length)throw fail("MARKETPLACE_DELIVERY_RUN_NOT_FOUND",404);
-  const run=rows[0];if(run.providerCode!==carrierCode)throw fail("MARKETPLACE_CARRIER_RUN_IDENTITY_MISMATCH",409);
+  if(!rows.length)throw fail("MARKETPLACE_DELIVERY_RUN_NOT_FOUND",404);const run=rows[0];
+  if(run.providerCode!==carrierCode)throw fail("MARKETPLACE_CARRIER_RUN_IDENTITY_MISMATCH",409);
   if(run.trackingCode&&run.trackingCode!==input.trackingCode)throw fail("MARKETPLACE_CARRIER_TRACKING_IDENTITY_MISMATCH",409);
   if(run.providerRunId&&input.providerRunId&&run.providerRunId!==input.providerRunId)throw fail("MARKETPLACE_CARRIER_PROVIDER_RUN_ID_MISMATCH",409);
-  const old=await sequelize.query<any>("SELECT payload_hash AS \"payloadHash\" FROM marketplace.parent_order_delivery_carrier_events WHERE carrier_code=:carrierCode AND event_id=:eventId",
+  const old=await sequelize.query<any>("SELECT payload_hash,metadata->>'occurredAt' AS occurred_at FROM marketplace.parent_order_delivery_carrier_events WHERE carrier_code=:carrierCode AND event_id=:eventId",
    {replacements:{carrierCode,eventId:input.eventId},type:QueryTypes.SELECT,transaction:tx});
-  if(old.length){if(old[0].payloadHash!==payloadHash)throw fail("MARKETPLACE_CARRIER_EVENT_ID_CONFLICT",409);return {runId:run.id,duplicate:true,status:run.status};}
+  const duplicate=old.length>0;if(duplicate&&old[0].payload_hash!==payloadHash)throw fail("MARKETPLACE_CARRIER_EVENT_ID_CONFLICT",409);const occurredAt=duplicate&&old[0].occurred_at?new Date(old[0].occurred_at):eventTime;
   const legStatus=mapped==="picked_up"?"picked_up":mapped==="in_transit"?"in_transit":mapped==="delivered"?"awaiting_recipient_proof":mapped==="attention_required"?"attention_required":"queued";
-  if(input.pickupReference){
-   const changed=await sequelize.query<any>("UPDATE marketplace.parent_order_delivery_legs SET leg_status=:legStatus,carrier_status=:carrierStatus,updated_at=now() WHERE run_id=:runId AND user_id=:userId AND delivery_id=:deliveryId RETURNING id",
-    {replacements:{legStatus,carrierStatus:rawStatus,runId:run.id,userId:input.userId,deliveryId:input.pickupReference},type:QueryTypes.SELECT,transaction:tx});
-   if(!changed.length)throw fail("MARKETPLACE_CARRIER_PICKUP_REFERENCE_UNKNOWN",404);
-  }else if(mapped!=="dispatched"){
-   await sequelize.query("UPDATE marketplace.parent_order_delivery_legs SET leg_status=:legStatus,carrier_status=:carrierStatus,updated_at=now() WHERE run_id=:runId AND user_id=:userId",
-    {replacements:{legStatus,carrierStatus:rawStatus,runId:run.id,userId:input.userId},transaction:tx});
+  let nextStatus:string=run.status;
+  if(!duplicate){
+   if(input.pickupReference){
+    const legRows=await sequelize.query<any>("SELECT id,carrier_occurred_at AS \"carrierOccurredAt\" FROM marketplace.parent_order_delivery_legs WHERE run_id=:runId AND user_id=:userId AND delivery_id=:deliveryId FOR UPDATE",
+     {replacements:{runId:run.id,userId:input.userId,deliveryId:input.pickupReference},type:QueryTypes.SELECT,transaction:tx});
+    if(!legRows.length)throw fail("MARKETPLACE_CARRIER_PICKUP_REFERENCE_UNKNOWN",404);
+    if(!legRows[0].carrierOccurredAt||new Date(legRows[0].carrierOccurredAt).getTime()<=occurredAt.getTime())
+     await sequelize.query("UPDATE marketplace.parent_order_delivery_legs SET leg_status=:legStatus,carrier_status=:carrierStatus,carrier_occurred_at=:occurredAt,updated_at=now() WHERE id=:id AND user_id=:userId",
+      {replacements:{legStatus,carrierStatus:rawStatus,occurredAt:occurredAt.toISOString(),id:legRows[0].id,userId:input.userId},transaction:tx});
+   }else if(mapped!=="dispatched"){
+    await sequelize.query("UPDATE marketplace.parent_order_delivery_legs SET leg_status=:legStatus,carrier_status=:carrierStatus,carrier_occurred_at=:occurredAt,updated_at=now() WHERE run_id=:runId AND user_id=:userId AND (carrier_occurred_at IS NULL OR carrier_occurred_at<=:occurredAt)",
+     {replacements:{legStatus,carrierStatus:rawStatus,occurredAt:occurredAt.toISOString(),runId:run.id,userId:input.userId},transaction:tx});
+   }
+   await sequelize.query("INSERT INTO marketplace.parent_order_delivery_carrier_events(run_id,parent_order_id,user_id,carrier_code,event_id,payload_hash,provider_status,normalized_status,metadata) VALUES(:runId,:parentOrderId,:userId,:carrierCode,:eventId,:hash,:providerStatus,:normalizedStatus,CAST(:metadata AS jsonb))",
+    {replacements:{runId:run.id,parentOrderId:run.parentOrderId,userId:input.userId,carrierCode,eventId:input.eventId,hash:payloadHash,providerStatus:rawStatus,normalizedStatus:legStatus,metadata:JSON.stringify({trackingCode:input.trackingCode,providerRunId:input.providerRunId??null,pickupReference:input.pickupReference??null,note:input.note??null,occurredAt:occurredAt.toISOString(),recipientProofRequired:mapped==="delivered"})},transaction:tx});
+   const summary=await sequelize.query<any>("SELECT COUNT(*) FILTER(WHERE leg_status='awaiting_recipient_proof')::int AS proofPending,COUNT(*) FILTER(WHERE leg_status='attention_required')::int AS attention,COUNT(*) FILTER(WHERE leg_status IN ('picked_up','in_transit'))::int AS moving FROM marketplace.parent_order_delivery_legs WHERE run_id=:runId AND user_id=:userId",
+    {replacements:{runId:run.id,userId:input.userId},type:QueryTypes.SELECT,transaction:tx});
+   nextStatus=summary[0].attention>0||summary[0].proofPending>0?"attention_required":summary[0].moving>0?"in_transit":"dispatched";
+   await sequelize.query("UPDATE marketplace.parent_order_delivery_runs SET status=:status,provider_run_id=COALESCE(:providerRunId,provider_run_id),tracking_code=COALESCE(tracking_code,:trackingCode),last_error=:lastError,updated_at=now() WHERE id=:runId AND user_id=:userId",
+    {replacements:{status:nextStatus,providerRunId:input.providerRunId??null,trackingCode:input.trackingCode,lastError:mapped==="delivered"?"carrier_reported_delivered_recipient_proof_pending":mapped==="attention_required"?(input.note??rawStatus):null,runId:run.id,userId:input.userId},transaction:tx});
+   await sequelize.query("INSERT INTO marketplace.parent_order_delivery_run_events(run_id,parent_order_id,user_id,event_type,metadata) VALUES(:runId,:parentOrderId,:userId,'carrier_webhook_applied',CAST(:metadata AS jsonb))",
+    {replacements:{runId:run.id,parentOrderId:run.parentOrderId,userId:input.userId,metadata:JSON.stringify({carrierCode,eventId:input.eventId,providerStatus:rawStatus,normalizedStatus:legStatus,nextStatus,recipientProofRequired:mapped==="delivered"})},transaction:tx});
   }
-  const summary=await sequelize.query<any>("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE leg_status='awaiting_recipient_proof')::int AS proofPending,COUNT(*) FILTER(WHERE leg_status='attention_required')::int AS attention,COUNT(*) FILTER(WHERE leg_status IN ('picked_up','in_transit'))::int AS moving FROM marketplace.parent_order_delivery_legs WHERE run_id=:runId AND user_id=:userId",
+  const legs=await sequelize.query<any>("SELECT tenant_id AS \"tenantId\",store_id AS \"storeId\",child_order_id AS \"orderId\",delivery_id AS \"deliveryId\",leg_status AS \"legStatus\" FROM marketplace.parent_order_delivery_legs WHERE run_id=:runId AND user_id=:userId AND leg_status<>'queued'",
    {replacements:{runId:run.id,userId:input.userId},type:QueryTypes.SELECT,transaction:tx});
-  const nextStatus=summary[0].attention>0||summary[0].proofPending>0||mapped==="attention_required"?"attention_required":summary[0].moving>0?"in_transit":"dispatched";
-  await sequelize.query("INSERT INTO marketplace.parent_order_delivery_carrier_events(run_id,parent_order_id,user_id,carrier_code,event_id,payload_hash,provider_status,normalized_status,metadata) VALUES(:runId,:parentOrderId,:userId,:carrierCode,:eventId,:hash,:providerStatus,:normalizedStatus,CAST(:metadata AS jsonb))",
-   {replacements:{runId:run.id,parentOrderId:run.parentOrderId,userId:input.userId,carrierCode,eventId:input.eventId,hash:payloadHash,providerStatus:rawStatus,normalizedStatus:legStatus,metadata:JSON.stringify({trackingCode:input.trackingCode,providerRunId:input.providerRunId??null,pickupReference:input.pickupReference??null,note:input.note??null,recipientProofRequired:mapped==="delivered"})},transaction:tx});
-  await sequelize.query("UPDATE marketplace.parent_order_delivery_runs SET status=:status,provider_run_id=COALESCE(:providerRunId,provider_run_id),tracking_code=COALESCE(tracking_code,:trackingCode),last_error=:lastError,updated_at=now() WHERE id=:runId AND user_id=:userId",
-   {replacements:{status:nextStatus,providerRunId:input.providerRunId??null,trackingCode:input.trackingCode,lastError:mapped==="delivered"?"carrier_reported_delivered_recipient_proof_pending":mapped==="attention_required"?(input.note??rawStatus):null,runId:run.id,userId:input.userId},transaction:tx});
-  await sequelize.query("INSERT INTO marketplace.parent_order_delivery_run_events(run_id,parent_order_id,user_id,event_type,metadata) VALUES(:runId,:parentOrderId,:userId,'carrier_webhook_applied',CAST(:metadata AS jsonb))",
-   {replacements:{runId:run.id,parentOrderId:run.parentOrderId,userId:input.userId,metadata:JSON.stringify({carrierCode,eventId:input.eventId,providerStatus:rawStatus,normalizedStatus:legStatus,nextStatus,recipientProofRequired:mapped==="delivered"})},transaction:tx});
-  return {runId:run.id,status:nextStatus,legStatus,recipientProofRequired:mapped==="delivered",duplicate:false};
+  return {runId:run.id,status:nextStatus,duplicate,occurredAt:occurredAt.toISOString(),legs};
  });
+ const occurredAt=new Date(central.occurredAt);
+ for(const leg of central.legs){
+  const metadata={runId:central.runId,eventId:input.eventId,carrierCode,providerStatus:rawStatus,trackingCode:input.trackingCode,providerRunId:input.providerRunId??null,note:input.note??null};
+  await withTenantTransaction(leg.tenantId,async tx=>{
+   const old=await sequelize.query<any>("SELECT payload_hash AS \"payloadHash\" FROM delivery.external_carrier_events WHERE tenant_id=:tenantId AND delivery_id=:deliveryId AND event_id=:eventId",
+    {replacements:{tenantId:leg.tenantId,deliveryId:leg.deliveryId,eventId:input.eventId},type:QueryTypes.SELECT,transaction:tx});
+   if(old.length){if(old[0].payloadHash!==payloadHash)throw fail("DELIVERY_EXTERNAL_CARRIER_EVENT_CONFLICT",409);return;}
+   const current=await sequelize.query<any>("SELECT external_carrier_updated_at AS \"updatedAt\" FROM delivery.deliveries WHERE tenant_id=:tenantId AND store_id=:storeId AND order_id=:orderId AND id=:deliveryId FOR UPDATE",
+    {replacements:{tenantId:leg.tenantId,storeId:leg.storeId,orderId:leg.orderId,deliveryId:leg.deliveryId},type:QueryTypes.SELECT,transaction:tx});
+   if(!current.length)throw fail("DELIVERY_EXTERNAL_CARRIER_SYNC_DELIVERY_NOT_FOUND",404);
+   const stale=current[0].updatedAt&&new Date(current[0].updatedAt).getTime()>occurredAt.getTime();
+   if(!stale)await sequelize.query("UPDATE delivery.deliveries SET external_carrier_run_id=:runId,external_carrier_status=:status,external_carrier_tracking_code=:tracking,external_carrier_updated_at=:occurredAt,updated_at=now() WHERE tenant_id=:tenantId AND id=:deliveryId",
+    {replacements:{runId:central.runId,status:leg.legStatus,tracking:input.trackingCode,occurredAt:occurredAt.toISOString(),tenantId:leg.tenantId,deliveryId:leg.deliveryId},transaction:tx});
+   await sequelize.query("INSERT INTO delivery.external_carrier_events(tenant_id,delivery_id,run_id,event_id,payload_hash,external_status,metadata,occurred_at) VALUES(:tenantId,:deliveryId,:runId,:eventId,:hash,:status,CAST(:metadata AS jsonb),:occurredAt)",
+    {replacements:{tenantId:leg.tenantId,deliveryId:leg.deliveryId,runId:central.runId,eventId:input.eventId,hash:payloadHash,status:leg.legStatus,metadata:JSON.stringify({...metadata,stale:Boolean(stale)}),occurredAt:occurredAt.toISOString()},transaction:tx});
+   if(!stale)await sequelize.query("INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,note) VALUES(:tenantId,:deliveryId,'carrier_status_update',:note)",
+    {replacements:{tenantId:leg.tenantId,deliveryId:leg.deliveryId,note:("External carrier "+leg.legStatus+" · "+input.trackingCode).slice(0,500)},transaction:tx});
+  });
+ }
+ return {runId:central.runId,status:central.status,duplicate:central.duplicate,legsSynchronized:central.legs.length,recipientProofRequired:mapped==="delivered"};
 }
