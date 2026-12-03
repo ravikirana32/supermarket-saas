@@ -649,3 +649,81 @@ export async function applyDeliveryDispatchPlan(tenantId:string,storeId:string,a
   return {assignedCount:assignments.length,driverCount:driverIds.length,deliveryIds};
  });
 }
+
+export async function getCustomerDeliveryEvidence(tenantId:string,userId:string,orderId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const proof=await sequelize.query<any>(`SELECT p.recipient_name AS "recipientName",p.signature_text AS "signatureText",
+   p.photo_mime AS "photoMimeType",p.photo_bytes IS NOT NULL AS "photoAvailable",p.created_at AS "verifiedAt",
+   u.display_name AS "driverName"
+   FROM delivery.delivery_proofs p JOIN delivery.deliveries d ON d.id=p.delivery_id AND d.tenant_id=p.tenant_id
+   JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+   JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
+   LEFT JOIN identity.users u ON u.id=p.driver_user_id
+   WHERE p.tenant_id=:tenantId AND o.id=:orderId AND c.user_id=:userId LIMIT 1`,
+   {replacements:{tenantId,orderId,userId},type:QueryTypes.SELECT,transaction:tx});
+  const disputes=await sequelize.query<any>(`SELECT id,category,description,status,resolution_note AS "resolutionNote",
+   created_at AS "createdAt",updated_at AS "updatedAt"
+   FROM delivery.delivery_disputes d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+   JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
+   WHERE d.tenant_id=:tenantId AND d.order_id=:orderId AND c.user_id=:userId ORDER BY d.created_at DESC`,
+   {replacements:{tenantId,orderId,userId},type:QueryTypes.SELECT,transaction:tx});
+  return {proof:proof[0]??null,disputes};
+ });
+}
+export async function createCustomerDeliveryDispute(tenantId:string,userId:string,orderId:string,input:{
+ category:"not_received"|"damaged"|"missing_items"|"wrong_recipient"|"late_delivery"|"other";
+ description:string;idempotencyKey:string;
+}){
+ if(!/^[A-Za-z0-9._:-]{12,120}$/.test(input.idempotencyKey))throw fail("DELIVERY_DISPUTE_IDEMPOTENCY_KEY_INVALID",400);
+ const payloadHash=createHash("sha256").update(JSON.stringify({category:input.category,description:input.description.trim()})).digest("hex");
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT d.id,d.store_id,d.status,o.customer_id
+   FROM delivery.deliveries d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+   JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
+   WHERE d.tenant_id=:tenantId AND o.id=:orderId AND c.user_id=:userId FOR UPDATE OF d`,
+   {replacements:{tenantId,orderId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("DELIVERY_NOT_FOUND",404);
+  if(!["delivered","failed","returned","in_transit"].includes(rows[0].status))throw fail("DELIVERY_ISSUE_NOT_YET_REPORTABLE",409);
+  const old=await sequelize.query<any>(`SELECT id,payload_hash AS "payloadHash",status FROM delivery.delivery_disputes
+   WHERE tenant_id=:tenantId AND customer_id=:customerId AND idempotency_key=:key FOR UPDATE`,
+   {replacements:{tenantId,customerId:rows[0].customer_id,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  if(old.length){if(old[0].payloadHash!==payloadHash)throw fail("DELIVERY_DISPUTE_IDEMPOTENCY_CONFLICT",409);return {id:old[0].id,status:old[0].status,replayed:true};}
+  const created=await sequelize.query<any>(`INSERT INTO delivery.delivery_disputes
+   (tenant_id,store_id,order_id,delivery_id,customer_id,category,description,idempotency_key,payload_hash)
+   VALUES(:tenantId,:storeId,:orderId,:deliveryId,:customerId,:category,:description,:key,:payloadHash)
+   RETURNING id,category,description,status,created_at AS "createdAt"`,
+   {replacements:{tenantId,storeId:rows[0].store_id,orderId,deliveryId:rows[0].id,customerId:rows[0].customer_id,
+    category:input.category,description:input.description.trim(),key:input.idempotencyKey,payloadHash},
+    type:QueryTypes.SELECT,transaction:tx});
+  return {...created[0],replayed:false};
+ });
+}
+export async function listStoreDeliveryDisputes(tenantId:string,storeId:string,status?:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT d.id,d.order_id AS "orderId",o.order_number AS "orderNumber",
+  d.delivery_id AS "deliveryId",d.customer_id AS "customerId",c.display_name AS "customerName",
+  d.category,d.description,d.status,d.resolution_note AS "resolutionNote",d.created_at AS "createdAt",
+  d.updated_at AS "updatedAt" FROM delivery.delivery_disputes d
+  JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+  JOIN commerce.customers c ON c.id=d.customer_id AND c.tenant_id=d.tenant_id
+  WHERE d.tenant_id=:tenantId AND d.store_id=:storeId AND (:status IS NULL OR d.status=:status)
+  ORDER BY d.created_at DESC LIMIT 200`,
+  {replacements:{tenantId,storeId,status:status??null},type:QueryTypes.SELECT,transaction:tx}));
+}
+export async function reviewStoreDeliveryDispute(tenantId:string,storeId:string,actorUserId:string,disputeId:string,
+ input:{status:"in_review"|"resolved"|"rejected";resolutionNote?:string|null}){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT id,status FROM delivery.delivery_disputes
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:disputeId FOR UPDATE`,
+   {replacements:{tenantId,storeId,disputeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("DELIVERY_DISPUTE_NOT_FOUND",404);
+  const allowed:Record<string,string[]>={open:["in_review","resolved","rejected"],in_review:["resolved","rejected"]};
+  if(!allowed[rows[0].status]?.includes(input.status))throw fail("INVALID_DELIVERY_DISPUTE_TRANSITION",409);
+  if(["resolved","rejected"].includes(input.status)&&!input.resolutionNote?.trim())throw fail("DELIVERY_DISPUTE_RESOLUTION_NOTE_REQUIRED",400);
+  const result=await sequelize.query<any>(`UPDATE delivery.delivery_disputes SET status=:status,
+   resolution_note=:note,reviewed_by=:actor,updated_at=now() WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:disputeId
+   RETURNING id,status,resolution_note AS "resolutionNote",updated_at AS "updatedAt"`,
+   {replacements:{tenantId,storeId,disputeId,status:input.status,note:input.resolutionNote?.trim()||null,actor:actorUserId},
+    type:QueryTypes.SELECT,transaction:tx});
+  return result[0];
+ });
+}

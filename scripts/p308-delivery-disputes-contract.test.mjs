@@ -1,0 +1,10 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";import path from "node:path";import{fileURLToPath}from"node:url";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const migration=fs.readFileSync(path.join(root,"database/migrations/202612030020-delivery-disputes.sql"),"utf8");
+const service=fs.readFileSync(path.join(root,"backend/api/src/delivery/service.ts"),"utf8");
+const routes=fs.readFileSync(path.join(root,"backend/api/src/delivery/routes.ts"),"utf8");
+const customer=fs.readFileSync(path.join(root,"apps/storefront/src/storefront-app.tsx"),"utf8");
+const admin=fs.readFileSync(path.join(root,"apps/store-admin/src/DeliverySetupPanel.tsx"),"utf8");
+test("P308 delivery disputes are tenant-scoped, forced-RLS and payload-idempotent",()=>{assert.ok(migration.includes("delivery_disputes"));assert.ok(migration.includes("FORCE ROW LEVEL SECURITY"));assert.ok(migration.includes("payload_hash"));assert.ok(service.includes("DELIVERY_DISPUTE_IDEMPOTENCY_CONFLICT"));});
+test("P308 customer can view OTP proof metadata and submit delivery issue",()=>{assert.ok(routes.includes("/delivery/evidence"));assert.ok(routes.includes("/delivery/disputes"));assert.ok(customer.includes("Proof of delivery"));assert.ok(customer.includes("Submit delivery issue"));});
+test("P308 store admin can triage and resolve delivery issues with a resolution note",()=>{assert.ok(routes.includes("/stores/:storeId/delivery/disputes"));assert.ok(service.includes("DELIVERY_DISPUTE_RESOLUTION_NOTE_REQUIRED"));assert.ok(admin.includes("Delivery issue queue"));assert.ok(admin.includes("Start review"));});

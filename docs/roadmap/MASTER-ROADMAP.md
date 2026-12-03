@@ -1623,3 +1623,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P307 | Customer delivery tax summary and accounting trace | Source delivered - runtime pending | Customer-printable order tax summary, delivery GST component visibility and verified separate delivery revenue/output-tax journal mapping |
+
+
+| P308 | Customer proof of delivery and delivery issue resolution | Source delivered - runtime pending | Customer-visible OTP proof metadata, idempotent delivery issue intake and Store Admin triage/resolution queue |

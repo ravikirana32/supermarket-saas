@@ -9,7 +9,7 @@ import {requireTenantPermission} from "../tenancy/authorization.js";
 import {createCarrierShipment,reconcileCarrierShipment,refreshCarrierTracking,getCarrierLabel,normalizeCarrierWebhook,applyCarrierDeliveryWebhook} from "./carrier-adapter.js";
 import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
  listAvailableDeliverySlots,quoteDelivery,listStoreDeliveries,assignDeliveryDriver,transitionDelivery,listDriverAvailability,createDriverAvailability,setDriverAvailabilityStatus,
- getCustomerDelivery,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot,recordDriverLocation,issueDeliveryProofOtp,submitDeliveryProof,getCustomerDeliveryProofPhoto,getDeliveryLabelData} from "./service.js";
+ getCustomerDelivery,getCustomerDeliveryEvidence,createCustomerDeliveryDispute,listStoreDeliveryDisputes,reviewStoreDeliveryDispute,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot,recordDriverLocation,issueDeliveryProofOtp,submitDeliveryProof,getCustomerDeliveryProofPhoto,getDeliveryLabelData} from "./service.js";
 
 export const deliveryRouter=Router();
 const profileSchema=z.object({
@@ -141,6 +141,27 @@ deliveryRouter.get("/stores/:storeId/deliveries/:deliveryId/label",resolveStoreC
 deliveryRouter.post("/delivery/driver/jobs/:deliveryId/location",requireAuth,resolveTenantContext,async(req,res,next)=>{try{const p=z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),accuracyMeters:z.number().min(0).max(10000).nullable().optional(),recordedAt:z.string().datetime().optional(),clientEventKey:z.string().min(1).max(120).regex(/^[A-Za-z0-9:._-]+$/).optional()}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.status(201).json({data:await recordDriverLocation(req.tenant!.tenantId,req.auth!.userId,req.params.deliveryId,p.data)});}catch(e){return next(e);}});
 deliveryRouter.post("/delivery/driver/jobs/:deliveryId/proof-otp",requireAuth,resolveTenantContext,async(req,res,next)=>{try{return res.status(202).json({data:await issueDeliveryProofOtp(req.tenant!.tenantId,req.auth!.userId,req.params.deliveryId)});}catch(e){return next(e);}});
 deliveryRouter.post("/delivery/driver/jobs/:deliveryId/proof",requireAuth,resolveTenantContext,async(req,res,next)=>{try{const p=z.object({recipientName:z.string().trim().min(2).max(180),signatureText:z.string().trim().min(2).max(500),otpCode:z.string().regex(/^\d{6}$/),photoDataUrl:z.string().max(850000).nullable().optional()}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.status(201).json({data:await submitDeliveryProof(req.tenant!.tenantId,req.auth!.userId,req.params.deliveryId,p.data)});}catch(e){return next(e);}});
+
+deliveryRouter.get("/commerce/orders/:orderId/delivery/evidence",requireAuth,resolveTenantContext,requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{return res.json({data:await getCustomerDeliveryEvidence(req.tenant!.tenantId,req.auth!.userId,req.params.orderId)});}catch(e){return next(e);}
+});
+deliveryRouter.post("/commerce/orders/:orderId/delivery/disputes",requireAuth,resolveTenantContext,requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{const p=z.object({category:z.enum(["not_received","damaged","missing_items","wrong_recipient","late_delivery","other"]),
+  description:z.string().trim().min(10).max(1200),idempotencyKey:z.string().min(12).max(120)}).strict().safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.status(201).json({data:await createCustomerDeliveryDispute(req.tenant!.tenantId,req.auth!.userId,req.params.orderId,p.data)});}catch(e){return next(e);}
+});
+deliveryRouter.get("/stores/:storeId/delivery/disputes",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const p=z.object({status:z.enum(["open","in_review","resolved","rejected"]).optional()}).safeParse(req.query);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.json({data:await listStoreDeliveryDisputes(req.tenant!.tenantId,req.store!.id,p.data.status)});}catch(e){return next(e);}
+});
+deliveryRouter.patch("/stores/:storeId/delivery/disputes/:disputeId",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.disputeId),p=z.object({status:z.enum(["in_review","resolved","rejected"]),resolutionNote:z.string().trim().max(1200).nullable().optional()}).strict().safeParse(req.body);
+ if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ return res.json({data:await reviewStoreDeliveryDispute(req.tenant!.tenantId,req.store!.id,req.auth!.userId,id.data,p.data)});}catch(e){return next(e);}
+});
+
 deliveryRouter.get("/commerce/orders/:orderId/delivery/proof-photo",requireAuth,resolveTenantContext,requireTenantPermission("commerce.order.read"),async(req,res,next)=>{try{const p=await getCustomerDeliveryProofPhoto(req.tenant!.tenantId,req.auth!.userId,req.params.orderId);res.setHeader("Content-Type",p.mimeType);res.setHeader("Cache-Control","private, no-store");return res.send(p.bytes);}catch(e){return next(e);}});
 deliveryRouter.post("/delivery/carriers/:carrierCode/tenants/:tenantId/webhooks",async(req,res,next)=>{try{const raw=(req as typeof req & {rawBody?:Buffer}).rawBody;if(!raw)return res.status(400).json({error:"RAW_WEBHOOK_BODY_REQUIRED"});const sig=String(req.header("x-carrier-signature")??"").replace(/^sha256=/,"");const carrierCode=req.params.carrierCode;if(!z.string().uuid().safeParse(req.params.tenantId).success||!/^[A-Za-z0-9_-]{2,60}$/.test(carrierCode)||["__proto__","prototype","constructor"].includes(carrierCode)||!/^[a-f0-9]{64}$/i.test(sig))return res.status(401).json({error:"INVALID_CARRIER_SIGNATURE"});let cfg:any={};try{cfg=JSON.parse(process.env.DELIVERY_CARRIER_WEBHOOK_SECRETS_JSON??"{}");}catch{return res.status(503).json({error:"CARRIER_WEBHOOK_CONFIGURATION_INVALID"});}const secret=cfg?.[req.params.tenantId]?.[carrierCode];if(typeof secret!=="string"||secret.length<1)return res.status(401).json({error:"CARRIER_WEBHOOK_NOT_CONFIGURED"});const expected=createHmac("sha256",secret).update(raw).digest(),given=Buffer.from(sig,"hex");if(expected.length!==given.length||!timingSafeEqual(expected,given))return res.status(401).json({error:"INVALID_CARRIER_SIGNATURE"});const p=z.object({eventId:z.string().min(1).max(180),trackingCode:z.string().min(1).max(48),status:z.string().min(1).max(40),note:z.string().max(500).nullable().optional()}).strict().safeParse(normalizeCarrierWebhook(req.params.tenantId,carrierCode,req.body));if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await applyCarrierDeliveryWebhook(req.params.tenantId,carrierCode,p.data)});}catch(e){return next(e);}});
 

@@ -185,3 +185,6 @@ Apply 202611300220-subscription-payment-failure-lifecycle.sql after P277. It ret
 
 
 - 202612030019-delivery-polygon-geofences.sql (P305): adds optional Polygon GeoJSON to delivery service zones with a geometry-shape guard and partial lookup index. Checkout zone matching evaluates polygon rings and exclusion holes in addition to city/postal/radius criteria. Rollback removes only the polygon index, constraint and column.
+
+
+- 202612030020-delivery-disputes.sql (P308): creates tenant/store/order/delivery/customer-scoped delivery issue records with forced RLS, payload-hash idempotency and store/status/order indexes. Rollback removes the P308 delivery dispute table.

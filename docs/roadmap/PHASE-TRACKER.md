@@ -1,3 +1,9 @@
+## Section F — P308 implementation update — 2026-12-03
+- Added customer-visible proof-of-delivery metadata and delivery issue reporting for non-receipt, damage, missing items, wrong recipient, late delivery and other categories.
+- Added tenant-scoped forced-RLS delivery dispute persistence with payload-hash idempotency, Store Admin triage/review/resolution APIs and mandatory resolution notes for resolved/rejected cases.
+- GAP-195 advances OPEN → PARTIAL. Driver-device and notification acceptance remain deferred.
+- Migration/rollback, PostgreSQL RLS, typecheck/build, tests and browser/mobile acceptance remain owner-deferred.
+
 ## Section F — P307 implementation update — 2026-12-03
 - Added customer order tax detail and print view covering merchandise GST, delivery taxable value, delivery CGST/SGST/IGST/cess, discounts and order total.
 - Audited the existing source path: checkout persists delivery tax snapshots; customer order detail returns them; finance journals separate delivery revenue (4010) and output GST liabilities.
