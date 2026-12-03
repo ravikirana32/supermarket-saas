@@ -407,7 +407,7 @@ P26 does not enable online payment without a real PSP session integration and do
 | GAP-180 | Critical | PARTIAL | Parent/child marketplace order saga and best-effort compensating cancellations are implemented; durable retry, outbox-driven recovery, stuck-preparing detection and operator reconciliation for failed compensation remain | P27 / P28 |
 | GAP-181 | High | PARTIAL | Customer app supports saved carts across stores, consolidated COD delivery checkout and parent/child order tracking; native build, accessibility, app-restart and full device E2E verification remain | P27 / CI |
 | GAP-182 | Critical | PARTIAL | P288 implements multi-store parent/child order allocations, seller Linked Account transfers, child payment state, refund correlation/reversal and reconciliation checkpoints. P312 adds sequential partial parent payment attempts, deterministic remaining-balance allocation per child, cumulative capture limits and child confirmation only after full allocation. Complete chargeback and seller settlement reconciliation, provider sandbox and runtime acceptance remain. | P27/P29/P288/P312 |
-| GAP-183 | High | OPEN | Delivery serviceability per store, multi-origin delivery fee aggregation, time-slot coordination, capacity, dispatch and shared tracking remain unavailable; P25 hints are not authoritative | P28 |
+| GAP-183 | High | PARTIAL | P342 adds per-child-store marketplace delivery quote preflight for store enablement, service zone, distance, COD, slot and tax prerequisites before parent saga creation. Multi-origin fee aggregation, cross-store slot/capacity coordination, shared dispatch/tracking and single-courier routing remain | P28/P342 |
 | GAP-184 | Medium | OPEN | Parent orders require a single currency; exchange-rate sourcing, multi-currency totals, FX rounding and settlement accounting are not implemented | P27 / P29 |
 | GAP-185 | Medium | OPEN | Multi-store pickup orchestration, pickup slot coordination, store hand-off and COD pickup settlement are not supported | P27 / P28 |
 | GAP-186 | Critical | OPEN | Parent/child migration apply/rollback, user RLS, cross-tenant membership isolation, concurrent idempotency, stock reservation and compensation failure-injection tests have not been executed | CI / release gate |
@@ -2175,3 +2175,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 
 - P343 adds maker-checker approval for new supplier invoices, prevents self-approval, requires a reason and recent MFA, records append-only tenant-isolated evidence, and blocks supplier payment until approval. Existing invoices are backfilled approved. GAP-204 remains PARTIAL for payment approvals, statutory TDS governance, supplier portal automation and runtime acceptance.
+
+
+## P344 Section F delivery status reconciliation (2026-12-03)
+- GAP-183 advances OPEN → PARTIAL because P342 now performs authoritative per-store delivery quote/serviceability preflight before creating a marketplace parent-order saga. Multi-store fee aggregation, coordinated capacity/slots, shared dispatch/tracking and one-courier routing remain.
+- GAP-198 remains OPEN: P341 only aggregates customer visibility across independent store delivery legs and explicitly reports no shared courier, route or ETA. No single-courier collection or cross-store dispatch has been implemented.
+- P341/P342 phase notes are corrected to reflect these distinct statuses. No global gap totals are recalculated; runtime validation remains owner-deferred.

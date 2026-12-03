@@ -2352,3 +2352,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Supplier invoice payment is blocked until approval. Historical invoices are backfilled approved to avoid retroactively blocking existing payment workflows.
 - Added tenant-scoped append-only approval evidence and rollback migration. Supplier payment approvals, statutory TDS controls and supplier portal workflow remain outstanding.
 - GAP-204 remains PARTIAL; validation execution remains owner-deferred.
+
+
+## P344 — Section F delivery gap status reconciliation (2026-12-03)
+- Promoted GAP-183 from OPEN to PARTIAL based on P342 per-store delivery serviceability/quote preflight. Remaining shared fees, capacity/slot coordination and dispatch remain open.
+- Kept GAP-198 OPEN because P341 adds customer visibility only; courier collection across stores and shared route/ETA orchestration are not implemented.
+- Corrected P341/P342 descriptions to avoid overstating multi-store courier completion. No global totals recalculated.

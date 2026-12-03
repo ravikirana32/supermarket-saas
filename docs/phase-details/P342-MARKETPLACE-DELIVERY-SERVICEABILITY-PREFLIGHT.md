@@ -11,7 +11,7 @@
 - Fees remain independently quoted per store. No shared courier, cross-store dispatch, common route or ETA is inferred.
 
 ## Gap status
-GAP-183/GAP-198 remain PARTIAL.
+GAP-183 is PARTIAL; GAP-198 remains OPEN.
 
 ## Deferred acceptance
 Typecheck/build, automated tests, PostgreSQL/RLS, concurrent slot reservation, browser/mobile and production acceptance are deferred for local execution.

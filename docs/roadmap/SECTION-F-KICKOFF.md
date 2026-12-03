@@ -53,7 +53,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P341 implementation update — 2026-12-03
 - Added a customer-facing marketplace parent-order delivery rollup across all child-store deliveries: configured/missing legs, queued/active/delivered/attention counts, per-store tracking identifiers and delivery timestamps.
 - The rollup explicitly reports that courier, shared route and shared ETA are not consolidated yet; existing store-owned delivery legs and authorization boundaries remain unchanged.
-- GAP-183/GAP-198 remain PARTIAL. This is a visibility foundation only; multi-store serviceability/fee aggregation, single-courier dispatch, shared route/ETA and cross-store operational orchestration remain functional work.
+- GAP-183 (PARTIAL) / GAP-198 (OPEN) remain PARTIAL. This is a visibility foundation only; multi-store serviceability/fee aggregation, single-courier dispatch, shared route/ETA and cross-store operational orchestration remain functional work.
 - Local typecheck/build, tests, PostgreSQL/RLS and browser acceptance remain owner-deferred.
 
 
@@ -70,3 +70,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Supplier payments are blocked until the invoice is approved. Existing invoices are backfilled as approved to preserve historical payment behavior.
 - Added tenant-isolated append-only approval evidence and rollback migration. Supplier payment approvals and statutory TDS governance remain outstanding.
 - GAP-204 remains PARTIAL. Local migration/rollback, PostgreSQL/RLS/concurrency, typecheck/build, tests and Store Admin browser acceptance remain owner-deferred.
+
+
+## P341–P343 cumulative delivery and supplier finance additions
+- P341: parent-order delivery visibility rollup across independent store legs; no shared courier/route/ETA.
+- P342: per-store marketplace delivery serviceability and slot quote preflight before parent saga creation.
+- P343: maker-checker supplier invoice approval and payment gate for newly created invoices.
+- Status reconciliation: GAP-183 is PARTIAL; GAP-198 remains OPEN until actual single-courier and shared route/ETA orchestration is delivered. GAP-204 remains PARTIAL for payment approvals and statutory TDS governance.

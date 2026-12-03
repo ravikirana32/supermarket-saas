@@ -283,3 +283,6 @@ P342 validates delivery serviceability and the requested slot for every child st
 
 
 P343 introduces maker-checker supplier invoice approval with MFA, immutable tenant-isolated review evidence and a payment gate; existing invoices remain approved for compatibility. Supplier payment approvals and statutory TDS governance remain open under GAP-204.
+
+
+P344 reconciles delivery gap status: GAP-183 is PARTIAL after P342's per-store serviceability preflight; GAP-198 remains OPEN because actual multi-store single-courier dispatch and shared route/ETA are not yet implemented.
