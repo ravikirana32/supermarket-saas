@@ -105,7 +105,7 @@ async function createSupplierCreditNote(){
  let body:any;try{body=JSON.parse(creditNoteJson);}catch{setError("Credit note JSON is invalid.");return;}
  setBusy(true);setError("");
  try{await request("/finance/supplier-invoices/"+encodeURIComponent(creditNoteInvoiceId)+"/credit-notes",{method:"POST",body:JSON.stringify(body)});
-  setNotice("Supplier credit note posted with AP/GST journal.");await loadSupplierCreditNotes(creditNoteInvoiceId);await loadAccounting();
+  setNotice("Supplier credit note posted with AP/GST journal.");setCreditNoteJson((old:string)=>{try{const value=JSON.parse(old);value.idempotencyKey="store-admin-credit-"+crypto.randomUUID();return JSON.stringify(value,null,2);}catch{return old;}});await loadSupplierCreditNotes(creditNoteInvoiceId);await loadAccounting();
  }catch(e:any){setError(e.message);setBusy(false);}
 }
 async function matchInvoiceLineToGrn(){
@@ -114,7 +114,7 @@ async function matchInvoiceLineToGrn(){
  setBusy(true);setError("");
  try{await request("/finance/supplier-invoice-lines/"+encodeURIComponent(lineId)+"/grn-match",{method:"POST",body:JSON.stringify(body)});
   const rows=await request("/finance/supplier-invoice-lines/"+encodeURIComponent(lineId)+"/grn-matches");
-  setGrnMatches(rows??[]);setNotice("Invoice line allocated to accepted GRN quantity.");
+  setGrnMatches(rows??[]);setGrnMatchJson((old:string)=>{try{const value=JSON.parse(old);value.idempotencyKey="store-admin-grn-"+crypto.randomUUID();return JSON.stringify(value,null,2);}catch{return old;}});setNotice("Invoice line allocated to accepted GRN quantity.");
  }catch(e:any){setError(e.message);setBusy(false);}
 }
 async function loadAccounting(){setBusy(true);setError("");try{const q=new URLSearchParams({from:accountingFrom,to:accountingTo});const [settings,accounts,periods,journals,invoices,settlements,trialBalance,financialSummary,gstSummary,bankStatements,exchangeRates]=await Promise.all([request("/finance/settings"),request("/finance/accounts"),request("/finance/fiscal-periods"),request("/finance/journals?limit=100"),request("/finance/supplier-invoices?limit=100"),request("/finance/settlements?limit=100"),request("/finance/reports/trial-balance?"+q),request("/finance/reports/financial-summary?"+q),request("/finance/reports/gst-summary?"+q),request("/finance/bank-statements"),request("/finance/exchange-rates"),request("/finance/landed-costs"),request("/finance/supplier-invoice-cost-variances")]);setAccounting({settings,accounts,periods,journals,invoices,settlements,trialBalance,financialSummary,gstSummary,bankStatements,exchangeRates,landedCosts,invoiceCostVariances});setNotice("Accounting workspace refreshed.");}catch(e:any){setError(e.message);}finally{setBusy(false);}}

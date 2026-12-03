@@ -255,7 +255,7 @@ financeRouter.post("/finance/supplier-invoices",requireTenantPermission("finance
 financeRouter.post("/finance/supplier-invoices/:invoiceId/payments",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
  try{const p=z.object({paymentDate:z.string().date(),amountMinor:z.string().regex(/^\d{1,14}$/),
   paymentAccountCode:z.string().min(2).max(24),reference:z.string().max(160).nullable().optional(),
-  idempotencyKey:z.string().min(12).max(120),tdsBaseMinor:z.string().regex(/^\\d{1,14}$/).default("0"),
+  idempotencyKey:z.string().min(12).max(120),tdsBaseMinor:z.string().regex(/^\d{1,14}$/).default("0"),
   tdsSection:z.string().trim().min(3).max(20).optional(),tdsRateBasisPoints:z.number().int().min(0).max(10000).default(0),
   tdsAccountCode:z.string().min(2).max(24).optional(),tdsCertificateNumber:z.string().max(100).optional()}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});

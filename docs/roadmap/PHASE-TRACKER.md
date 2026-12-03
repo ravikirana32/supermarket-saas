@@ -2276,3 +2276,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P330 — Partial settlement replay correction (2026-12-03)
 - Exact settlement replays now exclude the same settlement batch's existing allocations from the cumulative unsettled-source calculation; all other batches remain included.
 - Existing batch identity and exact per-source amount comparison remains the replay conflict guard. Local database concurrency and provider acceptance remain deferred.
+
+
+## P331 — Finance route and admin idempotency hardening (2026-12-03)
+- Corrected the supplier payment TDS taxable-base validator to match standard numeric minor-unit input syntax.
+- Store Admin rotates credit-note and GRN-match idempotency keys after successful submissions so subsequent operator actions do not collide with earlier payload fingerprints.
+- Browser/build validation remains deferred.
