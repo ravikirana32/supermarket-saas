@@ -4,6 +4,7 @@ import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {assessTransferReversalSnapshot,assessTransferReversalTotal} from "./transfer-reversal-accounting.js";
 import {validateRazorpayWebhookEnvelope} from "./razorpay-webhook-contract.js";
+import {assessRefundWebhook} from "./refund-webhook-policy.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
 const credentials=()=>{const keyId=process.env.RAZORPAY_KEY_ID?.trim(),keySecret=process.env.RAZORPAY_KEY_SECRET?.trim();if(!keyId||!keySecret)fail("RAZORPAY_NOT_CONFIGURED",503);return {keyId:keyId!,keySecret:keySecret!};};
@@ -147,10 +148,18 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
    return {processed:true,event,transferStatus:status};
   }
   if(event==="refund.processed"||event==="refund.failed"){
-   const refunds=await sequelize.query<any>("SELECT id,refund_case_id,amount_minor::text,status FROM marketplace.parent_payment_refunds WHERE provider_refund_id=:rid AND user_id=:u FOR UPDATE",{replacements:{rid:entity.id,u:userId},type:QueryTypes.SELECT,transaction:tx});
+   const refunds=await sequelize.query<any>("SELECT id,refund_case_id,provider_payment_id,amount_minor::text,status FROM marketplace.parent_payment_refunds WHERE provider_refund_id=:rid AND user_id=:u FOR UPDATE",{replacements:{rid:entity.id,u:userId},type:QueryTypes.SELECT,transaction:tx});
    if(!refunds.length)return {ignored:true,reason:"REFUND_NOT_FOR_MARKETPLACE"};
-   const refund=refunds[0],success=event==="refund.processed";
-   await sequelize.query("UPDATE marketplace.parent_payment_refunds SET status=:s,updated_at=now() WHERE id=:id",{replacements:{s:success?"confirmed":"failed",id:refund.id},transaction:tx});
+   const refund=refunds[0];
+   const assessment=assessRefundWebhook({event:event as "refund.processed"|"refund.failed",currentStatus:String(refund.status),providerAmount:entity.amount,expectedAmount:String(refund.amount_minor),providerPaymentId:entity.payment_id,expectedPaymentId:String(refund.provider_payment_id),currency:entity.currency});
+   if(assessment.status==="duplicate")return {processed:true,event,duplicate:true,status:refund.status};
+   if(assessment.status==="invalid"||assessment.status==="conflict"){
+    if(assessment.status==="invalid")await sequelize.query("UPDATE marketplace.parent_payment_refunds SET status=CASE WHEN status IN ('confirmed','failed') THEN status ELSE 'attention_required' END, failure_code=:reason,updated_at=now() WHERE id=:id",{replacements:{reason:assessment.reason,id:refund.id},transaction:tx});
+    await sequelize.query("UPDATE marketplace.parent_order_refund_cases SET status='attention_required',updated_at=now() WHERE id=:caseId",{replacements:{caseId:refund.refund_case_id},transaction:tx});
+    return {processed:true,event,status:"attention_required",reason:assessment.reason};
+   }
+   const success=assessment.status==="confirmed";
+   await sequelize.query("UPDATE marketplace.parent_payment_refunds SET status=:s,failure_code=NULL,updated_at=now() WHERE id=:id",{replacements:{s:assessment.status,id:refund.id},transaction:tx});
    if(!success)await sequelize.query("UPDATE marketplace.parent_order_refund_cases SET status='attention_required',updated_at=now() WHERE id=:caseId",{replacements:{caseId:refund.refund_case_id},transaction:tx});
    if(success){
     await sequelize.query("UPDATE marketplace.parent_order_refund_cases SET status='refunded',updated_at=now() WHERE id=:caseId",{replacements:{caseId:refund.refund_case_id},transaction:tx});
@@ -161,7 +170,7 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
     const refundedTotal=await sequelize.query<any>("SELECT COALESCE(sum(amount_minor),0)::text AS total FROM marketplace.parent_payment_refunds WHERE parent_order_id=:p AND user_id=:u AND status='confirmed'",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
     await sequelize.query("UPDATE marketplace.parent_orders SET status=:status,updated_at=now() WHERE id=:p AND user_id=:u",{replacements:{status:BigInt(refundedTotal[0]?.total??"0")>=BigInt(parentAmount[0]?.total??"0")?"refunded":"partially_refunded",p:parentOrderId,u:userId},transaction:tx});
    }
-   return {processed:true,event,status:success?"confirmed":"failed"};
+   return {processed:true,event,status:assessment.status};
   }
   return {ignored:true,event};
  });
