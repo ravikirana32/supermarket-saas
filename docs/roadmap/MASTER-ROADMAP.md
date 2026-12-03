@@ -1635,3 +1635,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P371 | Organization invitation approval workflow | Source delivered - runtime pending | Tenant-configurable approval policy, approver permission, MFA approve/reject, delivery gating and acceptance enforcement |
+
+
+| P372 | Invitation approval policy regression hardening | Source delivered - runtime pending | Correct policy lookup and regression contract for approval-gated email delivery |

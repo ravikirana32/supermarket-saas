@@ -76,7 +76,7 @@ organizationRouter.post("/organizations/:organizationId/invitations",requireRece
  const p=invitationSchema.safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
  try{const rawToken=randomBytes(32).toString("base64url"),tokenHash=createHash("sha256").update(rawToken).digest("hex");
  const rows=await withTenantTransaction(req.tenant!.tenantId,async tx=>{
-  const org=await sequelize.query<{id:string}>(`SELECT id FROM organization.organizations WHERE id=:id AND tenant_id=:tenantId AND status='active'`,{replacements:{id:req.params.organizationId,tenantId:req.tenant!.tenantId},type:QueryTypes.SELECT,transaction:tx});
+  const org=await sequelize.query<{id:string}>(`SELECT id,invitation_approval_required FROM organization.organizations WHERE id=:id AND tenant_id=:tenantId AND status='active'`,{replacements:{id:req.params.organizationId,tenantId:req.tenant!.tenantId},type:QueryTypes.SELECT,transaction:tx});
   if(!org.length)throw Object.assign(new Error("ORGANIZATION_NOT_FOUND"),{statusCode:404});
   const user=await sequelize.query<{id:string}>(`SELECT id FROM identity.users WHERE lower(email)=:email AND status='active'`,{replacements:{email:p.data.email},type:QueryTypes.SELECT,transaction:tx});
   if(user.length){const member=await sequelize.query<{id:string}>(`SELECT id FROM organization.organization_members WHERE tenant_id=:tenantId AND organization_id=:orgId AND user_id=:userId AND status='active'`,{replacements:{tenantId:req.tenant!.tenantId,orgId:req.params.organizationId,userId:user[0].id},type:QueryTypes.SELECT,transaction:tx});if(member.length)throw Object.assign(new Error("USER_ALREADY_ACTIVE_IN_ORGANIZATION"),{statusCode:409});}

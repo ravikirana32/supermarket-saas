@@ -210,3 +210,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P371 delivered scope
 - Organization invitation approval is configurable per organization. Pending approval prevents email delivery; a separate tenant-owner approver with recent MFA must approve/reject, and invite creators cannot approve their own requests.
 - Acceptance is blocked until approval. GAP-236 is resolved in source; local validation remains owner-deferred.
+
+
+## P372 regression hardening
+- Invitation creation now reads the organization approval policy in its own route transaction before deciding whether to queue email.

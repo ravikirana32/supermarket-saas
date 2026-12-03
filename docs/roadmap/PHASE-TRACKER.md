@@ -1,3 +1,7 @@
+## Section F — P372 implementation update — 2026-12-03
+- Corrected invitation creation to load the organization's approval policy before choosing approval-pending versus immediate delivery. Added a focused regression contract.
+- GAP-236 remains RESOLVED in source. Local validation remains owner-deferred.
+
 ## Section F — P371 implementation update — 2026-12-03
 - Added organization-configurable invitation approval, separate tenant-owner approver permission, MFA-protected approve/reject, self-approval prevention and email queueing only after approval. Acceptance rejects unapproved invitations.
 - GAP-236 advances OPEN → RESOLVED in source. Local validation remains owner-deferred.
