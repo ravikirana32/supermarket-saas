@@ -11,7 +11,7 @@ const SUPPORTED_RAZORPAY_WEBHOOK_EVENTS = new Set([
 
 /** Validate the deduplication key and event discriminator before touching persistence. */
 export function validateRazorpayWebhookEnvelope(eventId: string, eventType: string): "valid" | RazorpayWebhookEnvelopeError {
-  if (typeof eventId !== "string" || eventId.length < 1 || eventId.length > 255 ||
+  if (typeof eventId !== "string" || eventId.length < 1 || eventId.length > 180 ||
       eventId.trim() !== eventId || !/^[A-Za-z0-9._:-]+$/.test(eventId)) {
     return "INVALID_EVENT_ID";
   }
