@@ -1030,7 +1030,7 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
 export async function createSettlement(tenantId:string,userId:string,input:{
  providerCode:string;settlementReference:string;settlementDate:string;currencyCode:string;
  grossMinor:string;refundMinor?:string;feeMinor:string;feeTaxMinor:string;bankAccountCode:string;
- items:{sourceType:"pos_tender"|"commerce_payment"|"pos_refund";sourceId:string}[];
+ items:{sourceType:"pos_tender"|"commerce_payment"|"pos_refund";sourceId:string;amountMinor?:string}[];
 }){
  return withTenantTransaction(tenantId,async tx=>{
   await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
@@ -1044,7 +1044,7 @@ export async function createSettlement(tenantId:string,userId:string,input:{
   if(refundMinor<0n||refundMinor>BigInt(input.grossMinor))throw fail("SETTLEMENT_REFUNDS_EXCEED_GROSS",400);
   if(net<=0n)throw fail("SETTLEMENT_NET_MUST_BE_POSITIVE",400);
   if(!input.items.length)throw fail("SETTLEMENT_REQUIRES_SOURCE_ALLOCATIONS",400);
-  let allocatedGross=0n,allocatedRefund=0n;const verified=[];const sourceKeys=new Set<string>();
+  let allocatedGross=0n,allocatedRefund=0n;const verified:any[]=[];const sourceKeys=new Set<string>();
   for(const item of input.items){
    const sourceKey=`${item.sourceType}:${item.sourceId}`;
    if(sourceKeys.has(sourceKey))throw fail("DUPLICATE_SETTLEMENT_SOURCE",400);
@@ -1068,8 +1068,17 @@ export async function createSettlement(tenantId:string,userId:string,input:{
    }
    if(source.provider_code!==input.providerCode||String(source.currency_code).trim()!==input.currencyCode)
     throw fail("SETTLEMENT_SOURCE_PROVIDER_OR_CURRENCY_MISMATCH",409);
-   if(item.sourceType==="pos_refund")allocatedRefund+=BigInt(source.amount_minor);else allocatedGross+=BigInt(source.amount_minor);
-   verified.push({sourceType:item.sourceType,sourceId:item.sourceId,amount:String(source.amount_minor),reference:source.provider_reference??null});
+   const sourceAmount=BigInt(source.amount_minor);
+   const priorAllocations=await sequelize.query<any>(`SELECT COALESCE(sum(si.gross_minor),0)::text allocated
+    FROM finance.settlement_items si
+    WHERE si.tenant_id=:tenantId AND si.source_type=:sourceType AND si.source_id=:sourceId`,
+    {replacements:{tenantId,sourceType:item.sourceType,sourceId:item.sourceId},type:QueryTypes.SELECT,transaction:tx});
+   const alreadyAllocated=BigInt(priorAllocations[0].allocated);
+   const allocation=item.amountMinor===undefined?sourceAmount-alreadyAllocated:BigInt(item.amountMinor);
+   if(!/^\d{1,14}$/.test(String(allocation))||allocation<=0n||alreadyAllocated+allocation>sourceAmount)
+    throw fail("SETTLEMENT_SOURCE_ALLOCATION_EXCEEDS_UNSETTLED_BALANCE",409);
+   if(item.sourceType==="pos_refund")allocatedRefund+=allocation;else allocatedGross+=allocation;
+   verified.push({sourceType:item.sourceType,sourceId:item.sourceId,amount:allocation.toString(),reference:source.provider_reference??null});
   }
   if(allocatedGross!==BigInt(input.grossMinor))throw fail("SETTLEMENT_GROSS_DOES_NOT_MATCH_ALLOCATED_PAYMENTS",409);
   if(allocatedRefund!==refundMinor)throw fail("SETTLEMENT_REFUNDS_DO_NOT_MATCH_ALLOCATED_REFUNDS",409);
@@ -1088,10 +1097,10 @@ export async function createSettlement(tenantId:string,userId:string,input:{
     String(b.fee_tax_minor)!==input.feeTaxMinor||String(b.currency_code).trim()!==input.currencyCode||
     b.bank_account_id!==bank)
     throw fail("SETTLEMENT_REFERENCE_ALREADY_USED",409);
-   const priorItems=await sequelize.query<any>(`SELECT source_type,source_id FROM finance.settlement_items
+   const priorItems=await sequelize.query<any>(`SELECT source_type,source_id,gross_minor::text AS amount FROM finance.settlement_items
     WHERE tenant_id=:tenantId AND batch_id=:batch`,{replacements:{tenantId,batch:b.id},type:QueryTypes.SELECT,transaction:tx});
-   const expected=input.items.map(x=>`${x.sourceType}:${x.sourceId}`).sort();
-   const actual=priorItems.map(x=>`${x.source_type}:${x.source_id}`).sort();
+   const expected=verified.map(x=>`${x.sourceType}:${x.sourceId}:${x.amount}`).sort();
+   const actual=priorItems.map(x=>`${x.source_type}:${x.source_id}:${x.amount}`).sort();
    if(expected.length!==actual.length||expected.some((x,i)=>x!==actual[i]))throw fail("SETTLEMENT_REFERENCE_ALREADY_USED",409);
    return {id:b.id,status:b.status,netMinor:String(b.net_minor),replayed:true};
   }

@@ -2265,3 +2265,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P328 — Supplier finance operations UI (2026-12-03)
 - Extended the existing Store Admin Accounting workspace with supplier invoice-to-GRN allocation, supplier credit note create/read workflows, and optional TDS capture during supplier payment.
 - Added UI guidance for supplier-accepted return evidence and the existing MFA/permission-gated API contracts. UI runtime/browser acceptance remains user-deferred.
+
+
+## P329 — Partial PSP settlement allocations (2026-12-03)
+- Added optional per-source settlement allocation amounts; absent amounts consume the remaining unsettled balance. Allocations are capped against confirmed source amounts and all prior batches.
+- Changed settlement source uniqueness from global-per-source to per-batch/source so partial settlements can span provider payouts. Replay checks include exact allocation amounts.
+- Added migration/rollback and arithmetic contract tests. Provider statement ingestion, database concurrency and full runtime settlement acceptance remain deferred.

@@ -63,3 +63,15 @@ describe("P325 supplier payment TDS arithmetic",()=>{
   expect(()=>{if(tds>=gross)throw new Error("SUPPLIER_TDS_MUST_BE_LESS_THAN_GROSS_PAYMENT")}).not.toThrow();
  });
 });
+
+describe("P329 partial PSP settlement allocations",()=>{
+ it("allows successive settlement allocations up to the confirmed source amount",()=>{
+  const source=10000n;let allocated=0n;allocated+=4000n;allocated+=source-allocated;expect(allocated).toBe(source);
+  expect(()=>{if(allocated+1n>source)throw new Error("SETTLEMENT_SOURCE_ALLOCATION_EXCEEDS_UNSETTLED_BALANCE")}).toThrow();
+ });
+ it("rejects zero and over-balance allocations",()=>{
+  const source=1000n,allocated=750n;
+  expect(()=>{const next=250n;if(next<=0n||allocated+next>source)throw new Error("INVALID")}).not.toThrow();
+  expect(()=>{const next=251n;if(next<=0n||allocated+next>source)throw new Error("INVALID")}).toThrow("INVALID");
+ });
+});

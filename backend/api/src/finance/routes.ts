@@ -274,7 +274,7 @@ financeRouter.post("/finance/settlements",requireTenantPermission("finance.settl
   settlementDate:z.string().date(),currencyCode:z.string().regex(/^[A-Z]{3}$/),grossMinor:z.string().regex(/^\d{1,14}$/),refundMinor:z.string().regex(/^\d{1,14}$/).default("0"),
   feeMinor:z.string().regex(/^\d{1,14}$/),feeTaxMinor:z.string().regex(/^\d{1,14}$/),
   bankAccountCode:z.string().min(2).max(24),
-  items:z.array(z.object({sourceType:z.enum(["pos_tender","commerce_payment","pos_refund"]),sourceId:z.string().uuid()}).strict()).min(1).max(500)
+  items:z.array(z.object({sourceType:z.enum(["pos_tender","commerce_payment","pos_refund"]),sourceId:z.string().uuid(),amountMinor:z.string().regex(/^\d{1,14}$/).optional()}).strict()).min(1).max(500)
  }).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await createSettlement(req.tenant!.tenantId,req.auth!.userId,p.data)});

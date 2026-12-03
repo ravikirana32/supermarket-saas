@@ -1,6 +1,6 @@
 # Supermarket SaaS — Cumulative Development
 
-Current delivered cumulative source phase: **P327 — Correct TDS Migration and Validation**. The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
+Current delivered cumulative source phase: **P329 — Partial PSP Settlement Allocations** The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
 
 **Current implementation scope: Section F P298 onward.** Section E P291–P297 source implementation is complete. P298 adds direct Razorpay Standard Payment Links for authenticated and guest checkout. Customer mobile, discovery, SaaS administration, retention analytics, marketplace discovery scalability, referral reward integrity and privacy lifecycle are implemented at source level. User-deferred migrations, builds, tests, PostgreSQL/RLS, provider, browser/mobile and device acceptance remain unverified. Section D acceptance is tracked separately in `docs/runbooks/P288-P290-acceptance-matrix.md`.
 
@@ -238,3 +238,6 @@ P326 corrects supplier payment TDS input typing, credit-note-aware AP balances, 
 
 
 P327 corrects the supplier-payment TDS constraint-only migration and request validator. No local runtime validation is claimed.
+
+
+P329 supports partial PSP settlement allocations across multiple batches while enforcing cumulative confirmed-source limits. Bank feed automation and provider/database runtime acceptance remain outstanding.
