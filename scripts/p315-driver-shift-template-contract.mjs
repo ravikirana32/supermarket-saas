@@ -1,0 +1,14 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const migration=readFileSync(new URL("../database/migrations/202612030021-delivery-driver-shift-templates.sql",import.meta.url),"utf8");
+const service=readFileSync(new URL("../backend/api/src/delivery/driver-shift-template-service.ts",import.meta.url),"utf8");
+const routes=readFileSync(new URL("../backend/api/src/delivery/routes.ts",import.meta.url),"utf8");
+assert.match(migration,/FORCE ROW LEVEL SECURITY/);
+assert.match(migration,/driver_availability_template_occurrence_idx/);
+assert.match(service,/AT TIME ZONE :timezone/);
+assert.match(service,/DRIVER_SHIFT_GENERATION_RANGE_INVALID/);
+assert.match(service,/DRIVER_SHIFT_TEMPLATE_DATE_OVERLAP/);
+assert.match(service,/ON CONFLICT\(template_id,template_occurrence_date\)/);
+assert.match(routes,/shift-templates\/generate/);
+assert.match(routes,/requireStorePermission\("delivery.manage"\)/);
+console.log("P315 driver shift template contract passed");

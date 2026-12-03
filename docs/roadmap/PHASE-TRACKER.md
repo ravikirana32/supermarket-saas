@@ -1,3 +1,9 @@
+## Section F — P315 implementation update — 2026-12-03
+- Added weekly driver shift templates scoped to onboarded driver/store, including weekday, local times, IANA timezone and effective dates.
+- Added overlap validation and Store Admin list/create/pause/resume endpoints.
+- Added bounded generation of availability windows using PostgreSQL timezone conversion, overnight shift support, DST round-trip checks, manual-window conflict skipping and idempotent template/date keys.
+- Added migration/rollback and source contract probe. DST/database/browser acceptance remains deferred.
+
 ## Section F — P314 implementation update — 2026-12-03
 - Added hashed, single-use store driver invitations for existing active tenant members, with expiry, pending-invite replacement and revocation.
 - Added authenticated invite acceptance with user binding, active tenant/store checks, idempotent store membership activation and driver profile creation.

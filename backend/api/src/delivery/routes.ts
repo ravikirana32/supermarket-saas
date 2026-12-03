@@ -8,6 +8,7 @@ import {requireStorePermission} from "../stores/authorization.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
 import {createCarrierShipment,reconcileCarrierShipment,refreshCarrierTracking,getCarrierLabel,normalizeCarrierWebhook,applyCarrierDeliveryWebhook} from "./carrier-adapter.js";
 import {createDriverInvitation,listDriverInvitations,revokeDriverInvitation,acceptDriverInvitation,listStoreDriverProfiles} from "./driver-onboarding-service.js";
+import {createDriverShiftTemplate,listDriverShiftTemplates,setDriverShiftTemplateStatus,generateDriverShiftAvailability} from "./driver-shift-template-service.js";
 import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,generateRecurringDeliverySlots,listDeliveryBlackoutDates,createDeliveryBlackoutDate,deleteDeliveryBlackoutDate,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
  listAvailableDeliverySlots,quoteDelivery,listStoreDeliveries,assignDeliveryDriver,transitionDelivery,listDriverAvailability,createDriverAvailability,setDriverAvailabilityStatus,
  getCustomerDelivery,getCustomerDeliveryEvidence,createCustomerDeliveryDispute,listStoreDeliveryDisputes,reviewStoreDeliveryDispute,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot,recordDriverLocation,issueDeliveryProofOtp,submitDeliveryProof,getCustomerDeliveryProofPhoto,getDeliveryLabelData} from "./service.js";
@@ -56,6 +57,26 @@ deliveryRouter.delete("/stores/:storeId/delivery/drivers/invitations/:invitation
 });
 deliveryRouter.post("/driver/invitations/accept",requireAuth,resolveTenantContext,async(req,res,next)=>{
  try{const p=z.object({token:z.string().min(40).max(60)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await acceptDriverInvitation(req.tenant!.tenantId,req.auth!.userId,p.data.token)});}catch(e){return next(e);}
+});
+
+
+deliveryRouter.get("/stores/:storeId/delivery/drivers/shift-templates",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const p=z.object({driverUserId:z.string().uuid().optional()}).safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await listDriverShiftTemplates(req.tenant!.tenantId,req.store!.id,p.data.driverUserId)});}catch(e){return next(e);}
+});
+deliveryRouter.post("/stores/:storeId/delivery/drivers/:driverUserId/shift-templates",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.driverUserId),p=z.object({weekday:z.number().int().min(0).max(6),
+  startsAtLocal:z.string().regex(/^([01]\\d|2[0-3]):[0-5]\\d$/),endsAtLocal:z.string().regex(/^([01]\\d|2[0-3]):[0-5]\\d$/),
+  timezone:z.string().min(1).max(80),validFrom:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  validUntil:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).nullable().optional(),note:z.string().trim().max(240).nullable().optional()}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.status(201).json({data:await createDriverShiftTemplate(req.tenant!.tenantId,req.store!.id,req.auth!.userId,{...p.data,driverUserId:id.data,validUntil:p.data.validUntil??null,note:p.data.note??null})});
+ }catch(e){return next(e);}
+});
+deliveryRouter.patch("/stores/:storeId/delivery/drivers/shift-templates/:templateId/status",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.templateId),p=z.object({status:z.enum(["active","paused"])}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await setDriverShiftTemplateStatus(req.tenant!.tenantId,req.store!.id,id.data,p.data.status)});}catch(e){return next(e);}
+});
+deliveryRouter.post("/stores/:storeId/delivery/drivers/shift-templates/generate",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const p=z.object({fromDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),toDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),driverUserId:z.string().uuid().nullable().optional()}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await generateDriverShiftAvailability(req.tenant!.tenantId,req.store!.id,req.auth!.userId,{...p.data,driverUserId:p.data.driverUserId??null})});}catch(e){return next(e);}
 });
 
 deliveryRouter.get("/stores/:storeId/delivery/config",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
