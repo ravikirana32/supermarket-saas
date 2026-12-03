@@ -195,3 +195,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P368 delivered scope
 - Multi-store pickup now reserves each store's published slot capacity atomically, compensates partial reservations on failure and releases capacity when an eligible plan is cancelled before store preparation.
 - Customer mobile slot selection and travel-time route optimization remain.
+
+
+## P369 delivered scope
+- Store admins can manage pickup windows in the dispatch view. Customers can select a published pickup slot for every child store, confirm the plan, see pickup codes/COD due and cancel before stores begin preparation.
+- Road travel-time optimization and dynamic pickup sequencing remain.

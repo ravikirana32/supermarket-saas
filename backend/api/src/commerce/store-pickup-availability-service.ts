@@ -39,7 +39,7 @@ export async function assertPickupSlotWindowAvailable(tenantId:string,storeId:st
  });
 }
 export async function getMarketplacePickupAvailability(userId:string,parentOrderId:string){
- const children=await withUserTransaction(userId,tx=>sequelize.query<any>("SELECT tenant_id AS \"tenantId\",store_id AS \"storeId\",order_id AS \"childOrderId\",store_name AS \"storeName\",sequence_number AS \"sequenceNumber\" FROM marketplace.parent_order_children WHERE parent_order_id=:parentOrderId AND user_id=:userId ORDER BY sequence_number",
+ const children=await withUserTransaction(userId,tx=>sequelize.query<any>("SELECT c.tenant_id AS \"tenantId\",c.store_id AS \"storeId\",c.order_id AS \"childOrderId\",c.store_name AS \"storeName\",c.sequence_number AS \"sequenceNumber\" FROM marketplace.parent_order_children c JOIN marketplace.parent_orders p ON p.id=c.parent_order_id AND p.user_id=c.user_id WHERE c.parent_order_id=:parentOrderId AND c.user_id=:userId AND p.fulfilment_method='pickup' ORDER BY c.sequence_number",
   {replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx}));
  if(children.length<2)throw fail("MARKETPLACE_PICKUP_REQUIRES_MULTIPLE_STORES",409);
  const stores=[];

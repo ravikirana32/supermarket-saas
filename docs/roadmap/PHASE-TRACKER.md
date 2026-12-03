@@ -1,3 +1,7 @@
+## Section F — P369 implementation update — 2026-12-03
+- Wired Store Admin pickup-window publishing/list/cancellation and customer mobile multi-store pickup availability, per-store slot selection, plan confirmation, pickup-code/COD display and pre-preparation cancellation. Availability is limited to pickup fulfilment orders.
+- GAP-185 remains PARTIAL pending road travel-time optimization and dynamic pickup stop sequencing. Local validation remains owner-deferred.
+
 ## Section F — P368 implementation update — 2026-12-03
 - Added atomic per-store pickup-window capacity reservation with row locking, partial multi-store compensation and safe customer cancellation that releases slot capacity. Cancelled plans can be replanned with a new idempotency key.
 - GAP-185 remains PARTIAL pending customer mobile slot selection and multi-store route-time optimization. Local validation remains owner-deferred.
