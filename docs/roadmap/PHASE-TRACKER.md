@@ -2463,3 +2463,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added a tenant-scoped, date-bounded CSV export of POS and ecommerce outward sales at line level, including merchandise GST components and separately itemized delivery-service GST snapshots.
 - Reuses existing MFA-protected accounting-export route, 50,000-row bound, CSV formula-injection protection, SHA-256 content digest and immutable export audit history.
 - GAP-213 remains PARTIAL for GST return/credit-note adjustments, HSN/SAC statutory classification, e-invoice/e-way bill, filing-provider submission and certified import acceptance. Local validation remains owner-deferred.
+
+
+## Phase numbering reconciliation — P363/P364
+- The main branch already contained P363 (GST outward sales register) before the ecommerce return COGS follow-up was committed. The follow-up commit was accidentally labeled P363 as well; this roadmap normalizes the return COGS work item to P364 and subsequent work continues at P365. No source changes were discarded.

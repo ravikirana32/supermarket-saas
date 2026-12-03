@@ -172,3 +172,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P363 delivered scope
 - Confirmed ecommerce refunds now reverse COGS for restocked returned quantities using original inventory issue cost, and historical missing reversals can be backfilled through the finance posting outbox.
 - Ecommerce exchange replacement/price-difference settlement and disposal-loss accounting remain open.
+
+
+## P364 delivered scope and numbering reconciliation
+- Ecommerce restocked-return COGS reversal is tracked as P364; the repository already had P363 for the GST outward sales register, so the follow-up commit's duplicate P363 label is corrected in the roadmap. Future work continues at P365.

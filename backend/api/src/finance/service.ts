@@ -729,7 +729,7 @@ export async function reconcileFinancePostingSources(tenantId:string,input:{from
      AND NOT EXISTS(SELECT 1 FROM finance.journal_entries j WHERE j.tenant_id=f.tenant_id
       AND j.source_type='commerce_refund' AND j.source_id=f.id::text AND j.status='posted')
    UNION ALL
-   SELECT 'commerce_return_cogs'::text,rl.id,o.store_id,rl.processed_at FROM commerce.order_return_lines rl
+   SELECT 'commerce_return_cogs'::text,r.refund_id,o.store_id,MAX(rl.processed_at) FROM commerce.order_return_lines rl
     JOIN commerce.order_cancellation_requests r ON r.id=rl.request_id AND r.tenant_id=rl.tenant_id
     JOIN commerce.order_refunds f ON f.id=r.refund_id AND f.tenant_id=r.tenant_id
     JOIN commerce.orders o ON o.id=rl.order_id AND o.tenant_id=rl.tenant_id
@@ -738,6 +738,7 @@ export async function reconcileFinancePostingSources(tenantId:string,input:{from
      AND rl.processed_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
      AND NOT EXISTS(SELECT 1 FROM finance.journal_entries j WHERE j.tenant_id=rl.tenant_id
       AND j.source_type='commerce_return_cogs' AND j.source_id=rl.id::text AND j.status='posted')
+    GROUP BY r.refund_id,o.store_id
   ) candidates ORDER BY source_date,source_type,source_id LIMIT :limit`,
   {replacements:{tenantId,fromDate:input.from,toDate:input.to,limit:Math.min(Math.max(Math.floor(input.limit),1),500)},
    type:QueryTypes.SELECT,transaction:tx});
@@ -788,8 +789,8 @@ export async function processFinancePostingOutboxItem(tenantId:string,workerId="
    result=await withTenantTransaction(tenantId,tx=>postCommerceRefundJournalInTransaction(tx,tenantId,null,event.source_id));
   }else if(event.source_type==="commerce_return_cogs"){
    result=await withTenantTransaction(tenantId,async tx=>{
-    const rows=await sequelize.query<any>("SELECT r.refund_id AS \"refundId\" FROM commerce.order_return_lines rl JOIN commerce.order_cancellation_requests r ON r.id=rl.request_id AND r.tenant_id=rl.tenant_id JOIN commerce.order_refunds f ON f.id=r.refund_id AND f.tenant_id=r.tenant_id WHERE rl.tenant_id=:tenantId AND rl.id=:returnLineId AND f.status='confirmed'",
-     {replacements:{tenantId,returnLineId:event.source_id},type:QueryTypes.SELECT,transaction:tx});
+    const rows=await sequelize.query<any>("SELECT r.refund_id AS \"refundId\" FROM commerce.order_cancellation_requests r JOIN commerce.order_refunds f ON f.id=r.refund_id AND f.tenant_id=r.tenant_id WHERE r.tenant_id=:tenantId AND r.refund_id=:refundId AND f.status='confirmed' AND EXISTS(SELECT 1 FROM commerce.order_return_lines rl WHERE rl.request_id=r.id AND rl.tenant_id=r.tenant_id AND rl.status='restocked' AND rl.disposition='restock' AND rl.stock_movement_id IS NOT NULL) LIMIT 1",
+     {replacements:{tenantId,refundId:event.source_id},type:QueryTypes.SELECT,transaction:tx});
     if(!rows.length)throw fail("CONFIRMED_COMMERCE_RETURN_REFUND_NOT_FOUND",409);
     return postCommerceReturnCogsReversalInTransaction(tx,tenantId,null,rows[0].refundId);
    });
