@@ -37,7 +37,7 @@ Run:
 - `pnpm --dir backend/api typecheck`
 - `pnpm --dir backend/api build`
 - `pnpm --dir backend/api exec vitest run src/marketplace/transfer-reversal-accounting.test.ts`
-- `pnpm --dir backend/api exec vitest run src/marketplace/refund-webhook-policy.test.ts src/marketplace/payment-capture-webhook-policy.test.ts src/marketplace/transfer-webhook-policy.test.ts`
+- `pnpm --dir backend/api exec vitest run src/marketplace/refund-webhook-policy.test.ts src/marketplace/payment-capture-webhook-policy.test.ts src/marketplace/transfer-webhook-policy.test.ts src/marketplace/razorpay-webhook-contract.test.ts`
 - `pnpm --dir backend/api test`
 
 Also build Store Admin, Storefront, Superadmin and Driver Mobile using their documented workspace scripts. Record command, environment, exit code and sanitized log artifact. GitHub Actions are manually disabled; an empty commit-status list is not a passing CI result.
