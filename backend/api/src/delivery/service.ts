@@ -439,8 +439,12 @@ export async function issueDeliveryProofOtp(t:string,u:string,d:string){
 });
  try{const response=await fetch(adapter.endpoint,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+adapter.apiKey},body:JSON.stringify({to:phone,template:"delivery-proof-otp",variables:{code,minutes:5}}),signal:AbortSignal.timeout(10000)});if(!response.ok)throw new Error("SMS_PROVIDER_HTTP_"+response.status);}
  catch{await withTenantTransaction(t,tx=>sequelize.query("UPDATE delivery.delivery_proof_challenges SET status='failed',updated_at=now() WHERE tenant_id=:t AND id=:id AND status='sending'",{replacements:{t,id:challenge},transaction:tx}));throw fail("DELIVERY_OTP_SEND_FAILED",502);}
- const marked=await withTenantTransaction(t,tx=>sequelize.query<any>("UPDATE delivery.delivery_proof_challenges SET status='sent',sent_at=now(),updated_at=now() WHERE tenant_id=:t AND id=:id AND status='sending' RETURNING id",{replacements:{t,id:challenge},type:QueryTypes.SELECT,transaction:tx}));
- if(!marked.length||!canMarkDeliveryOtpChallengeSent("sending"))throw fail("DELIVERY_OTP_CHALLENGE_SUPERSEDED",409);
+ const marked=await withTenantTransaction(t,async tx=>{
+  const current=await sequelize.query<any>("SELECT status FROM delivery.delivery_proof_challenges WHERE tenant_id=:t AND id=:id FOR UPDATE",{replacements:{t,id:challenge},type:QueryTypes.SELECT,transaction:tx});
+  if(!current.length||!canMarkDeliveryOtpChallengeSent(String(current[0].status)))return [];
+  return sequelize.query<any>("UPDATE delivery.delivery_proof_challenges SET status='sent',sent_at=now(),updated_at=now() WHERE tenant_id=:t AND id=:id AND status='sending' RETURNING id",{replacements:{t,id:challenge},type:QueryTypes.SELECT,transaction:tx});
+ });
+ if(!marked.length)throw fail("DELIVERY_OTP_CHALLENGE_SUPERSEDED",409);
  return {challengeId:challenge,expiresInSeconds:300,recipientPhoneMasked:phone.replace(/.(?=.{4})/g,"*")};
 }
 export async function submitDeliveryProof(t:string,u:string,d:string,i:{recipientName:string;signatureText:string;otpCode:string;photoDataUrl?:string|null}){
