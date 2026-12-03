@@ -519,7 +519,7 @@ RH-03 adds a clean-database migration runner that atomically records each migrat
 |---|---|---|---|---|
 | GAP-234 | High | RESOLVED | Invitation delivery is queued in the transactional notification outbox; generic provider worker supports leases, idempotency, exponential retry and terminal failure; signed, replay-protected delivered/bounced/complaint callbacks update delivery status. Provider credentials and live delivery validation are deferred | GR-02 |
 | GAP-235 | High | RESOLVED | Tenant administration UI supports organization/store onboarding and lifecycle, invitation management, catalogue lifecycle, product CSV preview/commit, bounded product/category/variant bulk imports and CSV exports; activation checks require active tax code, effective tax rate and active price-list coverage for every active variant | GR-02 |
-| GAP-236 | Medium | OPEN | Organization invitation approval policy and approver workflow (optional tenant-configurable approval before invitation delivery); current delivery is direct to authorized organization managers | GR-12 |
+| GAP-236 | Medium | RESOLVED | P371 adds organization-level configurable invitation approval, tenant-owner approver permission, MFA-protected approve/reject, requester self-approval prevention, email delivery only after approval and acceptance blocked until approval. | GR-12 / P371 |
 
 ## Gap remediation history — GR-01
 
@@ -2250,3 +2250,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 
 - P370 adds road-aware multi-store pickup sequencing using configured road matrices, pickup time-window feasibility, persisted distance/duration and explicit non-road fallback. Live traffic/rerouting remain.
+
+
+## Section F P371 implementation update — 2026-12-03
+- GAP-236 resolved in source: organization-level configurable invitation approval, tenant-owner approver permission, MFA-protected approve/reject, self-approval prevention, email delivery only after approval and acceptance blocked until approval. Policy and decisions are audited.
+- Local migration/RLS/build/test/browser acceptance remains owner-deferred.

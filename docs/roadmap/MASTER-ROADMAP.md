@@ -1632,3 +1632,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P370 | Road-aware multi-store pickup sequencing | Source delivered - runtime pending | OSRM-compatible road matrix, time-window-aware stop order, per-stop arrival estimates and truthful fallback |
+
+
+| P371 | Organization invitation approval workflow | Source delivered - runtime pending | Tenant-configurable approval policy, approver permission, MFA approve/reject, delivery gating and acceptance enforcement |

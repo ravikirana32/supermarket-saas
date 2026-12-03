@@ -1,3 +1,7 @@
+## Section F — P371 implementation update — 2026-12-03
+- Added organization-configurable invitation approval, separate tenant-owner approver permission, MFA-protected approve/reject, self-approval prevention and email queueing only after approval. Acceptance rejects unapproved invitations.
+- GAP-236 advances OPEN → RESOLVED in source. Local validation remains owner-deferred.
+
 ## Section F — P370 implementation update — 2026-12-03
 - Added road-aware multi-store pickup sequencing through the configured OSRM-compatible routing table API. The earliest pickup window anchors the route; subsequent stores are ordered by shortest feasible road duration while respecting published time windows.
 - Persisted route source, total road distance/duration, per-stop arrival estimates and fallback warning. Missing provider/GPS uses chronological slots without fabricated metrics; infeasible road sequence falls back with an explicit warning.

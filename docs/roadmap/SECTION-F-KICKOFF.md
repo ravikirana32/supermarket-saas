@@ -205,3 +205,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P370 delivered scope
 - Multi-store pickup route order now uses configured road travel-time matrices and respects published pickup windows. Route estimates and explicit fallback reasons are persisted with the pickup run.
 - Live traffic, missed-slot rerouting and customer-defined starting point remain. Local validation remains owner-deferred.
+
+
+## P371 delivered scope
+- Organization invitation approval is configurable per organization. Pending approval prevents email delivery; a separate tenant-owner approver with recent MFA must approve/reject, and invite creators cannot approve their own requests.
+- Acceptance is blocked until approval. GAP-236 is resolved in source; local validation remains owner-deferred.
