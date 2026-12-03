@@ -15,7 +15,7 @@ Rule: Do not start P291 or Section E until every applicable gate below has recor
 | P290 OTP/POD | HMAC-digested OTP, five-minute expiry, five-attempt lockout, one-time verification before delivery completion | Source present; SMS and negative-path acceptance pending |
 | P290 carrier | Shipment create/tracking/label, stable reference, unknown-outcome lookup/reconcile, signed normalized webhooks | Source present; each configured carrier sandbox pending |
 | P290 GPS | Background location, SecureStore offline queue, replay, 24-hour expiry, 500-point cap and server idempotency | Source present; real-device acceptance pending |
-| Razorpay reversal fix | Cumulative provider reversal amount checked against original transfer total and pre-reversal baseline | Source correction committed; regression test authored, not executed |
+| Razorpay reversal fix | Cumulative provider reversal amount checked against original transfer total and pre-reversal baseline; webhook snapshots cannot move the stored total backwards or above the transfer | Source corrections committed; regression tests authored, not executed |
 
 ## 2. Required database acceptance
 
@@ -88,3 +88,9 @@ Verify customer sign-in and basket across 2–10 eligible stores; server-side pr
 For every gate attach command/provider/device, environment, date, result, sanitized logs/screenshots and responsible operator. Never attach API secrets, OTP values, personal customer data or bank/KYC documents to repository evidence.
 
 Section D exit requires source defects fixed and all applicable local/database/provider/device/E2E acceptance rows verified, with roadmap, phase tracker and master gap register reconciled. Until then, Section D remains active and Section E remains blocked.
+
+
+## 4.1 Transfer reversal webhook ordering
+- `transfer.reversed` must include a valid cumulative `amount_reversed` value. Missing, malformed or above-transfer totals are retained for operator attention without overwriting the stored aggregate.
+- A webhook carrying a lower cumulative total than the already accepted aggregate is treated as stale/out-of-order; the stored total is not reduced. A failed-transfer event still moves the transfer to operator attention.
+- The focused snapshot regression cases are in `src/marketplace/transfer-reversal-accounting.test.ts`. They are authored but not executed; sandbox delivery ordering and database behavior remain acceptance gates.
