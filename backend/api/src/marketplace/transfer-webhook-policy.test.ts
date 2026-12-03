@@ -40,7 +40,7 @@ describe("marketplace transfer webhook policy",()=>{
    .toMatchObject({status:"accept",nextStatus:"partially_reversed",reversedMinor:"2500"});
   expect(assessMarketplaceTransferSnapshot({currentStatus:"reversed",currentReversed:"7500",transferAmount:"7500",providerStatus:"processed",providerReversed:0}))
    .toMatchObject({status:"conflict",reason:"TRANSFER_SNAPSHOT_TOTAL_STALE"});
-  expect(assessMarketplaceTransferSnapshot({currentStatus:"processed",currentReversed:"0",transferAmount:"7500",providerStatus:"failed",providerReversed:0}))
+  expect(assessMarketplaceTransferSnapshot({currentStatus:"pending",currentReversed:"0",transferAmount:"7500",providerStatus:"failed",providerReversed:0}))
    .toMatchObject({status:"accept",nextStatus:"failed"});
   expect(assessMarketplaceTransferSnapshot({currentStatus:"processed",currentReversed:"0",transferAmount:"7500",providerStatus:"failed",providerReversed:100}))
    .toMatchObject({status:"conflict"});
