@@ -176,3 +176,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 ## P364 delivered scope and numbering reconciliation
 - Ecommerce restocked-return COGS reversal is tracked as P364; the repository already had P363 for the GST outward sales register, so the follow-up commit's duplicate P363 label is corrected in the roadmap. Future work continues at P365.
+
+
+## P365 delivered scope
+- Parent-level multi-store pickup planning now coordinates a pickup slot and secure pickup code for every child store and captures COD due per store. Store-side hand-off and COD collection remain next.

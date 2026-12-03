@@ -4,6 +4,7 @@ import {z} from "zod";
 import {requireAuth} from "../auth/middleware.js";
 import {createMarketplaceCart,addMarketplaceCartLine,removeMarketplaceCartLine,createMarketplaceOrder,listMarketplaceOrders,getMarketplaceOrder,requestMarketplaceCancellation} from "./service.js";
 import {createMarketplaceDeliveryConsolidation,getMarketplaceDeliveryConsolidation,dispatchMarketplaceDeliveryRun,reconcileMarketplaceDeliveryRun,applyMarketplaceCarrierWebhook} from "./parent-delivery-service.js";
+import {createMarketplacePickupConsolidation,getMarketplacePickupConsolidation} from "./parent-pickup-service.js";
 
 export const marketplaceRouter=Router();
 const profile=z.object({displayName:z.string().trim().min(2).max(180),
@@ -75,6 +76,15 @@ marketplaceRouter.post("/marketplace/orders/:parentOrderId/cancellations",async(
  try{const p=z.object({idempotencyKey:z.string().min(12).max(120),reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.status(202).json({data:await requestMarketplaceCancellation(req.auth!.userId,req.params.parentOrderId,p.data)});}catch(e){return next(e);}
 });
 
+marketplaceRouter.post("/marketplace/orders/:parentOrderId/pickup-consolidation",async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.parentOrderId),p=z.object({idempotencyKey:z.string().trim().min(12).max(180),slots:z.array(z.object({childOrderId:z.string().uuid(),slotStartsAt:z.string().datetime(),slotEndsAt:z.string().datetime()}).strict()).min(2).max(12)}).strict().safeParse(req.body);
+ if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+ return res.status(201).json({data:await createMarketplacePickupConsolidation(req.auth!.userId,id.data,p.data.idempotencyKey,p.data.slots)});
+ }catch(e){return next(e);}
+});
+marketplaceRouter.get("/marketplace/orders/:parentOrderId/pickup-consolidation",async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.parentOrderId);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await getMarketplacePickupConsolidation(req.auth!.userId,id.data)});}catch(e){return next(e);}
+});
 marketplaceRouter.post("/marketplace/orders/:parentOrderId/delivery-consolidation",async(req,res,next)=>{
  try{const id=z.string().uuid().safeParse(req.params.parentOrderId),p=z.object({idempotencyKey:z.string().trim().min(12).max(120)}).strict().safeParse(req.body);
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
