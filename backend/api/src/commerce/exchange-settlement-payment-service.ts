@@ -163,6 +163,11 @@ export async function confirmOrderExchangeSettlementRefund(tenantId:string,input
    {replacements:{tenantId,refundId:input.refundId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)return null;const r=rows[0];
   if(input.providerCode!=="razorpay"||r.paymentId!==input.paymentId||r.amountMinor!==input.amountMinor||String(r.currencyCode).trim().toUpperCase()!==input.currencyCode.toUpperCase())fail("EXCHANGE_REFUND_IDENTITY_AMOUNT_MISMATCH",409);
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:lockKey,0))",{replacements:{lockKey:tenantId+":exchange-provider-refund:"+input.providerReference},transaction:tx});
+  const reused=await sequelize.query<any>(`SELECT id FROM commerce.order_exchange_settlement_refunds
+   WHERE tenant_id=:tenantId AND provider_refund_reference=:reference AND id<>:refundId LIMIT 1`,
+   {replacements:{tenantId,reference:input.providerReference,refundId:r.id},type:QueryTypes.SELECT,transaction:tx});
+  if(reused.length)fail("EXCHANGE_PROVIDER_REFUND_REFERENCE_ALREADY_CONSUMED",409);
   const prior=await sequelize.query<any>("SELECT payload_hash FROM commerce.order_exchange_settlement_refund_events WHERE tenant_id=:tenantId AND provider_event_id=:eventId",
    {replacements:{tenantId,eventId:input.providerEventId},type:QueryTypes.SELECT,transaction:tx});
   if(prior.length){if(prior[0].payload_hash!==input.payloadHash)fail("EXCHANGE_REFUND_EVENT_ID_COLLISION",409);return {replayed:true,status:r.status};}

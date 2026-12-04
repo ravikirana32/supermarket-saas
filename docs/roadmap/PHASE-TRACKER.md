@@ -3625,3 +3625,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P590 — Historical duplicate exchange payment evidence diagnostics
 - Added duplicate confirmed provider reference and multiple-confirmed-attempt detection to exchange lifecycle reconciliation and Store Admin.
 - GAP-211 remains PARTIAL; source contract authored, not executed.
+
+
+## P591 — Exchange refund provider-reference uniqueness
+- Added advisory-lock serialization and tenant-scoped unique index for provider refund references, with fail-safe historical duplicate preflight.
+- GAP-211 remains PARTIAL; source contract authored, not executed.

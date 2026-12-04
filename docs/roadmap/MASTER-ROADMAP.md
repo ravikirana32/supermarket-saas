@@ -2333,3 +2333,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P590 — Historical duplicate exchange payment evidence diagnostics
 - Added lifecycle reconciliation checks for duplicate confirmed provider payment references across exchange attempts and multiple confirmed payment attempts within one settlement. Store Admin displays both counts to support safe remediation before/after P588 uniqueness migration.
 - Diagnostics are read-only; no historical payment evidence is rewritten. GAP-211 remains PARTIAL.
+
+
+## P591 — Exchange refund provider-reference uniqueness
+- Provider refund references are now serialized during exchange refund confirmation and cannot be consumed by another exchange refund within the same tenant. A partial unique index enforces non-null provider refund reference uniqueness; migration preflight halts on historical duplicates for manual review.
+- GAP-211 remains PARTIAL pending migration/runtime/provider acceptance.

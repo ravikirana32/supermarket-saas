@@ -1173,3 +1173,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P590 implementation update — 2026-12-04
 - Added read-only detection for provider payment reference reuse across confirmed attempts and multiple confirmed attempts for one exchange settlement. Store Admin displays both counts to support manual historical-data review.
 - GAP-211 remains PARTIAL.
+
+
+## P591 implementation update — 2026-12-04
+- Exchange refund confirmation now serializes provider reference consumption and rejects reuse. Database partial unique index enforces the invariant; migration stops for manual review if historical duplicates exist.
+- GAP-211 remains PARTIAL.
