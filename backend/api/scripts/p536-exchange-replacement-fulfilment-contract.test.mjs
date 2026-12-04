@@ -1,0 +1,8 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/commerce/exchange-replacement-fulfilment-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../src/commerce/routes.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../database/migrations/202612040084-commerce-exchange-replacement-fulfilments.sql",import.meta.url),"utf8");
+test("P536 replacement fulfilment requires settled exchange and active reserved replacement stock",()=>{assert.match(service,/EXCHANGE_NOT_READY_FOR_REPLACEMENT_FULFILMENT/);assert.match(service,/EXCHANGE_REPLACEMENT_STOCK_NOT_RESERVED/);});
+test("P536 dispatch issues stock idempotently and recovers interrupted dispatching batches",()=>{assert.match(service,/fulfillReservation\(/);assert.match(service,/exchange-fulfilment:/);assert.match(service,/\["reserved","dispatching","manual_review"\]/);assert.match(service,/status IN \('reserved','failed'\)/);});
+test("P536 store fulfilment endpoints require order management and recent MFA for writes",()=>{assert.match(routes,/create-replacement-fulfilment/);assert.match(routes,/dispatch-replacement-fulfilment/);assert.match(routes,/requireStorePermission\("commerce\.order\.manage"\),requireRecentMfa/);});
+test("P536 fulfilment records are tenant-RLS protected and linked to exact stock, warehouse and location records",()=>{assert.match(migration,/FORCE ROW LEVEL SECURITY/);assert.match(migration,/order_exchange_replacement_reservations\(tenant_id,stock_reservation_id\)/);assert.match(migration,/FOREIGN KEY\(warehouse_id,tenant_id\)/);});

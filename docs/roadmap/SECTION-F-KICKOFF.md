@@ -895,3 +895,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P535 implementation update — 2026-12-04
 - Store staff can initiate the exchange refund through an MFA-protected flow after inspection and refund-due state. The system validates original payment and cumulative refund ceiling, dispatches under P212 governance and reconciles unknown outcomes. Signed refund callbacks settle or flag manual review.
 - GAP-211 remains PARTIAL; replacement fulfilment remains open.
+
+
+## P536 implementation update — 2026-12-04
+- Store staff can create and dispatch replacement fulfilment after exchange settlement and replacement stock reservation. The workflow snapshots delivery address and lines, issues stock idempotently and exposes per-line failures for retry.
+- Carrier booking/tracking/POD remain open; GAP-211 remains PARTIAL.

@@ -2058,3 +2058,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P535 — Razorpay refund execution for exchange customer-refund settlements
 - Added durable exchange refund intents and MFA-protected store dispatch using the existing Razorpay refund adapter under P212 governance. The workflow enforces original confirmed payment identity and cumulative refund ceiling across ordinary and exchange refunds; unknown outcomes reconcile before retry.
 - Signed refund webhooks confirm exchange-specific refund intents. Confirmed refunds settle the exchange; failed outcomes require manual review. GAP-211 remains PARTIAL; guest refund handling and replacement fulfilment remain open.
+
+
+## P536 — Exchange replacement fulfilment and inventory issue
+- Added durable replacement fulfilment records after inspection, settlement and complete stock reservation. The fulfilment snapshots the original shipping address and exact replacement lines, then issues stock through inventory with stable per-line idempotency and interrupted-dispatch recovery.
+- Carrier booking, tracking and proof of delivery remain open. GAP-211 remains PARTIAL.

@@ -3351,3 +3351,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P535 — Razorpay refund execution for exchange customer-refund settlements
 - Added exchange-specific Razorpay refund intent, cumulative refund guard, P212-governed dispatch/reconciliation and signed webhook confirmation with manual-review failure state.
 - GAP-211 remains PARTIAL; guest refund and replacement fulfilment remain open.
+
+
+## P536 — Exchange replacement fulfilment and inventory issue
+- Added store-scoped replacement fulfilment creation, address/line snapshots and idempotent stock issue from reserved replacement inventory. Interrupted dispatches can resume safely.
+- GAP-211 remains PARTIAL; carrier and POD integration remain open.

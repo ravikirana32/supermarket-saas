@@ -1,0 +1,4 @@
+BEGIN;
+DROP TABLE commerce.order_exchange_replacement_fulfilment_lines;
+DROP TABLE commerce.order_exchange_replacement_fulfilments;
+COMMIT;

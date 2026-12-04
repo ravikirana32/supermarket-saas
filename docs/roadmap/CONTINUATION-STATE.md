@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P536
+Next product phase: P537
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -565,3 +565,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P535 checkpoint
 - Added exchange customer-refund intent and Razorpay dispatch/reconciliation using original confirmed payment identity, cumulative refund guard, P212 provider governance and signed webhook confirmation.
 - GAP-211 remains PARTIAL. Next work: replacement order/fulfilment convergence and guest exchange payment/refund support.
+
+
+## P536 checkpoint
+- Added durable replacement fulfilment and idempotent inventory issue after settlement and stock reservation, with address/line snapshots and interrupted-dispatch recovery.
+- GAP-211 remains PARTIAL. Next work: carrier/POD integration and guest exchange settlement flows.

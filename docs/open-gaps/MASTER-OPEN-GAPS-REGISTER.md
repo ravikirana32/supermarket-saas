@@ -2677,3 +2677,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P535 implementation update — Exchange customer refund execution
 - Added durable Razorpay refund intent and MFA-protected store dispatch for customer-refund exchange settlements. Cumulative refunds cannot exceed the original payment; provider calls use P212 governance and unknown outcomes reconcile before retry. Signed webhooks settle or move the exchange to manual review.
 - GAP-211 remains PARTIAL. Guest exchange refund and replacement fulfilment remain outstanding; no provider sandbox/runtime acceptance or global gap-count promotion is claimed.
+
+
+## P536 implementation update — Exchange replacement fulfilment
+- Added store-controlled replacement fulfilment creation and inventory issue after inspection, settlement and complete stock reservation. Exact delivery/line snapshots and stable per-line idempotency support safe retry after interruption.
+- Carrier booking, tracking and POD remain open. GAP-211 remains PARTIAL; no runtime acceptance or global gap-count promotion is claimed.
