@@ -2582,3 +2582,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Reclassified GAP-218 finance runtime/integration acceptance and GAP-226 subscription runtime/browser acceptance to DEFERRED because their remaining work is local validation, not missing source functionality.
 - Reclassified GAP-228 lockfile generation/provenance to DEFERRED pending owner-approved dependency resolution, pinned registry and frozen-install receipts. No lockfile is fabricated and no approval is presumed.
 - Section F register now reports 0 OPEN, 44 PARTIAL, 11 RESOLVED and 4 DEFERRED (59 total). Deferred items are not counted as completed or production-certified.
+
+
+## P386 — Cross-store delivery capacity and carrier dispatch coordination
+- Parent run creation validates that every selected store delivery still owns a positive reserved slot count within capacity and persists slot/reservation state per leg.
+- Before dispatch, a single transaction locks every child delivery and slot across tenant contexts, verifies all remain queued/unassigned and atomically claims all for the same carrier run.
+- Store driver assignment and cancellation are blocked while a carrier claim is active. Deterministic provider rejection releases claims; ambiguous outcomes retain them to prevent duplicate dispatch. Native recipient proof marks the slot reservation consumed.
+- GAP-183 is RESOLVED at source level. Global provider fleet quotas and automated carrier cancellation remain future enhancements, not blockers to the original multi-store coordination gap. Local validation remains owner-deferred.

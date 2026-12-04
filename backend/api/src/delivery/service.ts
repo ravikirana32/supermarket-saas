@@ -333,11 +333,12 @@ export async function reserveDeliveryInTransaction(tx:any,tenantId:string,storeI
 }
 
 export async function cancelDeliveryInTransaction(tx:any,tenantId:string,orderId:string,actorUserId:string){
- const rows=await sequelize.query<any>(`SELECT id,status,slot_id FROM delivery.deliveries
+ const rows=await sequelize.query<any>(`SELECT id,status,slot_id,external_carrier_run_id FROM delivery.deliveries
   WHERE tenant_id=:tenantId AND order_id=:orderId FOR UPDATE`,
   {replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
  if(!rows.length)return;
  const d=rows[0];
+ if(d.external_carrier_run_id)throw fail("DELIVERY_MANAGED_BY_MARKETPLACE_CARRIER",409);
  if(d.status==="cancelled")return;
  if(!["queued","assigned","accepted"].includes(d.status))throw fail("DELIVERY_ALREADY_DISPATCHED_CANNOT_CANCEL",409);
  if(d.slot_id){
@@ -392,10 +393,11 @@ export async function assignDeliveryDriver(tenantId:string,storeId:string,delive
    AND store_id=:storeId AND user_id=:driver AND status='active'`,
    {replacements:{tenantId,storeId,driver:driverUserId},type:QueryTypes.SELECT,transaction:tx});
   if(!member.length)throw fail("DELIVERY_DRIVER_NOT_ACTIVE_STORE_MEMBER",403);
-  const rows=await sequelize.query<any>(`SELECT id,status FROM delivery.deliveries WHERE tenant_id=:tenantId
+  const rows=await sequelize.query<any>(`SELECT id,status,external_carrier_run_id AS \"externalCarrierRunId\" FROM delivery.deliveries WHERE tenant_id=:tenantId
    AND store_id=:storeId AND id=:deliveryId FOR UPDATE`,
    {replacements:{tenantId,storeId,deliveryId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("DELIVERY_NOT_FOUND",404);
+  if(rows[0].externalCarrierRunId)throw fail("DELIVERY_RESERVED_FOR_MARKETPLACE_CARRIER",409);
   if(!["queued","assigned","failed"].includes(rows[0].status))throw fail("DELIVERY_CANNOT_BE_REASSIGNED_IN_CURRENT_STATUS");
   const schedule=await sequelize.query<any>(`SELECT EXISTS(SELECT 1 FROM delivery.driver_availability_windows WHERE tenant_id=:tenantId AND store_id=:storeId AND driver_user_id=:driver) AS "hasSchedule",
    EXISTS(SELECT 1 FROM delivery.driver_availability_windows WHERE tenant_id=:tenantId AND store_id=:storeId AND driver_user_id=:driver AND status='available' AND starts_at<=:scheduledAt AND ends_at>:scheduledAt) AS available`,
@@ -582,7 +584,7 @@ export async function submitDeliveryProof(t:string,u:string,d:string,i:{recipien
     {replacements:{parentLegId:r[0].parentLegId,runId:r[0].parentRunId,parentUserId:r[0].parentUserId,tenantId:t,deliveryId:d},type:QueryTypes.SELECT,transaction:tx});
    if(!parentLeg.length)throw fail("MARKETPLACE_PARENT_DELIVERY_LEG_LINK_INVALID",409);
    if(parentLeg[0].legStatus!=="delivered"){
-    await sequelize.query(\`UPDATE marketplace.parent_order_delivery_legs SET leg_status='delivered',carrier_status='recipient_proof_confirmed',proof_confirmed_at=now(),proof_confirmed_by=:driverUserId,updated_at=now()
+    await sequelize.query(\`UPDATE marketplace.parent_order_delivery_legs SET leg_status='delivered',carrier_status='recipient_proof_confirmed',capacity_reservation_status=CASE WHEN pickup_slot_id IS NULL THEN 'not_required' ELSE 'consumed' END,proof_confirmed_at=now(),proof_confirmed_by=:driverUserId,updated_at=now()
      WHERE id=:parentLegId AND run_id=:runId AND user_id=:parentUserId\`,
      {replacements:{driverUserId:u,parentLegId:r[0].parentLegId,runId:r[0].parentRunId,parentUserId:r[0].parentUserId},transaction:tx});
     const totals=await sequelize.query<any>(\`SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE leg_status='delivered')::int AS delivered,COUNT(*) FILTER(WHERE leg_status='attention_required')::int AS attention,COUNT(*) FILTER(WHERE leg_status='awaiting_recipient_proof')::int AS proofPending,COUNT(*) FILTER(WHERE leg_status IN ('picked_up','in_transit'))::int AS moving

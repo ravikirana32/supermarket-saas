@@ -277,3 +277,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - GAP-218 and GAP-226 are DEFERRED for owner-local runtime, integration and browser acceptance, consistent with the project validation policy.
 - GAP-228 is DEFERRED pending owner-authorized pnpm lockfile generation, registry/provenance review and frozen-install evidence. No generated lockfile or test result is invented.
 - Current Section F status: 0 OPEN, 44 PARTIAL, 11 RESOLVED, 4 DEFERRED. Functional PARTIAL gaps remain active; Section F is not complete.
+
+
+## Section F — P386 implementation update — 2026-12-04
+- Added cross-store delivery slot reservation integrity checks and one-transaction child delivery claims before single-carrier dispatch. Conflicting store assignment/cancellation is blocked; deterministic provider rejection releases claims, while ambiguous outcomes remain locked for reconciliation.
+- P386 completes the original GAP-183 functional scope when combined with P342/P345/P355/P357/P379/P380/P384; GAP-183 is marked RESOLVED at source level. Runtime acceptance remains owner-deferred.

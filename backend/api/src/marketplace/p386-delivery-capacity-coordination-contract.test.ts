@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const marketplace=fs.readFileSync(new URL("./parent-delivery-service.ts",import.meta.url),"utf8");
+const delivery=fs.readFileSync(new URL("../delivery/service.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../../database/migrations/202612040008-marketplace-delivery-capacity-coordination.sql",import.meta.url),"utf8");
+test("P386 verifies each child store has an existing slot capacity reservation",()=>{assert.match(marketplace,/slotReservedCount/);assert.match(marketplace,/MARKETPLACE_CHILD_DELIVERY_SLOT_RESERVATION_NOT_VALID/);assert.match(marketplace,/MARKETPLACE_CHILD_DELIVERY_SLOT_CAPACITY_RESERVATION_LOST/);});
+test("P386 atomically claims all child deliveries before a single carrier dispatch",()=>{assert.match(marketplace,/MARKETPLACE_CHILD_DELIVERY_DISPATCH_CLAIM_FAILED/);assert.match(marketplace,/external_carrier_status='dispatch_requested'/);assert.match(marketplace,/set_config\('app\.tenant_id',:tenantId,true\)/);});
+test("P386 blocks store assignment/cancellation while a consolidated carrier owns the delivery",()=>{assert.match(delivery,/DELIVERY_RESERVED_FOR_MARKETPLACE_CARRIER/);assert.match(delivery,/DELIVERY_MANAGED_BY_MARKETPLACE_CARRIER/);});
+test("P386 releases child claims on deterministic carrier rejection and consumes capacity on proof",()=>{assert.match(marketplace,/external_carrier_status='rejected'/);assert.match(delivery,/capacity_reservation_status=CASE/);});
+test("P386 persists cross-store slot reservation state",()=>{assert.match(migration,/pickup_slot_id UUID/);assert.match(migration,/capacity_reservation_status VARCHAR/);assert.match(migration,/parent_order_delivery_leg_capacity_consistency_ck/);});
