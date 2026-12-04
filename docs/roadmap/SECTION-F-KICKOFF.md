@@ -591,3 +591,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - RCM payment allocations can now reference a tenant-owned RCM assessment and its original journal component liability account. The service validates RCM applicability, account mapping, FX-converted component cap and cumulative pending/approved allocations; aggregate liability totals remain capped.
 - Payment request list exposes bank statement match state and linked assessment IDs. Store Admin instructs finance to provide assessment linkage for invoice-specific RCM ITC evidence. Aggregate legacy allocations remain valid but are not invoice-specific ITC evidence.
 - Corrected RCM payment digit-only amount validation. GAP-203 remains PARTIAL for independent government challan/GSTN verification and statutory filing. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
+
+## Section F — P471 implementation update — 2026-12-04
+- GSTR-3B ITC preview now includes RCM credit only to the extent of approved, journal-posted, assessment-linked component allocations that are bank-statement matched. It reuses the original RCM journal liability-account mapping; partial payments contribute only their paid component amount. Unlinked aggregate payments remain excluded.
+- RCM cash-only liability is reduced by bank-matched payments; unpaid eligible RCM amounts remain excluded from ITC. Reconciliation and GST preparation pack expose payment/bank-match/linkage counts.
+- GAP-203 remains PARTIAL because government challan/GSTN verification and filing are not implemented. Local build, PostgreSQL/RLS, concurrency, FX, bank, API and browser acceptance owner-deferred.

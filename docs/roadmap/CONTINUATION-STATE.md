@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P470
+Latest completed product phase at this checkpoint: P471
 Latest known commit: see current main branch head
-Next product phase: P471
+Next product phase: P472
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -215,3 +215,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Aggregate legacy RCM payment allocations remain supported but cannot prove invoice-specific RCM ITC. Payment request list exposes assessment IDs and bank statement match status; Store Admin prompts for assessment linkage.
 - Fixed RCM payment digit-only amount regex in service and route. Contract authored, not executed; migration/rollback, PostgreSQL/RLS/concurrency, bank-match, build/API/browser acceptance owner-deferred. GAP-203 remains PARTIAL.
 - Next phase: P471 — include only approved, assessment-linked, bank-matched RCM payments in GSTR-3B ITC preview and reconcile RCM liability payment evidence.
+
+
+## P471 checkpoint
+- GSTR-3B ITC preview now includes RCM ITC only where an applicable/eligible RCM assessment has an approved, journal-posted, assessment-linked payment allocation and the full external payment request is bank-statement matched. Component mapping is read from the original RCM journal event; partial payments contribute only the paid amount. Aggregate unlinked RCM payments are excluded from invoice-specific ITC.
+- Current-period RCM cash liability is reduced by bank-matched payment amounts. Unpaid eligible RCM components remain excluded and are reported separately. GST component reconciliation and preparation pack expose RCM payment evidence counts and linkage status.
+- Contract authored, not executed; PostgreSQL/RLS/concurrency/FX/bank/build/API/browser acceptance owner-deferred. GAP-203 remains PARTIAL; bank match is not government challan/GSTN verification and filing remains outstanding.
+- Next phase: P472 — continue GST return validation/readiness, GSTR-1/3B reconciliation completeness and authorized GSP/GSTN integration readiness without claiming filing absent verified provider acceptance.

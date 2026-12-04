@@ -2376,3 +2376,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P470 implementation update — RCM payment-to-assessment evidence
 - Added assessment-linked RCM payment allocations with tenant-safe foreign keys, exact component liability-account mapping from original RCM journal evidence, invoice-FX conversion, cumulative pending/approved cap checks and aggregate liability cap checks. Legacy aggregate allocations remain supported but are not eligible invoice-specific evidence.
 - RCM payment listing exposes linked assessments and whether the external payment is matched to a bank statement. P471 will use only approved, assessment-linked and bank-matched allocations for RCM ITC eligibility. GAP-203 remains PARTIAL; government challan/GSTN verification and filing remain. No count/status promotion.
+
+## P471 implementation update — RCM payment evidence in GST ITC preview
+- The preliminary ITC preview now counts RCM ITC only when the RCM assessment is applicable and eligible and its component liability is settled by an approved, journal-posted payment request with an exact assessment allocation and bank statement match. It uses the original RCM journal account mapping; partial payment is capped to the amount bank matched.
+- Current-period RCM cash liability is reduced by bank-matched payment evidence. Reconciliation and preparation pack expose linked, unlinked and bank-matched RCM payment evidence. GAP-203 remains PARTIAL for government challan/GSTN verification, statutory return validation and filing. No count/status promotion.

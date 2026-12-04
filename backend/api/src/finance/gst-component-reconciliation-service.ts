@@ -25,6 +25,14 @@ export async function getGstComponentReconciliation(tenantId:string,input:{from:
   igstMinor:sum(assessed,"assessedIgstMinor"),cessMinor:sum(assessed,"assessedCessMinor"),totalTaxMinor:sum(assessed,"assessedTotalTaxMinor")};
  const eligible=assessed.filter((x:any)=>x.itcTreatment==="eligible"),ineligible=assessed.filter((x:any)=>x.itcTreatment==="ineligible");
  const periodPayments=rcmPayments.filter((x:any)=>x.status==="approved"&&String(x.paymentDate).slice(0,10)>=input.from&&String(x.paymentDate).slice(0,10)<=input.to);
+ const bankMatchedPeriodPayments=periodPayments.filter((x:any)=>x.bankReconciled);
+ const linkedBankMatchedPeriodPayments=bankMatchedPeriodPayments.filter((x:any)=>(x.allocations??[]).some((a:any)=>Boolean(a.assessmentId)));
+ const unlinkedBankMatchedPeriodPayments=bankMatchedPeriodPayments.filter((x:any)=>(x.allocations??[]).every((a:any)=>!a.assessmentId));
+ const rcmPaymentEvidence={approvedPaymentCount:periodPayments.length,bankMatchedPaymentCount:bankMatchedPeriodPayments.length,
+  bankMatchedPaymentMinor:sum(bankMatchedPeriodPayments,"amountMinor"),assessmentLinkedBankMatchedCount:linkedBankMatchedPeriodPayments.length,
+  aggregateOnlyBankMatchedCount:unlinkedBankMatchedPeriodPayments.length,
+  assessmentLinkedAllocationCount:bankMatchedPeriodPayments.reduce((n:number,x:any)=>n+(x.allocations??[]).filter((a:any)=>Boolean(a.assessmentId)).length,0)};
+
 
  const periodReversals=itcReversals.filter((x:any)=>{const d=String(x.postingId?x.postingDate:x.invoiceDate).slice(0,10);return d>=input.from&&d<=input.to;});
  const postedReversals=periodReversals.filter((x:any)=>Boolean(x.postingId));
@@ -79,7 +87,7 @@ export async function getGstComponentReconciliation(tenantId:string,input:{from:
   returnAdjustments:returnAdjustmentSummary,
   rcm:{flaggedLineCount:inPeriodRcm.length,assessedLineCount:assessed.length,unassessedApplicableLineCount:inPeriodRcm.filter((x:any)=>x.decision==="applicable"&&!x.assessmentId).length,
    assessedComponents:rcmComponents,eligibleItcAssessedMinor:sum(eligible,"assessedTotalTaxMinor"),ineligibleItcAssessedMinor:sum(ineligible,"assessedTotalTaxMinor"),
-   approvedPaymentCount:periodPayments.length,approvedPaymentMinor:sum(periodPayments,"amountMinor")},
+   approvedPaymentCount:periodPayments.length,approvedPaymentMinor:sum(periodPayments,"amountMinor"),paymentEvidence:rcmPaymentEvidence},
   controls:{inputTaxComponentExceptionCount:inputExceptions.exceptionCount,unclassifiedPurchaseHsnGroups:purchaseHsn.groups.filter((x:any)=>x.hsnSacCode==null).length,
    outwardHsnCoverage:hsnCoverage.groups},
   limitations:["Does not decide legal ITC eligibility or statutory set-off order","RCM assessment amounts are finance-entered evidence, not government-verified rates","Approved RCM payments are bank-reconcilable internal records, not GSTN challan verification","Approved ITC reversals without a posted journal are reported separately and are not included in posted journal totals","Does not include all statutory credit/debit note, amendment, reverse-charge and other return adjustments","Not a GSTN-validated or filed return"]};

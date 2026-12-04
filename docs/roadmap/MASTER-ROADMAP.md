@@ -1790,3 +1790,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P469 | GSTR-3B ITC utilization preview | Source delivered - migration/runtime pending | Preview component-wise ITC utilization from evidence-backed opening credit balances, approved eligible supplier ITC and reversals, with statutory IGST-first utilization, separately configurable cross-setoff order in both directions, and cash-only RCM and explicit limitations |
 
 | P470 | RCM payment allocation to invoice assessment and bank evidence | Source delivered - migration/runtime pending | Link external RCM payment allocations to exact RCM assessments/components, cap cumulative allocation, expose bank statement reconciliation state and preserve aggregate legacy settlement compatibility |
+
+| P471 | RCM ITC eligibility from bank-matched assessment payments | Source delivered - runtime pending | Include RCM ITC in the preliminary GSTR-3B preview only after applicable/eligible assessment, assessment-linked approved journal-posted payment and bank statement match; expose remaining RCM cash liability and return-pack evidence |

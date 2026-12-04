@@ -19,7 +19,7 @@ export async function previewGstItcUtilization(tenantId:string,input:Input){
  if(input.to<input.from||new Date(input.to).getTime()-new Date(input.from).getTime()>366*86400000)throw fail("GST_ITC_UTILIZATION_DATE_RANGE_INVALID",400);
  if(heads.some(h=>!/^[0-9]{1,14}$/.test(input.openingCreditLedger[h]??"")))throw fail("GST_ITC_OPENING_LEDGER_AMOUNT_INVALID",400);
  const evidence=input.openingCreditEvidenceReference.trim();if(evidence.length<4||evidence.length>240)throw fail("GST_ITC_OPENING_LEDGER_EVIDENCE_REQUIRED",400);
- const [settings,summary,eligibleLines,reversals,rcmRows,adjustments]=await Promise.all([
+ const [settings,summary,eligibleLines,reversals,rcmRows,rcmPayments,adjustments]=await Promise.all([
   withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT functional_currency_code FROM finance.tenant_settings WHERE tenant_id=:tenantId",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx})),
   getGstSummary(tenantId,{from:input.from,to:input.to}),
   withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT l.cgst_minor::text AS cgst,l.sgst_minor::text AS sgst,l.igst_minor::text AS igst,l.cess_minor::text AS cess,
@@ -38,21 +38,35 @@ export async function previewGstItcUtilization(tenantId:string,input:Input){
    WHERE q.tenant_id=:tenantId AND q.status='approved' AND l.reverse_charge=false
     AND COALESCE(p.posting_date,q.reviewed_at::date,q.created_at::date) BETWEEN :from AND :to`,
    {replacements:{tenantId,from:input.from,to:input.to},type:QueryTypes.SELECT,transaction:tx})),
-  withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT a.cgst_minor::text AS cgst,a.sgst_minor::text AS sgst,a.igst_minor::text AS igst,a.cess_minor::text AS cess,
-   a.itc_treatment AS "itcTreatment",i.exchange_rate::text AS rate
+  withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT a.id AS "assessmentId",a.cgst_minor::text AS cgst,a.sgst_minor::text AS sgst,a.igst_minor::text AS igst,a.cess_minor::text AS cess,
+   a.itc_treatment AS "itcTreatment",i.exchange_rate::text AS rate,i.invoice_date::text AS "invoiceDate",ev.accounts
    FROM finance.supplier_invoice_rcm_assessments a
    JOIN finance.supplier_invoice_lines l ON l.id=a.invoice_line_id AND l.tenant_id=a.tenant_id
    JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id
    JOIN finance.supplier_invoice_rcm_reviews r ON r.tenant_id=l.tenant_id AND r.invoice_line_id=l.id AND r.decision='applicable'
-   WHERE a.tenant_id=:tenantId AND i.status IN ('posted','partially_paid','paid') AND i.invoice_date BETWEEN :from AND :to`,
+   LEFT JOIN LATERAL(SELECT metadata->'accounts' AS accounts FROM finance.supplier_invoice_rcm_journal_events
+    WHERE tenant_id=a.tenant_id AND assessment_id=a.id AND event_type='journal_posted' ORDER BY created_at DESC LIMIT 1) ev ON true
+   WHERE a.tenant_id=:tenantId AND l.reverse_charge=true AND i.status IN ('posted','partially_paid','paid')
+    AND (i.invoice_date BETWEEN :from AND :to OR EXISTS(
+     SELECT 1 FROM finance.supplier_invoice_rcm_payment_allocations pa
+     JOIN finance.supplier_invoice_rcm_payment_requests pr ON pr.id=pa.request_id AND pr.tenant_id=pa.tenant_id
+     WHERE pa.tenant_id=a.tenant_id AND pa.assessment_id=a.id AND pr.status='approved' AND pr.payment_date BETWEEN :from AND :to
+      AND EXISTS(SELECT 1 FROM finance.bank_reconciliation_matches bm WHERE bm.tenant_id=pr.tenant_id AND bm.source_type='supplier_invoice_rcm_payment' AND bm.source_id=pr.id)))`,
    {replacements:{tenantId,from:input.from,to:input.to},type:QueryTypes.SELECT,transaction:tx})),
+  withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT pa.assessment_id AS "assessmentId",pa.liability_account_code AS "liabilityAccountCode",
+   pa.amount_minor::text AS "amountMinor",pr.payment_date::text AS "paymentDate",pr.id AS "paymentRequestId"
+   FROM finance.supplier_invoice_rcm_payment_allocations pa
+   JOIN finance.supplier_invoice_rcm_payment_requests pr ON pr.id=pa.request_id AND pr.tenant_id=pa.tenant_id
+   WHERE pa.tenant_id=:tenantId AND pa.assessment_id IS NOT NULL AND pr.status='approved' AND pr.journal_entry_id IS NOT NULL AND pr.payment_date<=:to
+    AND EXISTS(SELECT 1 FROM finance.bank_reconciliation_matches bm WHERE bm.tenant_id=pr.tenant_id AND bm.source_type='supplier_invoice_rcm_payment' AND bm.source_id=pr.id)`,
+   {replacements:{tenantId,to:input.to},type:QueryTypes.SELECT,transaction:tx})),
   listGstReturnAdjustments(tenantId,{from:input.from,to:input.to})
  ]);
  if(!settings.length)throw fail("FINANCE_NOT_INITIALIZED",409);
  const currency=String(settings[0].functional_currency_code).trim();
  const zero=():Record<Head,bigint>=>({igst:0n,cgst:0n,sgst:0n,cess:0n});
  const opening:Record<Head,bigint>={igst:BigInt(input.openingCreditLedger.igst),cgst:BigInt(input.openingCreditLedger.cgst),sgst:BigInt(input.openingCreditLedger.sgst),cess:BigInt(input.openingCreditLedger.cess)};
- const current=zero(),reversed=zero(),rcmLiability=zero(),rcmEligibleExcluded=zero();
+ const current=zero(),reversed=zero(),rcmLiability=zero(),rcmEligiblePaid=zero(),rcmEligiblePending=zero();
  for(const row of eligibleLines){
   if(String(row.currency).trim()!==currency)throw fail("GST_ITC_FUNCTIONAL_CURRENCY_MISMATCH",409);
   for(const h of heads)current[h]+=convertMinor(String(row[h]),String(row.rate));
@@ -61,15 +75,33 @@ export async function previewGstItcUtilization(tenantId:string,input:Input){
   if(String(row.currency).trim()!==currency)throw fail("GST_ITC_REVERSAL_FUNCTIONAL_CURRENCY_MISMATCH",409);
   for(const h of heads)reversed[h]+=convertMinor(String(row[h]),String(row.rate));
  }
+ const currentInvoiceDate=(v:any)=>String(v).slice(0,10)>=input.from&&String(v).slice(0,10)<=input.to;
+ const bankMatchedRcmPaymentIds=[...new Set(rcmPayments.filter((p:any)=>currentInvoiceDate(p.paymentDate)).map((p:any)=>p.paymentRequestId))];
+ const bankMatchedRcmPaymentAllocations=rcmPayments.filter((p:any)=>currentInvoiceDate(p.paymentDate));
  for(const row of rcmRows){
-  for(const h of heads){const amount=convertMinor(String(row[h]),String(row.rate));rcmLiability[h]+=amount;if(row.itcTreatment==="eligible")rcmEligibleExcluded[h]+=amount;}
+  let accounts:any=row.accounts;if(typeof accounts==="string")accounts=JSON.parse(accounts);
+  const invoiceInPeriod=currentInvoiceDate(row.invoiceDate);
+  const linkedPayments=rcmPayments.filter((p:any)=>p.assessmentId===row.assessmentId);
+  for(const h of heads){
+   const assessed=convertMinor(String(row[h]),String(row.rate));
+   const liabilityCode=String(accounts?.[h]?.liabilityAccountCode??"");
+   const payments=linkedPayments.filter((p:any)=>p.liabilityAccountCode===liabilityCode);
+   const paidAll=payments.reduce((v:bigint,p:any)=>v+BigInt(p.amountMinor),0n);
+   const paidCurrent=payments.filter((p:any)=>currentInvoiceDate(p.paymentDate)).reduce((v:bigint,p:any)=>v+BigInt(p.amountMinor),0n);
+   const outstanding=assessed>paidAll?assessed-paidAll:0n;
+   if(invoiceInPeriod)rcmLiability[h]+=outstanding;
+   if(row.itcTreatment==="eligible"){
+    rcmEligiblePaid[h]+=paidCurrent<assessed?paidCurrent:assessed;
+    if(invoiceInPeriod)rcmEligiblePending[h]+=outstanding;
+   }
+  }
  }
  const approved=adjustments.filter((x:any)=>x.status==="approved"),pending=adjustments.filter((x:any)=>x.status==="pending");
  const inputAdjustments=zero(),outputAdjustments=zero();
  for(const a of approved){const target=a.taxSide==="input"?inputAdjustments:outputAdjustments;for(const h of heads)target[h]+=BigInt(a[h+"Minor"]??"0")*(a.direction==="increase"?1n:-1n);}
  const credit=zero(),liability:Record<Head,bigint>={igst:BigInt(summary.outward.igstMinor),cgst:BigInt(summary.outward.cgstMinor),sgst:BigInt(summary.outward.sgstMinor),cess:BigInt(summary.outward.cessMinor)};
  for(const h of heads){
-  const available=opening[h]+current[h]-reversed[h]+inputAdjustments[h];
+  const available=opening[h]+current[h]-reversed[h]+inputAdjustments[h]+rcmEligiblePaid[h];
   if(available<0n)throw fail("GST_ITC_REVERSALS_EXCEED_AVAILABLE_CREDIT_"+h.toUpperCase(),409);
   credit[h]=available;
   liability[h]+=outputAdjustments[h];
@@ -94,12 +126,13 @@ export async function previewGstItcUtilization(tenantId:string,input:Input){
   eligibleSupplierInvoiceItc:{lineCount:eligibleLines.length,components:Object.fromEntries(heads.map(h=>[h,current[h].toString()])),totalMinor:total(current).toString()},
   approvedItcReversals:{requestCount:reversals.length,components:Object.fromEntries(heads.map(h=>[h,reversed[h].toString()])),totalMinor:total(reversed).toString()},
   approvedReturnAdjustments:{count:approved.length,inputComponents:Object.fromEntries(heads.map(h=>[h,inputAdjustments[h].toString()])),outputComponents:Object.fromEntries(heads.map(h=>[h,outputAdjustments[h].toString()])),pendingCount:pending.length},
-  availableItcBeforeSetoff:Object.fromEntries(heads.map(h=>[h,(opening[h]+current[h]-reversed[h]+inputAdjustments[h]).toString()])),
+  availableItcBeforeSetoff:Object.fromEntries(heads.map(h=>[h,(opening[h]+current[h]-reversed[h]+inputAdjustments[h]+rcmEligiblePaid[h]).toString()])),
   outputLiabilityBeforeSetoff:Object.fromEntries(heads.map(h=>[h,(BigInt(summary.outward[h+"Minor"])+outputAdjustments[h]).toString()])),
   setoffAllocations:allocations,remainingLiabilityAfterSetoff:Object.fromEntries(heads.map(h=>[h,liability[h].toString()])),
   unusedItcAfterSetoff:Object.fromEntries(heads.map(h=>[h,credit[h].toString()])),
+  rcmEligibleItcIncluded:{components:Object.fromEntries(heads.map(h=>[h,rcmEligiblePaid[h].toString()])),totalMinor:total(rcmEligiblePaid).toString(),bankMatchedPaymentRequestCount:bankMatchedRcmPaymentIds.length,bankMatchedAllocationCount:bankMatchedRcmPaymentAllocations.length},
   rcmCashOnlyLiability:{components:Object.fromEntries(heads.map(h=>[h,rcmLiability[h].toString()])),totalMinor:rcmCash.toString()},
-  rcmEligibleItcNotIncluded:{components:Object.fromEntries(heads.map(h=>[h,rcmEligibleExcluded[h].toString()])),totalMinor:total(rcmEligibleExcluded).toString(),reason:"Excluded until tax payment and eligible credit evidence are independently verified"},
+  rcmEligibleItcNotIncluded:{components:Object.fromEntries(heads.map(h=>[h,rcmEligiblePending[h].toString()])),totalMinor:total(rcmEligiblePending).toString(),reason:"Eligible RCM assessment amounts not yet covered by approved, assessment-linked and bank-matched payment allocations"},
   cashRequiredBeforeCashLedgerBalance:{normalOutputTaxRemainingMinor:normalCash.toString(),rcmCashOnlyMinor:rcmCash.toString(),totalMinor:(normalCash+rcmCash).toString()},
-  limitations:["Opening electronic credit ledger balances are user-entered and must match the GST portal","Only approved non-RCM supplier ITC reviews are included; RCM ITC is shown separately and excluded pending payment verification","Settlement-fee ITC, imports/bill-of-entry credits and other non-supplier-invoice credits are not included","RCM liability is treated as cash-only; section 9(5) e-commerce liability is not separately computed","Interest, late fee, negative liability statement balances, refunds, cash-ledger balances and all other statutory adjustments are not included","No GSTN validation, authentication, filing or payment is performed"]};
+  limitations:["Opening electronic credit ledger balances are user-entered and must match the GST portal","Only approved non-RCM supplier ITC reviews are included; RCM ITC is included only to the extent of approved, assessment-linked and bank-matched RCM tax payments","Settlement-fee ITC, imports/bill-of-entry credits and other non-supplier-invoice credits are not included","RCM liability is treated as cash-only; prior-period unpaid RCM liability is not carried forward unless entered in opening liability evidence; section 9(5) e-commerce liability is not separately computed","Interest, late fee, negative liability statement balances, refunds, cash-ledger balances and all other statutory adjustments are not included","No GSTN validation, authentication, filing or payment is performed"]};
 }
