@@ -163,3 +163,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added a date-bounded audited supplier TDS compliance JSON pack combining withholding register CSV, masked domestic PAN/foreign TIN profiles, rules, lower/nil certificates/document review status and challan payment requests. Includes embedded register and pack SHA-256 plus immutable tenant audit; Store Admin download requires recent MFA.
 - Not Form 24Q/26Q or official eTDS/FVU; government issuer/challan verification and filing remain outstanding. GAP-204 remains PARTIAL. Contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser acceptance owner-deferred.
 - Next phase: P463. Continue autonomously from current main.
+
+
+## P463 checkpoint
+- Strengthened TDS readiness with liability-account validation, effective-dated rule/section and certificate validity checks; added current outstanding TDS liability balances and approved-but-unmatched challan counts. Store Admin surfaces remittance readiness.
+- Internal readiness only, not government issuer/challan verification or Form 24Q/26Q/eTDS/FVU filing. GAP-204 remains PARTIAL. Contract authored, not executed; local build/PostgreSQL/RLS/API/browser acceptance owner-deferred.
+- Next phase: P464. Continue autonomously from current main.
