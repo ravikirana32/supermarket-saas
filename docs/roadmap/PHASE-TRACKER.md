@@ -3294,3 +3294,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P523 — Ecommerce exchange quote acceptance and customer journey
 - Added authenticated/guest exchange quote acceptance and cancellation plus storefront quote and price-difference review. GAP-211 remains PARTIAL.
+
+
+## P524 — Ecommerce exchange inspection gate
+- Added MFA-protected store exchange inspection, exact per-line quantity completion and immutable attestation. GAP-211 remains PARTIAL.

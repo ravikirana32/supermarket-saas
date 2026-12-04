@@ -21,6 +21,7 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
 import {createOrderCancellationRequest,listCustomerCancellationRequests,listCustomerReturnableLines,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
 import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes} from "./exchange-service.js";
+import {listStoreOrderExchangeQuotes,listStoreOrderExchangeInspectionLines,inspectOrderExchangeReturnLine,completeOrderExchangeInspection} from "./exchange-inspection-service.js";
 import {verifyRazorpayPaymentLinkCallback,verifyRazorpayPaymentLinkWebhook} from "./razorpay-payment-service.js";
 import {verifyRazorpayRefundWebhook} from "../billing/razorpay-refund-adapter.js";
 
@@ -396,6 +397,22 @@ commerceRouter.post("/commerce/stores/:storeId/order-disputes/:disputeId/transit
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await transitionOrderDispute(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.disputeId,p.data)});
  }catch(e){return next(e);}
+});
+commerceRouter.get("/commerce/stores/:storeId/exchange-quotes",resolveStoreContext,requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
+ try{const p=z.object({status:z.enum(["accepted","inspection_complete"]).default("accepted")}).safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ return res.json({data:await listStoreOrderExchangeQuotes(req.tenant!.tenantId,req.store!.id,p.data.status)});}catch(e){return next(e);}
+});
+commerceRouter.get("/commerce/stores/:storeId/exchange-quotes/:quoteId/return-lines",resolveStoreContext,requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listStoreOrderExchangeInspectionLines(req.tenant!.tenantId,req.store!.id,req.params.quoteId)});}catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/inspect-return",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({orderLineId:z.string().uuid(),quantity:z.string().regex(/^\\d{1,12}(\\.\\d{1,3})?$/),disposition:z.enum(["restock","dispose"]),idempotencyKey:z.string().min(12).max(120),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.status(201).json({data:await inspectOrderExchangeReturnLine(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.quoteId,p.data)});}catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/complete-inspection",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({note:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ return res.json({data:await completeOrderExchangeInspection(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.quoteId,p.data.note)});}catch(e){return next(e);}
 });
 commerceRouter.get("/commerce/stores/:storeId/cancellation-requests",resolveStoreContext,
  requireStorePermission("commerce.order.manage"),async(req,res,next)=>{

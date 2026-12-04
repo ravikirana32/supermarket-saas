@@ -836,3 +836,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P523 implementation update — 2026-12-04
 - Customers and guest sessions can list, accept and cancel exchange quotes; storefront now selects return/replacement lines and reviews the price difference. Acceptance checks paid/completed order and quote expiry.
 - GAP-211 remains PARTIAL; payment/refund collection, inspection and replacement fulfilment remain open.
+
+
+## P524 implementation update — 2026-12-04
+- Store staff can inspect accepted exchange return lines with restock/dispose intent and complete only when every requested quantity is accounted for. Superadmin exposes the queue and MFA-protected inspection controls.
+- GAP-211 remains PARTIAL; inventory posting, price-difference collection/refund and replacement fulfilment remain open.

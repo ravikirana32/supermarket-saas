@@ -1999,3 +1999,7 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 ## P523 — Ecommerce exchange quote acceptance and customer journey
 - Added customer and guest quote listing, acceptance and cancellation, quote expiry persistence, and storefront return/replacement selection with price-difference review. Fixed cumulative milli-unit return quantity arithmetic. GAP-211 remains PARTIAL pending payment/refund and replacement fulfilment.
+
+
+## P524 — Ecommerce exchange inspection gate
+- Added store-side accepted exchange queue, per-line restock/dispose inspection, cumulative quantity limits, exact completion attestation and RLS-protected immutable evidence. Cancellation is blocked after inspection starts. GAP-211 remains PARTIAL pending inventory movement and price-difference settlement/fulfilment.

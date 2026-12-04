@@ -196,6 +196,9 @@ export async function cancelOrderExchangeQuote(tenantId:string,userId:string,ord
   if(!rows.length)fail("EXCHANGE_QUOTE_NOT_FOUND",404);
   if(rows[0].status==="cancelled")return {id:quoteId,status:"cancelled",replayed:true};
   if(!["quoted","accepted"].includes(String(rows[0].status)))fail("EXCHANGE_QUOTE_NOT_CANCELLABLE",409);
+  const inspection=await sequelize.query<any>("SELECT 1 FROM commerce.order_exchange_inspection_lines WHERE tenant_id=:tenantId AND quote_id=:quoteId LIMIT 1",
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(inspection.length)fail("EXCHANGE_INSPECTION_ALREADY_STARTED",409);
   await sequelize.query("UPDATE commerce.order_exchange_quotes SET status='cancelled',updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
    {replacements:{tenantId,id:quoteId},transaction:tx});
   await sequelize.query(`INSERT INTO commerce.order_exchange_quote_events(tenant_id,quote_id,event_type,actor_user_id,metadata)

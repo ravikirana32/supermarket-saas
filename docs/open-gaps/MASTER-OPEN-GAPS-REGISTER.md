@@ -2618,3 +2618,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P523 implementation update — Ecommerce exchange quote customer journey
 - Added authenticated and guest exchange quote list/accept/cancel, expiry persistence and storefront return/replacement selection and price-difference review. Fixed cumulative quantity arithmetic in P522 quote calculation.
 - GAP-211 remains PARTIAL for payment/refund settlement, inspection, stock reservation and replacement fulfilment. No gap-count/status promotion is made.
+
+
+## P524 implementation update — Ecommerce exchange inspection gate
+- Added tenant-RLS protected inspection records, exact quantity completion attestation, accepted exchange queue and Superadmin controls. Quote cancellation is blocked after inspection begins.
+- GAP-211 remains PARTIAL for inventory movements, customer-due/refund settlement and replacement fulfilment. No gap-count/status promotion is made.

@@ -1,0 +1,12 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/commerce/exchange-inspection-service.ts",import.meta.url),"utf8");
+const exchange=fs.readFileSync(new URL("../src/commerce/exchange-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../src/commerce/routes.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../database/migrations/202612040076-commerce-exchange-inspection-gate.sql",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../../apps/superadmin/src/CommerceCancellationsPanel.tsx",import.meta.url),"utf8");
+test("P524 inspection is limited to accepted quote lines and cumulative quantity cannot exceed requested",()=>{assert.match(service,/ORDER_EXCHANGE_INSPECTION_REQUIRES_ACCEPTED_QUOTE/);assert.match(service,/EXCHANGE_INSPECTION_QUANTITY_EXCEEDS_REQUESTED/);assert.match(service,/order_exchange_quote_return_lines/);});
+test("P524 completion requires exact inspected quantity for every return line",()=>{assert.match(service,/EXCHANGE_INSPECTION_QUANTITY_INCOMPLETE/);assert.match(service,/inspection_complete/);assert.match(service,/attestationHash/);});
+test("P524 inspection evidence is tenant RLS protected and append-only",()=>{assert.match(migration,/FORCE ROW LEVEL SECURITY/);assert.match(migration,/BEFORE UPDATE OR DELETE/);});
+test("P524 inspection endpoints require recent MFA and store permissions",()=>{assert.match(routes,/exchange-quotes.*inspect-return/);assert.match(routes,/exchange-quotes.*complete-inspection/);assert.match(routes,/requireStorePermission\("commerce\.order\.manage"\),requireRecentMfa/);});
+test("P524 accepted exchange quote cannot be cancelled after inspection begins",()=>{assert.match(exchange,/EXCHANGE_INSPECTION_ALREADY_STARTED/);});
+test("P524 Superadmin provides exchange inspection and completion controls",()=>{assert.match(ui,/Ecommerce exchange inspections/);assert.match(ui,/Complete exchange inspection/);});
