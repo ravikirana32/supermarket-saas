@@ -3600,3 +3600,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P585 implementation update — 2026-12-04
 - Added finance-governed remediation actions for exchange settlement exceptions: customer-due payment reconciliation and customer-refund dispatch/reconciliation. Routes require finance journal-manage permission and recent MFA; refund initiation has explicit confirmation in Store Admin.
 - GAP-211 remains PARTIAL. Contract authored, not executed; provider/finance/runtime acceptance remains deferred.
+
+
+## Section F — P586 implementation update — 2026-12-04
+- Added refund evidence integrity checks to exchange lifecycle reconciliation: amount, provider reference, confirmation time, immutable event and original payment identity. Store Admin displays refund evidence and dispatch diagnostics; the diagnostic itself is read-only.
+- GAP-211 remains PARTIAL. Contract authored, not executed; DB/API/build/finance/Razorpay/browser acceptance remains deferred.

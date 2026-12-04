@@ -2922,3 +2922,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P585 implementation update — Exchange provider settlement remediation
 - Added finance permission + recent-MFA protected payment reconciliation and customer refund dispatch/reconciliation actions to the exchange finance workbench. Existing provider service maintains audit, idempotency and amount/identity checks; UI confirms potentially new refund dispatch.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; provider/finance/runtime acceptance remains outstanding.
+
+
+## P586 implementation update — Exchange settlement refund evidence integrity
+- Added exact refund amount and provider evidence validation, including original payment identity and immutable confirmation event, with Store Admin visibility into refund status and dispatch diagnostics.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; database/provider/finance acceptance remains outstanding.

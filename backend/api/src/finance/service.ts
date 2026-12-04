@@ -2270,7 +2270,7 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  EXISTS(SELECT 1 FROM commerce.order_exchange_replacement_delivery_proofs p WHERE p.tenant_id=q.tenant_id AND p.fulfilment_id=f.id) AS has_delivery_proof,
  COALESCE(e.effect_count,0)::int AS effect_count,COALESCE(e.pending_accounting,0)::int AS pending_accounting,
  COALESCE(e.bad_cogs_journals,0)::int AS bad_cogs_journals,
- COALESCE(pa.confirmed_count,0)::int AS confirmed_payments,COALESCE(rf.confirmed_count,0)::int AS confirmed_refunds,
+ COALESCE(pa.confirmed_count,0)::int AS confirmed_payments,COALESCE(rf.confirmed_count,0)::int AS confirmed_refunds,COALESCE(rf.confirmed_amount,'0') AS confirmed_refund_amount,COALESCE(rf.evidence_issue_count,0)::int AS refund_evidence_issue_count,rf.refund_status,rf.provider_refund_reference,COALESCE(rf.dispatch_attempts,0)::int AS refund_dispatch_attempts,rf.last_error AS refund_last_error,
  sj.status AS sale_journal_status,COALESCE(sjl.debits,0)::text AS sale_debits,COALESCE(sjl.credits,0)::text AS sale_credits,
  o.status AS orchestration_status,o.last_error AS orchestration_error
  FROM commerce.order_exchange_quotes q
@@ -2290,7 +2290,16 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  LEFT JOIN LATERAL(SELECT sum(l.debit_minor) AS debits,sum(l.credit_minor) AS credits FROM finance.journal_lines l WHERE l.tenant_id=j.tenant_id AND l.journal_entry_id=j.id) jl ON true
  WHERE x.tenant_id=q.tenant_id AND x.inspection_line_id IN (SELECT il.id FROM commerce.order_exchange_inspection_lines il WHERE il.tenant_id=q.tenant_id AND il.quote_id=q.id)) e ON true
  LEFT JOIN LATERAL(SELECT count(*) FILTER(WHERE a.status='confirmed') AS confirmed_count FROM commerce.order_exchange_settlement_payment_attempts a WHERE a.tenant_id=q.tenant_id AND a.settlement_id=s.id) pa ON true
- LEFT JOIN LATERAL(SELECT count(*) FILTER(WHERE x.status='confirmed') AS confirmed_count FROM commerce.order_exchange_settlement_refunds x WHERE x.tenant_id=q.tenant_id AND x.settlement_id=s.id) rf ON true
+ LEFT JOIN LATERAL(SELECT count(*) FILTER(WHERE x.status='confirmed') AS confirmed_count,
+ COALESCE(sum(x.amount_minor) FILTER(WHERE x.status='confirmed'),0)::text AS confirmed_amount,
+ count(*) FILTER(WHERE x.status='confirmed' AND (x.provider_refund_reference IS NULL OR x.confirmed_at IS NULL OR
+  NOT EXISTS(SELECT 1 FROM commerce.order_exchange_settlement_refund_events ev WHERE ev.tenant_id=x.tenant_id AND ev.refund_id=x.id AND ev.event_type='refund_confirmed') OR
+  x.original_payment_reference IS DISTINCT FROM (SELECT op.provider_reference FROM commerce.order_payments op
+   WHERE op.tenant_id=q.tenant_id AND op.order_id=q.order_id AND op.status='confirmed' AND op.provider_code='razorpay'
+   ORDER BY op.updated_at DESC,op.id DESC LIMIT 1))) AS evidence_issue_count,
+ max(x.status) AS refund_status,max(x.provider_refund_reference) AS provider_refund_reference,
+ COALESCE(sum(x.dispatch_attempts),0)::int AS dispatch_attempts,max(x.last_error) AS last_error
+ FROM commerce.order_exchange_settlement_refunds x WHERE x.tenant_id=q.tenant_id AND x.settlement_id=s.id) rf ON true
  LEFT JOIN finance.journal_entries sj ON sj.tenant_id=q.tenant_id AND sj.id=s.sales_journal_entry_id
  LEFT JOIN LATERAL(SELECT sum(l.debit_minor) AS debits,sum(l.credit_minor) AS credits FROM finance.journal_lines l WHERE l.tenant_id=sj.tenant_id AND l.journal_entry_id=sj.id) sjl ON true
  LEFT JOIN finance.exchange_accounting_orchestrations o ON o.tenant_id=q.tenant_id AND o.quote_id=q.id
@@ -2301,6 +2310,8 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  CASE WHEN settlement_type='even' AND (settlement_status<>'settled' OR amount_minor<>0) THEN 'EVEN_SETTLEMENT_INVALID' END,
  CASE WHEN settlement_type='customer_due' AND settlement_status='settled' AND confirmed_payments=0 THEN 'CUSTOMER_DUE_MISSING_CONFIRMED_PAYMENT' END,
  CASE WHEN settlement_type='customer_refund' AND settlement_status='settled' AND confirmed_refunds=0 THEN 'CUSTOMER_REFUND_MISSING_CONFIRMED_REFUND' END,
+ CASE WHEN settlement_type='customer_refund' AND settlement_status='settled' AND confirmed_refund_amount<>amount_minor::text THEN 'CUSTOMER_REFUND_AMOUNT_MISMATCH' END,
+ CASE WHEN confirmed_refunds>0 AND refund_evidence_issue_count>0 THEN 'CUSTOMER_REFUND_PROVIDER_EVIDENCE_INCOMPLETE' END,
  CASE WHEN settlement_status IN ('payment_due','payment_pending','refund_due','refund_pending','outcome_unknown','manual_review','failed') THEN 'SETTLEMENT_NOT_FINAL' END,
  CASE WHEN effect_count>0 AND pending_accounting>0 THEN 'RETURN_COGS_ACCOUNTING_PENDING' END,
  CASE WHEN bad_cogs_journals>0 THEN 'RETURN_COGS_JOURNAL_INVALID' END,
@@ -2324,7 +2335,7 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  fulfilment_carrier_status AS "carrierStatus",carrier_shipment_status AS "carrierShipmentStatus",provider_shipment_id AS "providerShipmentId",
  replacement_line_count AS "replacementLineCount",replacement_issued_count AS "replacementIssuedCount",replacement_failed_count AS "replacementFailedCount",
  effect_count AS "returnEffectCount",pending_accounting AS "pendingAccountingEffects",bad_cogs_journals AS "invalidCogsJournals",
- confirmed_payments AS "confirmedPaymentAttempts",confirmed_refunds AS "confirmedRefunds",
+ confirmed_payments AS "confirmedPaymentAttempts",confirmed_refunds AS "confirmedRefunds",confirmed_refund_amount AS "confirmedRefundAmountMinor",refund_evidence_issue_count AS "refundEvidenceIssueCount",refund_status AS "refundStatus",provider_refund_reference AS "providerRefundReference",refund_dispatch_attempts AS "refundDispatchAttempts",refund_last_error AS "refundLastError",
  sales_journal_entry_id AS "salesJournalEntryId",sale_journal_status AS "salesJournalStatus",
  orchestration_status AS "orchestrationStatus",orchestration_error AS "orchestrationError",issue_codes AS "issueCodes"
  FROM flagged WHERE cardinality(issue_codes)>0 ORDER BY quote_id LIMIT :limit`,

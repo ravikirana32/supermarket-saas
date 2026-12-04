@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/finance/service.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../../apps/store-admin/src/main.tsx",import.meta.url),"utf8");
+test("P586 exchange refund reconciliation verifies amount, provider reference, confirmation timestamp, immutable event and original payment identity",()=>{assert.match(service,/refund_evidence_issue_count/);assert.match(service,/order_exchange_settlement_refund_events ev/);assert.match(service,/x\.original_payment_reference IS DISTINCT FROM/);assert.match(service,/confirmed_refund_amount<>amount_minor::text/);});
+test("P586 reconciliation returns provider refund state, evidence and retry diagnostics",()=>{assert.match(service,/provider_refund_reference AS "providerRefundReference"/);assert.match(service,/refund_dispatch_attempts AS "refundDispatchAttempts"/);assert.match(service,/refund_last_error AS "refundLastError"/);});
+test("P586 Store Admin displays provider refund evidence and dispatch diagnostics",()=>{assert.match(ui,/Provider refund \{row\.refundStatus/);assert.match(ui,/row\.providerRefundReference/);assert.match(ui,/row\.refundDispatchAttempts/);});

@@ -1148,3 +1148,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P585 implementation update — 2026-12-04
 - Store Admin Accounting workbench can now reconcile exchange customer payment outcomes and dispatch/reconcile exchange customer refunds through finance/MFA-gated routes, using existing provider audit/identity/amount controls.
 - GAP-211 remains PARTIAL; local build, finance and Razorpay sandbox acceptance remains outstanding.
+
+
+## P586 implementation update — 2026-12-04
+- Exchange finance workbench now validates provider refund evidence and exposes status, confirmed amount, provider reference, event integrity, attempt count and last error. Remediation remains an explicit finance/MFA action from P585.
+- GAP-211 remains PARTIAL; local DB/API/finance/provider acceptance remains outstanding.

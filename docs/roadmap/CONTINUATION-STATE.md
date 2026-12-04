@@ -844,3 +844,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added finance/MFA-gated remediation for exchange settlement exceptions: reconcile customer-due provider payment links and dispatch/reconcile customer-refund outcomes. Store Admin displays eligible actions and confirms before a possible new refund dispatch.
 - GAP-211 remains PARTIAL. Contract authored but not executed; PostgreSQL/RLS/build/finance/Razorpay sandbox/browser acceptance remains deferred.
 - Next phase: P586. Continue from current main without replaying earlier phases.
+
+
+## P586 checkpoint
+- Exchange refund reconciliation now checks exact settlement amount, provider refund reference, confirmed timestamp, immutable confirmation event and original payment identity. Store Admin exposes refund evidence and attempt/error diagnostics. Diagnostic is read-only; finance remediation remains separately MFA-gated.
+- GAP-211 remains PARTIAL. Contract authored but not executed; PostgreSQL/RLS/build/finance/Razorpay/browser acceptance remains deferred.
+- Next phase: P587. Continue from current main without replaying earlier phases.

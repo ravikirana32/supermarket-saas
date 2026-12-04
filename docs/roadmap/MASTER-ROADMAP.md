@@ -2308,3 +2308,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P585 — Finance-governed exchange settlement remediation
 - Exchange reconciliation now returns order/store correlation and Store Admin Accounting exposes finance/MFA-gated payment-link reconciliation for customer-due settlements and dispatch/reconciliation for customer-refund settlements. Existing provider service enforces identity, amount, audit and unknown-outcome handling; refund action requires explicit UI confirmation.
 - GAP-211 remains PARTIAL; PostgreSQL/RLS/build/finance/MFA/Razorpay sandbox/browser acceptance remains deferred.
+
+
+## P586 — Exchange settlement refund evidence integrity
+- Exchange reconciliation now validates confirmed refund amount, provider reference, confirmation timestamp, immutable provider confirmation event and original Razorpay payment identity. Store Admin shows refund state, confirmed amount, evidence issue count, attempts and last provider error. Diagnostics remain read-only; P585 is the explicit remediation action.
+- GAP-211 remains PARTIAL; PostgreSQL/RLS/build/finance/provider/browser acceptance remains deferred.
