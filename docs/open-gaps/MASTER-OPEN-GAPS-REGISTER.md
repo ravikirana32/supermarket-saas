@@ -2328,3 +2328,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P458 implementation update — GST return preparation pack
 - Added a date-bounded audited JSON review pack combining outward/inward GST summaries, HSN/SAC coverage, input-tax exceptions and RCM evidence, with SHA-256 export digest, tenant audit metadata and recent-MFA download.
 - GAP-203 remains PARTIAL; pack is not a statutory GSTR return or GSTN-validated/submitted. Statutory format/adjustments, provider integration and tax-owner acceptance remain. No count/status promotion.
+
+## P459 implementation update — GST component reconciliation
+- Added preliminary component reconciliation across outward and supplier input GST, HSN/SAC coverage, input tax component exceptions, RCM assessments and approved RCM payment evidence.
+- GAP-203 remains PARTIAL; this does not calculate final tax payable or determine legal ITC/set-off, complete statutory adjustments or GSTN filing. No count/status promotion.
