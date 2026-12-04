@@ -2254,3 +2254,55 @@ export async function listExchangeAccountingOrchestrations(tenantId:string,limit
  FROM finance.exchange_accounting_orchestrations o WHERE o.tenant_id=:tenantId ORDER BY o.updated_at DESC,o.quote_id LIMIT :limit`,
  {replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
 }
+
+export async function listExchangeLifecycleReconciliation(tenantId:string,limit=100){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`WITH base AS (
+ SELECT q.id AS quote_id,q.status AS quote_status,q.settlement_type,q.difference_minor,s.id AS settlement_id,
+ s.status AS settlement_status,s.amount_minor,s.currency_code,s.sales_journal_entry_id,
+ f.status AS fulfilment_status,f.id AS fulfilment_id,
+ EXISTS(SELECT 1 FROM commerce.order_exchange_replacement_delivery_proofs p WHERE p.tenant_id=q.tenant_id AND p.fulfilment_id=f.id) AS has_delivery_proof,
+ COALESCE(e.effect_count,0)::int AS effect_count,COALESCE(e.pending_accounting,0)::int AS pending_accounting,
+ COALESCE(e.bad_cogs_journals,0)::int AS bad_cogs_journals,
+ COALESCE(pa.confirmed_count,0)::int AS confirmed_payments,COALESCE(rf.confirmed_count,0)::int AS confirmed_refunds,
+ sj.status AS sale_journal_status,COALESCE(sjl.debits,0)::text AS sale_debits,COALESCE(sjl.credits,0)::text AS sale_credits,
+ o.status AS orchestration_status,o.last_error AS orchestration_error
+ FROM commerce.order_exchange_quotes q
+ JOIN commerce.order_exchange_settlements s ON s.tenant_id=q.tenant_id AND s.quote_id=q.id
+ LEFT JOIN commerce.order_exchange_replacement_fulfilments f ON f.tenant_id=q.tenant_id AND f.quote_id=q.id
+ LEFT JOIN LATERAL(SELECT count(*) AS effect_count,count(*) FILTER(WHERE x.accounting_status<>'posted') AS pending_accounting,
+ count(*) FILTER(WHERE x.journal_entry_id IS NOT NULL AND (j.id IS NULL OR j.status<>'posted' OR COALESCE(jl.debits,0)<>COALESCE(jl.credits,0))) AS bad_cogs_journals
+ FROM commerce.order_exchange_inspection_inventory_effects x
+ LEFT JOIN finance.journal_entries j ON j.tenant_id=x.tenant_id AND j.id=x.journal_entry_id
+ LEFT JOIN LATERAL(SELECT sum(l.debit_minor) AS debits,sum(l.credit_minor) AS credits FROM finance.journal_lines l WHERE l.tenant_id=j.tenant_id AND l.journal_entry_id=j.id) jl ON true
+ WHERE x.tenant_id=q.tenant_id AND x.inspection_line_id IN (SELECT il.id FROM commerce.order_exchange_inspection_lines il WHERE il.tenant_id=q.tenant_id AND il.quote_id=q.id)) e ON true
+ LEFT JOIN LATERAL(SELECT count(*) FILTER(WHERE a.status='confirmed') AS confirmed_count FROM commerce.order_exchange_settlement_payment_attempts a WHERE a.tenant_id=q.tenant_id AND a.settlement_id=s.id) pa ON true
+ LEFT JOIN LATERAL(SELECT count(*) FILTER(WHERE x.status='confirmed') AS confirmed_count FROM commerce.order_exchange_settlement_refunds x WHERE x.tenant_id=q.tenant_id AND x.settlement_id=s.id) rf ON true
+ LEFT JOIN finance.journal_entries sj ON sj.tenant_id=q.tenant_id AND sj.id=s.sales_journal_entry_id
+ LEFT JOIN LATERAL(SELECT sum(l.debit_minor) AS debits,sum(l.credit_minor) AS credits FROM finance.journal_lines l WHERE l.tenant_id=sj.tenant_id AND l.journal_entry_id=sj.id) sjl ON true
+ LEFT JOIN finance.exchange_accounting_orchestrations o ON o.tenant_id=q.tenant_id AND o.quote_id=q.id
+ WHERE q.tenant_id=:tenantId
+ ), flagged AS (
+ SELECT *,ARRAY_REMOVE(ARRAY[
+ CASE WHEN amount_minor<>abs(difference_minor) THEN 'SETTLEMENT_AMOUNT_MISMATCH' END,
+ CASE WHEN settlement_type='even' AND (settlement_status<>'settled' OR amount_minor<>0) THEN 'EVEN_SETTLEMENT_INVALID' END,
+ CASE WHEN settlement_type='customer_due' AND settlement_status='settled' AND confirmed_payments=0 THEN 'CUSTOMER_DUE_MISSING_CONFIRMED_PAYMENT' END,
+ CASE WHEN settlement_type='customer_refund' AND settlement_status='settled' AND confirmed_refunds=0 THEN 'CUSTOMER_REFUND_MISSING_CONFIRMED_REFUND' END,
+ CASE WHEN settlement_status IN ('payment_due','payment_pending','refund_due','refund_pending','outcome_unknown','manual_review','failed') THEN 'SETTLEMENT_NOT_FINAL' END,
+ CASE WHEN effect_count>0 AND pending_accounting>0 THEN 'RETURN_COGS_ACCOUNTING_PENDING' END,
+ CASE WHEN bad_cogs_journals>0 THEN 'RETURN_COGS_JOURNAL_INVALID' END,
+ CASE WHEN quote_status IN ('inspection_complete','fulfilled') AND settlement_status='settled' AND sales_journal_entry_id IS NULL THEN 'REPLACEMENT_SALE_JOURNAL_MISSING' END,
+ CASE WHEN sales_journal_entry_id IS NOT NULL AND (sale_journal_status IS DISTINCT FROM 'posted' OR sale_debits<>sale_credits) THEN 'REPLACEMENT_SALE_JOURNAL_INVALID' END,
+ CASE WHEN quote_status='fulfilled' AND (fulfilment_id IS NULL OR NOT has_delivery_proof) THEN 'FULFILMENT_DELIVERY_PROOF_MISSING' END,
+ CASE WHEN orchestration_status='failed' THEN 'ACCOUNTING_ORCHESTRATION_FAILED' END
+ ],NULL) AS issue_codes FROM base
+ )
+ SELECT quote_id AS "quoteId",quote_status AS "quoteStatus",settlement_type AS "settlementType",
+ settlement_status AS "settlementStatus",amount_minor::text AS "settlementAmountMinor",difference_minor::text AS "differenceMinor",
+ fulfilment_status AS "fulfilmentStatus",has_delivery_proof AS "hasDeliveryProof",
+ effect_count AS "returnEffectCount",pending_accounting AS "pendingAccountingEffects",bad_cogs_journals AS "invalidCogsJournals",
+ confirmed_payments AS "confirmedPaymentAttempts",confirmed_refunds AS "confirmedRefunds",
+ sales_journal_entry_id AS "salesJournalEntryId",sale_journal_status AS "salesJournalStatus",
+ orchestration_status AS "orchestrationStatus",orchestration_error AS "orchestrationError",issue_codes AS "issueCodes"
+ FROM flagged WHERE cardinality(issue_codes)>0 ORDER BY quote_id LIMIT :limit`,
+ {replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
+}

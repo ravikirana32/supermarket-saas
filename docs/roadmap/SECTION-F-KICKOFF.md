@@ -930,3 +930,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P542 implementation update — 2026-12-04
 - Repaired the finance service source artifact from P541, restored the full module plus exchange accounting orchestrator and added a regression guard against source truncation/blob-reference substitution.
 - GAP-211 remains PARTIAL; build and finance acceptance remain owner-deferred.
+
+
+## P543 implementation update — 2026-12-04
+- Added tenant-scoped finance diagnostics for exchange settlement amount/status, confirmed provider payment/refund, COGS effect/journal, replacement-sale journal, POD evidence and orchestration state. Read-only endpoint surfaces issue codes.
+- GAP-211 remains PARTIAL.

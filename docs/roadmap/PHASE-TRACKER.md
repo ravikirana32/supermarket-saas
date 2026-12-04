@@ -3385,3 +3385,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P542 — Exchange accounting orchestration source-integrity repair
 - Restored full finance service source and reattached the P541 exchange accounting orchestration function; added source-integrity contract coverage. GAP-211 remains PARTIAL.
+
+
+## P543 — Exchange lifecycle financial reconciliation diagnostics
+- Added read-only cross-lifecycle diagnostics for settlement, provider confirmation, return COGS journals, replacement-sale journal, delivery proof and orchestration failures.
+- GAP-211 remains PARTIAL; reconciliation visibility does not close underlying issues.

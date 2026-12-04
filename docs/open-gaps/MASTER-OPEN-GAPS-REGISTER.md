@@ -2712,3 +2712,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P542 implementation update — Finance source integrity
 - Restored complete finance service source and P541 orchestration implementation; added source-integrity contract guard. No business gap status is promoted by this repair.
 - GAP-211 remains PARTIAL; local build/database/finance acceptance remains outstanding.
+
+
+## P543 implementation update — Exchange lifecycle reconciliation
+- Added read-only, tenant-scoped issue detection across settlement amount/status, provider payment/refund evidence, return COGS effect/journal balance, replacement-sale journal balance, delivery proof and orchestration failures.
+- GAP-211 remains PARTIAL; no automatic correction or global gap-count/status promotion is claimed.

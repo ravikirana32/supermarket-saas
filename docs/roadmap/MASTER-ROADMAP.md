@@ -2093,3 +2093,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P542 — Exchange accounting orchestration source-integrity repair
 - Restored the complete finance service source and reattached the P541 exchange accounting orchestration implementation after a source-artifact serialization error. Added a regression assertion guarding against a blob-reference placeholder replacing source content.
 - P541 migration/routes and orchestration behavior remain in place. GAP-211 remains PARTIAL; build/database/finance acceptance remain deferred.
+
+
+## P543 — Exchange lifecycle financial reconciliation diagnostics
+- Added a bounded tenant-scoped read-only reconciliation across quote/settlement amounts, provider payment/refund confirmations, return COGS effects and journal balance, replacement-sale journal, delivery proof and orchestration failure state. Exposes specific issue codes for follow-up; does not mutate records.
+- GAP-211 remains PARTIAL pending correction workflows, guest lifecycle and end-to-end finance/provider acceptance.
