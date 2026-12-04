@@ -1872,3 +1872,30 @@ export async function getGstInputTaxExceptions(tenantId:string,input:{from:strin
   return {from:input.from,to:input.to,exceptionCount:rows.length,netUnclassifiedTaxMinor:total.toString(),items:rows,classification:"input_tax_component_reconciliation_only_not_statutory_itc_eligibility"};
  });
 }
+
+export async function getGstHsnClassificationCoverage(tenantId:string,input:{from:string;to:string;storeId?:string|null}){
+ if(input.to<input.from)throw fail("INVALID_DATE_RANGE",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT source_type AS "sourceType",COUNT(*)::int AS "lineCount",
+   COUNT(*) FILTER(WHERE hsn_sac_code IS NOT NULL)::int AS "classifiedLineCount",
+   COUNT(*) FILTER(WHERE hsn_sac_code IS NULL)::int AS "unclassifiedLineCount",
+   COALESCE(SUM(taxable_minor) FILTER(WHERE hsn_sac_code IS NULL),0)::text AS "unclassifiedTaxableMinor",
+   COALESCE(SUM(taxable_minor),0)::text AS "totalTaxableMinor"
+   FROM (
+    SELECT 'pos'::text source_type,bl.hsn_sac_code,bl.taxable_minor
+    FROM billing.bill_lines bl JOIN billing.bills b ON b.id=bl.bill_id AND b.tenant_id=bl.tenant_id
+    WHERE bl.tenant_id=:tenantId AND b.status IN ('posted','partially_refunded','refunded')
+     AND b.posted_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
+     AND (:storeId IS NULL OR b.store_id=:storeId)
+    UNION ALL
+    SELECT 'ecommerce'::text,ol.hsn_sac_code,ol.taxable_minor
+    FROM commerce.order_lines ol JOIN commerce.orders o ON o.id=ol.order_id AND o.tenant_id=ol.tenant_id
+    WHERE ol.tenant_id=:tenantId AND o.status='completed' AND o.payment_status IN ('paid','refunded')
+     AND o.placed_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
+     AND (:storeId IS NULL OR o.store_id=:storeId)
+   ) sales GROUP BY source_type ORDER BY source_type`,
+   {replacements:{tenantId,fromDate:input.from,toDate:input.to,storeId:input.storeId??null},type:QueryTypes.SELECT,transaction:tx});
+  const groups=rows.map((r:any)=>({ ...r,coverageBasisPoints:Number(r.lineCount)?Math.round(Number(r.classifiedLineCount)*10000/Number(r.lineCount)):10000 }));
+  return {from:input.from,to:input.to,storeId:input.storeId??null,groups,classification:"transaction_snapshot_coverage_only_not_tax_code_validation_or_statutory_return"};
+ });
+}
