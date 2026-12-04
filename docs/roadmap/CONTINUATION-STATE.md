@@ -229,3 +229,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added separate GSTR-1/GSTR-3B readiness matrices with blocker codes and warnings for outward HSN/SAC classification, pending output/input adjustments, ITC review/reversal/journal issues, input tax component exceptions and RCM review/assessment/journal/payment evidence. Aggregate-only and unbanked RCM payments are surfaced as warnings.
 - Electronic submission remains explicitly NOT CONFIGURED. The matrix is source-evidence completeness only, not GSTN validation or filing. Contract authored, not executed; build/API/PostgreSQL/RLS/data-fixture/browser acceptance owner-deferred. GAP-203 remains PARTIAL.
 - Next phase: P473 — implement a governed GSTN/GSP connector configuration and submission lifecycle, while keeping actual provider transport disabled until authorized provider credentials/endpoints are supplied.
+
+
+## P473 checkpoint
+- P473 adds encrypted tenant-scoped GST GSP connector setup, independent MFA review/disable, source-readiness-gated GSTR-1/GSTR-3B immutable snapshots, SHA-256, idempotency and Store Admin review queue.
+- External transport is intentionally disabled. No GSP/GSTN request, acknowledgement, challan/CIN verification or statutory filing is claimed. GAP-203 remains PARTIAL.
+- Contract authored but not executed. Migration/rollback, TypeScript/build, PostgreSQL/RLS/concurrency, API/browser and provider sandbox acceptance remain owner-deferred.
+- Next phase: P474. Continue from current main without replaying history.
