@@ -843,6 +843,7 @@ export async function requestMarketplaceSellerReserveRelease(actorId:string,rese
   }
   if(r.reserve_status!=="held"||!r.hold_until||new Date(r.hold_until).getTime()>Date.now())fail("MARKETPLACE_SELLER_RESERVE_NOT_MATURED",409);
   if(r.attempt_status!=="captured"||!r.provider_payment_id)fail("MARKETPLACE_SELLER_RESERVE_PAYMENT_NOT_CAPTURED",409);
+  if(BigInt(r.pending_release_amount_minor??"0")>0n)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_ALREADY_PENDING",409);
   const available=BigInt(r.reserve_amount_minor)-BigInt(r.released_amount_minor??"0")-BigInt(r.pending_release_amount_minor??"0");
   const amount=releaseAmountMinor===undefined?available:BigInt(releaseAmountMinor);
   if(amount<=0n||amount>available)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_AMOUNT_EXCEEDS_AVAILABLE",409);
