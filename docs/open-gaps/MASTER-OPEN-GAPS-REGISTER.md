@@ -2384,3 +2384,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P472 implementation update — GST return source readiness
 - GST preparation pack now emits separate GSTR-1/GSTR-3B readiness status, blockers, warnings and source evidence counts. It checks outward HSN/SAC classification, pending return adjustments, ITC review/reversal/journal state, input-tax component exceptions and RCM review/assessment/journal/payment evidence. RCM payment evidence is period bounded.
 - Electronic submission is explicitly not configured; source-readiness checks are not statutory validation or filing. GAP-203 remains PARTIAL for GSTN/GSP adapter, credentials, challan/CIN verification, return submission and portal acceptance. No count/status promotion.
+
+## P473 implementation update — Governed GST GSP connector and submission lifecycle
+- Added tenant-isolated encrypted connector configuration, recent-MFA independent maker-checker approval/rejection and disable governance. Added source-readiness-gated GSTR-1/GSTR-3B immutable snapshots with SHA-256, idempotency and a review queue.
+- Submission approval is explicitly waiting for transport. Outbound GSP/GSTN calls, provider protocol, GSTN validation/acknowledgement and statutory filing are not implemented. GAP-203 remains PARTIAL; no status/count promotion.
