@@ -278,3 +278,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Approved evidence is included in GST pack; missing evidence is warned. Portal balances are manually transcribed and not verified. GAP-203 remains PARTIAL.
 - Contract authored but not executed. Migration/rollback, build, PostgreSQL/RLS/concurrency, API/browser and tax-advisor acceptance remain owner-deferred.
 - Next phase: P480. Continue from current main without replaying history.
+
+
+## P480 checkpoint
+- Audited GST preparation pack now reconciles approved ITC preview and opening cash ledger by tax component, calculates preliminary cash due/available/shortfall and includes opening tax-liability evidence references.
+- Missing evidence/cash shortfall are warnings only. Portal balances are manually transcribed and unverified; no statutory payable, set-off or filing is claimed. GAP-203 remains PARTIAL.
+- Contract authored but not executed. Build, API/browser, PostgreSQL/RLS/query plan and tax-advisor acceptance remain owner-deferred.
+- Next phase: P481. Continue from current main without replaying history.
