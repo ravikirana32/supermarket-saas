@@ -3034,3 +3034,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P464 — Supplier invoice ITC eligibility review
 - Added evidence-backed, maker-separated ITC review for supplier invoice lines, with eligible/ineligible/blocked decisions, recent MFA, forced RLS and append-only events. Reverse-charge ITC eligibility requires applicable RCM review and eligible RCM assessment. GST purchase HSN summaries and return-preparation pack now include ITC treatment.
 - GAP-203 remains PARTIAL; internal decision is not legal ITC certification or GSTN filing. Statutory blocked-credit rules, reversals/adjustments and external acceptance remain. Runtime/build/database/concurrency/API/browser acceptance remains owner-deferred.
+
+## P465 — Supplier invoice ITC reversal workflow
+- Added component-level ITC reversal requests with reason/evidence/note, per-component caps, pending/approved balance reservation and independent maker-checker approval. GST purchase summary reports approved/pending reversal and net eligible ITC; GST preparation pack includes reversal evidence.
+- Approval records the reversal only; accounting journal and statutory return adjustment remain P466/future. GAP-203 remains PARTIAL. Runtime/build/database/concurrency/API/browser acceptance remains owner-deferred.
