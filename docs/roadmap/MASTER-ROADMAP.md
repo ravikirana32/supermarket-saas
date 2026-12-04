@@ -1678,3 +1678,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P400 | Automated seller reserve release reconciliation | Source delivered - runtime pending | Existing marketplace Razorpay reconciliation worker processes approved/pending/ambiguous reserve release transfers with a dedicated least-privilege platform service identity and exposes processing counters |
 
 | P401 | Validation-only gap ownership reconciliation | Source delivered - runtime pending | Reclassify implemented Section F source with only local/native/PostgreSQL/RLS/CI acceptance outstanding as owner-deferred, keeping functional feature gaps PARTIAL |
+
+| P402 | Matured reserve recovery netting | Source delivered - runtime pending | Allocate matured reserves to unreserved seller-dispute receivables, transfer only the residual cash amount, support net-only release and retain reserve/offset/cash snapshots |

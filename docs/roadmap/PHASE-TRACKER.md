@@ -2698,3 +2698,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Reclassified GAP-181, GAP-189, GAP-190, GAP-193, GAP-200, GAP-229 and GAP-230 as DEFERRED because their remaining work is native-device, map-provider setup, dependency provenance or local PostgreSQL/RLS/CI/finance acceptance—not missing source functionality.
 - This follows the owner decision that local build, dependency installation, PostgreSQL/runtime, browser/mobile and production certification work is to be performed locally later. No tests or acceptance were claimed.
 - Section F register now contains 0 OPEN, 34 PARTIAL, 14 RESOLVED and 11 DEFERRED gaps (59 total). Functional implementation work remains 34 OPEN/PARTIAL.
+
+
+## P402 — Matured reserve recovery netting
+- Matured reserve release approval now allocates the reserve against outstanding seller-dispute receivables for the same store, oldest first, using only the shortfall not already reserved by future-payout recovery.
+- The receivable allocation is temporarily reserved during provider transfer processing. On a processed transfer, the debt and reservation are reduced and the remaining reserve is released. If the reserve fully covers the receivable, maker-checker approval completes a net-only release without a provider transfer.
+- Deterministic transfer failure releases temporary receivable reservations without reducing the debt; pending/ambiguous provider outcomes retain the allocation until reconciled.
+- Superadmin shows reserve total, netted amount and residual cash transfer. GAP-182 remains PARTIAL for partial reserve release, finance journal mapping, provider sandbox, finance sign-off and owner-deferred runtime acceptance.

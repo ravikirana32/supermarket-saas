@@ -380,3 +380,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Reclassified GAP-181/189/190/193/200/229/230 as DEFERRED because source functionality is implemented and the remaining tasks are local native-device, map-provider, dependency-provenance, PostgreSQL/RLS/CI or finance acceptance.
 - No local validation was run or represented as passed. Functional gaps remain PARTIAL until source functionality is completed.
 - Current register: 0 OPEN, 34 PARTIAL, 14 RESOLVED, 11 DEFERRED (59 total).
+
+
+## Section F — P402 implementation update — 2026-12-04
+- Matured reserve approvals now offset the unreserved portion of seller-dispute receivables before paying residual cash to the seller.
+- Allocations are locked/reserved during transfer processing; only provider-confirmed processed transfers apply the debt offset and release the reserve. Full netting completes without a provider transfer. Deterministic transfer failure frees temporary receivable reservations without changing the debt.
+- Superadmin displays reserve total, recovery offset and residual transfer amount. GAP-182 remains PARTIAL for partial releases, finance journal mapping, provider sandbox and finance acceptance.
