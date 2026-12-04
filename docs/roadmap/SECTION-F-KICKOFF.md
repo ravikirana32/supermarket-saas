@@ -647,3 +647,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P483 implementation update — 2026-12-04
 - Added partial marketplace seller reserve release accounting with cumulative released/pending amounts, idempotent requests, one unresolved request at a time, portion-level transfer/netting finalization, rejection and failure rollback.
 - GAP-182 remains PARTIAL for accounting journal mapping, provider sandbox acceptance, finance sign-off and runtime validation. Contract authored, not executed; migration/rollback, PostgreSQL/concurrency, build and browser acceptance owner-deferred.
+
+## Section F — P485 implementation update — 2026-12-04
+- Corrected live seller reserve cash-clearing journal account mapping to `1010-PAYMENT-CLEARING`, matching established platform payment posting and P484 historical backfill. Seller payable, reserve payable and recovery receivable mappings remain intact.
+- Added source contract coverage. GAP-182 remains PARTIAL for finance sign-off, provider sandbox and runtime accounting acceptance; local PostgreSQL/build/concurrency/Superadmin acceptance remains owner-deferred.
