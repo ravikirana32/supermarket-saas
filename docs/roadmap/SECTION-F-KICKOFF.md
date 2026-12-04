@@ -503,3 +503,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P449 implementation update — 2026-12-04
 - Added HSN/SAC source provenance and a bounded historical candidate preview. Finance maker-checker approval applies current catalogue codes only after explicit historical-applicability confirmation, requester/reviewer separation and stale-source revalidation; RLS and append-only evidence are included.
 - GAP-203 remains PARTIAL. This is governed data backfill, not statutory code validation or filing. Migration/rollback, PostgreSQL/RLS/concurrency, build/API/browser acceptance remains owner-deferred.
+
+## Section F — P450 implementation update — 2026-12-04
+- Extended the HSN/SAC outward GST summary with quantities and catalogue unit codes, grouped separately by HSN/SAC, unit, source and tax-rate components.
+- GAP-203 remains PARTIAL; certified statutory UQC mapping/format, code verification, return adjustments, reverse charge and official filing remain outstanding. Local build/API/PostgreSQL/RLS/browser acceptance remains owner-deferred.
