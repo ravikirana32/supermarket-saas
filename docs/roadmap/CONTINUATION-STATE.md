@@ -109,3 +109,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added a tenant-scoped supplier invoice reverse-charge review queue and independent finance decision (applicable/not applicable) with recent MFA, note, invoice-creator separation, duplicate prevention, forced RLS and append-only evidence. Store Admin exposes review actions.
 - Applicability review only; no statutory RCM tax/ITC calculation or journal posting. GAP-203 remains PARTIAL. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
 - Next phase: P454. Continue autonomously from current main.
+
+
+## P454 checkpoint
+- Added per-line supplier RCM assessment after independent applicability review. Taxable base must match invoice line; CGST/SGST/IGST/cess must sum to total. Stores ITC treatment, calculation reference and note; invoice creator cannot assess. RLS and immutable events included; Store Admin exposes capture.
+- No journal or statutory return is posted. GAP-203 remains PARTIAL for verified rates, RCM liability/ITC journals, payment/settlement and filing. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
+- Next phase: P455. Continue autonomously from current main.
