@@ -601,3 +601,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Fixed the GST preparation pack's missing RCM payment service import and bounded payment evidence to the requested return period.
 - Added GSTR-1 and GSTR-3B source-readiness matrices, including blocker codes for missing outward HSN/SAC, pending adjustments, unresolved ITC reviews/reversals, input-tax component exceptions and incomplete RCM assessment/journal evidence. RCM bank-match and aggregate-only payment warnings are included.
 - Electronic submission remains NOT CONFIGURED; no GSTN validation, filing or statutory acceptance is claimed. GAP-203 remains PARTIAL; local build/API/PostgreSQL/RLS/browser acceptance owner-deferred.
+
+## Section F — P473 implementation update — 2026-12-04
+- Added tenant-scoped encrypted GST GSP connector configuration, independent MFA approval/rejection and disable lifecycle.
+- Added readiness-gated GSTR-1/GSTR-3B snapshot preparation, payload digest, idempotent submission records and independent review in Store Admin. Approval remains `approved_waiting_transport`; no outbound GSTN/GSP request is made.
+- GAP-203 remains PARTIAL for provider-specific protocol, GSTN validation/acknowledgement and actual statutory filing. Runtime/build/database/RLS/browser/GSP sandbox acceptance remains owner-deferred.
