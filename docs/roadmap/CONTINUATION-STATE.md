@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P441
+Latest completed product phase at this checkpoint: P442
 Latest known commit: 9fc8ae5035d319ae42aef72489b04b02f73a4ea7
-Next product phase: P442
+Next product phase: P443
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -19,7 +19,8 @@ Next product phase: P442
 - Preserve the existing supermarket SaaS architecture, tenancy boundaries, authorization, MFA, RLS, audit trails, idempotency and existing user workflows.
 - Preserve all existing functionality. Make focused, end-to-end changes.
 - Continue Section F until every functional gap is resolved. Do not call deferred local acceptance work a functional gap.
-- Current P441 supplier invoice exception lifecycle supports independent re-review after rejected, disputed and credit-note-required decisions; original opener and previous reviewer cannot perform the next review; accepted is terminal; decisions are append-only.
+- P441 supplier invoice exception lifecycle supports independent re-review after rejected, disputed and credit-note-required decisions; original opener and previous reviewer cannot perform the next review; accepted is terminal; decisions are append-only.
+- P442 adds tenant-scoped bounded event history to the exception queue and Store Admin review-history display. GAP-204 remains PARTIAL for government issuer verification and official eTDS/FVU filing.
 - P441 remaining GAP-204 scope includes government issuer verification and official eTDS/FVU filing. Do not claim live government verification or filing without a real configured provider and confirmed response.
 
 ## Execution rules
@@ -40,5 +41,5 @@ Next product phase: P442
 6. If a new chat is needed, tell the user to continue with: "Continue Supermarket SaaS from the current main branch using docs/roadmap/CONTINUATION-STATE.md. Preserve all execution rules and continue Section F autonomously."
 
 ## Current checkpoint
-P441 — Supplier invoice exception re-review lifecycle.
-Commit: 9fc8ae5035d319ae42aef72489b04b02f73a4ea7.
+P442 — Supplier invoice exception audit history visibility.
+Implementation and documentation commits are recorded in the P442 phase history. Latest source checkpoint: see the current main branch head.
