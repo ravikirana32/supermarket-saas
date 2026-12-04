@@ -3460,3 +3460,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P557 — Exchange fulfilment tracking metadata completion
 - Completed carrier/tracking/dispatched fields in exchange fulfilment detail API and added API/UI contract coverage.
 - GAP-211 remains PARTIAL.
+
+
+## P558 — Customer exchange fulfilment and POD status visibility
+- Added authenticated and guest customer exchange fulfilment status endpoints covering carrier/tracking, inventory issue and POD verification summary.
+- GAP-211 remains PARTIAL; runtime/browser acceptance remains open.

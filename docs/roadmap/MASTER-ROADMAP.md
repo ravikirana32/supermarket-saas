@@ -2168,3 +2168,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P557 — Exchange fulfilment tracking metadata completion
 - Completed the exchange fulfilment detail response contract with carrier code, tracking code and dispatched timestamp consumed by Store Admin. Added a source regression contract; no state transitions changed.
 - GAP-211 remains PARTIAL pending local UI/database/carrier acceptance.
+
+
+## P558 — Customer exchange fulfilment and POD status visibility
+- Added authenticated and guest customer endpoints for exchange replacement fulfilment status, carrier/tracking, dispatch/delivery, replacement inventory issue counts and recipient proof verification summary. Query is correlated to tenant/order/quote/customer; OTP and photo data remain private.
+- GAP-211 remains PARTIAL pending guest/browser/provider/finance acceptance.

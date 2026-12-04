@@ -1006,3 +1006,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P557 implementation update — 2026-12-04
 - Completed exchange fulfilment detail metadata consumed by Store Admin Exchanges workbench: carrier code, tracking code and dispatch timestamp.
 - GAP-211 remains PARTIAL.
+
+
+## P558 implementation update — 2026-12-04
+- Added guest and authenticated customer visibility into exchange replacement fulfilment, carrier tracking, delivery state, replacement issue counts and proof verification summary.
+- GAP-211 remains PARTIAL.

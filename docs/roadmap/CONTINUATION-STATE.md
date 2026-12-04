@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P555
 Latest known commit: P555 — see current main branch head
-Next product phase: P558
+Next product phase: P559
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -677,3 +677,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P557 checkpoint
 - Completed exchange fulfilment detail response metadata for carrier code, tracking code and dispatched timestamp consumed by Store Admin. Source contract added; no accounting/stock mutation.
 - GAP-211 remains PARTIAL. Next work: carrier/POD/accounting exception monitoring and remaining Section F gap closure.
+
+
+## P558 checkpoint
+- Added authenticated and guest exchange fulfilment status visibility for carrier/tracking, delivery state, inventory issue counts and POD verification summary, with tenant/order/quote/customer ownership checks.
+- GAP-211 remains PARTIAL. Next work: reconcile carrier events, proof and finance completion; continue remaining Section F gaps.

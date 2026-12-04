@@ -2782,3 +2782,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P556 exchange carrier tracking worker source integrity repair
 - Restored the full leased exchange carrier tracking worker source and added contract checks to reject hash-only content. P554 lease semantics remain: atomic claims, two-minute lease, expired-lease recovery and owner-fenced completion/failure updates.
 - GAP-211 remains PARTIAL. Local tests/build, PostgreSQL multi-worker concurrency and carrier sandbox acceptance remain owner-deferred; no global gap counts or status promotions are made.
+
+
+## P558 implementation update — Customer exchange fulfilment visibility
+- Added guest and authenticated customer fulfilment status endpoints with carrier/tracking, dispatch/delivery state, replacement inventory issue counts and POD verification metadata. No OTP/photo secrets exposed.
+- GAP-211 remains PARTIAL; no global gap count/status promotion.

@@ -219,3 +219,26 @@ export async function getExchangeReplacementDeliveryProofPhoto(tenantId:string,u
   return {...rows[0],bytes};
  });
 }
+
+export async function getCustomerOrderExchangeFulfilmentStatus(tenantId:string,userId:string,orderId:string,quoteId:string,storeId?:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT q.id AS "quoteId",q.status AS "quoteStatus",f.id AS "fulfilmentId",
+   f.status AS "fulfilmentStatus",f.carrier_code AS "carrierCode",f.tracking_code AS "trackingCode",
+   f.carrier_status AS "carrierStatus",f.dispatched_at AS "dispatchedAt",f.delivered_at AS "deliveredAt",
+   p.recipient_name AS "recipientName",p.verified_at AS "proofVerifiedAt",
+   COALESCE(lines.total_lines,0)::int AS "replacementLineCount",
+   COALESCE(lines.issued_lines,0)::int AS "issuedLineCount"
+   FROM commerce.order_exchange_quotes q
+   JOIN commerce.orders o ON o.id=q.order_id AND o.tenant_id=q.tenant_id
+   JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
+   LEFT JOIN commerce.order_exchange_replacement_fulfilments f ON f.quote_id=q.id AND f.tenant_id=q.tenant_id
+   LEFT JOIN commerce.order_exchange_replacement_delivery_proofs p ON p.fulfilment_id=f.id AND p.tenant_id=f.tenant_id
+   LEFT JOIN LATERAL(SELECT count(*) AS total_lines,count(*) FILTER(WHERE status='issued') AS issued_lines
+    FROM commerce.order_exchange_replacement_fulfilment_lines l WHERE l.tenant_id=f.tenant_id AND l.fulfilment_id=f.id) lines ON true
+   WHERE q.tenant_id=:tenantId AND q.id=:quoteId AND q.order_id=:orderId AND c.user_id=:userId
+    AND (:storeId IS NULL OR q.store_id=:storeId)`,
+   {replacements:{tenantId,userId,orderId,quoteId,storeId:storeId??null},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("ORDER_EXCHANGE_FULFILMENT_NOT_FOUND",404);
+  return rows[0];
+ });
+}
