@@ -3073,3 +3073,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Fixed the missing RCM payment service import in the GST preparation pack and bounded RCM payment records to the requested return period.
 - Added separate GSTR-1/GSTR-3B source-readiness matrices with blocker codes and warnings for outward HSN/SAC gaps, pending return adjustments, ITC review/reversal issues, input tax component exceptions and incomplete RCM review/assessment/journal evidence. Bank-match and aggregate-only RCM payment warnings are included.
 - Electronic submission is explicitly NOT CONFIGURED. The matrix is a source-evidence checklist only, not statutory validation or GSTN filing. GAP-203 remains PARTIAL. Contract authored, not executed; local validation owner-deferred.
+
+## P473 — Governed GST GSP connector and return submission lifecycle
+- Added tenant-isolated GSP connector configuration with encrypted credentials, recent-MFA independent approval/rejection, single-approved-connector guard and disable lifecycle.
+- Added source-readiness-gated GSTR-1/GSTR-3B submission snapshots with immutable payload digest, idempotency and independent review. Approval remains waiting for transport; outbound GSTN/GSP calls are disabled.
+- Added Store Admin workbench and source contract. GAP-203 remains PARTIAL for actual provider protocol, GSTN validation/acknowledgement and statutory filing. Migration/build/API/PostgreSQL/RLS/browser/GSP sandbox acceptance remains owner-deferred.
