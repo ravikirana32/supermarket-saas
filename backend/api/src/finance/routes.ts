@@ -13,6 +13,7 @@ import {previewGstHsnBackfill,createGstHsnBackfillRequest,reviewGstHsnBackfillRe
 import {listSupplierInvoiceRcmReviewQueue,reviewSupplierInvoiceRcmLine,createSupplierInvoiceRcmAssessment} from "./supplier-invoice-rcm-review-service.js";
 import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRequest,listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
+import {getGstComponentReconciliation} from "./gst-component-reconciliation-service.js";
 import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
 import {z} from "zod";
 import {createAccountingExport,listAccountingExportRuns} from "./accounting-export-service.js";
@@ -364,6 +365,12 @@ financeRouter.get("/finance/reports/gst-return-preparation-pack",requireTenantPe
   res.setHeader("x-export-id",result.exportId);
   res.setHeader("x-export-row-count",String(result.rowCount));
   return res.status(200).send(result.content);
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/reports/gst-component-reconciliation",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await getGstComponentReconciliation(req.tenant!.tenantId,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/reports/financial-summary",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
