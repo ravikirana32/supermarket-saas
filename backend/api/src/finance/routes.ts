@@ -14,6 +14,7 @@ import {listSupplierInvoiceRcmReviewQueue,reviewSupplierInvoiceRcmLine,createSup
 import {listSupplierInvoiceItcReviewQueue,reviewSupplierInvoiceItcLine} from "./supplier-invoice-itc-review-service.js";
 import {createSupplierInvoiceItcReversalRequest,reviewSupplierInvoiceItcReversalRequest,listSupplierInvoiceItcReversalRequests,postSupplierInvoiceItcReversalJournal} from "./supplier-invoice-itc-reversal-service.js";
 import {createGstReturnAdjustment,listGstReturnAdjustments,reviewGstReturnAdjustment} from "./gst-return-adjustment-service.js";
+import {createGstHsnSacCatalogueEntry,listGstHsnSacCatalogue,reviewGstHsnSacCatalogueEntry,getGstHsnSacCatalogueValidation} from "./gst-hsn-sac-catalogue-service.js";
 import {previewGstItcUtilization} from "./gst-itc-utilization-service.js";
 import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRequest,listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
@@ -426,6 +427,30 @@ financeRouter.post("/finance/gst-return-submission-receipts/:receiptId/review",r
  try{const id=z.string().uuid().safeParse(req.params.receiptId),p=z.object({decision:z.enum(["recorded_unverified","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
   return res.json({data:await reviewGstReturnSubmissionReceipt(req.tenant!.tenantId,req.auth!.userId,id.data,p.data),externalStatusVerified:false});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/gst-hsn-sac-catalogue",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({status:z.enum(["pending_review","approved","rejected"]).optional(),code:z.string().trim().min(4).max(8).optional(),classificationType:z.enum(["hsn","sac"]).optional()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listGstHsnSacCatalogue(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-hsn-sac-catalogue",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({classificationType:z.enum(["hsn","sac"]),code:z.string().regex(/^[0-9]{4}([0-9]{2}([0-9]{2})?)?$/),description:z.string().trim().min(3).max(300),uqcCode:z.string().trim().regex(/^[A-Z0-9]{2,12}$/).nullable().optional(),effectiveFrom:z.string().date(),effectiveTo:z.string().date().nullable().optional(),sourceAuthority:z.enum(["cbic","gstn","nic","other"]),sourceReference:z.string().trim().min(4).max(240)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createGstHsnSacCatalogueEntry(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-hsn-sac-catalogue/:catalogueId/review",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.catalogueId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await reviewGstHsnSacCatalogueEntry(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/reports/gst-hsn-sac-catalogue-validation",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date(),storeId:z.string().uuid().optional()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await getGstHsnSacCatalogueValidation(req.tenant!.tenantId,{...p.data,storeId:p.data.storeId??null})});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/gst-return-adjustments",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
