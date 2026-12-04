@@ -551,3 +551,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P461 implementation update — 2026-12-04
 - Extended bank statement automatic/manual matching to approved supplier TDS payment requests, checking bank account, amount, date, challan reference, approved status and posted journal.
 - GAP-204 remains PARTIAL; bank matching is not Income Tax Department challan/CIN verification or eTDS/FVU filing. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
+
+## Section F — P462 implementation update — 2026-12-04
+- Added a date-bounded supplier TDS compliance JSON pack containing audited withholding register, masked PAN/foreign TIN profiles, rules, certificates/document review status and challan payment requests; pack and embedded register digests are recorded in immutable tenant audit. Store Admin exposes recent-MFA download.
+- Pack is not Form 24Q/26Q or official eTDS/FVU. GAP-204 remains PARTIAL for government issuer/challan verification, filing and statutory acceptance. Local migration/build/PostgreSQL/RLS/API/browser acceptance remains owner-deferred.
