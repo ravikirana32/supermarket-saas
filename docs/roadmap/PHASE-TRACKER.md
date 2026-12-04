@@ -2950,3 +2950,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P443 — Supplier PAN holder classification in TDS reporting
 - TDS withholding preview and audited CSV register now expose PAN holder classification alongside existing masked PAN and legal-entity type; plaintext/encrypted PAN material remains excluded.
 - Added a focused source contract. GAP-204 remains PARTIAL; government issuer verification and official eTDS/FVU filing remain outstanding. Build, database/RLS and browser acceptance remain owner-deferred.
+
+## P444 — Supplier TDS filing data-readiness preflight
+- Added a tenant-scoped, bounded, finance-permission and recent-MFA protected preflight for missing TDS section, PAN profile/classification and TDS journal evidence. Store Admin exposes summary and bounded exception details without PAN disclosure.
+- The preflight is explicitly internal completeness diagnostics, not statutory validation or filing. GAP-204 remains PARTIAL; government issuer verification and official eTDS/FVU filing remain outstanding. Runtime/build/database/browser acceptance remains owner-deferred.
