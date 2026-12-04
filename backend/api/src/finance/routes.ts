@@ -14,7 +14,7 @@ import {listSupplierInvoiceRcmReviewQueue,reviewSupplierInvoiceRcmLine,createSup
 import {listSupplierInvoiceItcReviewQueue,reviewSupplierInvoiceItcLine} from "./supplier-invoice-itc-review-service.js";
 import {createSupplierInvoiceItcReversalRequest,reviewSupplierInvoiceItcReversalRequest,listSupplierInvoiceItcReversalRequests,postSupplierInvoiceItcReversalJournal} from "./supplier-invoice-itc-reversal-service.js";
 import {createGstReturnAdjustment,listGstReturnAdjustments,reviewGstReturnAdjustment} from "./gst-return-adjustment-service.js";
-import {createGstHsnSacCatalogueEntry,listGstHsnSacCatalogue,reviewGstHsnSacCatalogueEntry,getGstHsnSacCatalogueValidation} from "./gst-hsn-sac-catalogue-service.js";
+import {createGstHsnSacCatalogueEntry,listGstHsnSacCatalogue,reviewGstHsnSacCatalogueEntry,getGstHsnSacCatalogueValidation,getGstPurchaseHsnSacCatalogueValidation} from "./gst-hsn-sac-catalogue-service.js";
 import {previewGstItcUtilization} from "./gst-itc-utilization-service.js";
 import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRequest,listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
@@ -451,6 +451,12 @@ financeRouter.get("/finance/reports/gst-hsn-sac-catalogue-validation",requireTen
  try{const p=z.object({from:z.string().date(),to:z.string().date(),storeId:z.string().uuid().optional()}).strict().safeParse(req.query);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await getGstHsnSacCatalogueValidation(req.tenant!.tenantId,{...p.data,storeId:p.data.storeId??null})});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/reports/gst-purchase-hsn-sac-catalogue-validation",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await getGstPurchaseHsnSacCatalogueValidation(req.tenant!.tenantId,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/gst-return-adjustments",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
