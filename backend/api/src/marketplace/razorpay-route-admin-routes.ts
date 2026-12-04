@@ -314,3 +314,61 @@ marketplaceRouteAdminRouter.post("/platform/marketplace/sagas/:parentOrderId/leg
 marketplaceRouteAdminRouter.post("/platform/marketplace/sagas/reconcile",requireRecentMfa,requirePlatformPermission("platform.marketplace.route.manage"),async(req,res,next)=>{
  try{const p=z.object({limit:z.number().int().min(1).max(100).default(25)}).strict().safeParse(req.body??{});if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await runMarketplaceSagaRecovery(p.data.limit)});}catch(e){return next(e);}
 });
+
+marketplaceRouteAdminRouter.get("/platform/marketplace/seller-reserve-journal-integrity",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({currencyCode:z.string().trim().length(3).default("INR"),tenantId:z.string().uuid().optional(),limit:z.coerce.number().int().min(1).max(100).default(50)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const data=await sequelize.transaction(async tx=>{
+   await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+   const rows=await sequelize.query<any>(`SELECT r.id AS "reserveId",r.tenant_id AS "tenantId",r.store_id AS "storeId",r.currency_code AS "currencyCode",
+    r.status AS "reserveStatus",r.reserve_amount_minor::text AS "reserveAmountMinor",r.released_amount_minor::text AS "releasedAmountMinor",
+    h.id AS "holdJournalId",COALESCE(h.debits,'0') AS "holdDebitsMinor",COALESCE(h.credits,'0') AS "holdCreditsMinor",
+    COALESCE(rel.expected_count,0)::int AS "confirmedReleaseCount",COALESCE(rel.missing_count,0)::int AS "missingReleaseJournalCount",
+    COALESCE(rel.unbalanced_count,0)::int AS "unbalancedReleaseJournalCount",
+    COALESCE(rc.expected_count,0)::int AS "expectedReclassCount",COALESCE(rc.missing_count,0)::int AS "missingReclassCount",
+    COALESCE(rc.unbalanced_count,0)::int AS "unbalancedReclassCount",
+    ARRAY_REMOVE(ARRAY[
+     CASE WHEN h.id IS NULL THEN 'HOLD_JOURNAL_MISSING' END,
+     CASE WHEN h.id IS NOT NULL AND h.debits<>h.credits THEN 'HOLD_JOURNAL_UNBALANCED' END,
+     CASE WHEN COALESCE(rel.missing_count,0)>0 THEN 'RELEASE_JOURNAL_MISSING' END,
+     CASE WHEN COALESCE(rel.unbalanced_count,0)>0 THEN 'RELEASE_JOURNAL_UNBALANCED' END,
+     CASE WHEN COALESCE(rc.missing_count,0)>0 THEN 'CASH_CLEARING_RECLASS_MISSING' END,
+     CASE WHEN COALESCE(rc.unbalanced_count,0)>0 THEN 'CASH_CLEARING_RECLASS_UNBALANCED' END
+    ],NULL) AS "issueCodes"
+   FROM marketplace.parent_payment_seller_reserves r
+   LEFT JOIN LATERAL(
+    SELECT j.id,COALESCE(sum(l.debit_minor),0)::text AS debits,COALESCE(sum(l.credit_minor),0)::text AS credits
+    FROM platform.ledger_journals j LEFT JOIN platform.ledger_journal_lines l ON l.journal_id=j.id
+    WHERE j.source_type='marketplace_seller_reserve_hold' AND j.source_id=r.id AND j.tenant_id=r.tenant_id
+    GROUP BY j.id ORDER BY j.created_at DESC,j.id LIMIT 1
+   ) h ON true
+   LEFT JOIN LATERAL(
+    SELECT count(*)::int AS expected_count,
+     count(*) FILTER(WHERE j.id IS NULL)::int AS missing_count,
+     count(*) FILTER(WHERE j.id IS NOT NULL AND COALESCE(t.debits,0)<>COALESCE(t.credits,0))::int AS unbalanced_count
+    FROM marketplace.parent_payment_seller_reserve_releases x
+    LEFT JOIN platform.ledger_journals j ON j.source_type='marketplace_seller_reserve_release' AND j.source_id=x.id AND j.tenant_id=x.tenant_id
+    LEFT JOIN LATERAL(SELECT COALESCE(sum(l.debit_minor),0) AS debits,COALESCE(sum(l.credit_minor),0) AS credits FROM platform.ledger_journal_lines l WHERE l.journal_id=j.id) t ON true
+    WHERE x.reserve_id=r.id AND x.tenant_id=r.tenant_id AND x.status='confirmed'
+   ) rel ON true
+   LEFT JOIN LATERAL(
+    SELECT count(*) FILTER(WHERE legacy.id IS NOT NULL)::int AS expected_count,
+     count(*) FILTER(WHERE legacy.id IS NOT NULL AND reclass.id IS NULL)::int AS missing_count,
+     count(*) FILTER(WHERE reclass.id IS NOT NULL AND COALESCE(t.debits,0)<>COALESCE(t.credits,0))::int AS unbalanced_count
+    FROM marketplace.parent_payment_seller_reserve_releases x
+    JOIN platform.ledger_journals original_j ON original_j.source_type='marketplace_seller_reserve_release' AND original_j.source_id=x.id AND original_j.tenant_id=x.tenant_id
+    JOIN platform.ledger_journal_lines legacy ON legacy.journal_id=original_j.id AND legacy.account_code='1010-PAYMENT-CLEARING' AND legacy.credit_minor=x.amount_minor
+    LEFT JOIN platform.ledger_journals reclass ON reclass.source_type='marketplace_seller_reserve_cash_clearing_reclass' AND reclass.source_id=x.id AND reclass.tenant_id=x.tenant_id
+    LEFT JOIN LATERAL(SELECT COALESCE(sum(l.debit_minor),0) AS debits,COALESCE(sum(l.credit_minor),0) AS credits FROM platform.ledger_journal_lines l WHERE l.journal_id=reclass.id) t ON true
+    WHERE x.reserve_id=r.id AND x.tenant_id=r.tenant_id AND x.status='confirmed' AND x.amount_minor>0
+   ) rc ON true
+   WHERE r.status IN ('held','released') AND r.currency_code=:currency AND (:tenant IS NULL OR r.tenant_id=:tenant)
+    AND (h.id IS NULL OR h.debits<>h.credits OR COALESCE(rel.missing_count,0)>0 OR COALESCE(rel.unbalanced_count,0)>0 OR COALESCE(rc.missing_count,0)>0 OR COALESCE(rc.unbalanced_count,0)>0)
+   ORDER BY r.created_at DESC,r.id LIMIT :limit`,
+   {replacements:{currency:p.data.currencyCode.toUpperCase(),tenant:p.data.tenantId??null,limit:p.data.limit},type:QueryTypes.SELECT,transaction:tx});
+   return {items:rows,issueCount:rows.length,limit:p.data.limit,scope:{currencyCode:p.data.currencyCode.toUpperCase(),tenantId:p.data.tenantId??null}};
+  });
+  return res.json({data});
+ }catch(e){return next(e);}
+});

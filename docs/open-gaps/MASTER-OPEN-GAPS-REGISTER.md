@@ -2437,3 +2437,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added tenant-bound balanced reclassification journals for confirmed historical reserve releases with an exact legacy 1010 payment-clearing credit, moving classification to dedicated 1020 marketplace seller cash clearing without modifying original posted journals.
 - Ambiguous/mismatched confirmed releases are recorded as explicit exceptions; migration is idempotent and rollback refuses to remove posted evidence.
 - GAP-182 remains PARTIAL for finance sign-off, Razorpay provider sandbox acceptance and runtime accounting validation. Contract authored, not executed; PostgreSQL/RLS/concurrency/build/migration acceptance remains owner-deferred. No global gap-count/status promotion is made.
+
+## P487 implementation update — Seller reserve journal integrity monitoring
+- Added bounded read-only tenant-correlated diagnostics and Superadmin visibility for missing/unbalanced reserve hold, confirmed release and required historical clearing reclassification journals.
+- No accounting entries are created or changed by this diagnostic. GAP-182 remains PARTIAL for exception disposition, finance sign-off, provider sandbox and runtime accounting validation. Contract authored, not executed; API/PostgreSQL/RLS/build/browser acceptance owner-deferred. No global gap-count/status promotion is made.

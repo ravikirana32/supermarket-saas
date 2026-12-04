@@ -3128,3 +3128,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added additive tenant-correlated balanced reclassification journals for exact confirmed historical reserve-release credits from 1010 to dedicated 1020 marketplace seller cash clearing.
 - Original journals remain unchanged; duplicate reclassification is prevented; ambiguous/mismatched cases are retained as explicit finance exceptions. Guarded rollback refuses to remove posted accounting evidence.
 - Contract authored but not executed. Migration/rollback, PostgreSQL/RLS, concurrency, build, provider sandbox and finance sign-off remain owner-deferred. GAP-182 remains PARTIAL.
+
+## P487 — Seller reserve journal integrity monitoring
+- Added bounded read-only platform diagnostics for missing/unbalanced reserve hold, confirmed release and required historical 1010-to-1020 reclassification journals. All reserve/release/journal joins are tenant-correlated and access requires marketplace route-read permission.
+- Added a Superadmin read-only integrity panel and focused source contract. Contract authored but not executed; API/PostgreSQL/RLS/query-performance/build/browser and finance acceptance remain owner-deferred. GAP-182 remains PARTIAL.

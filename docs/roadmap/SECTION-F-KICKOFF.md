@@ -656,3 +656,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added safe historical seller-reserve release cash-clearing reclassification: confirmed legacy 1010 credits are offset by a new balanced journal to dedicated 1020 marketplace seller clearing, tenant-correlated and idempotent. Original posted journal lines are never mutated.
 - Ambiguous historical clearing amounts are preserved as explicit finance exceptions. GAP-182 remains PARTIAL. Contract authored, not executed; migration/PostgreSQL/RLS/concurrency/build/provider/finance acceptance remains owner-deferred.
 - Next: P487 — reserve journal integrity reconciliation and controlled exception disposition.
+
+## Section F — P487 implementation update — 2026-12-04
+- Added a bounded, permission-gated read-only seller-reserve journal integrity API and Superadmin panel. It flags missing/unbalanced hold, confirmed release and required historical clearing reclassification journals using tenant-correlated joins.
+- No accounting mutation is performed. GAP-182 remains PARTIAL; contract authored, not executed. API/PostgreSQL/RLS/query-performance/build/browser/finance acceptance remains owner-deferred.
+- Next: P488 — governed exception disposition and evidence-backed closure.

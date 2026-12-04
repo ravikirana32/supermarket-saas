@@ -318,3 +318,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - P486 adds an additive tenant-bound balanced reclassification journal for confirmed historical reserve releases whose legacy P066 journal credited 1010 SaaS payment clearing instead of dedicated 1020 marketplace seller cash clearing. Original posted journals remain immutable; idempotent source keys prevent duplicate reclassification; ambiguous cases become explicit exceptions.
 - Contract authored but not executed. Migration/rollback, PostgreSQL/RLS, concurrency, build, provider sandbox and finance acceptance remain owner-deferred. GAP-182 remains PARTIAL.
 - Next product phase: P487. Continue autonomously from current main; do not replay historical phases.
+
+## P487 checkpoint
+- P487 adds bounded, permission-gated read-only diagnostics for missing/unbalanced reserve hold, confirmed release and required historical cash-clearing reclassification journals. A Superadmin panel displays flagged cases; no accounting mutation occurs.
+- Contract authored but not executed. API/PostgreSQL/RLS/query-performance/build/browser/finance acceptance remains owner-deferred. GAP-182 remains PARTIAL.
+- Next product phase: P488. Continue autonomously from current main; do not replay historical phases.

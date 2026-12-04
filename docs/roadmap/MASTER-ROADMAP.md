@@ -1820,3 +1820,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P485 | Marketplace seller reserve journal visibility and tenant correlation | Source delivered - runtime/accounting acceptance pending | Tenant-bind hold/release journal references and accounting exception counts; expose bounded exception detail to authorized platform readers while preserving dedicated marketplace cash clearing |
 
 | P486 | Historical marketplace seller reserve cash-clearing reconciliation | Source delivered - migration/runtime/finance acceptance pending | Add tenant-bound balanced reclassification journals for confirmed historical reserve releases incorrectly credited to SaaS payment clearing; preserve original posted journals and surface ambiguous cases as explicit exceptions |
+
+| P487 | Seller reserve journal integrity monitoring | Source delivered - API/runtime/finance acceptance pending | Add bounded permission-gated read-only diagnostics for missing/unbalanced hold, confirmed release and historical cash-clearing reclassification journals; expose flagged cases in Superadmin |
