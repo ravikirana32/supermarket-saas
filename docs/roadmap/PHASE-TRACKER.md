@@ -2748,3 +2748,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added a store-scoped bulk holiday import endpoint accepting up to 500 full-day closure dates, with strict ISO-date validation, duplicate rejection, tenant/store isolation and idempotent upsert semantics.
 - Added a Store Admin JSON import workbench with created/updated counts. Existing recurring slot generation automatically excludes imported blackout dates.
 - GAP-197 remains PARTIAL for partial-day closures, special-hours overrides, recurring exception templates and external holiday-provider feeds. Local timezone/DST, API/database, build and browser acceptance remain owner-deferred.
+
+
+## P410 — Bank reconciliation ageing work queue
+- Added a tenant-scoped bank reconciliation ageing endpoint for unmatched statement lines.
+- Returns 0–2, 3–7, 8–30 and over-30-day buckets, total/debit/credit exposure, statement and bank-account references, and oldest-first review items with bounded limit and bucket filters.
+- GAP-216 remains PARTIAL for cash drawer-to-GL matching and automated bank feeds. Runtime reconciliation acceptance remains owner-deferred.

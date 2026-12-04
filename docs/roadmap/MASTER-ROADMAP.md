@@ -1694,3 +1694,4 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P408 | Partial opening-stock cost coverage backfill | Source delivered - runtime pending | Seed only the exact uncosted on-hand remainder while preserving existing same-currency layers and blocking mixed-currency/overallocated positions |
 
 | P409 | Bulk delivery holiday and closure import | Source delivered - runtime pending | Store Admin imports up to 500 validated full-day closures idempotently; recurring slot generation suppresses imported closure dates |
+| P410 | Bank reconciliation ageing work queue | Source delivered - runtime pending | Tenant-scoped unmatched statement line ageing buckets, debit/credit exposure totals, oldest-first exception queue and filterable review endpoint |

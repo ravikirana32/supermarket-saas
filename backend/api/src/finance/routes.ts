@@ -1,5 +1,5 @@
 import {getFinancePostingOutboxSummary,reconcileFinancePostingSources,retryFinancePostingOutboxItem} from "./service.js";
-import {createFinanceExchangeRate,listFinanceExchangeRates,previewFinanceFxConversion,importFinanceBankStatement,listFinanceBankStatements,listFinanceBankStatementLines,autoMatchFinanceBankStatement,manuallyMatchFinanceBankStatementLine} from "./bank-reconciliation-service.js";
+import {createFinanceExchangeRate,listFinanceExchangeRates,previewFinanceFxConversion,importFinanceBankStatement,listFinanceBankStatements,listFinanceBankStatementLines,getFinanceBankReconciliationAgeing,autoMatchFinanceBankStatement,manuallyMatchFinanceBankStatementLine} from "./bank-reconciliation-service.js";
 import {seedOpeningStockCosts,createLandedCost,listCostAdjustments,matchSupplierInvoiceLineToPurchaseOrder,listSupplierInvoiceCostVariances,applySupplierInvoiceCostVariance,matchSupplierInvoiceLineToGrn,listSupplierInvoiceGrnMatches,listMovingAverageCosts} from "./inventory-costing-service.js";
 import {createJournalReversalRequest,reviewJournalReversalRequest,listJournalReversalRequests} from "./journal-reversal-service.js";
 import {Router} from "express";
@@ -25,6 +25,13 @@ import {
 export const financeRouter=Router();
 financeRouter.use(requireAuth,resolveTenantContext);
 
+financeRouter.get("/finance/bank-reconciliation/ageing",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({limit:z.coerce.number().int().min(1).max(500).default(100),bucket:z.enum(["all","0_2","3_7","8_30","over_30"]).default("all")}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await getFinanceBankReconciliationAgeing(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
 financeRouter.get("/finance/bank-statements",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
  try{return res.json({data:await listFinanceBankStatements(req.tenant!.tenantId)});}catch(e){return next(e);}
 });

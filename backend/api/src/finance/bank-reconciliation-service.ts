@@ -119,6 +119,40 @@ async function applyMatch(tx:any,tenantId:string,userId:string,lineId:string,sou
  await sequelize.query("UPDATE finance.bank_statement_lines SET status='matched' WHERE tenant_id=:tenantId AND id=:lineId",{replacements:{tenantId,lineId},transaction:tx});
  return{lineId,sourceType,sourceId,amountMinor:String(l.amount_minor),method};
 }
+export async function getFinanceBankReconciliationAgeing(tenantId:string,input:{limit?:number;bucket?:"all"|"0_2"|"3_7"|"8_30"|"over_30"}) {
+ const limit=Math.max(1,Math.min(500,input.limit??100));
+ return withTenantTransaction(tenantId,async tx=>{
+  const summary=await sequelize.query<any>(`WITH aged AS (
+   SELECT l.id,l.amount_minor,l.direction,l.transaction_date,l.created_at,
+    GREATEST(0,(CURRENT_DATE-l.transaction_date)::int) AS age_days
+   FROM finance.bank_statement_lines l
+   JOIN finance.bank_statement_imports s ON s.id=l.statement_id AND s.tenant_id=l.tenant_id
+   WHERE l.tenant_id=:tenantId AND l.status='unmatched'
+  )
+  SELECT CASE WHEN age_days<=2 THEN '0_2' WHEN age_days<=7 THEN '3_7' WHEN age_days<=30 THEN '8_30' ELSE 'over_30' END AS bucket,
+   count(*)::int AS line_count,COALESCE(sum(amount_minor),0)::text AS amount_minor,
+   COALESCE(sum(amount_minor) FILTER(WHERE direction='credit'),0)::text AS credit_minor,
+   COALESCE(sum(amount_minor) FILTER(WHERE direction='debit'),0)::text AS debit_minor
+  FROM aged GROUP BY 1 ORDER BY CASE bucket WHEN '0_2' THEN 1 WHEN '3_7' THEN 2 WHEN '8_30' THEN 3 ELSE 4 END`,
+   {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
+  const rows=await sequelize.query<any>(`SELECT l.id AS "lineId",s.id AS "statementId",s.statement_reference AS "statementReference",
+   a.code AS "bankAccountCode",a.name AS "bankAccountName",l.line_reference AS "lineReference",
+   l.transaction_date::text AS "transactionDate",l.description,l.direction,l.amount_minor::text AS "amountMinor",
+   l.external_reference AS "externalReference",GREATEST(0,(CURRENT_DATE-l.transaction_date)::int) AS "ageDays",
+   CASE WHEN CURRENT_DATE-l.transaction_date<=2 THEN '0_2' WHEN CURRENT_DATE-l.transaction_date<=7 THEN '3_7'
+    WHEN CURRENT_DATE-l.transaction_date<=30 THEN '8_30' ELSE 'over_30' END AS bucket,
+   l.created_at AS "importedAt"
+   FROM finance.bank_statement_lines l
+   JOIN finance.bank_statement_imports s ON s.id=l.statement_id AND s.tenant_id=l.tenant_id
+   JOIN finance.accounts a ON a.id=s.bank_account_id AND a.tenant_id=s.tenant_id
+   WHERE l.tenant_id=:tenantId AND l.status='unmatched'
+    AND (:bucket='all' OR CASE WHEN CURRENT_DATE-l.transaction_date<=2 THEN '0_2' WHEN CURRENT_DATE-l.transaction_date<=7 THEN '3_7' WHEN CURRENT_DATE-l.transaction_date<=30 THEN '8_30' ELSE 'over_30' END=:bucket)
+   ORDER BY l.transaction_date ASC,l.created_at ASC,l.id LIMIT :limit`,
+   {replacements:{tenantId,bucket:input.bucket??"all",limit},type:QueryTypes.SELECT,transaction:tx});
+  const totals=summary.reduce((acc:any,row:any)=>({lineCount:acc.lineCount+Number(row.line_count),amountMinor:(BigInt(acc.amountMinor)+BigInt(row.amount_minor)).toString(),creditMinor:(BigInt(acc.creditMinor)+BigInt(row.credit_minor)).toString(),debitMinor:(BigInt(acc.debitMinor)+BigInt(row.debit_minor)).toString()}),{lineCount:0,amountMinor:"0",creditMinor:"0",debitMinor:"0"});
+  return {asOfDate:new Date().toISOString().slice(0,10),totals,buckets:summary.map((row:any)=>({bucket:row.bucket,lineCount:Number(row.line_count),amountMinor:String(row.amount_minor),creditMinor:String(row.credit_minor),debitMinor:String(row.debit_minor)})),items:rows,limit,returned:rows.length};
+ });
+}
 export async function autoMatchFinanceBankStatement(tenantId:string,userId:string,statementId:string){
  return withTenantTransaction(tenantId,async tx=>{
   const heads=await sequelize.query<any>("SELECT id,bank_account_id FROM finance.bank_statement_imports WHERE tenant_id=:tenantId AND id=:id FOR UPDATE",{replacements:{tenantId,id:statementId},type:QueryTypes.SELECT,transaction:tx});
