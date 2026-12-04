@@ -243,3 +243,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Independent MFA review records `recorded_unverified`; no raw response, callback verification, authoritative GSTN acknowledgement or filing status is claimed. GAP-203 remains PARTIAL.
 - Contract authored but not executed. Migration/rollback, TypeScript/build, PostgreSQL/RLS/concurrency, API/browser and provider acceptance remain owner-deferred.
 - Next phase: P475. Continue from current main without replaying history.
+
+
+## P475 checkpoint
+- Added tenant-maintained effective-dated HSN/SAC/UQC reference catalogue with source provenance, independent MFA approval, overlap prevention, forced RLS and append-only audit.
+- Added POS/ecommerce snapshot match report for missing/unmapped codes and UQC mapping/mismatch. This is not an official government master or statutory certification. GAP-203 remains PARTIAL.
+- Contract authored but not executed. Migration/rollback, build, PostgreSQL/RLS/concurrency, API/browser and authoritative source-data acceptance remain owner-deferred.
+- Next phase: P476. Continue from current main without replaying history.
