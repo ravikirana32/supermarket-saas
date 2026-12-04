@@ -23,14 +23,21 @@ export async function exportGstReturnPreparationPack(tenantId:string,userId:stri
  ]);
  const rcmItems=rcmQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);
  const itcItems=itcQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);
- const itcReversalItems=itcReversals.filter((x:any)=>String(x.createdAt).slice(0,10)>=input.from&&String(x.createdAt).slice(0,10)<=input.to);
+ const itcReversalItems=itcReversals.filter((x:any)=>{const d=String(x.postingId?x.postingDate:x.invoiceDate).slice(0,10);return d>=input.from&&d<=input.to;});
+ const postedItcReversals=itcReversalItems.filter((x:any)=>Boolean(x.postingId));
+ const approvedUnpostedItcReversals=itcReversalItems.filter((x:any)=>x.status==="approved"&&!x.postingId);
+ const pendingItcReversals=itcReversalItems.filter((x:any)=>x.status==="pending");
+ const itcReversalAccounting={postedCount:postedItcReversals.length,approvedUnpostedCount:approvedUnpostedItcReversals.length,pendingCount:pendingItcReversals.length,
+  postedFunctionalMinor:postedItcReversals.reduce((v:bigint,x:any)=>v+BigInt(x.amountFunctionalMinor??"0"),0n).toString(),
+  functionalCurrencyCode:postedItcReversals[0]?.functionalCurrencyCode??null,
+  postedJournals:postedItcReversals.map((x:any)=>({requestId:x.id,invoiceNumber:x.invoiceNumber,reasonCode:x.reasonCode,journalNumber:x.journalNumber,postingDate:x.postingDate,amountFunctionalMinor:x.amountFunctionalMinor,functionalCurrencyCode:x.functionalCurrencyCode,offsetAccountCode:x.offsetAccountCode}))};
  const rowCounts={outwardHsnRateGroups:outwardHsnRateSummary.groups.length,purchaseHsnGroups:purchaseHsnSummary.groups.length,
   inputTaxComponentExceptions:inputTaxExceptions.exceptionCount,rcmInvoiceLines:rcmItems.length,
-  rcmAssessedLines:rcmItems.filter((x:any)=>Boolean(x.assessmentId)).length,rcmJournalPostedLines:rcmItems.filter((x:any)=>Boolean(x.journalEntryId)).length,itcReviewLines:itcItems.length,itcReviewedLines:itcItems.filter((x:any)=>Boolean(x.decision)).length,itcReversalRequests:itcReversalItems.length,approvedItcReversals:itcReversalItems.filter((x:any)=>x.status==="approved").length};
+  rcmAssessedLines:rcmItems.filter((x:any)=>Boolean(x.assessmentId)).length,rcmJournalPostedLines:rcmItems.filter((x:any)=>Boolean(x.journalEntryId)).length,itcReviewLines:itcItems.length,itcReviewedLines:itcItems.filter((x:any)=>Boolean(x.decision)).length,itcReversalRequests:itcReversalItems.length,approvedItcReversals:itcReversalItems.filter((x:any)=>x.status==="approved").length,postedItcReversals:postedItcReversals.length,approvedUnpostedItcReversals:approvedUnpostedItcReversals.length,pendingItcReversals:pendingItcReversals.length};
  const pack={schemaVersion:"1.0",generatedAt:new Date().toISOString(),period:{from:input.from,to:input.to},
   purpose:"finance_and_tax_advisor_review_preparation_only",
   limitations:["Not a statutory GSTR-1 or GSTR-3B return","Not GSTN-validated and not submitted","HSN/SAC presence does not certify code validity or statutory UQC classification","Input tax and ITC treatment require independent statutory review","RCM assessment and payment evidence are internal records; challan/CIN has not been verified with GSTN"],
-  gstSummary,outwardHsnRateSummary,purchaseHsnSummary,inputTaxExceptions,outwardHsnCoverage,rcmInvoiceLines:rcmItems,itcReviewLines:itcItems,itcReversalRequests:itcReversalItems,rowCounts};
+  gstSummary,outwardHsnRateSummary,purchaseHsnSummary,inputTaxExceptions,outwardHsnCoverage,rcmInvoiceLines:rcmItems,itcReviewLines:itcItems,itcReversalRequests:itcReversalItems,itcReversalAccounting,rowCounts};
  const content=JSON.stringify(pack,null,2)+"\n",sha256=createHash("sha256").update(content,"utf8").digest("hex");
  const fileName="gst-return-preparation-"+input.from+"-to-"+input.to+".json";
  const audit=await withTenantTransaction(tenantId,async tx=>{

@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P466
-Latest known commit: 66e8ee43f863689913b1f034a2759dc7a2eac6b7
-Next product phase: P467
+Latest completed product phase at this checkpoint: P467
+Latest known commit: see current main branch head
+Next product phase: P468
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -188,3 +188,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Journal, unique posting record and append-only event commit in one transaction; exact retries return the existing posted journal and conflicting offset account is rejected. Store Admin exposes posting and journal reference.
 - Fixed P465's double-escaped digit-only amount validation in service and route. Contract authored, not executed; migration/rollback, PostgreSQL/RLS/concurrency, FX/accounting, build/API/browser acceptance owner-deferred. GAP-203 remains PARTIAL.
 - Next phase: P467 — continue statutory GST return adjustments and reconciliation evidence; do not claim GSTN filing without provider acceptance.
+
+
+## P467 checkpoint
+- Extended GST component reconciliation and GST preparation pack with posted ITC reversal journal totals, offset-account grouping, journal references, and distinct approved-unposted/pending/rejected counts. Posted requests use posting date for period assignment; unposted requests use invoice date. Supplier reversal listing exposes invoice date and journal metadata.
+- Internal accounting evidence only; not statutory ITC set-off, final tax payable or GSTN filing. Contract authored, not executed; TypeScript/build/API/PostgreSQL/RLS/FX/browser acceptance owner-deferred. GAP-203 remains PARTIAL.
+- Next phase: P468 — continue statutory GST return adjustment/reconciliation functionality and external integration readiness without claiming filing absent verified provider acceptance.

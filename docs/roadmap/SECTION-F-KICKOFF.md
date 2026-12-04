@@ -572,3 +572,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added balanced, atomic journal posting for approved supplier invoice ITC reversal requests. Requires approved supplier invoice, approved reversal request and a distinct poster from requester, reversal reviewer, invoice creator and original ITC/RCM reviewers.
 - Uses invoice FX snapshot and the original input-tax source accounts; RCM reversals reuse account mappings from original RCM journal evidence. Finance supplies the offset account. Store Admin exposes posting and journal reference.
 - Corrected P465's double-escaped digit regex in reversal request validation. GAP-203 remains PARTIAL; statutory GST blocked-credit rules, return adjustment/filing and external acceptance remain. Local validation owner-deferred.
+
+## Section F — P467 implementation update — 2026-12-04
+- Extended GST component reconciliation and GST preparation pack with posted ITC reversal journal totals, journal references, offset-account grouping, and separate approved-but-unposted/pending/rejected counts. Posted reversals use posting date; unposted requests use invoice date.
+- Store Admin clarifies that internal reversal journal posting does not establish statutory set-off or final tax payable. GAP-203 remains PARTIAL for statutory set-off, full GST adjustments/amendments, GSTN validation and filing. Local build/API/PostgreSQL/RLS/FX/browser acceptance owner-deferred.

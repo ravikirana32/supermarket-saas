@@ -81,7 +81,7 @@ export async function reviewSupplierInvoiceItcReversalRequest(tenantId:string,us
 }
 export async function listSupplierInvoiceItcReversalRequests(tenantId:string){
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT q.id,q.invoice_line_id AS "invoiceLineId",i.invoice_number AS "invoiceNumber",
-  s.name AS "supplierName",l.line_number AS "lineNumber",q.reason_code AS "reasonCode",q.cgst_minor::text AS "cgstMinor",
+  s.name AS "supplierName",i.invoice_date AS "invoiceDate",l.line_number AS "lineNumber",q.reason_code AS "reasonCode",q.cgst_minor::text AS "cgstMinor",
   q.sgst_minor::text AS "sgstMinor",q.igst_minor::text AS "igstMinor",q.cess_minor::text AS "cessMinor",
   q.total_minor::text AS "totalMinor",q.evidence_reference AS "evidenceReference",q.note,q.status,
   q.requested_by AS "requestedBy",q.reviewed_by AS "reviewedBy",q.reviewed_at AS "reviewedAt",q.review_note AS "reviewNote",q.created_at AS "createdAt",p.id AS "postingId",p.journal_entry_id AS "journalEntryId",p.journal_number AS "journalNumber",p.posting_date AS "postingDate",p.functional_currency_code AS "functionalCurrencyCode",p.offset_account_code AS "offsetAccountCode",p.amount_functional_minor::text AS "amountFunctionalMinor"
