@@ -73,3 +73,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added validated product HSN/SAC classification across catalogue create/list/CSV and bulk import/export plus MFA/audited update API. Pricing snapshots classification to POS/ecommerce sales lines; GST sales export and rate-wise summary include it.
 - Migration added; existing historical lines remain unclassified until governed backfill. GAP-203 remains PARTIAL. Contract authored, not executed; migration/build/POS/ecommerce/PostgreSQL/RLS/browser acceptance owner-deferred.
 - Next phase: P448. Continue autonomously from current main.
+
+
+## P448 checkpoint
+- Added HSN/SAC transaction snapshot coverage for POS and ecommerce by date/store, with classified/unclassified counts, coverage basis points and unclassified taxable value in Store Admin.
+- Presence-only coverage; not code validation or statutory return certification. GAP-203 remains PARTIAL. Contract authored, not executed; local build/API/PostgreSQL/RLS/browser acceptance owner-deferred.
+- Next phase: P449. Continue autonomously from current main.
