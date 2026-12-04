@@ -1,6 +1,6 @@
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
-import {applyMarketplaceSellerReserveHoldsInTransaction} from "./razorpay-route-service.js";
+import {applyMarketplaceSellerReserveHoldsInTransaction,reconcileMarketplaceSellerReserveRelease} from "./razorpay-route-service.js";
 import {assessTransferReversalTotal} from "./transfer-reversal-accounting.js";
 import {assessRefundWebhook,matchesMarketplaceRefund} from "./refund-webhook-policy.js";
 import {assessMarketplaceTransferSnapshot,matchesMarketplaceTransfer} from "./transfer-webhook-policy.js";
@@ -207,5 +207,12 @@ export async function runMarketplaceRazorpayReconciliation(batchSize=25,minAgeSe
  }
  let examined=0,reconciled=0,pending=0,failed=0,releasedReservations=0;
  for(const candidate of candidates){examined++;try{const result=await reconcileMarketplaceRazorpayOrder(candidate.userId,candidate.parentOrderId,"system:marketplace-razorpay-reconciliation-worker");if(result.status==="captured")reconciled++;else if(result.status==="failed_order_absent")releasedReservations+=Number(result.releasedReservations??0);else pending++;}catch{failed++;}}
- return {examined,reconciled,pending,failed,releasedReservations};
+ let sellerReserveReleases={examined:0,processed:0,pending:0,failed:0,configured:false};
+ const releaseWorkerId=(process.env.MARKETPLACE_SELLER_RESERVE_RELEASE_WORKER_USER_ID??"").trim();
+ if(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(releaseWorkerId)){
+  sellerReserveReleases.configured=true;
+  const releaseRows=await txUser(releaseWorkerId,tx=>sequelize.query<any>("SELECT id FROM marketplace.parent_payment_seller_reserve_releases WHERE status IN ('approved','dispatching','outcome_unknown','pending') ORDER BY updated_at,id LIMIT :limit",{replacements:{limit},type:QueryTypes.SELECT,transaction:tx}));
+  for(const row of releaseRows){sellerReserveReleases.examined++;try{const result=await reconcileMarketplaceSellerReserveRelease(releaseWorkerId,row.id);if(result.status==="confirmed")sellerReserveReleases.processed++;else sellerReserveReleases.pending++;}catch{sellerReserveReleases.failed++;}}
+ }
+ return {examined,reconciled,pending,failed,releasedReservations,sellerReserveReleases};
 }

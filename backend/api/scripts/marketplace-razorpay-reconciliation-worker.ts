@@ -5,4 +5,4 @@ const batchSize=Math.min(Math.max(Number(process.env.MARKETPLACE_RAZORPAY_RECONC
 const minAgeSeconds=Math.min(Math.max(Number(process.env.MARKETPLACE_RAZORPAY_RECONCILIATION_MIN_AGE_SECONDS??120),30),3600);
 const once=process.argv.includes("--once");let running=true;
 process.on("SIGINT",()=>running=false);process.on("SIGTERM",()=>running=false);
-try{do{const result=await runMarketplaceRazorpayReconciliation(batchSize,minAgeSeconds);if(result.examined)process.stdout.write("Marketplace Razorpay reconciliation: "+JSON.stringify(result)+"\n");if(once)break;await new Promise(resolve=>setTimeout(resolve,pollMs));}while(running);}finally{await sequelize.close();}
+try{do{const result=await runMarketplaceRazorpayReconciliation(batchSize,minAgeSeconds);if(result.examined||result.sellerReserveReleases?.examined)process.stdout.write("Marketplace Razorpay reconciliation: "+JSON.stringify(result)+"\n");if(once)break;await new Promise(resolve=>setTimeout(resolve,pollMs));}while(running);}finally{await sequelize.close();}

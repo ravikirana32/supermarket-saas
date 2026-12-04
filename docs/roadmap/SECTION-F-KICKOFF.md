@@ -367,3 +367,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Approval dispatches a stable-idempotency Razorpay Route transfer from the original payment to the seller Linked Account in the immutable payout snapshot.
 - Provider transfer identity and amount are verified. Only provider status processed changes the reserve from held to released; pending/unknown/failed outcomes retain the hold and are reconcilable from Superadmin.
 - GAP-182 remains PARTIAL for partial release/netting, provider sandbox, finance sign-off and local runtime acceptance.
+
+
+## Section F — P400 implementation update — 2026-12-04
+- Extended the existing marketplace Razorpay reconciliation worker to automatically reconcile approved, dispatching, outcome-unknown and pending seller reserve release transfers.
+- Unknown outcomes are first checked against the source payment's transfer list; any resend uses the same provider idempotency key. Reserve release still requires exact transfer identity and provider status processed.
+- Added a dedicated platform service identity setting and worker counters. The worker cannot create or approve release requests, preserving maker-checker separation.
+- GAP-182 remains PARTIAL for partial release/netting, provider sandbox, finance sign-off and local runtime acceptance.

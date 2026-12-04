@@ -2685,3 +2685,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Approved requests dispatch an idempotent Razorpay Route transfer from the original captured payment to the seller Linked Account captured in the immutable payout allocation snapshot.
 - Provider source payment, recipient account, amount, currency and reserve/request notes are validated. The reserve ledger changes from held to released only when Razorpay reports the transfer as processed; pending, ambiguous, failed and mismatched outcomes remain visible and do not release the reserve.
 - Added append-only release request/approval/transfer events and Superadmin request, approve and reconcile actions. GAP-182 remains PARTIAL for partial release/netting, provider sandbox, finance sign-off and owner-deferred runtime acceptance.
+
+
+## P400 — Automated seller reserve release reconciliation
+- Extended the existing marketplace Razorpay reconciliation worker to process approved, dispatching, outcome-unknown and pending seller reserve release requests.
+- The worker reuses the stable provider idempotency key, first searches the original payment's transfer list when the provider outcome is unknown, and confirms a release only after exact transfer identity validation and provider status processed.
+- Added an optional dedicated platform service user configuration. It must hold the platform marketplace route read/manage permissions; the worker does not approve release requests and cannot bypass the distinct-user maker-checker gate.
+- Worker output now reports release requests examined, processed, pending and failed. GAP-182 remains PARTIAL for partial release/netting, provider sandbox, finance sign-off and local runtime acceptance.
