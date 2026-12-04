@@ -25,10 +25,5 @@ ALTER TABLE marketplace.parent_payment_seller_reserve_releases
  CHECK((status='cancelled' AND cancelled_at IS NOT NULL AND cancelled_by IS NOT NULL AND length(trim(cancellation_reason))>=5)
     OR (status<>'cancelled' AND cancelled_at IS NULL AND cancelled_by IS NULL AND cancellation_reason IS NULL));
 CREATE INDEX parent_payment_seller_reserve_releases_reserve_status_idx ON marketplace.parent_payment_seller_reserve_releases(reserve_id,status,created_at);
-CREATE POLICY parent_payment_seller_reserves_platform_manage ON marketplace.parent_payment_seller_reserves FOR UPDATE
- USING(EXISTS(SELECT 1 FROM platform.platform_roles pr JOIN identity.roles r ON r.id=pr.role_id JOIN identity.role_permissions rp ON rp.role_id=r.id JOIN identity.permissions p ON p.id=rp.permission_id WHERE pr.user_id=NULLIF(current_setting('app.user_id',true),'')::uuid AND p.code='platform.marketplace.route.manage'))
- WITH CHECK(EXISTS(SELECT 1 FROM platform.platform_roles pr JOIN identity.roles r ON r.id=pr.role_id JOIN identity.role_permissions rp ON rp.role_id=r.id JOIN identity.permissions p ON p.id=rp.permission_id WHERE pr.user_id=NULLIF(current_setting('app.user_id',true),'')::uuid AND p.code='platform.marketplace.route.manage'));
-CREATE POLICY parent_payment_seller_reserve_events_platform_insert ON marketplace.parent_payment_seller_reserve_events FOR INSERT
- WITH CHECK(EXISTS(SELECT 1 FROM platform.platform_roles pr JOIN identity.roles r ON r.id=pr.role_id JOIN identity.role_permissions rp ON rp.role_id=r.id JOIN identity.permissions p ON p.id=rp.permission_id WHERE pr.user_id=NULLIF(current_setting('app.user_id',true),'')::uuid AND p.code='platform.marketplace.route.manage'));
 
 COMMIT;
