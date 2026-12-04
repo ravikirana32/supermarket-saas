@@ -166,3 +166,58 @@ export async function listDrawers(tenantId:string,storeId:string){
   WHERE tenant_id=:tenantId AND store_id=:storeId ORDER BY code`,
   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx}));
 }
+
+export async function matchCashMovementToJournal(tenantId:string,userId:string,movementId:string,input:{journalEntryId:string;reason:string}){
+ if(input.reason.trim().length<5||input.reason.trim().length>500)fail("CASH_GL_MATCH_REASON_REQUIRED",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const movements=await sequelize.query<any>(`SELECT m.id,m.shift_id,m.movement_type,m.amount_minor::text,m.signed_amount_minor::text,s.currency_code,s.opened_at,s.closed_at
+   FROM cash.movements m JOIN cash.shifts s ON s.id=m.shift_id AND s.tenant_id=m.tenant_id
+   WHERE m.tenant_id=:tenantId AND m.id=:movementId FOR UPDATE OF m,s`,
+   {replacements:{tenantId,movementId},type:QueryTypes.SELECT,transaction:tx});
+  if(!movements.length)fail("CASH_MOVEMENT_NOT_FOUND",404);
+  const movement=movements[0];
+  const prior=await sequelize.query<any>(`SELECT movement_id,journal_entry_id AS "journalEntryId",matched_by AS "matchedBy",created_at AS "matchedAt"
+   FROM cash.movement_gl_matches WHERE tenant_id=:tenantId AND movement_id=:movementId`,
+   {replacements:{tenantId,movementId},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){if(prior[0].journalEntryId===input.journalEntryId)return {...prior[0],replayed:true};fail("CASH_MOVEMENT_ALREADY_MATCHED",409);}
+  const journal=await sequelize.query<any>(`SELECT j.id,j.journal_number AS "journalNumber",j.status,j.entry_date::text AS "entryDate",j.currency_code AS "currencyCode",
+   count(l.id)::int AS "cashLineCount",COALESCE(sum(l.debit_minor),0)::text AS "cashDebitMinor",COALESCE(sum(l.credit_minor),0)::text AS "cashCreditMinor"
+   FROM finance.journal_entries j JOIN finance.journal_lines l ON l.journal_entry_id=j.id AND l.tenant_id=j.tenant_id
+   JOIN finance.accounts a ON a.id=l.account_id AND a.tenant_id=l.tenant_id AND a.code='1000'
+   WHERE j.tenant_id=:tenantId AND j.id=:journalEntryId GROUP BY j.id FOR SHARE OF j`,
+   {replacements:{tenantId,journalEntryId:input.journalEntryId},type:QueryTypes.SELECT,transaction:tx});
+  if(!journal.length||journal[0].status!=="posted")fail("POSTED_CASH_GL_JOURNAL_REQUIRED",409);
+  const j=journal[0];
+  if(String(j.currencyCode).trim()!==String(movement.currency_code).trim())fail("CASH_GL_MATCH_CURRENCY_MISMATCH",409);
+  if(Number(j.cashLineCount)!==1)fail("CASH_GL_JOURNAL_MUST_HAVE_ONE_CASH_ON_HAND_LINE",409);
+  const signed=BigInt(movement.signed_amount_minor),debit=BigInt(j.cashDebitMinor),credit=BigInt(j.cashCreditMinor);
+  if(signed>0n?(debit!==BigInt(movement.amount_minor)||credit!==0n):(credit!==BigInt(movement.amount_minor)||debit!==0n))fail("CASH_GL_JOURNAL_AMOUNT_OR_DIRECTION_MISMATCH",409);
+  const date=String(j.entryDate).slice(0,10),opened=new Date(movement.opened_at).toISOString().slice(0,10),closed=movement.closed_at?new Date(movement.closed_at).toISOString().slice(0,10):new Date().toISOString().slice(0,10);
+  if(date<opened||date>closed)fail("CASH_GL_JOURNAL_OUTSIDE_SHIFT_DATE",409);
+  const inserted=await sequelize.query<any>(`INSERT INTO cash.movement_gl_matches(tenant_id,movement_id,journal_entry_id,matched_by,reason)
+   VALUES(:tenantId,:movementId,:journalEntryId,:userId,:reason)
+   RETURNING movement_id,journal_entry_id AS "journalEntryId",matched_by AS "matchedBy",created_at AS "matchedAt"`,
+   {replacements:{tenantId,movementId,journalEntryId:input.journalEntryId,userId,reason:input.reason.trim()},type:QueryTypes.SELECT,transaction:tx});
+  return {...inserted[0],journalNumber:j.journalNumber,replayed:false};
+ });
+}
+export async function getCashShiftGlReconciliation(tenantId:string,shiftId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const shifts=await sequelize.query<any>(`SELECT id,status,currency_code AS "currencyCode",opening_float_minor::text AS "openingFloatMinor",
+   expected_cash_minor::text AS "expectedCashMinor",counted_cash_minor::text AS "countedCashMinor",variance_minor::text AS "varianceMinor"
+   FROM cash.shifts WHERE tenant_id=:tenantId AND id=:shiftId`,
+   {replacements:{tenantId,shiftId},type:QueryTypes.SELECT,transaction:tx});
+  if(!shifts.length)fail("CASH_SHIFT_NOT_FOUND",404);
+  const items=await sequelize.query<any>(`SELECT m.id AS "movementId",m.movement_type AS "movementType",m.amount_minor::text AS "amountMinor",
+   m.signed_amount_minor::text AS "signedAmountMinor",m.reason_code AS "reasonCode",m.reason,m.created_at AS "createdAt",
+   g.journal_entry_id AS "journalEntryId",j.journal_number AS "journalNumber",j.entry_date AS "journalDate",
+   g.matched_by AS "matchedBy",g.reason AS "matchReason",g.created_at AS "matchedAt",
+   CASE WHEN g.movement_id IS NULL THEN 'unmatched' ELSE 'matched' END AS "reconciliationStatus"
+   FROM cash.movements m LEFT JOIN cash.movement_gl_matches g ON g.tenant_id=m.tenant_id AND g.movement_id=m.id
+   LEFT JOIN finance.journal_entries j ON j.id=g.journal_entry_id AND j.tenant_id=g.tenant_id
+   WHERE m.tenant_id=:tenantId AND m.shift_id=:shiftId ORDER BY m.created_at,m.id`,
+   {replacements:{tenantId,shiftId},type:QueryTypes.SELECT,transaction:tx});
+  const totals=items.reduce((acc:any,item:any)=>{const amount=BigInt(item.signedAmountMinor);acc.count++;acc.signedMovementMinor=(BigInt(acc.signedMovementMinor)+amount).toString();if(item.reconciliationStatus==="matched"){acc.matchedCount++;acc.matchedSignedMinor=(BigInt(acc.matchedSignedMinor)+amount).toString();}else{acc.unmatchedCount++;acc.unmatchedSignedMinor=(BigInt(acc.unmatchedSignedMinor)+amount).toString();}return acc;},{count:0,matchedCount:0,unmatchedCount:0,signedMovementMinor:"0",matchedSignedMinor:"0",unmatchedSignedMinor:"0"});
+  return {...shifts[0],totals,items};
+ });
+}

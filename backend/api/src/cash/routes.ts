@@ -4,7 +4,7 @@ import { requireAuth } from "../auth/middleware.js";
 import { resolveTenantContext } from "../tenancy/context.js";
 import { requireTenantPermission } from "../tenancy/authorization.js";
 import { resolvePosTerminal } from "../pos/middleware.js";
-import { createDrawer,openShift,recordCashMovement,closeShift,getShiftReport,getActiveShift,listDrawers } from "./service.js";
+import { createDrawer,openShift,recordCashMovement,closeShift,getShiftReport,getActiveShift,listDrawers,matchCashMovementToJournal,getCashShiftGlReconciliation } from "./service.js";
 import { saveDenominationCount,handoverDrawer,recordBankDeposit,matchBankDeposit,getZReport,acknowledgeSafeCustodyDrop } from "./gr07-service.js";
 export const cashRouter=Router();
 cashRouter.use(requireAuth,resolveTenantContext);
@@ -45,6 +45,16 @@ cashRouter.post("/cash/shifts/:shiftId/close",requireTenantPermission("cash.shif
   const p=z.object({countedCashMinor:z.string().regex(/^\d{1,14}$/),closingNote:z.string().max(500).nullable().optional(),approvalReason:z.string().min(5).max(500).nullable().optional(),blindClose:z.boolean().optional()}).safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await closeShift(req.tenant!.tenantId,req.auth!.userId,{...p.data,shiftId:req.params.shiftId,supervisorId:req.auth!.userId})});
+ }catch(e){return next(e);}
+});
+cashRouter.get("/cash/shifts/:shiftId/gl-reconciliation",requireTenantPermission("cash.shift.read"),async(req,res,next)=>{
+ try{return res.json({data:await getCashShiftGlReconciliation(req.tenant!.tenantId,req.params.shiftId)});}catch(e){return next(e);}
+});
+cashRouter.post("/cash/movements/:movementId/gl-match",requireTenantPermission("cash.variance.approve"),requireRecentMfa,async(req,res,next)=>{
+ try{
+  const id=z.string().uuid().safeParse(req.params.movementId),p=z.object({journalEntryId:z.string().uuid(),reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.json({data:await matchCashMovementToJournal(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
  }catch(e){return next(e);}
 });
 cashRouter.get("/cash/shifts/:shiftId/report",requireTenantPermission("cash.shift.read"),async(req,res,next)=>{

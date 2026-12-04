@@ -2767,3 +2767,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Transfers require matching store currency and redemption value, clear campaign clawback debt, sufficient unexpired source points and an idempotency key.
 - Consumes source point lots FIFO by expiry, preserves each lot's expiry at the destination, writes immutable transfer-out/transfer-in ledger entries and updates both wallet balances in one tenant transaction.
 - GAP-237 remains PARTIAL for direct fungible cross-store redemption without an explicit transfer. Runtime/RLS/concurrency and mobile/browser acceptance remain owner-deferred.
+
+
+## P413 — Cash movement-to-GL reconciliation
+- Added an MFA-protected cash movement match operation that requires a posted journal with exactly one cash-on-hand (1000) line, exact amount/direction, matching currency and a journal date within the shift window.
+- A journal and movement can each be matched only once. Evidence is append-only and tenant RLS protected.
+- Added per-shift reconciliation view with movement-level journal references and matched/unmatched signed totals.
+- GAP-216 remains PARTIAL for automated bank feeds and direct POS tender/refund-to-GL matching. Local migration/RLS, concurrency, API/build and browser acceptance remain owner-deferred.

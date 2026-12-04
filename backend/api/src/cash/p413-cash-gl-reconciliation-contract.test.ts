@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("./service.ts",import.meta.url),"utf8"),routes=fs.readFileSync(new URL("./routes.ts",import.meta.url),"utf8");
+test("P413 matches only posted cash-on-hand journals with exact movement direction and amount",()=>{assert.match(service,/POSTED_CASH_GL_JOURNAL_REQUIRED/);assert.match(service,/CASH_GL_JOURNAL_MUST_HAVE_ONE_CASH_ON_HAND_LINE/);assert.match(service,/CASH_GL_JOURNAL_AMOUNT_OR_DIRECTION_MISMATCH/);assert.match(service,/CASH_GL_MATCH_CURRENCY_MISMATCH/);});
+test("P413 exposes matched and unmatched per-shift movement evidence",()=>{assert.match(service,/getCashShiftGlReconciliation/);assert.match(service,/unmatchedSignedMinor/);assert.match(service,/matchedSignedMinor/);});
+test("P413 requires recent MFA and tenant-scoped read permission",()=>{assert.match(routes,/cash\/movements\/:movementId\/gl-match[^\n]*requireTenantPermission\("cash\.variance\.approve"\),requireRecentMfa/);assert.match(routes,/cash\/shifts\/:shiftId\/gl-reconciliation[^\n]*requireTenantPermission\("cash\.shift\.read"\)/);});
