@@ -748,3 +748,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Customer Mobile exchange request builder now loads server-computed returnable lines, hides exhausted lines and bounds selected quantities to remaining amounts after prior returns/active exchanges. Multi-line requests remain supported.
 - GAP-211 remains PARTIAL. Contract authored but not executed; TypeScript/build, authenticated/guest API, concurrent reservation and mobile device acceptance remain owner-deferred.
 - Next phase: P570. Continue from current main without replaying earlier phases.
+
+
+## P570 checkpoint
+- Added durable Customer Mobile exchange quote idempotency. Key is persisted before submission, scoped to tenant/store/order/guest mode and the full multi-line draft, reused for unchanged drafts after ambiguous failures, and cleared only after successful response.
+- GAP-211 remains PARTIAL. Source contract authored but not executed; Expo build, device SecureStore/network-interruption and authenticated/guest API acceptance remain deferred.
+- Next phase: P571. Continue from current main without replaying earlier phases.

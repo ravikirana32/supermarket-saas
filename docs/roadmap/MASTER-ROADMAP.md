@@ -2228,3 +2228,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P569 — Server-bounded customer exchange return quantities
 - Customer Mobile exchange requests now use the server-computed returnable-line endpoint, hide exhausted lines and cap each selected return quantity at the remaining amount after prior returns/active exchanges.
 - GAP-211 remains PARTIAL pending concurrency and full provider/finance/device acceptance.
+
+
+## P570 — Durable customer exchange quote idempotency
+- Customer Mobile persists the exchange request key before network submission and reuses it for retries of an unchanged draft after ambiguous failures. The fingerprint scopes tenant, store, order, guest/auth mode, reason and all return/replacement lines and quantities. The key is cleared only after a successful response.
+- GAP-211 remains PARTIAL; mobile build, SecureStore device, authenticated/guest API and network-interruption acceptance remain deferred.

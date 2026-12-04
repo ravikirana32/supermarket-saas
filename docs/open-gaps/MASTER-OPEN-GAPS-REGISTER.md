@@ -2842,3 +2842,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P569 customer exchange return quantity eligibility
 - Customer Mobile now bases exchange return selection on server-computed remaining quantities after prior returns and active/accepted exchanges, hides exhausted lines and blocks over-remaining quantities before submission.
 - GAP-211 remains PARTIAL pending concurrent reservation, provider, finance and mobile acceptance; no global gap counts or status promotions are made.
+
+
+## P570 implementation update — Durable customer exchange quote idempotency
+- Customer Mobile persists the exchange quote key before network submission, scopes it to tenant/store/order/authenticated-or-guest context and complete return/replacement lines, reuses it for an unchanged draft after ambiguous failures, and clears it only after successful response.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; Expo/device/API acceptance remains outstanding.

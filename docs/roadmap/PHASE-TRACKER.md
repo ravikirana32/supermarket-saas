@@ -3520,3 +3520,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P569 implementation update — 2026-12-04
 - Customer Mobile now loads authenticated/guest server-computed returnable lines, hides exhausted lines and enforces each return quantity within the remaining quantity before submitting multi-line exchange requests.
 - GAP-211 remains PARTIAL. Contract authored, not executed; TypeScript/build, API, concurrent reservation and mobile device acceptance remain owner-deferred.
+
+
+## Section F — P570 implementation update — 2026-12-04
+- Customer Mobile exchange quote submission now uses a persisted draft-scoped idempotency key. Unchanged drafts reuse the key after network interruption; changed drafts get a new key. The key is cleared only after successful response for both authenticated and guest customers.
+- GAP-211 remains PARTIAL. Source contract authored but not executed; Expo build, device SecureStore and API acceptance remain deferred.

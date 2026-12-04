@@ -1068,3 +1068,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P569 delivered scope
 - Exchange request return-line selection uses server-computed remaining quantities after previous returns and active exchange reservations.
 - Client hides exhausted lines and validates quantities; server-side reservation/eligibility remains authoritative.
+
+
+## P570 implementation update — 2026-12-04
+- Added durable Customer Mobile exchange quote idempotency: request key is persisted before submission, scoped to the entire draft and reused after ambiguous network failures. Key removal occurs only after successful server response. Authenticated and guest flows are both retained.
+- GAP-211 remains PARTIAL; local build/device/API acceptance is outstanding.
