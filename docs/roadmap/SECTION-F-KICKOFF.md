@@ -716,3 +716,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P498 implementation update — 2026-12-04
 - Extended aged evidence submission reconciliation to a tenant-wide queue with provider/dispute identity, preview and bounded batch processing across disputes. Every item uses its own dispute ID and the existing identity-checked provider lookup; per-item failures remain isolated.
 - Recent MFA and existing reconciliation permission remain required. GAP-102 remains PARTIAL.
+
+
+## P499 implementation update — 2026-12-04
+- Provider-rejected evidence submissions now observe capped exponential retry scheduling and dead-letter after ten attempts. Pre-dispatch failures are immediately retryable; outcome_unknown/provider_processing remain reconciliation-only. The UI displays the next retry time.
+- GAP-102 remains PARTIAL. No blind resend for ambiguous outcomes.

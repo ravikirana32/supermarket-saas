@@ -1879,3 +1879,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P498 — Tenant-wide aged evidence reconciliation
 - Expanded aged provider evidence submission discovery from one dispute to the active tenant, returning provider/dispute identity and bounded records. Added a tenant-wide queue preview and batch reconcile action in RefundDisputes, capped at 25 and gated by recent MFA plus existing reconciliation permission.
 - Each item remains correlated to its dispute and uses the existing provider identity-checked lookup and append-only event history. GAP-102 remains PARTIAL pending provider-specific certification and runtime acceptance.
+
+
+## P499 — Provider evidence submission retry governance
+- Added durable next-attempt/last-attempt/dead-letter timestamps for provider evidence submissions. Definitive provider rejection retries use capped exponential backoff and dead-letter after ten attempts; pre-dispatch preparation failures remain immediately retryable because no provider request was sent. Ambiguous/in-progress outcomes remain reconciliation-only and are never blindly resent.
+- RefundDisputes displays the next retry time. GAP-102 remains PARTIAL pending provider-specific certification and runtime acceptance.

@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P498
-Latest known commit: P498 — see current main branch head
-Next product phase: P499
+Latest completed product phase at this checkpoint: P499
+Latest known commit: P499 — see current main branch head
+Next product phase: P500
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -380,3 +380,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P498 checkpoint
 - Added tenant-wide aged provider evidence reconciliation queue preview and batch action across disputes, with provider/dispute identity, bounded 25-item processing, per-item result isolation, MFA and reconciliation permission controls.
 - GAP-102 remains PARTIAL; provider-specific adapter certification and runtime acceptance remain outstanding. Continue Section F using the live gap register.
+
+
+## P499 checkpoint
+- Added durable provider evidence submission retry governance: definitive rejections receive capped exponential backoff and dead-letter after ten attempts; pre-dispatch failures can be retried immediately; ambiguous/in-progress submissions require provider reconciliation and are never blindly resent. UI exposes next retry time.
+- GAP-102 remains PARTIAL; provider-specific certification and runtime acceptance remain outstanding.

@@ -3186,3 +3186,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P498 — Tenant-wide aged evidence reconciliation
 - Added tenant-wide stale evidence submission queue and controlled batch reconciliation across disputes, with dispute/provider identity, per-item outcome and 25-record cap.
 - GAP-102 remains PARTIAL; provider-specific certification and runtime acceptance remain outstanding.
+
+
+## P499 — Provider evidence submission retry governance
+- Added durable retry scheduling, capped exponential backoff, ten-attempt dead-lettering for definitive provider rejections and safe immediate retry for pre-dispatch failures. Ambiguous outcomes remain reconciliation-only.
+- GAP-102 remains PARTIAL; provider certification/runtime acceptance remain outstanding.
