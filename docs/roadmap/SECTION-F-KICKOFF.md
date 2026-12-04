@@ -619,3 +619,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P476 implementation update — 2026-12-04
 - GST preparation pack now includes date-bounded P475 HSN/SAC/UQC catalogue validation. GSTR-1 readiness blocks unmapped codes, missing UQC mappings and UQC mismatches.
 - Pack digest covers the validation results and explicitly labels tenant-curated catalogue matches as non-official. GAP-203 remains PARTIAL; build/PostgreSQL/RLS/API/browser/tax acceptance owner-deferred.
+
+## Section F — P477 implementation update — 2026-12-04
+- Added optional UQC capture on supplier invoice lines and purchase summary grouping by UQC.
+- Added purchase HSN/SAC/UQC catalogue matching and integrated results as source-review warnings in the audited GST pack. Supplier-entered values remain unverified; GAP-203 remains PARTIAL. Runtime and data acceptance owner-deferred.
