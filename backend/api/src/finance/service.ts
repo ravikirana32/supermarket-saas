@@ -997,8 +997,8 @@ export async function createSupplierInvoice(tenantId:string,userId:string,input:
     functionalCurrency,rate:fx.rate,rateId:fx.rateId,functionalSubtotal:functionalSubtotal.toString(),functionalTax:functionalTax.toString(),
     functionalTotal:(functionalSubtotal+functionalTax).toString(),notes:input.notes??null,userId},type:QueryTypes.SELECT,transaction:tx});
   for(let i=0;i<input.lines.length;i++){const l=input.lines[i];
-   await sequelize.query(`INSERT INTO finance.supplier_invoice_lines(tenant_id,invoice_id,line_number,description,account_id,taxable_minor,tax_minor,cgst_minor,sgst_minor,igst_minor,cess_minor,hsn_sac_code,reverse_charge)
-    VALUES(:tenantId,:invoiceId,:line,:description,:account,:taxable,:tax,:cgst,:sgst,:igst,:cess,:hsnSacCode,:reverseCharge)`,
+   await sequelize.query(`INSERT INTO finance.supplier_invoice_lines(tenant_id,invoice_id,line_number,description,account_id,taxable_minor,tax_minor,cgst_minor,sgst_minor,igst_minor,cess_minor,hsn_sac_code,uqc_code,reverse_charge)
+    VALUES(:tenantId,:invoiceId,:line,:description,:account,:taxable,:tax,:cgst,:sgst,:igst,:cess,:hsnSacCode,:uqcCode,:reverseCharge)`,
     {replacements:{tenantId,invoiceId:head[0].id,line:i+1,description:l.description,account:map.get(l.accountCode),
      taxable:l.taxableMinor,tax:l.taxMinor,cgst:l.cgstMinor??"0",sgst:l.sgstMinor??"0",
      igst:l.igstMinor??"0",cess:l.cessMinor??"0",hsnSacCode:l.hsnSacCode?.trim()||null,uqcCode:l.uqcCode?.trim().toUpperCase()||null,reverseCharge:l.reverseCharge??false},transaction:tx});
