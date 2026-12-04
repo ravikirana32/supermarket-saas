@@ -1,6 +1,7 @@
 import {getFinancePostingOutboxSummary,reconcileFinancePostingSources,retryFinancePostingOutboxItem} from "./service.js";
 import {createFinanceExchangeRate,listFinanceExchangeRates,previewFinanceFxConversion,importFinanceBankStatement,listFinanceBankStatements,listFinanceBankStatementLines,autoMatchFinanceBankStatement,manuallyMatchFinanceBankStatementLine} from "./bank-reconciliation-service.js";
 import {seedOpeningStockCosts,createLandedCost,listCostAdjustments,matchSupplierInvoiceLineToPurchaseOrder,listSupplierInvoiceCostVariances,applySupplierInvoiceCostVariance,matchSupplierInvoiceLineToGrn,listSupplierInvoiceGrnMatches,listMovingAverageCosts} from "./inventory-costing-service.js";
+import {createJournalReversalRequest,reviewJournalReversalRequest,listJournalReversalRequests} from "./journal-reversal-service.js";
 import {Router} from "express";
 import {chargebackFinanceRouter} from "./chargeback-routes.js";
 import {issueSupplierCreditNote,listSupplierCreditNotes} from "./supplier-credit-note-service.js";
@@ -16,7 +17,7 @@ import {resolveTenantContext} from "../tenancy/context.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
 import {
  initializeFinance,getFinanceSettings,listAccounts,createAccount,createFiscalPeriod,listFiscalPeriods,closeFiscalPeriod,
- createManualJournal,updateDraftJournal,postJournal,postSalesSource,trialBalance,financialStatement,reverseJournal,payMarketplaceCommission,
+ createManualJournal,updateDraftJournal,postJournal,postSalesSource,trialBalance,financialStatement,payMarketplaceCommission,
  createSupplierInvoice,paySupplierInvoice,listSupplierInvoices,reviewSupplierInvoice,createSettlement,listSettlements,reconcileSettlement,
  postInventoryValuation,postInventoryValuationFromBatchCosts,getFinanceJournal,listJournalEntries,createCommissionPolicy,accrueMarketplaceCommission,getGstSummary,listMarketplaceCommissions
 } from "./service.js";
@@ -185,9 +186,23 @@ financeRouter.post("/finance/journals/:journalId/post",requireTenantPermission("
  try{return res.json({data:await postJournal(req.tenant!.tenantId,req.auth!.userId,req.params.journalId)});}catch(e){return next(e);}
 });
 financeRouter.post("/finance/journals/:journalId/reverse",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
- try{const p=z.object({entryDate:z.string().date(),reason:z.string().trim().min(5).max(300)}).strict().safeParse(req.body);
+ try{const id=z.string().uuid().safeParse(req.params.journalId),p=z.object({entryDate:z.string().date(),
+  reasonCode:z.enum(["duplicate_entry","incorrect_amount","incorrect_account","incorrect_period","duplicate_source","other"]),
+  reason:z.string().trim().min(5).max(300),idempotencyKey:z.string().trim().min(12).max(120)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.status(202).json({data:await createJournalReversalRequest(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/journal-reversal-requests",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({status:z.enum(["pending","approved","rejected"]).optional(),limit:z.coerce.number().int().min(1).max(200).default(100)}).strict().safeParse(req.query);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
-  return res.status(201).json({data:await reverseJournal(req.tenant!.tenantId,req.auth!.userId,req.params.journalId,p.data)});
+  return res.json({data:await listJournalReversalRequests(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/journal-reversal-requests/:requestId/review",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.requestId),p=z.object({decision:z.enum(["approve","reject"]),reviewNote:z.string().trim().min(5).max(300)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.json({data:await reviewJournalReversalRequest(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/journals",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{

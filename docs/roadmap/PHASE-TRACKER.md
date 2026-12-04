@@ -2623,3 +2623,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Payment approval now resets client-supplied TDS amount/rate/account/certificate/snapshot fields before server-side rule evaluation; the selected tenant rule and finance-reviewed PAN profile determine withholding.
 - No rule means zero TDS; a selected rule uses P388's PAN policy and certificate gates. Added focused source regression contracts.
 - GAP-204 remains PARTIAL for issuer verification, document storage, foreign supplier tax identity, official eTDS/FVU filing and three-way exception resolution. Local validation remains owner-deferred.
+
+
+## P391 — Maker-checker journal reversal governance
+- Replaced direct journal reversal posting with an idempotent request/approval workflow. Requests require a controlled reason code, explanation, reversal date and stable idempotency key.
+- A different MFA-verified finance user must approve or reject. Approval creates the linked reversal journal in the same transaction as request approval; `createJournalInTransaction` enforces an open fiscal period.
+- Added append-only request events, tenant RLS, DB-enforced request identity immutability/valid transitions, unique active request protection and rollback migration.
+- Reversal-of-reversal is rejected, only one active/approved reversal can exist for an original entry, and the original posted journal is never mutated. GAP-212 is RESOLVED at source level; runtime/accounting acceptance remains owner-deferred.

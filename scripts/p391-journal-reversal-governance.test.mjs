@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const service=fs.readFileSync(new URL("../backend/api/src/finance/journal-reversal-service.ts",import.meta.url),"utf8");
+const finance=fs.readFileSync(new URL("../backend/api/src/finance/service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../backend/api/src/finance/routes.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../database/migrations/202612040012-journal-reversal-maker-checker.sql",import.meta.url),"utf8");
+test("P391 requires maker-checker and blocks self approval",()=>{assert.match(service,/JOURNAL_REVERSAL_SELF_APPROVAL_NOT_ALLOWED/);assert.match(service,/requested_by===reviewerId/);assert.match(routes,/journal-reversal-requests\/.*review/);});
+test("P391 records controlled reasons and idempotent requests",()=>{assert.match(service,/reasonCode/);assert.match(service,/payload_hash/);assert.match(migration,/UNIQUE\(tenant_id,idempotency_key\)/);});
+test("P391 uses open-period journal posting and prevents reversal of reversal",()=>{assert.match(service,/createJournalInTransaction\(tx/);assert.match(finance,/REVERSAL_OF_REVERSAL_NOT_ALLOWED/);assert.match(migration,/journal_reversal_one_active_request_uq/);});
+test("P391 protects request identity and append-only review evidence",()=>{assert.match(migration,/journal_reversal_request_transition_guard/);assert.match(migration,/JOURNAL_REVERSAL_REQUEST_IDENTITY_IMMUTABLE/);assert.match(migration,/FORCE ROW LEVEL SECURITY/);assert.match(migration,/journal_reversal_request_events_append_only/);});
+test("P391 replaces direct reversal posting with an approval request",()=>{assert.match(routes,/status\(202\)/);assert.match(routes,/createJournalReversalRequest/);});

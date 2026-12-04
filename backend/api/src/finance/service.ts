@@ -1475,6 +1475,7 @@ export async function reverseJournal(tenantId:string,userId:string,entryId:strin
    WHERE tenant_id=:tenantId AND id=:id AND status='posted' FOR UPDATE`,
    {replacements:{tenantId,id:entryId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("POSTED_JOURNAL_NOT_FOUND",404);
+  if(rows[0].source_type==="journal_reversal"||rows[0].reversal_of_id)throw fail("REVERSAL_OF_REVERSAL_NOT_ALLOWED",409);
   const prior=await sequelize.query<any>(`SELECT id,journal_number AS "journalNumber",status
    FROM finance.journal_entries WHERE tenant_id=:tenantId AND source_type='journal_reversal' AND source_id=:sourceId`,
    {replacements:{tenantId,sourceId:entryId},type:QueryTypes.SELECT,transaction:tx});

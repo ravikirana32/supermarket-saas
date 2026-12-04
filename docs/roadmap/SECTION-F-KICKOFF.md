@@ -311,3 +311,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P390 implementation update — 2026-12-04
 - Hardened P388 PAN-aware TDS policy: corrected finance SQL template syntax and made supplier withholding entirely server-calculated, clearing client-supplied tax/certificate values before policy evaluation.
 - Added focused source regression contracts. GAP-204 remains PARTIAL for government verification, secure documents, foreign tax identity and official filing.
+
+
+## Section F — P391 implementation update — 2026-12-04
+- Added finance maker-checker journal reversals with idempotent requests, reason codes, distinct MFA reviewer and append-only decision evidence.
+- The reversal journal is posted only after approval and only if the selected fiscal period is open. Database guards protect request identity and enforce pending-to-approved/rejected transitions; original journal remains unchanged and reversal-of-reversal is blocked.
+- GAP-212 is RESOLVED at source level; local migration/RLS/build and finance/accounting acceptance remain owner-deferred.
