@@ -2113,3 +2113,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P546 — Exchange accounting retry governance
 - Added due-time retry scheduling, capped exponential backoff (30 seconds base, one-hour cap), dead-letter after eight failures, due-only worker selection and finance/MFA-protected manual retry. Stale processing lease recovery remains.
 - GAP-211 remains PARTIAL; operational retry/dead-letter acceptance and remaining guest exchange/lifecycle gaps remain open.
+
+
+## P547 — Guest exchange settlement and delivery proof
+- Extended guest-checkout-token exchange flows with Razorpay payment-session creation/reconciliation, delivery OTP/signature proof and private delivery-photo retrieval. All endpoints derive customer identity from the verified tenant/store-bound guest session.
+- GAP-211 remains PARTIAL pending full guest lifecycle acceptance and end-to-end reconciliation/finance/provider validation.

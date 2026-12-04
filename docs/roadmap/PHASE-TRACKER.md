@@ -3405,3 +3405,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P546 — Exchange accounting retry governance
 - Added exponential retry scheduling, dead-letter after eight attempts, due-only worker selection and finance/MFA-protected manual retry.
 - GAP-211 remains PARTIAL; runtime/worker acceptance remains outstanding.
+
+
+## P547 — Guest exchange settlement and delivery proof
+- Added guest-session scoped exchange payment collection/reconciliation and replacement delivery OTP/signature/photo proof endpoints.
+- GAP-211 remains PARTIAL; provider/SMS/storage/browser acceptance remains open.

@@ -12,6 +12,8 @@ import {env} from "../config/env.js";
 import {applyCustomerReferralCode,getCustomerLoyalty,getCustomerLoyaltyRedemptionQuote,getOrCreateCustomerReferralCode} from "../loyalty/service.js";
 import {upsertStorefront,getStorefrontSettings,setStorefrontStatus,getPublicStorefront,listPublicCategories,listPublicProducts,getPublicProduct,getPublicCheckoutContext} from "./service.js";
 import {requestGuestCheckoutChallenge,confirmGuestCheckoutChallenge,resolveGuestCheckoutSession,guestCheckout,listGuestOrders,getGuestOrder,cancelGuestOrder,revokeGuestCheckoutSession,claimGuestCheckoutAccount,createGuestCommercePaymentSession,getGuestCommercePaymentStatus} from "./guest-checkout-service.js";
+import {createOrderExchangeSettlementPaymentSession,reconcileOrderExchangeSettlementPayment} from "../commerce/exchange-settlement-payment-service.js";
+import {issueExchangeReplacementDeliveryProofOtp,submitExchangeReplacementDeliveryProof,getExchangeReplacementDeliveryProofPhoto} from "../commerce/exchange-replacement-fulfilment-service.js";
 
 export const storefrontRouter=Router();
 const configSchema=z.object({
@@ -256,4 +258,41 @@ storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/produ
 storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/products/:variantId",rateLimit({windowMs:60_000,max:120}),async(req,res,next)=>{
  try{const id=z.string().uuid().safeParse(req.params.variantId);if(!id.success)return res.status(400).json({error:"INVALID_VARIANT_ID"});
  return res.json({data:await getPublicProduct(req.params.tenantSlug,req.params.storeSlug,req.params.storeCode,id.data)});}catch(e){return next(e);}
+});
+
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/exchange-quotes/:quoteId/payment-session",rateLimit({windowMs:60_000,max:10}),async(req,res,next)=>{
+ try{
+  const id=z.object({orderId:z.string().uuid(),quoteId:z.string().uuid()}).safeParse(req.params);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const ctx=await guestContext(req),session=await guestSession(req,ctx);
+  if(!env.RAZORPAY_KEY_ID||!env.RAZORPAY_KEY_SECRET||!env.RAZORPAY_PAYMENT_RETURN_URL||!env.RAZORPAY_PAYMENT_CALLBACK_URL)return res.status(503).json({error:"RAZORPAY_STANDARD_CHECKOUT_NOT_CONFIGURED"});
+  const data=await createOrderExchangeSettlementPaymentSession(ctx.tenantId,session.userId,id.data.quoteId,id.data.orderId,{keyId:env.RAZORPAY_KEY_ID,keySecret:env.RAZORPAY_KEY_SECRET,returnUrl:env.RAZORPAY_PAYMENT_RETURN_URL,callbackUrl:env.RAZORPAY_PAYMENT_CALLBACK_URL});
+  return res.status(201).json({data});
+ }catch(e){return next(e);}
+});
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/exchange-quotes/:quoteId/reconcile-payment",rateLimit({windowMs:60_000,max:20}),async(req,res,next)=>{
+ try{const id=z.object({orderId:z.string().uuid(),quoteId:z.string().uuid()}).safeParse(req.params);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ const ctx=await guestContext(req),session=await guestSession(req,ctx);
+ return res.json({data:await reconcileOrderExchangeSettlementPayment(ctx.tenantId,session.userId,id.data.quoteId,id.data.orderId)});
+ }catch(e){return next(e);}
+});
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/exchange-quotes/:quoteId/request-delivery-proof-otp",rateLimit({windowMs:60_000,max:5}),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.quoteId);if(!id.success)return res.status(400).json({error:"INVALID_EXCHANGE_QUOTE_ID"});
+ const ctx=await guestContext(req),session=await guestSession(req,ctx);
+ return res.json({data:await issueExchangeReplacementDeliveryProofOtp(ctx.tenantId,session.userId,id.data)});
+ }catch(e){return next(e);}
+});
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/exchange-quotes/:quoteId/confirm-delivery-proof",rateLimit({windowMs:60_000,max:8}),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.quoteId);if(!id.success)return res.status(400).json({error:"INVALID_EXCHANGE_QUOTE_ID"});
+ const p=z.object({challengeId:z.string().uuid(),recipientName:z.string().trim().min(2).max(180),signatureText:z.string().trim().min(3).max(500),otpCode:z.string().regex(/^\\d{6}$/),photoDataUrl:z.string().max(820000).nullable().optional()}).strict().safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ const ctx=await guestContext(req),session=await guestSession(req,ctx);
+ return res.json({data:await submitExchangeReplacementDeliveryProof(ctx.tenantId,session.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
+storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/exchange-quotes/:quoteId/delivery-proof-photo",rateLimit({windowMs:60_000,max:20}),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.quoteId);if(!id.success)return res.status(400).json({error:"INVALID_EXCHANGE_QUOTE_ID"});
+ const ctx=await guestContext(req),session=await guestSession(req,ctx);
+ const photo=await getExchangeReplacementDeliveryProofPhoto(ctx.tenantId,session.userId,id.data);
+ return res.type(photo.mimeType).set("cache-control","private, no-store").send(photo.bytes);
+ }catch(e){return next(e);}
 });
