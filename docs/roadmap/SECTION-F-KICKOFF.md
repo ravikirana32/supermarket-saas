@@ -515,3 +515,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P452 implementation update — 2026-12-04
 - Added supplier invoice line reverse-charge classification, Store Admin entry, GST purchase register export and separate grouping in supplier input HSN summary.
 - GAP-203 remains PARTIAL; actual RCM liability/journals, ITC eligibility, statutory return preparation and official filing remain outstanding. Local migration/build/API/PostgreSQL/RLS/browser acceptance remains owner-deferred.
+
+## Section F — P453 implementation update — 2026-12-04
+- Added independent finance review for supplier invoice lines marked reverse charge, with note, recent MFA, invoice-creator separation, duplicate prevention and tenant-isolated append-only evidence; Store Admin exposes the queue.
+- This records applicability only, not tax calculation or journal posting. GAP-203 remains PARTIAL for statutory RCM calculation/accounting, ITC, payment, return disclosure and filing. Local migration/build/PostgreSQL/RLS/API/browser acceptance remains owner-deferred.
