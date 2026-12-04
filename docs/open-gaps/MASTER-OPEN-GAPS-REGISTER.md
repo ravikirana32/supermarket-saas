@@ -2747,3 +2747,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P549 implementation update — Exchange refund background reconciliation
 - Added optional worker for eligible exchange customer refunds, using existing provider-governed lookup/dispatch and webhook confirmation. Explicit refund enablement, service identity, conservative polling/cooldown and batch bounds are required.
 - GAP-211 remains PARTIAL; no provider sandbox or production acceptance is claimed.
+
+
+## P550 implementation update — Exchange customer-due payment reconciliation
+- Added a tenant-scoped worker to reconcile exchange payment-link outcomes for stale uncertain attempts using the existing exact-reference provider service. Final settlement still depends on existing signed provider callback/webhook confirmation.
+- GAP-211 remains PARTIAL; no provider sandbox or production acceptance is claimed.

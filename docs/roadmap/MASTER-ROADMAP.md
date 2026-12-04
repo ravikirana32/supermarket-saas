@@ -2128,3 +2128,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P549 — Exchange customer refund reconciliation worker
 - Added a dedicated tenant-scoped worker for eligible exchange customer-refund settlements, reusing provider lookup-before-redispatch and existing P212-governed Razorpay refund flow. Requires explicit refund enablement and tenant service-user identity; conservative polling, 60-second cooldown and bounded batch protect provider calls.
 - Failed/manual-review refunds remain operator-controlled. GAP-211 remains PARTIAL pending provider sandbox and production acceptance.
+
+
+## P550 — Exchange customer payment reconciliation worker
+- Added a tenant-scoped background worker for exchange customer-due payment-link reconciliation, using the existing exact-reference P212-governed provider-read service. It requires a tenant service-user identity and applies bounded polling/batch plus 60-second attempt cooldown.
+- GAP-211 remains PARTIAL; provider sandbox and runtime acceptance remain open.

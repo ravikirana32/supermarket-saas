@@ -965,3 +965,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P549 implementation update — 2026-12-04
 - Added exchange customer refund reconciliation worker using existing provider-governed refund lookup/dispatch, explicit opt-in, tenant service identity, conservative polling, cooldown and bounded batches.
 - GAP-211 remains PARTIAL.
+
+
+## P550 implementation update — 2026-12-04
+- Added worker-driven reconciliation for customer-due exchange payment links through existing exact-reference P212-governed provider reads. Added bounded polling/batch, cooldown, package command and runbook.
+- GAP-211 remains PARTIAL.

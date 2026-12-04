@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P550
+Next product phase: P551
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -635,3 +635,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P549 checkpoint
 - Added tenant-scoped exchange refund worker for refund_due/refund_pending records, provider lookup-before-redispatch, explicit refund opt-in, service-user membership, conservative polling/cooldown and bounded batches. Failed/manual-review records are excluded.
 - GAP-211 remains PARTIAL. Next work: exchange settlement/ledger evidence completeness and exception resolution.
+
+
+## P550 checkpoint
+- Added exchange customer-due payment reconciliation worker for stale requesting/unknown/ready payment-link attempts. Uses existing exact-reference P212-governed provider read, bounded polling/batch, tenant service identity and cooldown.
+- GAP-211 remains PARTIAL. Next work: cross-check exchange provider callbacks, refund/payment status convergence and lifecycle completeness.

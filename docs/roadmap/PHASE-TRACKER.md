@@ -3420,3 +3420,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P549 — Exchange customer refund reconciliation worker
 - Added a background worker for exchange refund dispatch/reconciliation with explicit enablement, tenant service identity, bounded polling/cooldown and manual-review exclusion.
 - GAP-211 remains PARTIAL; provider sandbox and production acceptance remain open.
+
+
+## P550 — Exchange customer payment reconciliation worker
+- Added a background worker for exchange customer-due payment-link reconciliation with tenant service-user scope, bounded polling/batch and attempt cooldown.
+- GAP-211 remains PARTIAL; provider/runtime acceptance remains open.

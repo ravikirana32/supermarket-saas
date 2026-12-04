@@ -57,3 +57,10 @@ Execute the worker in a staging environment with PostgreSQL/RLS and provider tes
 - Use `npm run commerce:exchange-refund-worker -- --once` for one bounded pass.
 - Worker processes `refund_due`/`refund_pending` settlements with no refund record or pending/submitted/unknown refund state. It relies on the existing provider lookup-before-redispatch behavior; failed/manual-review refunds are intentionally not auto-retried.
 - Do not enable until Razorpay refund credentials, webhook secret, provider sandbox tests and finance approval are complete.
+
+
+## Exchange customer-due payment reconciliation worker (P550)
+- Optional command: `npm run commerce:exchange-payment-reconciliation-worker`.
+- Required setting: `EXCHANGE_PAYMENT_RECONCILIATION_WORKER_USER_ID` (dedicated active tenant service user). Optional poll interval defaults to 30000 ms and is clamped to 10000–300000 ms; batch size defaults to 25 and is clamped to 1–100.
+- Use `npm run commerce:exchange-payment-reconciliation-worker -- --once` for one bounded pass.
+- Worker selects `payment_pending`/`payment_due` customer-due settlements with a latest `unknown`/`requesting`/`ready` attempt at least 60 seconds old. It delegates to exact-reference P212-governed reconciliation; signed callbacks/webhooks remain authoritative for final confirmation.
