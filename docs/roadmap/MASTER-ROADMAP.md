@@ -1770,3 +1770,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P459 | GST component reconciliation | Source delivered - runtime pending | Reconcile outward/input GST components, RCM assessments/payments, HSN coverage and input-tax exceptions with explicit pre-eligibility limitations |
 
 | P460 | Supplier TDS challan payment settlement | Source delivered - migration/runtime pending | Track outstanding supplier TDS liabilities and post independently approved challan payment settlement journals with immutable evidence |
+
+| P461 | Supplier TDS bank reconciliation | Source delivered - migration/runtime pending | Reconcile approved supplier TDS challan payment requests to imported bank statement debits using account, amount, date and challan reference |
