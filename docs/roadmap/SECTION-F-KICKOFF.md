@@ -543,3 +543,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P459 implementation update — 2026-12-04
 - Added a date-bounded GST component reconciliation across outward tax, supplier input tax, HSN/SAC coverage, input-tax exceptions and RCM assessments/payments; Store Admin exposes preliminary differences and control indicators.
 - The result is not final tax payable or a statutory return. GAP-203 remains PARTIAL for legal ITC/set-off, return adjustments, full RCM treatment, GSTN validation/submission and tax-owner acceptance. Local build/API/PostgreSQL/RLS/browser acceptance remains owner-deferred.
+
+## Section F — P460 implementation update — 2026-12-04
+- Added outstanding supplier TDS liability reporting and challan-referenced payment requests with account allocations, independent recent-MFA maker-checker approval and transactional balanced liability-clearing journal posting; Store Admin exposes the workflow.
+- Records external payment only; no bank transfer initiation, Income Tax Department challan verification or Form 26Q/24Q filing. GAP-204 remains PARTIAL. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
