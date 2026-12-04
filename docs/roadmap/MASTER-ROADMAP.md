@@ -1800,3 +1800,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P474 | GST provider response receipt evidence lifecycle | Source delivered - external verification pending | Capture idempotent provider receipt metadata and response digest against approved submission; independent review records manual-unverified evidence without changing filing status |
 
 | P475 | Governed HSN/SAC and UQC reference catalogue | Source delivered - data/runtime acceptance pending | Tenant-maintained effective-dated source-referenced HSN/SAC/UQC master, independent approval, overlap prevention and POS/ecommerce catalogue-match reporting; not official code certification |
+
+| P476 | GST return readiness integration for HSN/SAC and UQC catalogue | Source delivered - runtime/tax acceptance pending | Integrate approved tenant HSN/SAC/UQC catalogue matching into GSTR-1 blockers and audited preparation pack; explicitly retain non-authoritative status |
