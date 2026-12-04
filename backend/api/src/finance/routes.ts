@@ -9,6 +9,7 @@ import {createSupplierPaymentApprovalRequest,reviewSupplierPaymentApprovalReques
 import {createSupplierTdsCertificate,verifySupplierTdsCertificate,revokeSupplierTdsCertificate,listSupplierTdsCertificates,listSupplierTdsCertificateDocuments,reviewSupplierTdsCertificateDocument,getSupplierTdsCertificateDocument} from "./supplier-tds-certificate-service.js";
 import {createSupplierTdsRule,listSupplierTdsRules,previewSupplierTds} from "./supplier-tds-governance-service.js";
 import {exportSupplierTdsRegister,getSupplierTdsFilingReadiness} from "./supplier-tds-register-service.js";
+import {previewGstHsnBackfill,createGstHsnBackfillRequest,reviewGstHsnBackfillRequest,listGstHsnBackfillRequests} from "./gst-hsn-backfill-service.js";
 import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
 import {z} from "zod";
 import {createAccountingExport,listAccountingExportRuns} from "./accounting-export-service.js";
@@ -320,6 +321,27 @@ financeRouter.get("/finance/reports/gst-hsn-coverage",requireTenantPermission("f
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   if(p.data.to<p.data.from)return res.status(400).json({error:"INVALID_DATE_RANGE"});
   return res.json({data:await getGstHsnClassificationCoverage(req.tenant!.tenantId,{...p.data,storeId:p.data.storeId??null})});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/reports/gst-hsn-backfill/preview",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({fromDate:z.string().date(),toDate:z.string().date()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await previewGstHsnBackfill(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/gst-hsn-backfill-requests",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await listGstHsnBackfillRequests(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-hsn-backfill-requests",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({fromDate:z.string().date(),toDate:z.string().date(),reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createGstHsnBackfillRequest(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-hsn-backfill-requests/:requestId/review",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.requestId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.json({data:await reviewGstHsnBackfillRequest(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/reports/financial-summary",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
