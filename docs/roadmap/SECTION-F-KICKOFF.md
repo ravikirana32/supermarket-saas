@@ -758,3 +758,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P507 implementation update — 2026-12-04
 - Confirmed ecommerce refunds now reclassify cost for disposed returns into inventory shrinkage 5400 while restocked returns debit inventory 1200; both credit original COGS 5000 using original weighted issue cost. Disposal does not add saleable stock.
 - GAP-211 remains PARTIAL for exchange replacement/price-difference settlement and full return/POD lifecycle convergence.
+
+
+## P508 implementation update — 2026-12-04
+- Restored the full P507 finance service and disposal-loss regression contract source payloads from verified original blobs. The earlier P507 tree entries contained SHA strings rather than source text; this phase corrects the actual tree entries.

@@ -3225,3 +3225,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P507 — Ecommerce disposed-return loss accounting
 - Added confirmed-refund accounting for disposed ecommerce return lines, reclassifying original COGS to inventory shrinkage 5400 rather than inventory asset 1200. GAP-211 remains PARTIAL.
+
+
+## P508 — P507 source payload correction
+- Restored verified full P507 finance service and regression contract source blobs; supersedes the initial P507 tree entries that contained literal blob IDs.

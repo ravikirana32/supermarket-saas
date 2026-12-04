@@ -1,1 +1,4 @@
-a2fbaebeddc86b5b7af69fd85cf03201a2e4836c
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/finance/service.ts",import.meta.url),"utf8");
+test("P507 confirmed ecommerce refunds process restocked and disposed return lines",()=>{assert.match(service,/rl\.status IN \('restocked','disposed'\)/);assert.match(service,/source_type IN \('commerce_return_cogs','commerce_return_disposal_loss'\)/);assert.match(service,/sourceType:line\.disposition==='restock'\?'commerce_return_cogs':'commerce_return_disposal_loss'/);});
+test("P507 disposal loss reclassifies original COGS into inventory shrinkage without saleable inventory",()=>{assert.match(service,/accountCode:line\.disposition==='restock'\?'1200':'5400'/);assert.match(service,/Non-saleable returned goods disposal loss at original weighted cost/);assert.match(service,/a\.code='5000'/);});

@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P507
-Latest known commit: P507 — see current main branch head
-Next product phase: P508
+Latest completed product phase at this checkpoint: P508
+Latest known commit: P508 — see current main branch head
+Next product phase: P509
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -425,3 +425,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P507 checkpoint
 - Added disposed-return accounting on confirmed ecommerce refunds. Original weighted issue cost is reclassified from COGS 5000 to inventory shrinkage 5400 for disposed goods; restocked goods continue to debit inventory 1200. Disposal does not increase saleable stock.
 - GAP-211 remains PARTIAL for exchange replacement/price-difference settlement and complete return/POD convergence.
+
+
+## P508 checkpoint
+- Corrected P507 finance service and regression contract Git tree entries to point at verified original source blobs. This supersedes the initial P507 commit's file bodies, which were literal blob IDs. The intended P507 disposal accounting logic is now present as source text.
+- P507 contract remains authored, not executed. GAP-211 remains PARTIAL; local finance/database/build acceptance remains deferred.

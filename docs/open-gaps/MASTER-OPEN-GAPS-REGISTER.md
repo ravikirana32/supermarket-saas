@@ -2539,3 +2539,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ### P507 — disposed ecommerce return loss accounting
 - Confirmed refunds now process both restocked and disposed return lines using original weighted issue cost and cumulative return quantity allocation. Restocked goods debit inventory 1200; non-saleable disposed goods debit inventory shrinkage 5400; both credit original COGS 5000. Disposal never increases saleable stock. GAP-211 remains PARTIAL for exchange price-difference settlement and full return/POD convergence.
+
+
+### P508 — P507 disposal accounting source payload correction
+- Restored the verified P507 finance service and regression contract source blobs into the Git tree. This corrects the P507 file bodies that contained literal SHA text and makes the intended disposal-loss source implementation present.
+- GAP-211 remains PARTIAL; tests/runtime/finance acceptance remain deferred. No global gap-count/status promotion.

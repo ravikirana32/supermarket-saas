@@ -1923,3 +1923,7 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P507 — Ecommerce disposed-return loss accounting
 - Extended confirmed ecommerce refund COGS reclassification to disposed return lines. Restocked returns debit inventory 1200; non-saleable disposed returns debit inventory shrinkage 5400; both credit original COGS 5000 at original weighted issue cost, with per-return-line source identity and existing idempotency. Disposed goods never increase saleable stock.
 - GAP-211 remains PARTIAL for exchange replacement/price-difference settlement and full return/POD lifecycle convergence.
+
+
+## P508 — P507 disposal accounting source payload correction
+- Repointed the P507 finance service and regression contract to their verified original source blobs. P507's first tree entries had stored SHA text instead of source content; this correction restores the intended disposal-loss implementation and contract without changing their logic.
