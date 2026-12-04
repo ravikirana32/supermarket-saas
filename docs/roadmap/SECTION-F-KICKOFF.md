@@ -1143,3 +1143,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P584 implementation update — 2026-12-04
 - Customer return history now exposes provider refund references, confirmation timestamp and refund events; Customer Mobile renders the evidence timeline to distinguish submitted/pending/failed from confirmed refunds.
 - GAP-211 remains PARTIAL; local DB/API/provider/device acceptance remains outstanding.
+
+
+## P585 implementation update — 2026-12-04
+- Store Admin Accounting workbench can now reconcile exchange customer payment outcomes and dispatch/reconcile exchange customer refunds through finance/MFA-gated routes, using existing provider audit/identity/amount controls.
+- GAP-211 remains PARTIAL; local build, finance and Razorpay sandbox acceptance remains outstanding.

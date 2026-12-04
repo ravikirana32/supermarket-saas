@@ -2917,3 +2917,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P584 implementation update — Customer-visible provider refund evidence
 - Added provider refund reference, confirmation timestamp and immutable provider refund event history to customer return request records and mobile presentation. This improves transparency but does not itself certify provider settlement.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; DB/API/provider/mobile acceptance remains outstanding.
+
+
+## P585 implementation update — Exchange provider settlement remediation
+- Added finance permission + recent-MFA protected payment reconciliation and customer refund dispatch/reconciliation actions to the exchange finance workbench. Existing provider service maintains audit, idempotency and amount/identity checks; UI confirms potentially new refund dispatch.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; provider/finance/runtime acceptance remains outstanding.

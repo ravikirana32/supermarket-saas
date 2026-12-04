@@ -3595,3 +3595,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P584 implementation update — 2026-12-04
 - Added provider refund reference, confirmed timestamp and refund event history to customer return/cancellation records. Customer Mobile displays the provider evidence alongside refund status and amount.
 - GAP-211 remains PARTIAL. Contract authored, not executed; DB/API/provider/Expo acceptance remains deferred.
+
+
+## Section F — P585 implementation update — 2026-12-04
+- Added finance-governed remediation actions for exchange settlement exceptions: customer-due payment reconciliation and customer-refund dispatch/reconciliation. Routes require finance journal-manage permission and recent MFA; refund initiation has explicit confirmation in Store Admin.
+- GAP-211 remains PARTIAL. Contract authored, not executed; provider/finance/runtime acceptance remains deferred.

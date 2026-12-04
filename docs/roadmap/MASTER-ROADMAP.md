@@ -2303,3 +2303,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P584 — Customer-visible provider refund evidence
 - Customer return history now includes provider refund reference, confirmation timestamp and tenant-correlated immutable refund events. Customer Mobile displays refund method/status/amount and the provider confirmation timeline.
 - GAP-211 remains PARTIAL; PostgreSQL/RLS/API/provider-event and Expo/device acceptance remain deferred.
+
+
+## P585 — Finance-governed exchange settlement remediation
+- Exchange reconciliation now returns order/store correlation and Store Admin Accounting exposes finance/MFA-gated payment-link reconciliation for customer-due settlements and dispatch/reconciliation for customer-refund settlements. Existing provider service enforces identity, amount, audit and unknown-outcome handling; refund action requires explicit UI confirmation.
+- GAP-211 remains PARTIAL; PostgreSQL/RLS/build/finance/MFA/Razorpay sandbox/browser acceptance remains deferred.

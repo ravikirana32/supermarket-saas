@@ -2260,7 +2260,7 @@ export async function listExchangeAccountingOrchestrations(tenantId:string,limit
 
 export async function listExchangeLifecycleReconciliation(tenantId:string,limit=100){
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`WITH base AS (
- SELECT q.id AS quote_id,q.status AS quote_status,q.settlement_type,q.difference_minor,s.id AS settlement_id,
+ SELECT q.id AS quote_id,q.order_id,q.store_id,q.status AS quote_status,q.settlement_type,q.difference_minor,s.id AS settlement_id,
  s.status AS settlement_status,s.amount_minor,s.currency_code,s.sales_journal_entry_id,
  f.status AS fulfilment_status,f.id AS fulfilment_id,f.carrier_code AS fulfilment_carrier_code,
  f.tracking_code AS fulfilment_tracking_code,f.carrier_status AS fulfilment_carrier_status,

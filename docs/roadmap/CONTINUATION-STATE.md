@@ -838,3 +838,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Customer return history API and mobile view now include provider refund reference, confirmation timestamp and tenant-correlated refund event timeline, alongside amount/method/status.
 - GAP-211 remains PARTIAL. Contract authored but not executed; PostgreSQL/RLS/API/provider/Expo/device acceptance remains deferred.
 - Next phase: P585. Continue from current main without replaying earlier phases.
+
+
+## P585 checkpoint
+- Added finance/MFA-gated remediation for exchange settlement exceptions: reconcile customer-due provider payment links and dispatch/reconcile customer-refund outcomes. Store Admin displays eligible actions and confirms before a possible new refund dispatch.
+- GAP-211 remains PARTIAL. Contract authored but not executed; PostgreSQL/RLS/build/finance/Razorpay sandbox/browser acceptance remains deferred.
+- Next phase: P586. Continue from current main without replaying earlier phases.
