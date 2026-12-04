@@ -559,3 +559,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P463 implementation update — 2026-12-04
 - Strengthened TDS readiness checks for liability accounts, effective-dated rules, certificate validity and remittance state; added outstanding liability and approved-but-unmatched challan reporting to Store Admin.
 - Internal readiness only, not government issuer/challan verification or statutory eTDS/FVU filing. GAP-204 remains PARTIAL. Local build/API/PostgreSQL/RLS/browser acceptance remains owner-deferred.
+
+## Section F — P464 implementation update — 2026-12-04
+- Added supplier invoice ITC review with evidence, note, invoice-creator separation and immutable tenant audit. Reverse-charge lines require eligible RCM assessment before ITC can be marked eligible; GST purchase summaries and preparation pack include ITC treatment.
+- GAP-203 remains PARTIAL; this is an internal finance decision, not legal ITC certification or GSTN filing. Statutory blocked-credit rules, reversals/adjustments and external acceptance remain. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
