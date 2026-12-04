@@ -3455,3 +3455,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P556 implementation update — 2026-12-04
 - Restored the full P554 leased exchange carrier tracking worker source; strengthened its source contract to detect hash-only content corruption. Lease claim, expiry, attempt accounting and owner-fenced updates are preserved.
 - GAP-211 remains PARTIAL. Contract authored, not executed; runtime and carrier acceptance remain owner-deferred.
+
+
+## P557 — Exchange fulfilment tracking metadata completion
+- Completed carrier/tracking/dispatched fields in exchange fulfilment detail API and added API/UI contract coverage.
+- GAP-211 remains PARTIAL.

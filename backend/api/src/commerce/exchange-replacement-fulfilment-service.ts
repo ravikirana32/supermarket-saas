@@ -91,7 +91,7 @@ export async function dispatchOrderExchangeReplacementFulfilment(tenantId:string
 }
 export async function getOrderExchangeReplacementFulfilment(tenantId:string,storeId:string,quoteId:string){
  return withTenantTransaction(tenantId,async tx=>{
-  const rows=await sequelize.query<any>("SELECT id,status,shipping_address_snapshot AS \"shippingAddress\",note,inventory_issued_at AS \"inventoryIssuedAt\",created_at AS \"createdAt\" FROM commerce.order_exchange_replacement_fulfilments WHERE tenant_id=:tenantId AND store_id=:storeId AND quote_id=:quoteId",
+  const rows=await sequelize.query<any>("SELECT id,status,shipping_address_snapshot AS \"shippingAddress\",carrier_code AS \"carrierCode\",tracking_code AS \"trackingCode\",dispatched_at AS \"dispatchedAt\",note,inventory_issued_at AS \"inventoryIssuedAt\",created_at AS \"createdAt\" FROM commerce.order_exchange_replacement_fulfilments WHERE tenant_id=:tenantId AND store_id=:storeId AND quote_id=:quoteId",
    {replacements:{tenantId,storeId,quoteId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)return null;
   const lines=await sequelize.query<any>("SELECT replacement_line_id AS \"replacementLineId\",variant_id AS \"variantId\",quantity::text AS quantity,sku,product_name AS \"productName\",status,stock_movement_id AS \"stockMovementId\",last_error AS \"lastError\" FROM commerce.order_exchange_replacement_fulfilment_lines WHERE tenant_id=:tenantId AND fulfilment_id=:id ORDER BY created_at",

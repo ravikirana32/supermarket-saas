@@ -2163,3 +2163,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P556 — Exchange carrier tracking worker source integrity repair
 - Restored the complete leased tracking worker source after detecting that P554's prior tree update had accidentally written a blob SHA as literal file content. Added source contract assertions for executable source length, imports, runOnce, lease SQL and hash-only corruption detection.
 - P554 lease design remains intact. GAP-211 remains PARTIAL; local execution and carrier acceptance remain deferred.
+
+
+## P557 — Exchange fulfilment tracking metadata completion
+- Completed the exchange fulfilment detail response contract with carrier code, tracking code and dispatched timestamp consumed by Store Admin. Added a source regression contract; no state transitions changed.
+- GAP-211 remains PARTIAL pending local UI/database/carrier acceptance.

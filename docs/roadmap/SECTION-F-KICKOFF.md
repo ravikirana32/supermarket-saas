@@ -1001,3 +1001,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P556 delivered scope
 - Restored executable source for the leased exchange carrier tracking poller after detecting a hash-only source-file write in P554's commit.
 - Added source-integrity assertions to prevent the same corruption from passing the contract unnoticed.
+
+
+## P557 implementation update — 2026-12-04
+- Completed exchange fulfilment detail metadata consumed by Store Admin Exchanges workbench: carrier code, tracking code and dispatch timestamp.
+- GAP-211 remains PARTIAL.
