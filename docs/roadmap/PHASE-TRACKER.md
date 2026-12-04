@@ -3640,3 +3640,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P593 — Exchange refund attempt freshness diagnostics
 - Added stale refund attempt detection and last-update/confirmation timestamps to exchange reconciliation and Store Admin.
 - GAP-211 remains PARTIAL; source contract authored, not executed.
+
+
+## P594 — Exchange refund dispatch worker leases
+- Added tenant-scoped expiring dispatch leases to serialize provider refund operations and updated the reconciliation worker to skip active leases.
+- GAP-211 remains PARTIAL; source contract authored, not executed.

@@ -29,6 +29,8 @@ async function runOnce(){
     AND s.status IN ('refund_due','refund_pending')
     AND (r.id IS NULL OR r.status IN ('pending_dispatch','submitted','outcome_unknown'))
     AND COALESCE(r.updated_at,s.updated_at)<=now()-interval '60 seconds'
+    AND NOT EXISTS(SELECT 1 FROM commerce.order_exchange_settlement_refund_dispatch_leases l
+     WHERE l.tenant_id=s.tenant_id AND l.settlement_id=s.id AND l.lease_expires_at>now())
    ORDER BY s.updated_at,s.id LIMIT :batchSize`,
    {replacements:{tenantId:tenant.id,batchSize},type:QueryTypes.SELECT,transaction:tx}));
   for(const row of rows){checked++;try{const result=await dispatchOrderExchangeSettlementRefund(tenant.id,row.storeId,actorId,row.quoteId);

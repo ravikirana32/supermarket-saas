@@ -873,7 +873,7 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P590 checkpoint
 - Added diagnostics for historical duplicate confirmed provider payment references and multiple confirmed payment attempts within a settlement. Store Admin displays counts; no data is changed automatically.
 - GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/query plan, finance, build/browser and Razorpay acceptance remain deferred.
-- Next phase: P593. Continue from current main without replaying earlier phases.
+- Next phase: P595. Continue from current main without replaying earlier phases.
 
 
 ## P591 checkpoint
@@ -892,3 +892,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added stale exchange refund attempt diagnostics for pending-dispatch/submitted/outcome-unknown records older than 15 minutes, with last update and confirmation timestamps surfaced in Store Admin. No automatic redispatch.
 - GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/query plan, build/browser, finance and Razorpay sandbox acceptance remain deferred.
 - Next phase: P594. Continue from current main without replaying earlier phases.
+
+
+## P594 checkpoint
+- Added tenant-scoped expiring dispatch leases to exchange refund execution, with owner-token release in finally; background worker skips active leases. This prevents concurrent worker/API dispatch attempts for the same settlement while the lease is active.
+- GAP-211 remains PARTIAL. Contract authored, not executed; migration/RLS, multi-worker concurrency, API/build/browser and Razorpay sandbox acceptance remain deferred.
+- Next phase: P595. Continue from current main without replaying earlier phases.

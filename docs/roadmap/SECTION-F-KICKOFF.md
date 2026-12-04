@@ -1188,3 +1188,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P593 implementation update — 2026-12-04
 - Flags pending-dispatch/submitted/outcome-unknown exchange refunds with no update for 15 minutes; Store Admin shows stale count, last update and confirmation time. Read-only; no automatic refund redispatch.
 - GAP-211 remains PARTIAL.
+
+
+## P594 implementation update — 2026-12-04
+- Exchange refund dispatch now acquires a two-minute tenant-scoped lease before provider calls, releases its own token in a finally block, and rejects concurrent dispatch. The background worker filters active leases.
+- GAP-211 remains PARTIAL.

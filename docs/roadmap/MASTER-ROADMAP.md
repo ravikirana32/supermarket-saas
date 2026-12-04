@@ -2348,3 +2348,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P593 — Exchange refund attempt freshness diagnostics
 - Exchange lifecycle reconciliation now flags pending-dispatch, submitted or outcome-unknown refund attempts that have not updated for more than 15 minutes. It returns last update and confirmation timestamps; Store Admin displays stale count and refund timing alongside provider reference, dispatch attempts and last error.
 - This is read-only monitoring; it does not dispatch another refund. GAP-211 remains PARTIAL.
+
+
+## P594 — Exchange refund dispatch worker leases
+- Added tenant-scoped, two-minute settlement dispatch leases acquired transactionally before external provider refund operations. A concurrent caller is rejected while a lease is active; the owner releases only its own token in a finally block, and expired leases can be reclaimed. The worker skips settlements with active leases.
+- Lease rows use forced RLS and a settlement foreign key. GAP-211 remains PARTIAL pending PostgreSQL multi-worker/provider acceptance.

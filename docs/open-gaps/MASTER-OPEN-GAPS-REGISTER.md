@@ -2962,3 +2962,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P593 implementation update — Exchange refund attempt freshness
 - Added read-only stale refund monitoring for pending-dispatch, submitted and outcome-unknown attempts older than 15 minutes; exposes stale count and update/confirmation timestamps in Store Admin.
 - GAP-211 remains PARTIAL. No automatic refund redispatch or global gap-count/status promotion is claimed.
+
+
+## P594 implementation update — Exchange refund dispatch concurrency
+- Added a two-minute tenant-scoped lease per exchange settlement before external refund provider operations, owner-token cleanup, expired-lease reclamation and worker filtering for active leases. Forced RLS and settlement FK protect lease scope.
+- GAP-211 remains PARTIAL. No multi-worker runtime acceptance or global gap-count/status promotion is claimed.

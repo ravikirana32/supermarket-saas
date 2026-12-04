@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
@@ -225,9 +226,19 @@ export async function dispatchOrderExchangeSettlementRefund(tenantId:string,stor
   }
   if(refs[0].status==="confirmed")return {done:true,refundId:refs[0].id,status:"confirmed"};
   if(["manual_review","failed"].includes(refs[0].status))fail("EXCHANGE_REFUND_REQUIRES_MANUAL_REVIEW",409);
-  return {done:false,refundId:refs[0].id,settlementId:x.settlementId,orderId:x.orderId,storeId:x.storeId,paymentReference:refs[0].payment,amountMinor:refs[0].amount,currencyCode:String(x.currencyCode).trim().toUpperCase(),status:refs[0].status};
+  const leaseToken=randomUUID();
+  const lease=await sequelize.query<any>(`INSERT INTO commerce.order_exchange_settlement_refund_dispatch_leases
+   (tenant_id,settlement_id,lease_token,owner_user_id,lease_expires_at)
+   VALUES(:tenantId,:settlementId,:token,:actor,now()+interval '2 minutes')
+   ON CONFLICT(tenant_id,settlement_id) DO UPDATE SET lease_token=EXCLUDED.lease_token,owner_user_id=EXCLUDED.owner_user_id,
+    lease_expires_at=EXCLUDED.lease_expires_at,updated_at=now()
+   WHERE commerce.order_exchange_settlement_refund_dispatch_leases.lease_expires_at<=now()
+   RETURNING lease_token`,{replacements:{tenantId,settlementId:x.settlementId,token:leaseToken,actor:actorId},type:QueryTypes.SELECT,transaction:tx});
+  if(!lease.length)fail("EXCHANGE_REFUND_DISPATCH_ALREADY_LEASED",409);
+  return {done:false,leaseToken,refundId:refs[0].id,settlementId:x.settlementId,orderId:x.orderId,storeId:x.storeId,paymentReference:refs[0].payment,amountMinor:refs[0].amount,currencyCode:String(x.currencyCode).trim().toUpperCase(),status:refs[0].status};
  });
  if(claim.done)return claim;
+ try{
  const execute=exchangeRefundExecutor(tenantId,actorId);
  if(["submitted","outcome_unknown"].includes(claim.status)){
   const found=await exchangeRefundGovernance.executeProviderOperation({tenantId,providerCode:"razorpay",actorId,action:"provider.read",endpointOrigin:"https://api.razorpay.com"},
@@ -248,4 +259,9 @@ export async function dispatchOrderExchangeSettlementRefund(tenantId:string,stor
   return confirmOrderExchangeSettlementRefund(tenantId,{refundId:claim.refundId,providerCode:"razorpay",providerEventId:"razorpay-exchange-refund-response:"+claim.refundId+":"+dispatched.providerReference,
    providerReference:dispatched.providerReference,paymentId:claim.paymentReference,amountMinor:claim.amountMinor,currencyCode:claim.currencyCode,payloadHash:dispatched.payloadHash,success:dispatched.providerStatus==="processed"});
  return {refundId:claim.refundId,status};
+ }finally{
+  await withTenantTransaction(tenantId,tx=>sequelize.query(`DELETE FROM commerce.order_exchange_settlement_refund_dispatch_leases
+   WHERE tenant_id=:tenantId AND settlement_id=:settlementId AND lease_token=:token`,
+   {replacements:{tenantId,settlementId:claim.settlementId,token:claim.leaseToken},transaction:tx}));
+ }
 }
