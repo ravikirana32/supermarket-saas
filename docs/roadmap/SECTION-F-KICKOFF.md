@@ -606,3 +606,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added tenant-scoped encrypted GST GSP connector configuration, independent MFA approval/rejection and disable lifecycle.
 - Added readiness-gated GSTR-1/GSTR-3B snapshot preparation, payload digest, idempotent submission records and independent review in Store Admin. Approval remains `approved_waiting_transport`; no outbound GSTN/GSP request is made.
 - GAP-203 remains PARTIAL for provider-specific protocol, GSTN validation/acknowledgement and actual statutory filing. Runtime/build/database/RLS/browser/GSP sandbox acceptance remains owner-deferred.
+
+## Section F — P474 implementation update — 2026-12-04
+- Added idempotent, tenant-scoped capture of provider-reported response status, acknowledgement metadata, response digest and evidence reference for approved-waiting-transport GST submissions.
+- Independent MFA review records `recorded_unverified`; raw response is not stored and no GSTN/provider status is treated as authoritative. GAP-203 remains PARTIAL for real provider transport, signature verification, authoritative acknowledgement and statutory filing.
+- Contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser/provider sandbox acceptance remains owner-deferred.
