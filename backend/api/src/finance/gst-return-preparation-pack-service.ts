@@ -103,7 +103,7 @@ export async function exportGstReturnPreparationPack(tenantId:string,userId:stri
  if(applicableRcmWithoutAssessment)gstr3bBlockers.push("APPLICABLE_RCM_LINES_WITHOUT_ASSESSMENT");
  if(rcmAssessmentWithoutJournal)gstr3bBlockers.push("RCM_ASSESSMENTS_WITHOUT_JOURNAL");
  const blockers=[...gstr1Blockers.map(code=>({returnType:"GSTR-1",code})),...gstr3bBlockers.map(code=>({returnType:"GSTR-3B",code}))];
- const warnings:string[]=["GSTN_GSP_SUBMISSION_ADAPTER_NOT_CONFIGURED","OPENING_ELECTRONIC_CREDIT_LEDGER_EVIDENCE_NOT_INCLUDED","GSTN_CHALLAN_VERIFICATION_NOT_AVAILABLE","HSN_SAC_CODE_VALIDITY_NOT_VERIFIED","HSN_SAC_CATALOGUE_IS_TENANT_MAINTAINED_NOT_OFFICIAL_VALIDATION"];
+ const warnings:string[]=["GSTN_GSP_SUBMISSION_ADAPTER_NOT_CONFIGURED","GSTN_CHALLAN_VERIFICATION_NOT_AVAILABLE","HSN_SAC_CODE_VALIDITY_NOT_VERIFIED","HSN_SAC_CATALOGUE_IS_TENANT_MAINTAINED_NOT_OFFICIAL_VALIDATION"];
  if(!approvedItcUtilizationPreviews.length)warnings.push("GSTR3B_ITC_UTILIZATION_PREVIEW_NOT_PERSISTED");
  if(!hasCashLedgerEvidence)warnings.push("GSTR3B_OPENING_ELECTRONIC_CASH_LEDGER_EVIDENCE_MISSING");
  if(!hasOpeningLiabilityEvidence)warnings.push("GSTR3B_OPENING_TAX_LIABILITY_EVIDENCE_MISSING");
