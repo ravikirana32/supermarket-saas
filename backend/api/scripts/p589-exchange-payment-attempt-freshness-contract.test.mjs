@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/finance/service.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../../apps/store-admin/src/main.tsx",import.meta.url),"utf8");
+test("P589 flags exchange payment attempts stuck requesting/unknown for fifteen minutes or ready links past expiry",()=>{assert.match(service,/stale_attempt_count/);assert.match(service,/a\.status IN \('requesting','unknown'\)/);assert.match(service,/interval '15 minutes'/);assert.match(service,/a\.status='ready' AND a\.expires_at<=now\(\)/);});
+test("P589 reconciliation returns latest attempt state, expiry, last update and provider error",()=>{assert.match(service,/latest_payment_attempt_status/);assert.match(service,/latest_payment_attempt_expires_at/);assert.match(service,/latest_payment_attempt_error/);assert.match(service,/CUSTOMER_PAYMENT_ATTEMPT_STALE_OR_EXPIRED/);});
+test("P589 Store Admin exposes stale and expired exchange payment attempt diagnostics",()=>{assert.match(ui,/row\.stalePaymentAttemptCount/);assert.match(ui,/row\.latestPaymentAttemptStatus/);assert.match(ui,/row\.latestPaymentAttemptError/);});

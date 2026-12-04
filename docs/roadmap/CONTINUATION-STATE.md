@@ -862,3 +862,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added serialized provider payment-reference consumption and one-confirmed-attempt-per-settlement guard; DB partial unique indexes enforce both invariants. Migration preflights historical duplicates and fails safely for manual review.
 - GAP-211 remains PARTIAL. Contract authored, not executed; migration, PostgreSQL concurrency, API/build/browser and Razorpay sandbox acceptance remain deferred.
 - Next phase: P589. Continue from current main without replaying earlier phases.
+
+
+## P589 checkpoint
+- Added stale/expired exchange payment attempt diagnostics: requesting/unknown older than 15 minutes and ready links past expiry are flagged; Store Admin displays latest attempt state, expiry and error. No automatic reissue occurs.
+- GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/query plan, API/build/browser and Razorpay sandbox acceptance remain deferred.
+- Next phase: P590. Continue from current main without replaying earlier phases.

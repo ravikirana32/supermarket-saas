@@ -2323,3 +2323,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P588 — Exchange payment reference consumption uniqueness
 - Confirmed exchange payment reference consumption is now serialized with a transaction advisory lock. A provider payment reference already consumed by another confirmed attempt is rejected; each settlement can have only one confirmed payment attempt.
 - Added database partial unique indexes for tenant-scoped confirmed provider references and one confirmed attempt per settlement, with migration preflight that stops on existing duplicate evidence rather than silently rewriting it. GAP-211 remains PARTIAL pending historical data review and runtime/provider acceptance.
+
+
+## P589 — Exchange payment attempt freshness diagnostics
+- Exchange lifecycle reconciliation now flags payment attempts stuck in requesting/unknown for more than 15 minutes and ready payment links whose expiry has passed. It returns latest attempt status, expiry, update time and provider error; Store Admin exposes these details beside confirmed payment evidence.
+- Diagnostics are read-only and do not automatically create another payment link or dispatch a provider operation. GAP-211 remains PARTIAL.

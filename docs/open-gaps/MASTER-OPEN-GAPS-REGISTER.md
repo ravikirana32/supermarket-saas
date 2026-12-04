@@ -2937,3 +2937,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P588 implementation update — Exchange payment confirmation uniqueness
 - Added advisory-lock serialization for confirmed provider payment references, explicit rejection of reference reuse and multiple confirmed attempts per settlement. Partial unique indexes enforce the invariants; migration preflight surfaces existing duplicates without modifying history.
 - GAP-211 remains PARTIAL. No gap count/status promotion is made; local DB/concurrency/provider acceptance remains outstanding.
+
+
+## P589 implementation update — Exchange payment attempt freshness
+- Added read-only stale/expired payment attempt detection for requesting/unknown attempts older than 15 minutes and ready links beyond expiry, with latest attempt state, expiry, update timestamp and provider error surfaced in Store Admin.
+- GAP-211 remains PARTIAL. No automatic provider reissue or gap-count/status promotion is claimed.

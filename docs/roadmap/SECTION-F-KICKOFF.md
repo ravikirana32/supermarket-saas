@@ -1163,3 +1163,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P588 implementation update — 2026-12-04
 - Prevented confirmed provider payment reference reuse across exchange attempts and multiple confirmed attempts for one settlement using transaction advisory locking plus database partial unique indexes. Migration halts for manual review if historical duplicates exist.
 - GAP-211 remains PARTIAL.
+
+
+## P589 implementation update — 2026-12-04
+- Flags exchange payment attempts stuck requesting/unknown beyond 15 minutes and ready links past expiry. Store Admin shows latest attempt state, expiry, last update and provider error. Diagnostics remain read-only.
+- GAP-211 remains PARTIAL.

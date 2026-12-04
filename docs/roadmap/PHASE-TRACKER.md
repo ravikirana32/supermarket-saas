@@ -3615,3 +3615,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P588 — Exchange payment reference consumption uniqueness
 - Added serialized provider-reference consumption, one-confirmed-attempt-per-settlement enforcement, and partial unique indexes with duplicate-data preflight.
 - GAP-211 remains PARTIAL; contract authored, not executed.
+
+
+## P589 — Exchange payment attempt freshness diagnostics
+- Added stale/expired exchange payment attempt detection and latest attempt diagnostics in Store Admin. No automatic payment-link reissue is triggered.
+- GAP-211 remains PARTIAL; source contract authored, not executed.
