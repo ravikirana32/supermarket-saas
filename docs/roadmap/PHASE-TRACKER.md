@@ -3430,3 +3430,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P551 — Exchange replacement carrier booking
 - Added carrier adapter booking for exchange replacement fulfilments, source-specific carrier shipment identity, provider lookup recovery and store/MFA-protected endpoint.
 - GAP-211 remains PARTIAL; carrier sandbox/runtime acceptance remains outstanding.
+
+
+## P552 — Exchange carrier tracking reconciliation worker
+- Added exchange-only tracking poller with durable schedule, exponential backoff, consecutive-failure disablement and immutable webhook event processing.
+- GAP-211 remains PARTIAL; carrier sandbox/runtime acceptance remains open.

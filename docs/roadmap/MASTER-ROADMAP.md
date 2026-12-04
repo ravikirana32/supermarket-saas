@@ -2138,3 +2138,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P551 — Exchange replacement carrier booking
 - Extended the existing carrier adapter to book exchange replacement fulfilments with stable idempotency, provider lookup-before-retry, trusted label URL handling and persisted tracking evidence. Carrier shipment records now reference exactly one standard delivery or exchange fulfilment; store booking requires order-management permission and recent MFA.
 - Existing carrier webhooks update exchange fulfilment tracking; recipient OTP/signature proof remains required for completion. GAP-211 remains PARTIAL pending carrier sandbox and runtime acceptance.
+
+
+## P552 — Exchange carrier tracking reconciliation worker
+- Added durable tracking poll scheduling and an exchange-only carrier tracking worker. Successful polls reschedule after five minutes; failures use capped exponential backoff and disable after twelve consecutive failures. Provider events flow through the existing immutable webhook transition path.
+- GAP-211 remains PARTIAL pending carrier sandbox, webhook and production acceptance.

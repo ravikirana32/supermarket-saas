@@ -246,7 +246,8 @@
     "delivery:driver-shift-reminder-worker": "tsx scripts/driver-shift-reminder-worker.ts",
     "commerce:exchange-accounting-worker": "tsx scripts/exchange-accounting-orchestration-worker.ts",
     "commerce:exchange-refund-worker": "tsx scripts/exchange-refund-reconciliation-worker.ts",
-    "commerce:exchange-payment-reconciliation-worker": "tsx scripts/exchange-payment-reconciliation-worker.ts"
+    "commerce:exchange-payment-reconciliation-worker": "tsx scripts/exchange-payment-reconciliation-worker.ts",
+    "commerce:exchange-carrier-tracking-worker": "tsx scripts/exchange-carrier-tracking-reconciliation-worker.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

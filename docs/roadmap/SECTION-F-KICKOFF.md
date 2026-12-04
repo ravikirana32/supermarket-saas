@@ -975,3 +975,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P551 implementation update — 2026-12-04
 - Added direct carrier booking for exchange replacement fulfilments using existing carrier adapter configuration, idempotency and lookup recovery. Tracking and provider shipment evidence feed the existing carrier webhook and customer proof lifecycle.
 - GAP-211 remains PARTIAL.
+
+
+## P552 implementation update — 2026-12-04
+- Added background tracking reconciliation for exchange replacement carrier shipments, with durable next-poll time, bounded polling/batch, five-minute success interval and exponential backoff/disablement after twelve consecutive failures.
+- GAP-211 remains PARTIAL.

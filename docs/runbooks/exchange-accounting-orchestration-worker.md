@@ -64,3 +64,12 @@ Execute the worker in a staging environment with PostgreSQL/RLS and provider tes
 - Required setting: `EXCHANGE_PAYMENT_RECONCILIATION_WORKER_USER_ID` (dedicated active tenant service user). Optional poll interval defaults to 30000 ms and is clamped to 10000–300000 ms; batch size defaults to 25 and is clamped to 1–100.
 - Use `npm run commerce:exchange-payment-reconciliation-worker -- --once` for one bounded pass.
 - Worker selects `payment_pending`/`payment_due` customer-due settlements with a latest `unknown`/`requesting`/`ready` attempt at least 60 seconds old. It delegates to exact-reference P212-governed reconciliation; signed callbacks/webhooks remain authoritative for final confirmation.
+
+
+## Exchange carrier tracking poller (P552)
+- Optional command: `npm run commerce:exchange-carrier-tracking-worker`.
+- Optional settings: `EXCHANGE_CARRIER_TRACKING_POLL_MS` (default 60000 ms, clamped 30000–600000 ms) and `EXCHANGE_CARRIER_TRACKING_BATCH_SIZE` (default 25, clamped 1–100).
+- Use `npm run commerce:exchange-carrier-tracking-worker -- --once` for a single pass.
+- Worker selects only exchange-linked shipments in created/label_ready/tracking states. Successful polls schedule the next check after five minutes.
+- Failures use five-minute base exponential backoff capped at six hours. Twelve consecutive failures disable polling for that shipment and require operator review.
+- Carrier tracking events are applied through the existing webhook event/idempotency path. Customer delivery OTP/signature proof remains mandatory.
