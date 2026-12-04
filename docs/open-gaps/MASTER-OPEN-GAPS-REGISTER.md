@@ -2308,3 +2308,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P453 implementation update — Reverse-charge applicability review
 - Added a tenant-scoped, independent finance review queue for supplier invoice lines marked reverse charge, requiring a different user from the invoice creator, recent MFA and a note; review evidence is immutable and append-only.
 - GAP-203 remains PARTIAL. This does not calculate or post statutory RCM tax/ITC; liability accounting, payment, return disclosure and official filing remain. No count/status promotion.
+
+## P454 implementation update — RCM assessment evidence
+- Added supplier invoice RCM assessment after independent applicability review, with exact base matching, component sum validation, ITC treatment, calculation reference and immutable evidence. Invoice creator cannot assess; Store Admin exposes the capture workflow.
+- GAP-203 remains PARTIAL; no RCM tax journals or returns are posted. Verified statutory rates, liability/ITC accounting, payment/settlement, return disclosure and official filing remain. No count/status promotion.
