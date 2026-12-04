@@ -44,11 +44,12 @@ async function request(c:CarrierConfig,path:string,method:"POST"|"GET",body?:unk
  const data=await readBoundedJson(response);
  return {status:response.status,ok:response.ok,ambiguous:ambiguousCarrierStatus(response.status),data};
 }
-export async function reconcileCarrierShipment(tenantId:string,storeId:string,shipmentId:string){
+export async function reconcileCarrierShipment(tenantId:string,storeId:string,shipmentId:string,allowManualReview=false){
  const row=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,delivery_id,exchange_fulfilment_id,status,idempotency_key,provider_shipment_id FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
  if(!row.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);
  const shipment=row[0];if(["created","label_ready","tracking"].includes(shipment.status))return {shipmentId,status:shipment.status,providerShipmentId:shipment.provider_shipment_id,replayed:true};
- if(!["creating","outcome_unknown"].includes(shipment.status))return {shipmentId,status:shipment.status,manualReview:true};
+ const operatorReview=shipment.status==="manual_review"&&allowManualReview;
+ if(!["creating","outcome_unknown"].includes(shipment.status)&&!operatorReview)return {shipmentId,status:shipment.status,manualReview:true};
  const cfgRows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT carrier_code FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
  const c=config(tenantId,String(cfgRows[0]?.carrier_code??""));
  if(!c.shipmentLookupPath)return {shipmentId,status:"lookup_not_configured",retrySafe:Boolean(c.supportsIdempotencyKey)};
@@ -173,6 +174,16 @@ export function normalizeCarrierWebhook(tenantId:string,carrierCode:string,paylo
 export async function applyCarrierDeliveryWebhook(tenantId:string,carrierCode:string,input:{eventId:string;trackingCode:string;status:string;note?:string|null}){
  const c=config(tenantId,carrierCode),normalized=c.statusMap?.[input.status.trim().toLowerCase()]??input.status;
  const {applyCarrierDeliveryWebhook:apply}=await import("./service.js");return apply(tenantId,carrierCode,{...input,status:normalized});
+}
+
+export async function reconcileExchangeReplacementCarrierShipment(tenantId:string,storeId:string,quoteId:string,shipmentId:string){
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT s.id FROM delivery.carrier_shipments s
+  JOIN commerce.order_exchange_replacement_fulfilments f ON f.id=s.exchange_fulfilment_id AND f.tenant_id=s.tenant_id AND f.store_id=s.store_id
+  JOIN commerce.order_exchange_quotes q ON q.id=f.quote_id AND q.tenant_id=f.tenant_id
+  WHERE s.tenant_id=:tenantId AND s.store_id=:storeId AND q.id=:quoteId AND s.id=:shipmentId
+  FOR UPDATE OF s,f`,{replacements:{tenantId,storeId,quoteId,shipmentId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)throw fail("EXCHANGE_REPLACEMENT_CARRIER_SHIPMENT_NOT_FOUND",404);
+ return reconcileCarrierShipment(tenantId,storeId,shipmentId,true);
 }
 
 export async function createExchangeReplacementCarrierShipment(tenantId:string,storeId:string,quoteId:string,carrierCode:string,actorId:string){

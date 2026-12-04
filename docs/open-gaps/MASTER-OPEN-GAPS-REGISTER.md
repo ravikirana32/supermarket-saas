@@ -2787,3 +2787,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P558 implementation update — Customer exchange fulfilment visibility
 - Added guest and authenticated customer fulfilment status endpoints with carrier/tracking, dispatch/delivery state, replacement inventory issue counts and POD verification metadata. No OTP/photo secrets exposed.
 - GAP-211 remains PARTIAL; no global gap count/status promotion.
+
+
+### P559 operator recovery for manual-review exchange carrier bookings
+- Added explicit Store Admin reconciliation for uncertain/manual-review exchange carrier shipments. Exact tenant/store/quote linkage is checked before provider lookup; provider identity checks are reused and the action does not blindly create another shipment.
+- GAP-211 remains PARTIAL. Local build/runtime, PostgreSQL/RLS/concurrency and carrier sandbox acceptance remain owner-deferred; no global gap counts or status promotions are made.

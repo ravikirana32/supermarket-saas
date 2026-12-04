@@ -21,14 +21,14 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
 import {createOrderCancellationRequest,listCustomerCancellationRequests,listCustomerReturnableLines,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
 import {createOrderExchangeSettlementPaymentSession,confirmOrderExchangeSettlementPayment,reconcileOrderExchangeSettlementPayment,dispatchOrderExchangeSettlementRefund,confirmOrderExchangeSettlementRefund} from "./exchange-settlement-payment-service.js";
-import {createOrderExchangeReplacementFulfilment,dispatchOrderExchangeReplacementFulfilment,getOrderExchangeReplacementFulfilment,assignOrderExchangeReplacementTracking,issueExchangeReplacementDeliveryProofOtp,submitExchangeReplacementDeliveryProof,getExchangeReplacementDeliveryProofPhoto,getCustomerOrderExchangeFulfilmentStatus} from "./exchange-replacement-fulfilment-service.js";
+import {createOrderExchangeReplacementFulfilment,dispatchOrderExchangeReplacementFulfilment,getOrderExchangeReplacementFulfilment,assignOrderExchangeReplacementTracking,issueExchangeReplacementDeliveryProofOtp,submitExchangeReplacementDeliveryProof,getExchangeReplacementDeliveryProofPhoto} from "./exchange-replacement-fulfilment-service.js";
 import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes} from "./exchange-service.js";
 import {reserveOrderExchangeReplacementStock,listOrderExchangeReplacementReservations,recoverOrderExchangeReplacementStockReservation,compensateOrderExchangeReplacementStockReservation} from "./exchange-replacement-reservation-service.js";
 import {processOrderExchangeInspectionInventoryEffects} from "./exchange-inspection-service.js";
 import {listStoreOrderExchangeQuotes,listStoreOrderExchangeInspectionLines,inspectOrderExchangeReturnLine,completeOrderExchangeInspection} from "./exchange-inspection-service.js";
 import {verifyRazorpayPaymentLinkCallback,verifyRazorpayPaymentLinkWebhook} from "./razorpay-payment-service.js";
 import {verifyRazorpayRefundWebhook} from "../billing/razorpay-refund-adapter.js";
-import {createExchangeReplacementCarrierShipment} from "../delivery/carrier-adapter.js";
+import {createExchangeReplacementCarrierShipment,reconcileExchangeReplacementCarrierShipment} from "../delivery/carrier-adapter.js";
 
 declare global { namespace Express { interface Request { rawBody?:Buffer; } } }
 export const commerceRouter=Router();
@@ -598,8 +598,7 @@ commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/create-r
  return res.status(202).json({data:await createExchangeReplacementCarrierShipment(req.tenant!.tenantId,req.store!.id,req.params.quoteId,p.data.carrierCode,req.auth!.userId)});}catch(e){return next(e);}
 });
 
-commerceRouter.get("/commerce/customer/orders/:orderId/exchange-quotes/:quoteId/fulfilment-status",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
- try{const p=z.object({orderId:z.string().uuid(),quoteId:z.string().uuid()}).safeParse(req.params);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
- return res.json({data:await getCustomerOrderExchangeFulfilmentStatus(req.tenant!.tenantId,req.auth!.userId,p.data.orderId,p.data.quoteId)});
- }catch(e){return next(e);}
+commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/reconcile-replacement-carrier-shipment",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({shipmentId:z.string().uuid()}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.json({data:await reconcileExchangeReplacementCarrierShipment(req.tenant!.tenantId,req.store!.id,req.params.quoteId,p.data.shipmentId)});}catch(e){return next(e);}
 });

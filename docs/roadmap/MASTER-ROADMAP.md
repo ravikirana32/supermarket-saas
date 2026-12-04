@@ -2173,3 +2173,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P558 — Customer exchange fulfilment and POD status visibility
 - Added authenticated and guest customer endpoints for exchange replacement fulfilment status, carrier/tracking, dispatch/delivery, replacement inventory issue counts and recipient proof verification summary. Query is correlated to tenant/order/quote/customer; OTP and photo data remain private.
 - GAP-211 remains PARTIAL pending guest/browser/provider/finance acceptance.
+
+
+## P559 — Operator recovery for manual-review exchange carrier bookings
+- Added an explicit Store Admin reconciliation action for creating, outcome_unknown and manual_review exchange carrier bookings. It verifies tenant/store/exchange-quote ownership and uses provider lookup before any further booking attempt; it does not blindly create another shipment.
+- GAP-211 remains PARTIAL pending remaining exchange lifecycle/finance convergence and carrier sandbox acceptance.

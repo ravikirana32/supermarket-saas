@@ -1011,3 +1011,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P558 implementation update — 2026-12-04
 - Added guest and authenticated customer visibility into exchange replacement fulfilment, carrier tracking, delivery state, replacement issue counts and proof verification summary.
 - GAP-211 remains PARTIAL.
+
+
+## P559 delivered scope
+- Store Admin can explicitly reconcile exchange carrier shipments in creating, outcome_unknown or manual_review states.
+- The API verifies exact tenant/store/exchange quote linkage and uses existing provider lookup identity checks; it does not blindly create another shipment.

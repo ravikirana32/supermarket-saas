@@ -1,0 +1,10 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const adapter=fs.readFileSync(new URL("../src/delivery/carrier-adapter.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../src/commerce/routes.ts",import.meta.url),"utf8");
+const fulfilment=fs.readFileSync(new URL("../src/commerce/exchange-replacement-fulfilment-service.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../../apps/store-admin/src/main.tsx",import.meta.url),"utf8");
+test("P559 operator reconciliation verifies exact exchange quote/store/tenant shipment ownership",()=>{assert.match(adapter,/reconcileExchangeReplacementCarrierShipment/);assert.match(adapter,/q\.id=:quoteId AND s\.id=:shipmentId/);assert.match(adapter,/EXCHANGE_REPLACEMENT_CARRIER_SHIPMENT_NOT_FOUND/);});
+test("P559 explicit operator action can look up manual-review shipment without blind rebooking",()=>{assert.match(adapter,/allowManualReview=false/);assert.match(adapter,/shipment\.status==="manual_review"&&allowManualReview/);assert.match(adapter,/reconcileCarrierShipment\(tenantId,storeId,shipmentId,true\)/);});
+test("P559 route requires commerce order management and recent MFA",()=>{assert.match(routes,/reconcile-replacement-carrier-shipment/);assert.match(routes,/requireStorePermission\("commerce\.order\.manage"\),requireRecentMfa/);});
+test("P559 fulfilment query returns carrier shipment identity and state to Store Admin",()=>{assert.match(fulfilment,/carrierShipmentId/);assert.match(fulfilment,/carrierShipmentStatus/);});
+test("P559 Store Admin displays reconciliation action for ambiguous/manual-review booking",()=>{assert.match(ui,/Reconcile carrier booking/);assert.match(ui,/outcome_unknown.*manual_review/);});
