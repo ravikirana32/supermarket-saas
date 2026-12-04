@@ -98,3 +98,55 @@ export async function queueDeliverySlotReminderBatch(tenantId:string,batchSize=5
   return {scheduled24h:scheduled24.length,scheduled2h:scheduled2.length,processed:jobs.length,queued,skipped};
  });
 }
+
+export async function queueDriverShiftReminderBatch(tenantId:string,batchSize=50){
+ const limit=Math.min(Math.max(Math.trunc(batchSize)||50,1),200);
+ return withTenantTransaction(tenantId,async tx=>{
+  const scheduled24=await sequelize.query<any>(`INSERT INTO delivery.driver_shift_reminder_jobs(tenant_id,availability_window_id,reminder_code,scheduled_for)
+   SELECT w.tenant_id,w.id,'shift_24h',w.starts_at-interval '24 hours'
+   FROM delivery.driver_availability_windows w JOIN delivery.driver_profiles p ON p.tenant_id=w.tenant_id AND p.store_id=w.store_id AND p.user_id=w.driver_user_id
+   WHERE w.tenant_id=:tenantId AND w.status='available' AND p.onboarding_status='active'
+    AND w.starts_at>now()+interval '18 hours' AND w.starts_at<=now()+interval '24 hours'
+   ON CONFLICT(tenant_id,availability_window_id,reminder_code) DO NOTHING RETURNING id`,
+   {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
+  const scheduled2=await sequelize.query<any>(`INSERT INTO delivery.driver_shift_reminder_jobs(tenant_id,availability_window_id,reminder_code,scheduled_for)
+   SELECT w.tenant_id,w.id,'shift_2h',w.starts_at-interval '2 hours'
+   FROM delivery.driver_availability_windows w JOIN delivery.driver_profiles p ON p.tenant_id=w.tenant_id AND p.store_id=w.store_id AND p.user_id=w.driver_user_id
+   WHERE w.tenant_id=:tenantId AND w.status='available' AND p.onboarding_status='active'
+    AND w.starts_at>now()+interval '90 minutes' AND w.starts_at<=now()+interval '2 hours'
+   ON CONFLICT(tenant_id,availability_window_id,reminder_code) DO NOTHING RETURNING id`,
+   {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
+  const jobs=await sequelize.query<any>(`SELECT j.id,j.availability_window_id AS "windowId",j.reminder_code AS "reminderCode",
+   w.driver_user_id AS "driverUserId",w.starts_at AS "startsAt",w.ends_at AS "endsAt",
+   u.display_name AS "driverName",u.email,s.name AS "storeName",w.status AS "windowStatus"
+   FROM delivery.driver_shift_reminder_jobs j
+   JOIN delivery.driver_availability_windows w ON w.id=j.availability_window_id AND w.tenant_id=j.tenant_id
+   JOIN delivery.driver_profiles p ON p.tenant_id=w.tenant_id AND p.store_id=w.store_id AND p.user_id=w.driver_user_id
+   JOIN identity.users u ON u.id=w.driver_user_id
+   JOIN store.stores s ON s.id=w.store_id AND s.tenant_id=w.tenant_id
+   WHERE j.tenant_id=:tenantId AND j.status='pending' AND j.scheduled_for<=now()
+    AND w.status='available' AND p.onboarding_status='active' AND w.starts_at>now()
+   ORDER BY j.scheduled_for,j.id LIMIT :limit FOR UPDATE OF j SKIP LOCKED`,
+   {replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx});
+  let queued=0,skipped=0;
+  for(const job of jobs){
+   let count=0;
+   if(job.email){
+    const is24=job.reminderCode==="shift_24h";
+    const payload={driverName:job.driverName,storeName:job.storeName,startsAt:job.startsAt,endsAt:job.endsAt,
+     reminderCode:job.reminderCode,title:"Upcoming delivery shift",body:is24?"Your delivery shift starts within 24 hours.":"Your delivery shift starts in about 2 hours."};
+    const rows=await sequelize.query<any>(`INSERT INTO identity.notification_outbox(tenant_id,user_id,channel,template_code,destination,payload,idempotency_key)
+     VALUES(:tenantId,:userId,'email','DELIVERY_DRIVER_SHIFT_REMINDER',:destination,CAST(:payload AS jsonb),:key)
+     ON CONFLICT(idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id`,
+     {replacements:{tenantId,userId:job.driverUserId,destination:job.email,payload:JSON.stringify(payload),key:`driver-shift:${job.windowId}:${job.reminderCode}:email`},type:QueryTypes.SELECT,transaction:tx});
+    count=rows.length;
+   }
+   await sequelize.query(`UPDATE delivery.driver_shift_reminder_jobs SET status=:status,outbox_count=:count,
+    queued_at=CASE WHEN :status='queued' THEN now() ELSE queued_at END,updated_at=now()
+    WHERE tenant_id=:tenantId AND id=:id AND status='pending'`,
+    {replacements:{tenantId,id:job.id,status:count>0?"queued":"skipped",count},transaction:tx});
+   if(count>0)queued++;else skipped++;
+  }
+  return {scheduled24h:scheduled24.length,scheduled2h:scheduled2.length,processed:jobs.length,queued,skipped};
+ });
+}

@@ -2877,3 +2877,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Recurring shift availability generation skips overlapping exception windows; driver assignment checks active exceptions even when manual availability windows exist.
 - Creating an exception is blocked when an active assigned delivery overlaps the exception window.
 - GAP-191 remains PARTIAL for automated driver shift reminders and broader operational acceptance. Migration/RLS, concurrency, API/build and mobile/browser acceptance remain owner-deferred.
+
+
+## P431 — Automated driver shift reminders
+- Added durable 24-hour and 2-hour reminder jobs for active driver availability windows and a worker command that processes tenant queues with `SKIP LOCKED`.
+- Queues idempotent `DELIVERY_DRIVER_SHIFT_REMINDER` emails with driver/store identity and shift start/end; windows without email addresses are marked skipped.
+- Added worker package script and RLS-protected reminder-job table. GAP-191 remains PARTIAL only for broader operational acceptance; migration/RLS, worker scheduling/provider delivery, API/build and mobile acceptance remain owner-deferred.

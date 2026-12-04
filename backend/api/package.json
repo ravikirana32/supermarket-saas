@@ -242,7 +242,8 @@
     "test:p318-road-aware-delivery-routing-contract": "node ../../scripts/p318-road-aware-delivery-routing-contract.mjs",
     "delivery:slot-reminder-worker": "tsx scripts/delivery-slot-reminder-worker.ts",
     "test:p319-delivery-notification-reminder-contract": "node ../../scripts/p319-delivery-notification-reminder-contract.mjs",
-    "test:p320-supplier-return-receipt-contract": "node ../../scripts/p320-supplier-return-receipt-contract.mjs"
+    "test:p320-supplier-return-receipt-contract": "node ../../scripts/p320-supplier-return-receipt-contract.mjs",
+    "delivery:driver-shift-reminder-worker": "tsx scripts/driver-shift-reminder-worker.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
