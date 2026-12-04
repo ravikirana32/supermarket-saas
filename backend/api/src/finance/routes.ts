@@ -8,7 +8,7 @@ import {issueSupplierCreditNote,listSupplierCreditNotes} from "./supplier-credit
 import {createSupplierPaymentApprovalRequest,reviewSupplierPaymentApprovalRequest,listSupplierPaymentApprovalRequests} from "./supplier-payment-approval-service.js";
 import {createSupplierTdsCertificate,verifySupplierTdsCertificate,revokeSupplierTdsCertificate,listSupplierTdsCertificates,listSupplierTdsCertificateDocuments,reviewSupplierTdsCertificateDocument,getSupplierTdsCertificateDocument} from "./supplier-tds-certificate-service.js";
 import {createSupplierTdsRule,listSupplierTdsRules,previewSupplierTds} from "./supplier-tds-governance-service.js";
-import {exportSupplierTdsRegister} from "./supplier-tds-register-service.js";
+import {exportSupplierTdsRegister,getSupplierTdsFilingReadiness} from "./supplier-tds-register-service.js";
 import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
 import {z} from "zod";
 import {createAccountingExport,listAccountingExportRuns} from "./accounting-export-service.js";
@@ -434,6 +434,13 @@ financeRouter.get("/finance/supplier-tds-register.csv",requireTenantPermission("
   res.setHeader("x-export-sha256",result.sha256);
   res.setHeader("x-export-row-count",String(result.rowCount));
   return res.status(200).send(result.csv);
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/supplier-tds-filing-readiness",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{
+  const p=z.object({fromDate:z.string().date(),toDate:z.string().date()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await getSupplierTdsFilingReadiness(req.tenant!.tenantId,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/supplier-payment-requests",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
