@@ -89,6 +89,8 @@ export async function createGstReturnSubmission(tenantId:string,userId:string,in
   if(existing.length){if(existing[0].requestFingerprint!==fingerprint)throw fail("GST_RETURN_SUBMISSION_IDEMPOTENCY_CONFLICT",409);return {...existing[0],replayed:true,transportEnabled:false};}
   const activeConnector=await sequelize.query<any>("SELECT id FROM finance.gst_gsp_connector_configs WHERE tenant_id=:tenantId AND id=:connectorId AND status='approved' FOR SHARE",{replacements:{tenantId,connectorId:input.connectorId},type:QueryTypes.SELECT,transaction:tx});
   if(!activeConnector.length)throw fail("GST_GSP_APPROVED_CONNECTOR_REQUIRED",409);
+  const periodReview=await sequelize.query<any>("SELECT id FROM finance.gst_return_period_reviews WHERE tenant_id=:tenantId AND return_type=:returnType AND period_from=:from AND period_to=:to AND source_pack_sha256=:sourceSha AND status='approved' FOR SHARE",{replacements:{tenantId,returnType:input.returnType,from:input.from,to:input.to,sourceSha:normalizedSourcePackSha256},type:QueryTypes.SELECT,transaction:tx});
+  if(!periodReview.length)throw fail("GST_RETURN_PERIOD_REVIEW_APPROVAL_REQUIRED",409);
   const rows=await sequelize.query<any>(`INSERT INTO finance.gst_return_submissions(tenant_id,connector_id,return_type,period_from,period_to,payload_snapshot,payload_sha256,idempotency_key,request_fingerprint,requested_by)
    VALUES(:tenantId,:connectorId,:returnType,:from,:to,CAST(:snapshot AS jsonb),:payloadSha,:key,:fingerprint,:userId)
    RETURNING id,return_type AS "returnType",period_from AS "from",period_to AS "to",payload_sha256 AS "payloadSha256",status,transport_status AS "transportStatus",created_at AS "createdAt"`,
