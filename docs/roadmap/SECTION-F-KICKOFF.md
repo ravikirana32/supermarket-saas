@@ -796,3 +796,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P515 implementation update — 2026-12-04
 - Paid return approval now derives its default refund from the original line total and approved return quantity. Cumulative rounding preserves exact total across separate partial returns; concurrent open requests on a line are rejected. Supervisor override may reduce, not increase, calculated value.
 - GAP-211 remains PARTIAL for POD correlation and end-to-end return lifecycle.
+
+
+## P516 implementation update — 2026-12-04
+- Delivery returns require OTP-verified POD before request creation. The return request stores an immutable, tenant-isolated link to the exact delivery proof; inspection completion verifies that proof and delivered state still match. Legacy proof-backed returns are backfilled.
+- GAP-211 remains PARTIAL for remaining delivery/marketplace and guest lifecycle convergence.

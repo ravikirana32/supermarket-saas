@@ -22,7 +22,7 @@ export async function createOrderCancellationRequest(tenantId:string,userId:stri
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`
    SELECT o.id,o.store_id AS "storeId",o.customer_id AS "customerId",o.status,o.payment_status AS "paymentStatus",
-    o.payment_method AS "paymentMethod",o.order_number AS "orderNumber",o.total_minor AS "totalMinor",
+    o.payment_method AS "paymentMethod",o.fulfilment_method AS "fulfilmentMethod",o.order_number AS "orderNumber",o.total_minor AS "totalMinor",
     o.currency_code AS "currencyCode",c.user_id AS "userId"
    FROM commerce.orders o JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
    WHERE o.tenant_id=:tenantId AND o.id=:orderId AND c.user_id=:userId
@@ -72,6 +72,16 @@ export async function createOrderCancellationRequest(tenantId:string,userId:stri
      fail("RETURN_REQUEST_QUANTITY_ALREADY_RESERVED",409);
    }
   }else if(input.returnLines?.length)fail("CANCELLATION_REQUEST_CANNOT_INCLUDE_RETURN_LINES",400);
+  let returnDeliveryProof:any=null;
+  if(requestType==="return"&&order.fulfilmentMethod==="delivery"){
+   const proofs=await sequelize.query<any>(`SELECT d.id AS "deliveryId",p.id AS "proofId",p.driver_user_id AS "driverUserId",p.created_at AS "proofCreatedAt"
+    FROM delivery.deliveries d JOIN delivery.delivery_proofs p ON p.delivery_id=d.id AND p.tenant_id=d.tenant_id
+    WHERE d.tenant_id=:tenantId AND d.order_id=:orderId AND d.status='delivered'
+    ORDER BY p.created_at DESC,p.id DESC LIMIT 1`,
+    {replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
+   if(!proofs.length)fail("RETURN_REQUIRES_VERIFIED_DELIVERY_PROOF",409);
+   returnDeliveryProof=proofs[0];
+  }
   const requestFingerprint=fingerprint({orderId,requestType,reason,returnLines:requestedReturnLines});
   const inserted=await sequelize.query<any>(`
    INSERT INTO commerce.order_cancellation_requests
@@ -92,6 +102,13 @@ export async function createOrderCancellationRequest(tenantId:string,userId:stri
     (tenant_id,request_id,order_id,order_line_id,quantity)
     VALUES(:tenantId,:requestId,:orderId,:lineId,:quantity)`,
     {replacements:{tenantId,requestId:inserted[0].id,orderId,lineId:line.orderLineId,quantity:line.quantity},transaction:tx});
+  }
+  if(returnDeliveryProof){
+   await sequelize.query(`INSERT INTO commerce.order_return_delivery_proof_links
+    (tenant_id,request_id,order_id,delivery_id,proof_id,driver_user_id,proof_created_at)
+    VALUES(:tenantId,:requestId,:orderId,:deliveryId,:proofId,:driverUserId,:proofCreatedAt)`,
+    {replacements:{tenantId,requestId:inserted[0].id,orderId,deliveryId:returnDeliveryProof.deliveryId,
+     proofId:returnDeliveryProof.proofId,driverUserId:returnDeliveryProof.driverUserId,proofCreatedAt:returnDeliveryProof.proofCreatedAt},transaction:tx});
   }
   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,actor_user_id,metadata)
    VALUES(:tenantId,:orderId,:eventType,:status,:status,:userId,:metadata)`,
@@ -147,7 +164,9 @@ export async function listStoreCancellationRequests(tenantId:string,storeId:stri
    r.approved_refund_amount_minor::text AS "approvedRefundAmountMinor",ic.id AS "inspectionCompletionId",ic.completed_at AS "inspectionCompletedAt",
    ic.inspected_line_count AS "inspectedLineCount",ic.inspected_quantity::text AS "inspectedQuantity",
    COALESCE((SELECT jsonb_agg(jsonb_build_object('orderLineId',s.order_line_id,'quantity',s.quantity::text) ORDER BY s.created_at)
-    FROM commerce.order_return_requested_lines s WHERE s.tenant_id=r.tenant_id AND s.request_id=r.id),'[]'::jsonb) AS "requestedReturnLines"
+    FROM commerce.order_return_requested_lines s WHERE s.tenant_id=r.tenant_id AND s.request_id=r.id),'[]'::jsonb) AS "requestedReturnLines",
+   (SELECT l.proof_id FROM commerce.order_return_delivery_proof_links l WHERE l.tenant_id=r.tenant_id AND l.request_id=r.id) AS "deliveryProofId",
+   (SELECT l.proof_created_at FROM commerce.order_return_delivery_proof_links l WHERE l.tenant_id=r.tenant_id AND l.request_id=r.id) AS "deliveryProofAt"
   FROM commerce.order_cancellation_requests r
   JOIN commerce.orders o ON o.id=r.order_id AND o.tenant_id=r.tenant_id
   JOIN commerce.customers c ON c.id=r.customer_id AND c.tenant_id=r.tenant_id
@@ -384,7 +403,7 @@ export async function completeOrderReturnInspection(tenantId:string,storeId:stri
  if(note.trim().length<8)fail("RETURN_INSPECTION_COMPLETION_NOTE_REQUIRED",400);
  const result=await withTenantTransaction(tenantId,async tx=>{
   const requests=await sequelize.query<any>(`SELECT r.id,r.order_id,r.request_type,r.status,r.approved_refund_amount_minor::text AS approved_refund_amount_minor,
-   o.status AS order_status,o.payment_status,o.payment_method,o.total_minor::text AS total_minor,o.currency_code,
+   o.status AS order_status,o.payment_status,o.payment_method,o.fulfilment_method,o.total_minor::text AS total_minor,o.currency_code,
    p.id AS payment_id,p.status AS provider_payment_status,p.provider_code,p.provider_reference
    FROM commerce.order_cancellation_requests r
    JOIN commerce.orders o ON o.id=r.order_id AND o.tenant_id=r.tenant_id
@@ -394,6 +413,14 @@ export async function completeOrderReturnInspection(tenantId:string,storeId:stri
   if(!requests.length)fail("RETURN_REQUEST_NOT_FOUND",404);
   const request=requests[0];
   if(request.request_type!=="return"||request.order_status!=="completed"||request.status!=="approved")fail("RETURN_INSPECTION_COMPLETION_NOT_ALLOWED");
+  if(request.fulfilment_method==="delivery"){
+   const proof=await sequelize.query<any>(`SELECT l.proof_id FROM commerce.order_return_delivery_proof_links l
+    JOIN delivery.deliveries d ON d.id=l.delivery_id AND d.tenant_id=l.tenant_id AND d.status='delivered'
+    JOIN delivery.delivery_proofs p ON p.id=l.proof_id AND p.delivery_id=l.delivery_id AND p.tenant_id=l.tenant_id
+    WHERE l.tenant_id=:tenantId AND l.request_id=:requestId LIMIT 1`,
+    {replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
+   if(!proof.length)fail("RETURN_REQUIRES_LINKED_POD_EVIDENCE",409);
+  }
   const stats=await sequelize.query<any>(`WITH per_line AS(
    SELECT s.order_line_id,s.quantity AS requested_quantity,
     COALESCE(sum(rl.quantity) FILTER(WHERE rl.status IN ('restocked','disposed')),0) AS inspected_quantity,

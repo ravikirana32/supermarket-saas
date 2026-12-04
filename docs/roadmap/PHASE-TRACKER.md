@@ -3262,3 +3262,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P515 — Value-based partial return refund calculation
 - Added exact BigInt cumulative line-value allocation for partial return refunds, blocked overlapping open requests on the same line, capped overrides at calculated value and exposed expected value to store reviewers.
 - GAP-211 remains PARTIAL; POD and full lifecycle integration remain open.
+
+
+## P516 — Delivery POD linkage for ecommerce returns
+- Added exact delivery-proof linkage to return requests, recent proof verification at inspection completion, legacy backfill and Superadmin POD status. GAP-211 remains PARTIAL.

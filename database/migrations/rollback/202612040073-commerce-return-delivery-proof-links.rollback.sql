@@ -1,0 +1,6 @@
+BEGIN;
+DROP TRIGGER IF EXISTS order_return_delivery_proof_links_immutable ON commerce.order_return_delivery_proof_links;
+DROP FUNCTION IF EXISTS commerce.reject_order_return_delivery_proof_link_mutation();
+DROP TABLE IF EXISTS commerce.order_return_delivery_proof_links;
+ALTER TABLE delivery.delivery_proofs DROP CONSTRAINT IF EXISTS delivery_proofs_id_delivery_tenant_unique;
+COMMIT;

@@ -2579,3 +2579,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P515 — value-based partial return refund calculation
 - Paid return refund amount now derives from the requested line scope and original order-line total, using BigInt cumulative rounding to preserve exact totals across partial returns. Open requests on the same line are serialized by preventing overlapping active requests. Reviewer overrides may only reduce the calculated value.
 - GAP-211 remains PARTIAL for POD correlation and complete lifecycle integration; no global gap-count/status promotion.
+
+
+### P516 — delivery POD linkage for ecommerce returns
+- Delivery-based return requests require verified recipient POD and persist an immutable RLS-protected link to exact proof/delivery/driver/timestamp. Inspection completion rechecks delivered status and proof identity; legacy return requests are backfilled when proof exists.
+- GAP-211 remains PARTIAL; no global gap-count/status promotion.
