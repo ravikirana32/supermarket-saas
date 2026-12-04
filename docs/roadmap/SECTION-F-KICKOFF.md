@@ -523,3 +523,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P454 implementation update — 2026-12-04
 - Added RCM assessment evidence capture after P453 independent applicability review, with exact taxable-base match, component-sum validation, ITC treatment/reference/note, maker separation, RLS and append-only evidence; Store Admin exposes capture.
 - No tax journal or statutory return is posted. GAP-203 remains PARTIAL for verified rates, liability/ITC accounting, payment/settlement, return disclosure and official filing. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
+
+## Section F — P455 implementation update — 2026-12-04
+- Added transactional, idempotent RCM accrual journal posting after independent applicability review and tax assessment; configured component liability/offset account types are validated and invoice FX snapshot is applied. Posting evidence is tenant-scoped and append-only; Store Admin exposes the action.
+- GAP-203 remains PARTIAL. This does not verify statutory rates, remit GST, determine legal ITC eligibility or file returns. Local migration/build/PostgreSQL/RLS/concurrency/FX/accounting/API/browser acceptance remains owner-deferred.
