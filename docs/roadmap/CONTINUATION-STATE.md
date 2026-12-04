@@ -139,3 +139,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added a date-bounded JSON GST return preparation pack combining outward/inward GST HSN/SAC summaries, input-tax exceptions, classification coverage and RCM evidence. SHA-256 digest and immutable tenant export audit are recorded; Store Admin exposes recent-MFA download.
 - Review pack only, not statutory GSTR-1/3B, GSTN validated or submitted. GAP-203 remains PARTIAL. Contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser download acceptance owner-deferred.
 - Next phase: P459. Continue autonomously from current main.
+
+
+## P459 checkpoint
+- Added date-bounded GST component reconciliation combining outward/input tax components, input-tax exceptions, HSN/SAC coverage, RCM assessments and approved payment evidence; Store Admin exposes preliminary component differences.
+- Explicitly not final tax payable or statutory filing. GAP-203 remains PARTIAL for ITC/set-off, return adjustments, full RCM treatment and GSTN acceptance. Contract authored, not executed; local build/API/PostgreSQL/RLS/browser acceptance owner-deferred.
+- Next phase: P460. Continue autonomously from current main.
