@@ -3095,3 +3095,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P477 — Supplier invoice UQC capture and purchase catalogue reconciliation
 - Added optional UQC capture to supplier invoice lines and purchase summary grouping. Added date-bounded supplier invoice HSN/SAC/UQC match report against the approved tenant catalogue and included it in the audited GST preparation pack as a review warning.
 - GAP-203 remains PARTIAL; supplier-entered values are not official code validation or ITC eligibility. Contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser acceptance owner-deferred.
+
+## P478 — Governed GST ITC utilization preview records
+- Added immutable, tenant-scoped GSTR-3B ITC utilization preview snapshots with SHA-256, idempotency and independent recent-MFA review. Approved snapshots are included in the audited GST preparation pack; absence is a readiness warning.
+- Internal preliminary calculation only; no statutory set-off/GSTN filing claim. GAP-203 remains PARTIAL; contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser/tax acceptance owner-deferred.
