@@ -24,7 +24,7 @@ test("P482 reviewer must be independent and source snapshot must still match at 
 });
 test("P482 GSP submission preparation requires an approved exact-period source-matched review",()=>{
  assert.match(gsp,/GST_RETURN_PERIOD_REVIEW_APPROVAL_REQUIRED/);
- assert.match(gsp,/source_pack_sha256=:sourceSha/);
+ assert.match(gsp,/source_pack_sha256=:sourceSha/);\n assert.match(gsp,/period_review_id/);\n assert.match(migration,/gst_return_submissions_period_review_fk/);\n assert.match(migration,/GST_RETURN_SUBMISSION_PERIOD_REVIEW_IMMUTABLE/);
 });
 test("P482 period review APIs require finance permission and recent MFA for mutations",()=>{
  assert.match(routes,/gst-return-period-reviews.*requireTenantPermission\("finance\.journal\.manage"\),requireRecentMfa/);
