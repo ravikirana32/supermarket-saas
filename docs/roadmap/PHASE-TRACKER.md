@@ -3535,3 +3535,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P572 implementation update — 2026-12-04
 - Customer Mobile now reconciles a persisted ambiguous exchange draft against server-loaded quotes before restoring it. Matching reason and complete line/quantity sets suppress duplicate restoration and clear stale local request state.
 - GAP-211 remains PARTIAL. Contract authored, not executed; Expo/device/API acceptance remains deferred.
+
+
+## Section F — P573 implementation update — 2026-12-04
+- Customer Mobile now reconciles restored exchange drafts with fresh server remaining quantities, removing exhausted lines and clamping over-limit quantities. A failed returnable-lines read preserves the saved draft instead of deleting it.
+- GAP-211 remains PARTIAL. Contract authored, not executed; Expo/device/concurrency/API acceptance remains deferred.

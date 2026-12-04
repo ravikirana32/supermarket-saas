@@ -2243,3 +2243,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P572 — Duplicate-aware customer exchange draft recovery
 - Before restoring a saved exchange draft, Customer Mobile checks server-loaded quotes for matching reason and complete return/replacement line identities and quantities. If the quote already exists, it clears the stale local draft/key and directs the customer to the existing quote instead of presenting a duplicate submission form.
 - GAP-211 remains PARTIAL; mobile build/device and authenticated/guest recovery acceptance remain deferred.
+
+
+## P573 — Server-authoritative exchange draft quantity recovery
+- Restored Customer Mobile exchange drafts are reconciled against the latest server returnable-lines response. Exhausted lines are removed, quantities are clamped to current remaining amounts, and drafts with no eligible lines are cleared. Failed returnable-lines reads are not treated as authoritative empty results.
+- GAP-211 remains PARTIAL; device, concurrency and API acceptance remain deferred.

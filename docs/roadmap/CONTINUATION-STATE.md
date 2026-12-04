@@ -766,3 +766,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Customer Mobile now checks server-loaded quotes against a saved exchange draft before restoration. A matching quote (same reason and full return/replacement line/quantity sets) clears the stale draft/key and directs the customer to the existing quote.
 - GAP-211 remains PARTIAL. Contract authored but not executed; Expo/device/authenticated/guest recovery acceptance remains deferred.
 - Next phase: P573. Continue from current main without replaying earlier phases.
+
+
+## P573 checkpoint
+- Restored exchange drafts are reconciled against fresh server remaining quantities. Exhausted lines are removed, quantities are clamped, and fully ineligible drafts are cleared. Failed reads preserve the draft.
+- GAP-211 remains PARTIAL. Source contract authored but not executed; Expo/device/concurrency/API acceptance remains deferred.
+- Next phase: P574. Continue from current main without replaying earlier phases.

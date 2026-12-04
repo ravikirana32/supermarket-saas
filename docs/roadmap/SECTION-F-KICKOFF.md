@@ -1083,3 +1083,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P572 implementation update — 2026-12-04
 - Added duplicate-aware exchange draft recovery. A server-created quote matching the saved draft reason and complete return/replacement line/quantity sets clears the stale local key and is shown for review instead of restoring a duplicate request.
 - GAP-211 remains PARTIAL; device/API acceptance remains outstanding.
+
+
+## P573 implementation update — 2026-12-04
+- Added server-authoritative reconciliation when restoring exchange drafts: exhausted lines are removed, quantities are clamped to latest remaining amounts, and an empty eligible draft is cleared. Failed reads do not erase a saved request.
+- GAP-211 remains PARTIAL; device/API acceptance remains outstanding.
