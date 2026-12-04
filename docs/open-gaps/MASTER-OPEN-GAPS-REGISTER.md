@@ -2902,3 +2902,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P581 implementation update — Per-order request draft privacy cleanup
 - Added SecureStore indexes and logout cleanup for per-order exchange and return/cancellation drafts, ensuring outstanding request details and idempotency keys are removed from the device when the customer signs out.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; device acceptance remains outstanding.
+
+
+## P582 implementation update — Immediate customer return status refresh
+- Customer Mobile refreshes the selected order after successful return submission so the customer immediately sees the new request status/history and remaining quantities without manually reopening the order.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; device/API acceptance remains outstanding.

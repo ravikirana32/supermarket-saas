@@ -1128,3 +1128,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P581 implementation update — 2026-12-04
 - Per-order exchange and return request keys are now indexed in SecureStore and cleaned when complete or stale. Logout enumerates and deletes every remaining scoped record to avoid leaving customer request details on shared devices.
 - GAP-211 remains PARTIAL; device logout acceptance remains outstanding.
+
+
+## P582 implementation update — 2026-12-04
+- Added immediate post-submit refresh for customer return requests: order list and same order detail are reloaded to show the newly created request, updated remaining quantities and exchange state.
+- GAP-211 remains PARTIAL; local build/API/device acceptance remains outstanding.

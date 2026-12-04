@@ -820,3 +820,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added indexed SecureStore cleanup for all per-order exchange and return/cancellation drafts. Records are registered on save/restore, unregistered on completion/stale cleanup and all remaining indexed keys are deleted during logout.
 - GAP-211 remains PARTIAL. Source contract authored but not executed; Expo/SecureStore/shared-device logout acceptance remains deferred.
 - Next phase: P582. Continue from current main without replaying earlier phases.
+
+
+## P582 checkpoint
+- Successful selected return submission now refreshes the order list and reopens the same order detail to show new request history and updated returnable quantities. In-progress cancellation navigation remains intact.
+- GAP-211 remains PARTIAL. Contract authored but not executed; Expo/API/device acceptance remains deferred.
+- Next phase: P583. Continue from current main without replaying earlier phases.

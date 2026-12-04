@@ -2288,3 +2288,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P581 — Per-order customer request draft privacy cleanup
 - Added SecureStore indexes for exchange and return/cancellation draft keys. Draft keys are registered on save/restore and unregistered on success or stale cleanup; logout deletes every indexed per-order record before clearing credentials/base keys.
 - GAP-211 remains PARTIAL; Expo/SecureStore/shared-device logout acceptance remains deferred.
+
+
+## P582 — Immediate return request status refresh
+- After selected return submission succeeds, Customer Mobile refreshes the order list and reopens the same order detail, immediately loading the new request history and updated returnable quantities. Existing in-progress cancellation navigation is preserved.
+- GAP-211 remains PARTIAL; Expo/API/device acceptance remains deferred.
