@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-const migration=fs.readFileSync(new URL("../../database/migrations/202612040067-marketplace-seller-reserve-cash-clearing-reclassification.sql",import.meta.url),"utf8");
-const rollback=fs.readFileSync(new URL("../../database/migrations/rollback/202612040067-marketplace-seller-reserve-cash-clearing-reclassification.rollback.sql",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../database/migrations/202612040067-marketplace-seller-reserve-cash-clearing-reclassification.sql",import.meta.url),"utf8");
+const rollback=fs.readFileSync(new URL("../../../database/migrations/rollback/202612040067-marketplace-seller-reserve-cash-clearing-reclassification.rollback.sql",import.meta.url),"utf8");
 const service=fs.readFileSync(new URL("../src/marketplace/razorpay-route-service.ts",import.meta.url),"utf8");
 test("P486 creates balanced historical reclassification journals from exact confirmed legacy release credits",()=>{
  assert.match(migration,/marketplace_seller_reserve_cash_clearing_reclass/);

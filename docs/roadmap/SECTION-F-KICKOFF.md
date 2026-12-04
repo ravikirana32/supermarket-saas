@@ -661,3 +661,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added a bounded, permission-gated read-only seller-reserve journal integrity API and Superadmin panel. It flags missing/unbalanced hold, confirmed release and required historical clearing reclassification journals using tenant-correlated joins.
 - No accounting mutation is performed. GAP-182 remains PARTIAL; contract authored, not executed. API/PostgreSQL/RLS/query-performance/build/browser/finance acceptance remains owner-deferred.
 - Next: P488 — governed exception disposition and evidence-backed closure.
+
+
+## P488 implementation update — 2026-12-04
+- Added evidence-backed reserve exception proposals and independent approval/rejection workflow. The original exception row is never changed; each request and decision is immutable.
+- Corrected disposition requires the exact same-release P486 reclassification journal to be balanced and tenant-matched. GAP-182 remains PARTIAL; no global gap count or status promotion is claimed.

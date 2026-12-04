@@ -2441,3 +2441,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P487 implementation update — Seller reserve journal integrity monitoring
 - Added bounded read-only tenant-correlated diagnostics and Superadmin visibility for missing/unbalanced reserve hold, confirmed release and required historical clearing reclassification journals.
 - No accounting entries are created or changed by this diagnostic. GAP-182 remains PARTIAL for exception disposition, finance sign-off, provider sandbox and runtime accounting validation. Contract authored, not executed; API/PostgreSQL/RLS/build/browser acceptance owner-deferred. No global gap-count/status promotion is made.
+
+
+## P488 implementation update — Seller reserve exception disposition
+- Added append-only, idempotent resolution requests and one-time independent reviewer decisions. Corrected proposals are validated against a balanced P486 reclassification journal for the same tenant and release; proposals require recent MFA and the submitter cannot approve their own request.
+- Superadmin now exposes the exception queue, proposal form and independent approval/rejection controls. GAP-182 remains PARTIAL; no count or status promotion is made.

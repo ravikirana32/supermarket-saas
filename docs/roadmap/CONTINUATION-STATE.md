@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P485
-Latest known commit: see current main branch head
-Next product phase: P486
+Latest completed product phase at this checkpoint: P488
+Latest known commit: P488 — see current main branch head
+Next product phase: P489
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -323,3 +323,10 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - P487 adds bounded, permission-gated read-only diagnostics for missing/unbalanced reserve hold, confirmed release and required historical cash-clearing reclassification journals. A Superadmin panel displays flagged cases; no accounting mutation occurs.
 - Contract authored but not executed. API/PostgreSQL/RLS/query-performance/build/browser/finance acceptance remains owner-deferred. GAP-182 remains PARTIAL.
 - Next product phase: P488. Continue autonomously from current main; do not replay historical phases.
+
+
+## P488 checkpoint
+- Added append-only seller-reserve exception resolution proposals and independent decisions, with tenant-bound journal validation and Superadmin queue/review controls.
+- Corrected actions reference the exact release's balanced P486 reclassification journal. Original exception rows and posted accounting journals remain immutable.
+- P486 contract paths were corrected in P488 because the previous relative paths resolved under `backend/database` rather than repository-root `database`.
+- GAP-182 remains PARTIAL; finance sign-off, provider sandbox and local PostgreSQL/RLS/build/browser acceptance are still outstanding.

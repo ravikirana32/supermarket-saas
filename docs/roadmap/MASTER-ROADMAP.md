@@ -1822,3 +1822,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P486 | Historical marketplace seller reserve cash-clearing reconciliation | Source delivered - migration/runtime/finance acceptance pending | Add tenant-bound balanced reclassification journals for confirmed historical reserve releases incorrectly credited to SaaS payment clearing; preserve original posted journals and surface ambiguous cases as explicit exceptions |
 
 | P487 | Seller reserve journal integrity monitoring | Source delivered - API/runtime/finance acceptance pending | Add bounded permission-gated read-only diagnostics for missing/unbalanced hold, confirmed release and historical cash-clearing reclassification journals; expose flagged cases in Superadmin |
+
+
+## P488 — Seller reserve exception disposition
+- Added append-only resolution proposals and independent approval/rejection evidence for marketplace seller reserve accounting exceptions.
+- Corrected proposals must reference a balanced, tenant-matched P486 cash-clearing reclassification journal for the exact release. Requests are idempotent; self-approval is blocked; read and write APIs enforce platform permissions and recent MFA for mutations.
+- Original exceptions and posted journals remain immutable. Accepted-with-rationale and escalated outcomes record governance disposition, not accounting correction or external finance sign-off. GAP-182 remains PARTIAL.
