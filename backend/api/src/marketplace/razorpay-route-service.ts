@@ -830,8 +830,6 @@ export async function requestMarketplaceSellerReserveRelease(actorId:string,rese
    {replacements:{reserveId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)fail("MARKETPLACE_SELLER_RESERVE_NOT_FOUND",404);
   const r=rows[0];
-  if(r.reserve_status!=="held"||!r.hold_until||new Date(r.hold_until).getTime()>Date.now())fail("MARKETPLACE_SELLER_RESERVE_NOT_MATURED",409);
-  if(r.attempt_status!=="captured"||!r.provider_payment_id)fail("MARKETPLACE_SELLER_RESERVE_PAYMENT_NOT_CAPTURED",409);
   if(releaseAmountMinor!==undefined&&!/^[1-9][0-9]{0,17}$/.test(releaseAmountMinor))fail("MARKETPLACE_SELLER_RESERVE_RELEASE_AMOUNT_INVALID",400);
   const key=(idempotencyKey??("marketplace-seller-reserve-release:"+reserveId+":"+createHash("sha256").update(clean).digest("hex").slice(0,24))).trim();
   if(key.length<8||key.length>180)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_IDEMPOTENCY_KEY_INVALID",400);
@@ -843,6 +841,8 @@ export async function requestMarketplaceSellerReserveRelease(actorId:string,rese
     fail("MARKETPLACE_SELLER_RESERVE_RELEASE_IDEMPOTENCY_CONFLICT",409);
    return {...existing[0],replayed:true};
   }
+  if(r.reserve_status!=="held"||!r.hold_until||new Date(r.hold_until).getTime()>Date.now())fail("MARKETPLACE_SELLER_RESERVE_NOT_MATURED",409);
+  if(r.attempt_status!=="captured"||!r.provider_payment_id)fail("MARKETPLACE_SELLER_RESERVE_PAYMENT_NOT_CAPTURED",409);
   const available=BigInt(r.reserve_amount_minor)-BigInt(r.released_amount_minor??"0")-BigInt(r.pending_release_amount_minor??"0");
   const amount=releaseAmountMinor===undefined?available:BigInt(releaseAmountMinor);
   if(amount<=0n||amount>available)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_AMOUNT_EXCEEDS_AVAILABLE",409);
