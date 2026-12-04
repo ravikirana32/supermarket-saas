@@ -418,13 +418,13 @@ export async function createCheckout(tenantId:string,actorUserId:string,input:Ch
    const q=line.quote,res=line.result;
    await sequelize.query(
     `INSERT INTO billing.bill_lines(tenant_id,bill_id,line_number,variant_id,sku,product_name,quantity,mrp_minor,
-     unit_price_minor,is_tax_inclusive,discount_minor,hsn_sac_code,taxable_minor,cgst_bps,sgst_bps,igst_bps,cess_bps,
+     unit_price_minor,is_tax_inclusive,discount_minor,hsn_sac_code,hsn_sac_source,taxable_minor,cgst_bps,sgst_bps,igst_bps,cess_bps,
      cgst_minor,sgst_minor,igst_minor,cess_minor,tax_minor,total_minor)
-     VALUES(:tenantId,:billId,:line,:variantId,:sku,:name,:quantity,:mrp,:unit,:inclusive,:discount,:hsnSacCode,:taxable,
+     VALUES(:tenantId,:billId,:line,:variantId,:sku,:name,:quantity,:mrp,:unit,:inclusive,:discount,:hsnSacCode,:hsnSacSource,:taxable,
       :cgstBps,:sgstBps,:igstBps,:cessBps,:cgst,:sgst,:igst,:cess,:tax,:total)`,
     {replacements:{tenantId,billId:bill.id,line:line.line_number,variantId:line.variant_id,sku:q.sku,name:q.product_name,
      quantity:line.quantity,mrp:q.mrp_minor,unit:q.selling_price_minor,inclusive:q.is_tax_inclusive,
-     discount:line.discount.toString(),hsnSacCode:q.hsn_sac_code??null,taxable:res.taxable.toString(),cgstBps:q.cgst_bps,sgstBps:q.sgst_bps,
+     discount:line.discount.toString(),hsnSacCode:q.hsn_sac_code??null,hsnSacSource:q.hsn_sac_code?"catalogue_snapshot":"unclassified",taxable:res.taxable.toString(),cgstBps:q.cgst_bps,sgstBps:q.sgst_bps,
      igstBps:q.igst_bps,cessBps:q.cess_bps,cgst:res.amounts.cgst.toString(),sgst:res.amounts.sgst.toString(),
      igst:res.amounts.igst.toString(),cess:res.amounts.cess.toString(),tax:res.tax.toString(),total:res.total.toString()},
      transaction});
