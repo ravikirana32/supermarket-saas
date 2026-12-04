@@ -2990,3 +2990,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P453 — Supplier invoice reverse-charge review lifecycle
 - Added a tenant-scoped queue and independent finance review for supplier invoice lines flagged reverse charge, with required note, recent MFA, invoice-creator separation, duplicate prevention, RLS and append-only review evidence. Store Admin exposes the workflow.
 - Review records applicability only; it does not calculate/post RCM tax or ITC. GAP-203 remains PARTIAL for statutory RCM calculation/accounting, payment, return disclosure and official filing. Runtime/build/database/browser acceptance remains owner-deferred.
+
+## P454 — Supplier invoice RCM tax assessment evidence
+- Added per-line RCM tax assessment after independent applicability review, requiring exact invoice taxable-base match and tax components summing to total. Records ITC treatment, calculation reference and note with maker separation, forced RLS and immutable evidence; Store Admin exposes assessment capture.
+- No journal or return is posted. GAP-203 remains PARTIAL for verified statutory rates, RCM liability/ITC journals, payment/settlement, return disclosure and filing. Runtime/build/database/browser acceptance remains owner-deferred.
