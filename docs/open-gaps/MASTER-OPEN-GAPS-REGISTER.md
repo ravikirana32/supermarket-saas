@@ -2332,3 +2332,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P459 implementation update — GST component reconciliation
 - Added preliminary component reconciliation across outward and supplier input GST, HSN/SAC coverage, input tax component exceptions, RCM assessments and approved RCM payment evidence.
 - GAP-203 remains PARTIAL; this does not calculate final tax payable or determine legal ITC/set-off, complete statutory adjustments or GSTN filing. No count/status promotion.
+
+## P460 implementation update — Supplier TDS payment settlement
+- Added outstanding TDS liability balances and challan-referenced payment settlement requests with allocations, independent MFA maker-checker approval, outstanding-balance revalidation and balanced liability-clearing journal posting; tenant RLS and immutable audit evidence included.
+- GAP-204 remains PARTIAL; this records an external payment already made and does not verify Income Tax Department challan/CIN or file Form 26Q/24Q. Government issuer verification and official eTDS/FVU filing remain. No count/status promotion.
