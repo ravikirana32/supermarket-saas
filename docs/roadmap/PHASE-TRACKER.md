@@ -3123,3 +3123,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P485 — Marketplace seller reserve journal visibility and tenant correlation
 - Bound hold/release journal references and accounting-exception queries to the reserve tenant; exposed a bounded latest-100 exception detail list to authorized platform readers.
 - Preserved P484's dedicated marketplace seller cash-clearing account. Added source contracts. GAP-182 remains PARTIAL for finance sign-off, provider sandbox and runtime accounting acceptance; contract authored, not executed.
+
+## P486 — Historical marketplace seller reserve cash-clearing reconciliation
+- Added additive tenant-correlated balanced reclassification journals for exact confirmed historical reserve-release credits from 1010 to dedicated 1020 marketplace seller cash clearing.
+- Original journals remain unchanged; duplicate reclassification is prevented; ambiguous/mismatched cases are retained as explicit finance exceptions. Guarded rollback refuses to remove posted accounting evidence.
+- Contract authored but not executed. Migration/rollback, PostgreSQL/RLS, concurrency, build, provider sandbox and finance sign-off remain owner-deferred. GAP-182 remains PARTIAL.

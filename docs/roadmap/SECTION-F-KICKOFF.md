@@ -651,3 +651,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P485 implementation update — 2026-12-04
 - Bound Superadmin reserve hold/release journal references and accounting exception joins to the reserve tenant. Added a bounded latest-100 exception detail list to the authorized platform response.
 - Preserved P484's dedicated marketplace seller cash-clearing account. GAP-182 remains PARTIAL for finance sign-off, provider sandbox and runtime accounting acceptance; local PostgreSQL/RLS/build/query-performance/Superadmin acceptance remains owner-deferred.
+
+## Section F — P486 implementation update — 2026-12-04
+- Added safe historical seller-reserve release cash-clearing reclassification: confirmed legacy 1010 credits are offset by a new balanced journal to dedicated 1020 marketplace seller clearing, tenant-correlated and idempotent. Original posted journal lines are never mutated.
+- Ambiguous historical clearing amounts are preserved as explicit finance exceptions. GAP-182 remains PARTIAL. Contract authored, not executed; migration/PostgreSQL/RLS/concurrency/build/provider/finance acceptance remains owner-deferred.
+- Next: P487 — reserve journal integrity reconciliation and controlled exception disposition.
