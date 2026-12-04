@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const service=fs.readFileSync(new URL("./supplier-tax-profile-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("./routes.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../../database/migrations/202612040005-supplier-tax-profile-encryption.sql",import.meta.url),"utf8");
+test("P382 validates PAN/entity consistency and encrypts with AES-256-GCM",()=>{assert.match(service,/createCipheriv\("aes-256-gcm"/);assert.match(service,/SUPPLIER_TAX_ID_ENCRYPTION_KEY_MUST_BE_BASE64_32_BYTES/);assert.match(service,/SUPPLIER_PAN_ENTITY_TYPE_MISMATCH/);assert.match(service,/pan_ciphertext/);});
+test("P382 never returns or stores plaintext PAN and only exposes a masked value",()=>{assert.match(service,/pan_masked AS "panMasked"/);assert.match(service,/panNumber/);assert.match(service,/pan\.slice\(0,5\)\+"\*\*\*\*"/);assert.doesNotMatch(service,/RETURNING[^;]*pan_number/i);});
+test("P382 requires recent MFA and maker-checker review",()=>{assert.match(routes,/tax-profile".*requireRecentMfa/);assert.match(routes,/supplier-tax-profiles\/.*review".*requireRecentMfa/);assert.match(service,/SUPPLIER_TAX_PROFILE_MAKER_CANNOT_REVIEW/);});
+test("P382 stores encrypted tax identity under tenant RLS and append-only review events",()=>{assert.match(migration,/FORCE ROW LEVEL SECURITY/);assert.match(migration,/supplier_tax_profile_events_no_update_delete/);assert.match(migration,/pan_ciphertext BYTEA NOT NULL/);});

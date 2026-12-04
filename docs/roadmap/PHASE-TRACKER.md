@@ -2556,3 +2556,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P381 — Migration rollback directory safety correction
 - Moved all 18 rollback SQL scripts previously located in the forward migration root, including P376/P378/P379/P380, under database/migrations/rollback/. The forward migration runners scan root-level .sql files, so this prevents operator-only rollback SQL from being executed as bootstrap migrations.
 - Added a source contract to guard the root/rollback directory boundary. No forward migration checksum or schema change was made.
+
+
+## P382 — Encrypted supplier PAN and taxpayer classification
+- Added a tenant-scoped supplier tax profile with AES-256-GCM PAN encryption, keyed HMAC duplicate detection, masked-only reads and PAN-holder/legal-entity consistency validation.
+- Submission and independent finance review require recent MFA; immutable audit events capture evidence reference and review decision. The result is explicitly manual finance review, not government issuer verification.
+- GAP-204 remains PARTIAL for issuer verification, document storage, broader residency/PAN cases, statutory TDS reporting and three-way exception closure. Local key provisioning and runtime validation remain owner-deferred.

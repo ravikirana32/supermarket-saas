@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { approvePurchaseOrderStep, rejectPurchaseOrderStep } from "./gr6-service.js";
 import { z } from "zod";
-import { requireAuth } from "../auth/middleware.js";
+import { requireAuth,requireRecentMfa } from "../auth/middleware.js";
+import { createSupplierTaxProfile,listSupplierTaxProfiles,reviewSupplierTaxProfile } from "./supplier-tax-profile-service.js";
 import { resolveTenantContext } from "../tenancy/context.js";
 import { requireTenantPermission } from "../tenancy/authorization.js";
 import { createSupplier,listSuppliers,upsertSupplierProduct,addSupplierPrice,createPurchaseOrder,
@@ -27,6 +28,15 @@ procurementRouter.post("/procurement/suppliers",requireTenantPermission("procure
 });
 procurementRouter.get("/procurement/suppliers",requireTenantPermission("procurement.supplier.read"),async(req,res,next)=>{
  try{return res.json({data:await listSuppliers(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+procurementRouter.get("/procurement/suppliers/:supplierId/tax-profile",requireTenantPermission("procurement.supplier.read"),async(req,res,next)=>{
+ try{const id=uuid.safeParse(req.params.supplierId);if(!id.success)return res.status(400).json({error:"INVALID_SUPPLIER_ID"});return res.json({data:await listSupplierTaxProfiles(req.tenant!.tenantId,id.data)});}catch(e){return next(e);}
+});
+procurementRouter.put("/procurement/suppliers/:supplierId/tax-profile",requireTenantPermission("procurement.supplier.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=uuid.safeParse(req.params.supplierId),p=z.object({panNumber:z.string().trim().regex(/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/),legalEntityType:z.enum(["individual","company","huf","firm","association_of_persons","trust","body_of_individuals","local_authority","artificial_juridical_person","government"])}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.status(201).json({data:await createSupplierTaxProfile(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});}catch(e){return next(e);}
+});
+procurementRouter.post("/procurement/supplier-tax-profiles/:profileId/review",requireTenantPermission("procurement.supplier.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=uuid.safeParse(req.params.profileId),p=z.object({decision:z.enum(["accepted","rejected"]),evidenceReference:z.string().trim().min(4).max(500),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.json({data:await reviewSupplierTaxProfile(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});}catch(e){return next(e);}
 });
 procurementRouter.put("/procurement/suppliers/:supplierId/products",requireTenantPermission("procurement.supplier.manage"),async(req,res,next)=>{
  try{const p=z.object({variantId:uuid,supplierSku:z.string().max(100).nullable().optional(),

@@ -254,3 +254,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P381 implementation update — 2026-12-04
 - Relocated all 18 root-level rollback scripts, including P376/P378/P379/P380, into the operator-managed database/migrations/rollback/ directory because automatic migration runners scan root-level SQL files.
 - Added a contract to prevent future rollback scripts from being placed in the forward migration root. No functional gap count changed.
+
+
+## Section F — P382 implementation update — 2026-12-04
+- Added encrypted supplier PAN profiles, PAN-holder/legal-entity matching, masked-only reads and MFA maker-checker finance review with append-only tenant audit.
+- This is manual finance review only; no government PAN issuer verification is claimed. GAP-204 remains PARTIAL for issuer verification, document storage, foreign supplier tax identity and statutory TDS reporting.
