@@ -75,11 +75,14 @@ export async function listStoreCancellationRequests(tenantId:string,storeId:stri
    r.reason,r.status,r.created_at AS "createdAt",r.reviewed_at AS "reviewedAt",
    c.display_name AS "customerName",c.phone AS "customerPhone",o.payment_status AS "paymentStatus",
    o.payment_method AS "paymentMethod",o.total_minor::text AS "totalMinor",o.currency_code AS "currencyCode",
-   f.id AS "refundId",f.status AS "refundStatus",f.amount_minor::text AS "refundAmountMinor",f.method AS "refundMethod",f.provider_refund_reference AS "providerRefundReference",f.last_dispatch_error AS "refundDispatchError"
+   f.id AS "refundId",f.status AS "refundStatus",f.amount_minor::text AS "refundAmountMinor",f.method AS "refundMethod",f.provider_refund_reference AS "providerRefundReference",f.last_dispatch_error AS "refundDispatchError",
+   r.approved_refund_amount_minor::text AS "approvedRefundAmountMinor",ic.id AS "inspectionCompletionId",ic.completed_at AS "inspectionCompletedAt",
+   ic.inspected_line_count AS "inspectedLineCount",ic.inspected_quantity::text AS "inspectedQuantity"
   FROM commerce.order_cancellation_requests r
   JOIN commerce.orders o ON o.id=r.order_id AND o.tenant_id=r.tenant_id
   JOIN commerce.customers c ON c.id=r.customer_id AND c.tenant_id=r.tenant_id
   LEFT JOIN commerce.order_refunds f ON f.tenant_id=r.tenant_id AND f.id=r.refund_id
+  LEFT JOIN commerce.order_return_inspection_completions ic ON ic.tenant_id=r.tenant_id AND ic.request_id=r.id
   WHERE r.tenant_id=:tenantId AND r.store_id=:storeId AND (:status IS NULL OR r.status=:status)
   ORDER BY r.created_at ASC LIMIT 200`,
   {replacements:{tenantId,storeId,status:status??null},type:QueryTypes.SELECT,transaction:tx}));
@@ -208,8 +211,16 @@ export async function reviewOrderCancellationRequest(tenantId:string,storeId:str
    const requestedRefund=BigInt(refundAmountMinor??String(request.total_minor)),orderTotal=BigInt(request.total_minor);
    if(requestedRefund<=0n||requestedRefund>orderTotal)fail("ORDER_REFUND_AMOUNT_OUT_OF_RANGE",400);
    if(request.request_type==="cancellation"&&requestedRefund!==orderTotal)fail("CANCELLATION_REQUIRES_FULL_REFUND");
-   const priorRefunds=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS reserved_minor FROM commerce.order_refunds WHERE tenant_id=:tenantId AND order_id=:orderId AND status IN ('pending_dispatch','submitted','outcome_unknown','manual_review','confirmed')`,{replacements:{tenantId,orderId:request.order_id},type:QueryTypes.SELECT,transaction:tx});
+   const priorRefunds=await sequelize.query<any>(`SELECT
+    (COALESCE((SELECT SUM(f.amount_minor) FROM commerce.order_refunds f WHERE f.tenant_id=:tenantId AND f.order_id=:orderId AND f.status IN ('pending_dispatch','submitted','outcome_unknown','manual_review','confirmed')),0)
+    +COALESCE((SELECT SUM(r.approved_refund_amount_minor) FROM commerce.order_cancellation_requests r WHERE r.tenant_id=:tenantId AND r.order_id=:orderId AND r.id<>:requestId AND r.request_type='return' AND r.status='approved'),0))::text AS reserved_minor`,{replacements:{tenantId,orderId:request.order_id,requestId},type:QueryTypes.SELECT,transaction:tx});
    if(BigInt(priorRefunds[0]?.reserved_minor??"0")+requestedRefund>orderTotal)fail("ORDER_REFUND_EXCEEDS_REMAINING_PAID_AMOUNT",409);
+   if(request.request_type==="return"){
+    await sequelize.query(`UPDATE commerce.order_cancellation_requests SET status='approved',approved_refund_amount_minor=:amount,
+     reviewed_by=:actor,reviewed_at=now(),resolution_note=:note,updated_at=now()
+     WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,id:requestId,amount:requestedRefund.toString(),actor,note:note.trim()},transaction:tx});
+    requestStatus="approved";
+   }else{
    const providerPayment=request.payment_method==="online"&&request.payment_id&&request.provider_payment_status==="confirmed";
    const refundStatus=providerPayment?"pending_dispatch":"manual_review";
    const method=providerPayment?"provider":"manual";
@@ -232,6 +243,7 @@ export async function reviewOrderCancellationRequest(tenantId:string,storeId:str
     reviewed_by=:actor,reviewed_at=now(),resolution_note=:note,updated_at=now()
     WHERE tenant_id=:tenantId AND id=:id`,
     {replacements:{tenantId,refundId:refund.id,status:requestStatus,actor,note:note.trim(),id:requestId},transaction:tx});
+   }
   }else{
    if(request.request_type==="cancellation"){
     await releaseOrderReservations(tenantId,tx,request.order_id);
@@ -264,6 +276,75 @@ export async function reviewOrderCancellationRequest(tenantId:string,storeId:str
     fromStatus:request.order_status,toStatus:request.request_type==="return"?request.order_status:"cancelled",actor:actorId,
     metadata:JSON.stringify({requestId,refundId:refund?.id??null,requestStatus})},transaction:tx});
   return {decision,requestId,status:requestStatus,refund};
+ });
+ if(result.refund?.method==="provider")return {...result,refundDispatch:await dispatchCommerceRefund(tenantId,result.refund,actorId)};
+ return result;
+}
+
+
+export async function completeOrderReturnInspection(tenantId:string,storeId:string,actorId:string,requestId:string,note:string){
+ if(note.trim().length<8)fail("RETURN_INSPECTION_COMPLETION_NOTE_REQUIRED",400);
+ const result=await withTenantTransaction(tenantId,async tx=>{
+  const requests=await sequelize.query<any>(`SELECT r.id,r.order_id,r.request_type,r.status,r.approved_refund_amount_minor::text AS approved_refund_amount_minor,
+   o.status AS order_status,o.payment_status,o.payment_method,o.total_minor::text AS total_minor,o.currency_code,
+   p.id AS payment_id,p.status AS provider_payment_status,p.provider_code,p.provider_reference
+   FROM commerce.order_cancellation_requests r
+   JOIN commerce.orders o ON o.id=r.order_id AND o.tenant_id=r.tenant_id
+   LEFT JOIN commerce.order_payments p ON p.tenant_id=o.tenant_id AND p.order_id=o.id AND p.status='confirmed'
+   WHERE r.tenant_id=:tenantId AND r.store_id=:storeId AND r.id=:requestId
+   FOR UPDATE OF r,o`,{replacements:{tenantId,storeId,requestId},type:QueryTypes.SELECT,transaction:tx});
+  if(!requests.length)fail("RETURN_REQUEST_NOT_FOUND",404);
+  const request=requests[0];
+  if(request.request_type!=="return"||request.order_status!=="completed"||request.status!=="approved")fail("RETURN_INSPECTION_COMPLETION_NOT_ALLOWED");
+  const stats=await sequelize.query<any>(`SELECT count(*)::int AS line_count,
+   count(*) FILTER(WHERE status IN ('restocked','disposed'))::int AS completed_line_count,
+   count(*) FILTER(WHERE status IN ('processing','failed'))::int AS incomplete_line_count,
+   COALESCE(sum(quantity),0)::text AS inspected_quantity
+   FROM commerce.order_return_lines WHERE tenant_id=:tenantId AND request_id=:requestId`,
+   {replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
+  const summary=stats[0];
+  if(Number(summary.line_count)<1||Number(summary.completed_line_count)!==Number(summary.line_count)||Number(summary.incomplete_line_count)>0)
+   fail("RETURN_INSPECTION_LINES_NOT_COMPLETE");
+  const inserted=await sequelize.query<any>(`INSERT INTO commerce.order_return_inspection_completions
+   (tenant_id,request_id,order_id,inspected_line_count,inspected_quantity,note,completed_by)
+   VALUES(:tenantId,:requestId,:orderId,:lineCount,:quantity,:note,:actor)
+   ON CONFLICT(tenant_id,request_id) DO NOTHING RETURNING id,completed_at`,
+   {replacements:{tenantId,requestId,orderId:request.order_id,lineCount:summary.line_count,quantity:summary.inspected_quantity,note:note.trim(),actor:actorId},
+    type:QueryTypes.SELECT,transaction:tx});
+  if(!inserted.length){
+   const prior=await sequelize.query<any>("SELECT id,completed_at FROM commerce.order_return_inspection_completions WHERE tenant_id=:tenantId AND request_id=:requestId",
+    {replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
+   return {requestId,completionId:prior[0]?.id,completedAt:prior[0]?.completed_at,replayed:true,refund:null};
+  }
+  let refund:any=null;
+  if(request.approved_refund_amount_minor!==null){
+   const amount=BigInt(request.approved_refund_amount_minor);
+   if(amount<=0n||amount>BigInt(request.total_minor))fail("APPROVED_RETURN_REFUND_AMOUNT_INVALID",409);
+   const providerPayment=request.payment_method==="online"&&request.payment_id&&request.provider_payment_status==="confirmed";
+   const refundStatus=providerPayment?"pending_dispatch":"manual_review";
+   const insertedRefund=await sequelize.query<any>(`INSERT INTO commerce.order_refunds
+    (tenant_id,order_id,cancellation_request_id,payment_id,method,provider_code,original_provider_reference,
+     amount_minor,currency_code,status,idempotency_key,requested_by)
+    VALUES(:tenantId,:orderId,:requestId,:paymentId,:method,:providerCode,:providerReference,
+     :amount,:currency,:status,:key,:actor)
+    ON CONFLICT(tenant_id,idempotency_key) DO NOTHING
+    RETURNING id,amount_minor::text AS "amountMinor",currency_code AS "currencyCode",provider_code AS "providerCode",
+     original_provider_reference AS "originalProviderReference",status,method`,
+    {replacements:{tenantId,orderId:request.order_id,requestId,paymentId:providerPayment?request.payment_id:null,
+     method:providerPayment?"provider":"manual",providerCode:providerPayment?request.provider_code:null,
+     providerReference:providerPayment?request.provider_reference:null,amount:amount.toString(),
+     currency:String(request.currency_code).trim(),status:refundStatus,key:"commerce-order-return-refund:"+requestId,actor:actorId},
+     type:QueryTypes.SELECT,transaction:tx});
+   refund=insertedRefund[0];
+   if(!refund)fail("ORDER_RETURN_REFUND_ALREADY_CREATED",409);
+   await sequelize.query(`UPDATE commerce.order_cancellation_requests SET refund_id=:refundId,status=:status,updated_at=now()
+    WHERE tenant_id=:tenantId AND id=:requestId`,{replacements:{tenantId,refundId:refund.id,status:providerPayment?"refund_pending":"manual_refund_review",requestId},transaction:tx});
+  }
+  await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,actor_user_id,metadata)
+   VALUES(:tenantId,:orderId,'return_inspection_completed',:status,:status,:actor,:metadata)`,
+   {replacements:{tenantId,orderId:request.order_id,status:request.order_status,actor:actorId,
+    metadata:JSON.stringify({requestId,completionId:inserted[0].id,inspectedLineCount:summary.line_count,inspectedQuantity:summary.inspected_quantity,refundId:refund?.id??null})},transaction:tx});
+  return {requestId,completionId:inserted[0].id,completedAt:inserted[0].completed_at,replayed:false,refund};
  });
  if(result.refund?.method==="provider")return {...result,refundDispatch:await dispatchCommerceRefund(tenantId,result.refund,actorId)};
  return result;

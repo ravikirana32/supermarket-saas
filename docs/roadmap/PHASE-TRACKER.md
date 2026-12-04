@@ -3242,3 +3242,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P511 — Exchange receipt journal integrity evidence
 - Added receipt-level journal balance and expected-source completeness diagnostics for exchange return, posted replacement bill and confirmed refund journals. GAP-211 remains PARTIAL.
+
+
+## P512 — Inspection-gated ecommerce return refunds
+- Deferred paid return refund creation until store inspection completion. Added immutable inspection-completion evidence, line-state gate, refund creation after completion, tenant-scoped RLS and MFA-protected store endpoint/Superadmin control.
+- GAP-211 remains PARTIAL for return valuation, exchange price-difference accounting and end-to-end POD convergence.

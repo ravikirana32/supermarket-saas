@@ -17,7 +17,7 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
  confirmOrderPayment,cancelOrder,listCustomerOrders,getCustomerOrder,listStoreOrders,transitionStoreOrder,
  listCustomerAddresses,saveCustomerAddress,setDefaultCustomerAddress,deleteCustomerAddress,
  getCustomerPreferences,updateCustomerPreferences,createCommercePaymentSession} from "./service.js";
-import {createOrderCancellationRequest,listCustomerCancellationRequests,listStoreCancellationRequests,reviewOrderCancellationRequest,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
+import {createOrderCancellationRequest,listCustomerCancellationRequests,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
 import {verifyRazorpayPaymentLinkCallback,verifyRazorpayPaymentLinkWebhook} from "./razorpay-payment-service.js";
 import {verifyRazorpayRefundWebhook} from "../billing/razorpay-refund-adapter.js";
@@ -402,6 +402,14 @@ commerceRouter.post("/commerce/stores/:storeId/order-refunds/:refundId/manual-co
  }catch(e){return next(e);}
 });
 
+commerceRouter.post("/commerce/stores/:storeId/cancellation-requests/:requestId/complete-return-inspection",resolveStoreContext,
+ requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{
+  const p=z.object({note:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await completeOrderReturnInspection(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.requestId,p.data.note)});
+ }catch(e){return next(e);}
+});
 commerceRouter.get("/commerce/stores/:storeId/cancellation-requests/:requestId/return-lines",resolveStoreContext,
  requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
  try{

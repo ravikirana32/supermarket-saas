@@ -776,3 +776,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 ## P511 implementation update — 2026-12-04
 - Exchange receipt now reports journal debit/credit totals, line count and balanced flag, and flags missing posted journals expected for the return, posted replacement bill and confirmed refund sources. Read-only; no finance repair. GAP-211 remains PARTIAL.
+
+
+## P512 implementation update — 2026-12-04
+- Paid return approvals now reserve the approved refund amount without dispatching it. Store completion requires all recorded return lines to be restocked or disposed, captures an immutable attestation and only then creates/dispatches the refund. Superadmin exposes the completion action.
+- The note is an operator attestation for all goods in the return scope; exact line-level approved quantity/value and full POD coupling remain open. GAP-211 remains PARTIAL.

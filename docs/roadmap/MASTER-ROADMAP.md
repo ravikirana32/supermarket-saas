@@ -1941,3 +1941,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P511 — Exchange receipt journal integrity evidence
 - Exchange receipt now exposes each linked journal's debit/credit totals, line count and balance status. It derives expected posted source journals for the return, a posted replacement bill and confirmed refunds, and reports missing or unbalanced evidence as attention_required without mutating finance state.
 - GAP-211 remains PARTIAL for broader exchange workflow and price-difference completion.
+
+
+## P512 — Inspection-gated ecommerce return refunds
+- Paid return approval now reserves the approved refund amount without creating or dispatching a refund. Store staff must inspect and disposition return lines, then submit an MFA-protected completion attestation. Only after all recorded lines are restocked/disposed is the refund created and dispatched; completion evidence is immutable and tenant-isolated.
+- This prevents provider refund dispatch before physical return inspection is complete. The operator attestation confirms all return items in scope were inspected; quantity/amount valuation and full POD integration remain separate gaps. GAP-211 remains PARTIAL.

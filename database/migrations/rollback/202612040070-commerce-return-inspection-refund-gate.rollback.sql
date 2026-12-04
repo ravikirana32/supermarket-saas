@@ -1,0 +1,6 @@
+BEGIN;
+DROP TRIGGER IF EXISTS order_return_inspection_completions_immutable ON commerce.order_return_inspection_completions;
+DROP FUNCTION IF EXISTS commerce.reject_order_return_inspection_completion_mutation();
+DROP TABLE IF EXISTS commerce.order_return_inspection_completions;
+ALTER TABLE commerce.order_cancellation_requests DROP COLUMN IF EXISTS approved_refund_amount_minor;
+COMMIT;

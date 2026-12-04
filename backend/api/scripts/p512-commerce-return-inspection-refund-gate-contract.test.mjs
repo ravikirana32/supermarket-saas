@@ -1,0 +1,10 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/commerce/cancellation-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../src/commerce/routes.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../../apps/superadmin/src/CommerceCancellationsPanel.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../database/migrations/202612040070-commerce-return-inspection-refund-gate.sql",import.meta.url),"utf8");
+test("P512 paid return approval reserves refund amount without immediately creating refund",()=>{assert.match(service,/approved_refund_amount_minor=:amount/);assert.match(service,/request.request_type==="return"/);assert.match(service,/commerce-order-return-refund:/);});
+test("P512 completion requires all recorded lines in final inspected states",()=>{assert.match(service,/RETURN_INSPECTION_LINES_NOT_COMPLETE/);assert.match(service,/status IN \('restocked','disposed'\)/);assert.match(service,/completeOrderReturnInspection/);});
+test("P512 completion endpoint requires store permission and recent MFA",()=>{assert.match(routes,/complete-return-inspection/);assert.match(routes,/requireStorePermission\("commerce\.order\.manage"\),requireRecentMfa/);});
+test("P512 completion evidence is tenant-RLS protected and append-only",()=>{assert.match(migration,/ENABLE ROW LEVEL SECURITY/);assert.match(migration,/BEFORE UPDATE OR DELETE/);assert.match(migration,/approved_refund_amount_minor/);});
+test("P512 Superadmin exposes completion action and state",()=>{assert.match(ui,/Complete inspection and release refund/);assert.match(ui,/inspectionCompletionId/);});

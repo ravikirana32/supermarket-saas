@@ -445,3 +445,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P511 checkpoint
 - Added exchange receipt journal integrity evidence: per-journal debit/credit totals, minimum line count and balance; expected posted source journals for the return, posted replacement bill and confirmed refunds are checked for missing entries. The projection is read-only.
 - GAP-211 remains PARTIAL for remaining exchange price-difference and lifecycle functionality.
+
+
+## P512 checkpoint
+- Added inspection-gated return refund lifecycle: paid return approval records a reserved refund amount, and refund creation/dispatch is deferred until all recorded inspection lines are final and an immutable completion attestation is written. Store endpoint requires recent MFA; Superadmin includes the completion action and status.
+- Migration, rollback and focused contract authored, not executed. GAP-211 remains PARTIAL; line-level return valuation, exchange price-difference settlement and complete POD lifecycle remain open.
