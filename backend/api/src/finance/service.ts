@@ -2021,3 +2021,30 @@ export async function postSupplierInvoiceRcmPaymentJournalInTransaction(tx:any,t
   sourceType:"supplier_invoice_rcm_payment",sourceId:input.requestId,currencyCode:input.currencyCode,lines,post:true});
  return {...journal,totalMinor:total.toString(),replayed:false};
 }
+
+export async function postSupplierTdsPaymentJournalInTransaction(tx:any,tenantId:string,userId:string,input:{
+ requestId:string;paymentDate:string;challanReference:string;bankAccountCode:string;currencyCode:string;
+ allocations:{liabilityAccountId:string;amountMinor:string}[];
+}){
+ const prior=await sequelize.query<any>(`SELECT id,journal_number AS "journalNumber",status FROM finance.journal_entries
+  WHERE tenant_id=:tenantId AND source_type='supplier_tds_payment' AND source_id=:sourceId`,
+  {replacements:{tenantId,sourceId:input.requestId},type:QueryTypes.SELECT,transaction:tx});
+ if(prior.length){if(prior[0].status!=="posted")throw fail("SUPPLIER_TDS_PAYMENT_JOURNAL_REQUIRES_REVIEW",409);return {...prior[0],replayed:true,totalMinor:"0"};}
+ const total=input.allocations.reduce((sum,a)=>sum+BigInt(a.amountMinor),0n);
+ if(total<=0n||input.allocations.some(a=>BigInt(a.amountMinor)<=0n))throw fail("SUPPLIER_TDS_PAYMENT_AMOUNT_INVALID",400);
+ const bankRows=await sequelize.query<any>("SELECT id,account_type FROM finance.accounts WHERE tenant_id=:tenantId AND code=:code AND is_active=true",{replacements:{tenantId,code:input.bankAccountCode},type:QueryTypes.SELECT,transaction:tx});
+ if(!bankRows.length||bankRows[0].account_type!=="asset")throw fail("SUPPLIER_TDS_BANK_ACCOUNT_INVALID",400);
+ const accountIds=[...new Set(input.allocations.map(a=>a.liabilityAccountId))];
+ const liabilityRows=await sequelize.query<any>("SELECT id,account_type FROM finance.accounts WHERE tenant_id=:tenantId AND id IN (:ids) AND is_active=true",{replacements:{tenantId,ids:accountIds},type:QueryTypes.SELECT,transaction:tx});
+ if(liabilityRows.length!==accountIds.length||liabilityRows.some(a=>a.account_type!=="liability"))throw fail("SUPPLIER_TDS_LIABILITY_ACCOUNT_INVALID",400);
+ const codeRows=await sequelize.query<any>("SELECT id,code FROM finance.accounts WHERE tenant_id=:tenantId AND id IN (:ids)",{replacements:{tenantId,ids:accountIds},type:QueryTypes.SELECT,transaction:tx});
+ const codeMap=new Map(codeRows.map((a:any)=>[a.id,a.code]));
+ const lines:JournalLine[]=[
+  ...input.allocations.map(a=>({accountCode:String(codeMap.get(a.liabilityAccountId)),debitMinor:a.amountMinor,creditMinor:"0",description:"Settle supplier TDS liability"})),
+  {accountCode:input.bankAccountCode,debitMinor:"0",creditMinor:total.toString(),description:"TDS challan/bank payment"}
+ ];
+ const journal=await createJournalInTransaction(tx,tenantId,userId,{entryDate:input.paymentDate,
+  description:"Supplier TDS government payment "+input.challanReference,reference:input.challanReference,
+  sourceType:"supplier_tds_payment",sourceId:input.requestId,currencyCode:input.currencyCode,lines,post:true});
+ return {...journal,totalMinor:total.toString(),replayed:false};
+}
