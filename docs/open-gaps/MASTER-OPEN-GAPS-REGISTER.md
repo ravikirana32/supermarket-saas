@@ -3017,3 +3017,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P604 implementation update — Provider dispute snapshot freshness
 - Out-of-order provider dispute snapshots are now retained as immutable events but ignored for state mutation and financial side effects. Prevents stale provider updates from triggering incorrect chargeback reserve/release/write-off or marketplace seller recovery.
 - GAP-139 remains PARTIAL; no gap count/status promotion is made. Provider webhook integration and runtime acceptance remain outstanding.
+
+
+## P605 implementation update — Customer exchange event history bounds
+- Customer settlement-status API now limits payment/refund event payloads to the latest 20 while returning total event counts; Customer Mobile identifies truncated history.
+- GAP-211 remains PARTIAL. No runtime/device/provider acceptance or global gap-count/status promotion is claimed.

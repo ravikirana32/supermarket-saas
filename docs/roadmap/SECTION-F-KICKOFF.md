@@ -1256,3 +1256,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Do not update dispute status, evidence deadline or last-provider-event timestamp for stale events.
 - Suppress chargeback journal enqueue, customer notifications, marketplace parent-dispute sync and seller-transfer recovery for stale snapshots.
 - GAP-139 remains PARTIAL pending provider integration and runtime acceptance.
+
+
+## P605 implementation update — 2026-12-04
+- Authenticated/guest exchange settlement status now returns the latest 20 payment and refund events plus total counts; Customer Mobile tells customers when history is truncated.
+- GAP-211 remains PARTIAL.

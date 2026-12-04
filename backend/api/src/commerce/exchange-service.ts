@@ -262,10 +262,10 @@ export async function getCustomerOrderExchangeSettlementStatus(tenantId:string,u
    p.id AS "paymentAttemptId",p.status AS "paymentAttemptStatus",p.checkout_url AS "checkoutUrl",p.expires_at AS "paymentExpiresAt",
    p.provider_reference AS "paymentProviderReference",p.provider_session_id AS "paymentLinkId",p.last_error AS "paymentLastError",
    CASE WHEN p.status='confirmed' THEN p.updated_at ELSE NULL END AS "paymentConfirmedAt",
-   COALESCE(pe.items,'[]'::jsonb) AS "paymentEvents",
+   COALESCE(pe.items,'[]'::jsonb) AS "paymentEvents",COALESCE(pe.event_count,0)::int AS "paymentEventCount",
    r.id AS "refundId",r.status AS "refundStatus",r.amount_minor::text AS "refundAmountMinor",r.confirmed_at AS "refundConfirmedAt",
    r.provider_refund_reference AS "providerRefundReference",r.dispatch_attempts AS "refundDispatchAttempts",r.last_error AS "refundLastError",
-   r.updated_at AS "refundLastUpdatedAt",COALESCE(re.items,'[]'::jsonb) AS "refundEvents"
+   r.updated_at AS "refundLastUpdatedAt",COALESCE(re.items,'[]'::jsonb) AS "refundEvents",COALESCE(re.event_count,0)::int AS "refundEventCount"
    FROM commerce.order_exchange_quotes q
    JOIN commerce.orders o ON o.id=q.order_id AND o.tenant_id=q.tenant_id
    JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
@@ -273,10 +273,14 @@ export async function getCustomerOrderExchangeSettlementStatus(tenantId:string,u
    LEFT JOIN LATERAL(SELECT a.id,a.status,a.checkout_url,a.expires_at,a.provider_reference,a.provider_session_id,a.last_error,a.updated_at FROM commerce.order_exchange_settlement_payment_attempts a
     WHERE a.tenant_id=s.tenant_id AND a.settlement_id=s.id ORDER BY a.attempt_number DESC,a.id DESC LIMIT 1) p ON true
    LEFT JOIN commerce.order_exchange_settlement_refunds r ON r.tenant_id=s.tenant_id AND r.settlement_id=s.id
-   LEFT JOIN LATERAL(SELECT jsonb_agg(jsonb_build_object('eventType',e.event_type,'providerReference',e.provider_reference,'occurredAt',e.occurred_at) ORDER BY e.occurred_at,e.id) AS items
-    FROM commerce.order_exchange_settlement_payment_events e WHERE e.tenant_id=s.tenant_id AND e.settlement_id=s.id) pe ON true
-   LEFT JOIN LATERAL(SELECT jsonb_agg(jsonb_build_object('eventType',e.event_type,'providerReference',e.provider_reference,'occurredAt',e.occurred_at) ORDER BY e.occurred_at,e.id) AS items
-    FROM commerce.order_exchange_settlement_refund_events e WHERE e.tenant_id=r.tenant_id AND e.refund_id=r.id) re ON true
+   LEFT JOIN LATERAL(SELECT jsonb_agg(jsonb_build_object('eventType',e.event_type,'providerReference',e.provider_reference,'occurredAt',e.occurred_at) ORDER BY e.occurred_at DESC,e.id DESC) AS items,
+    (SELECT count(*)::int FROM commerce.order_exchange_settlement_payment_events ec WHERE ec.tenant_id=s.tenant_id AND ec.settlement_id=s.id) AS event_count
+    FROM (SELECT e.event_type,e.provider_reference,e.occurred_at,e.id FROM commerce.order_exchange_settlement_payment_events e
+     WHERE e.tenant_id=s.tenant_id AND e.settlement_id=s.id ORDER BY e.occurred_at DESC,e.id DESC LIMIT 20) e) pe ON true
+   LEFT JOIN LATERAL(SELECT jsonb_agg(jsonb_build_object('eventType',e.event_type,'providerReference',e.provider_reference,'occurredAt',e.occurred_at) ORDER BY e.occurred_at DESC,e.id DESC) AS items,
+    (SELECT count(*)::int FROM commerce.order_exchange_settlement_refund_events ec WHERE ec.tenant_id=r.tenant_id AND ec.refund_id=r.id) AS event_count
+    FROM (SELECT e.event_type,e.provider_reference,e.occurred_at,e.id FROM commerce.order_exchange_settlement_refund_events e
+     WHERE e.tenant_id=r.tenant_id AND e.refund_id=r.id ORDER BY e.occurred_at DESC,e.id DESC LIMIT 20) e) re ON true
    WHERE q.tenant_id=:tenantId AND q.order_id=:orderId AND q.id=:quoteId AND c.user_id=:userId
     AND (:storeId IS NULL OR q.store_id=:storeId)`,
    {replacements:{tenantId,userId,orderId,quoteId,storeId:storeId??null},type:QueryTypes.SELECT,transaction:tx});

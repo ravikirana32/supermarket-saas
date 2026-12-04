@@ -962,3 +962,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Provider dispute webhook synchronization now records out-of-order snapshots as immutable provider events without changing current dispute status, evidence deadline or latest-provider-event timestamp. Stale snapshots do not enqueue chargeback journals, customer notifications, marketplace dispute synchronization or seller-transfer recovery.
 - GAP-139 remains PARTIAL. Contract authored, not executed; provider event ordering, PostgreSQL concurrency, webhook integration, build and Razorpay/provider acceptance remain deferred.
 - Next phase: P605. Continue from current main without replaying earlier phases.
+
+
+## P605 checkpoint
+- Bounded authenticated/guest exchange payment/refund event timelines to the latest 20 entries, retaining total counts and showing customers when the displayed timeline is truncated.
+- GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS, API/build, Expo/device and Razorpay sandbox acceptance remain deferred.
+- Next phase: P606. Continue from current main without replaying earlier phases.

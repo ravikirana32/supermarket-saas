@@ -2406,3 +2406,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P604 — Provider dispute snapshot freshness
 - Added explicit timestamp freshness checks to provider dispute webhook synchronization. Older snapshots are retained as provider evidence but cannot regress status, deadline, latest-event timestamp or trigger chargeback/marketplace financial side effects.
 - GAP-139 remains PARTIAL pending provider-specific and runtime acceptance.
+
+
+## P605 — Bounded customer exchange event timelines
+- Bounded customer-facing exchange payment/refund event arrays to the latest 20 entries while returning total event counts. Customer Mobile indicates when it is showing a truncated latest-event window. This prevents unbounded history payload growth while retaining visibility of the full event count.
+- GAP-211 remains PARTIAL pending API/Expo/device and PostgreSQL acceptance.
