@@ -2633,3 +2633,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P526 implementation update — Ecommerce exchange replacement inventory
 - Added tenant-scoped, MFA-protected replacement stock reservation after inspection completion and settled exchange price difference. Exact replacement lines are reserved in explicit warehouse/location assignments, with durable links and compensating releases on partial failure.
 - GAP-211 remains PARTIAL. Provider payment/refund execution, replacement fulfilment and COGS/ledger convergence remain open; no runtime validation or gap-count promotion is claimed.
+
+
+## P527 implementation update — Exchange reservation interruption recovery
+- Added MFA-protected recovery of stale exchange replacement reservation batches. Recovery validates the exchange gates, reuses exact inventory reservation identities, repairs missing mapping evidence and compensates partial holds; failed compensation is explicitly recorded.
+- GAP-211 remains PARTIAL. No local runtime acceptance or global gap-count/status promotion is claimed.

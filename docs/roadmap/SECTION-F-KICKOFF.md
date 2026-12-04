@@ -851,3 +851,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P526 implementation update — 2026-12-04
 - Store staff can reserve every replacement quote line against explicitly selected warehouse/location only after inspection completion and price-difference settlement. Reservations are idempotently linked to the exchange; partial failures compensate earlier reservations and expose compensation-required state.
 - GAP-211 remains PARTIAL; payment/refund provider processing and replacement fulfilment remain open.
+
+
+## P527 implementation update — 2026-12-04
+- Store staff can recover exchange replacement reservation batches left processing for at least five minutes. The workflow rechecks settled/inspected state, reconnects already-created inventory reservations and compensates partial holds if the batch cannot complete.
+- Compensation failures are surfaced as `compensation_required`. GAP-211 remains PARTIAL.

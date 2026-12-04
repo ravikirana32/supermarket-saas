@@ -3307,3 +3307,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P526 — Ecommerce exchange replacement stock reservation
 - Added MFA-protected store reservation API, exact replacement-line scope checks, inventory reservation integration and partial-failure compensation tracking. Requires completed inspection and settled exchange difference.
 - GAP-211 remains PARTIAL; settlement collection/refund and replacement fulfilment remain open.
+
+
+## P527 — Interrupted exchange reservation batch recovery
+- Added MFA-protected stale-batch recovery for exchange replacement inventory reservations, including identity-based stock reservation discovery and compensation handling.
+- GAP-211 remains PARTIAL; local interruption/concurrency acceptance remains outstanding.

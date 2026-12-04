@@ -2013,3 +2013,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P526 — Ecommerce exchange replacement stock reservation
 - Added a store-scoped replacement stock reservation workflow gated by completed exchange inspection and settled price difference. Each immutable replacement quote line requires an explicit warehouse/location and is reserved through inventory's stock reservation service.
 - Durable tenant-scoped reservation links and compensation handling cover multi-line failures; unresolved compensation is marked explicitly. GAP-211 remains PARTIAL; payment/refund collection, replacement fulfilment and COGS/ledger convergence remain open.
+
+
+## P527 — Interrupted exchange reservation batch recovery
+- Added a five-minute stale-processing recovery endpoint for exchange replacement stock batches. Recovery rechecks inspection/settlement gates, reuses stable inventory reservation identities, repairs missing exchange links and compensates partial active holds when safe completion is impossible.
+- Failed compensation is recorded as `compensation_required`; manual intervention remains visible. GAP-211 remains PARTIAL.

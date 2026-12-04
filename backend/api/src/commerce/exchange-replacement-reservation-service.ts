@@ -69,3 +69,66 @@ export async function listOrderExchangeReplacementReservations(tenantId:string,s
   WHERE r.tenant_id=:tenantId AND q.store_id=:storeId AND q.id=:quoteId ORDER BY r.created_at`,
   {replacements:{tenantId,storeId,quoteId},type:QueryTypes.SELECT,transaction:tx}));
 }
+
+/** Resume a reservation batch whose worker lease was interrupted; inventory idempotency keys prevent duplicate holds. */
+export async function recoverOrderExchangeReplacementStockReservation(tenantId:string,storeId:string,actorId:string,quoteId:string){
+ const claim=await withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT h.id,h.status,h.created_at AS "createdAt",q.status AS "quoteStatus",s.status AS "settlementStatus"
+   FROM commerce.order_exchange_replacement_reservation_requests h
+   JOIN commerce.order_exchange_quotes q ON q.id=h.quote_id AND q.tenant_id=h.tenant_id
+   JOIN commerce.order_exchange_settlements s ON s.quote_id=q.id AND s.tenant_id=q.tenant_id
+   WHERE h.tenant_id=:tenantId AND q.store_id=:storeId AND q.id=:quoteId FOR UPDATE OF h,q,s`,
+   {replacements:{tenantId,storeId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("EXCHANGE_REPLACEMENT_RESERVATION_REQUEST_NOT_FOUND",404);
+  if(rows[0].status==="reserved")return {done:true,requestId:rows[0].id,lines:[]};
+  if(rows[0].status!=="processing")fail("EXCHANGE_REPLACEMENT_RESERVATION_NOT_RECOVERABLE",409);
+  if(new Date(rows[0].createdAt).getTime()>Date.now()-5*60_000)fail("EXCHANGE_REPLACEMENT_RESERVATION_NOT_STALE",409);
+  if(rows[0].quoteStatus!=="inspection_complete"||rows[0].settlementStatus!=="settled")fail("EXCHANGE_REPLACEMENT_RESERVATION_GATE_CHANGED",409);
+  const lines=await sequelize.query<any>(`SELECT id AS "replacementLineId",variant_id AS "variantId",quantity::text AS quantity
+   FROM commerce.order_exchange_quote_replacement_lines WHERE tenant_id=:tenantId AND quote_id=:quoteId ORDER BY id`,
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  const mapped=await sequelize.query<any>("SELECT replacement_line_id AS id,status FROM commerce.order_exchange_replacement_reservations WHERE tenant_id=:tenantId AND request_id=:requestId",
+   {replacements:{tenantId,requestId:rows[0].id},type:QueryTypes.SELECT,transaction:tx});
+  return {done:false,requestId:rows[0].id,lines,mapped};
+ });
+ if(claim.done)return {requestId:claim.requestId,status:"reserved",replayed:true};
+ try{
+  for(const line of claim.lines){
+   if(claim.mapped.some((x:any)=>x.id===line.replacementLineId&&x.status==="active"))continue;
+   const choices=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT warehouse_id AS "warehouseId",location_id AS "locationId"
+    FROM inventory.stock_reservations WHERE tenant_id=:tenantId AND reference_type='commerce_exchange' AND reference_id=:quoteId
+     AND variant_id=:variantId AND quantity=:quantity::numeric AND status='active' ORDER BY created_at DESC LIMIT 1`,
+    {replacements:{tenantId,quoteId,variantId:line.variantId,quantity:line.quantity},type:QueryTypes.SELECT,transaction:tx}));
+   let reservationId=choices[0]?.id as string|undefined;
+   if(!reservationId){
+    const matching=claim.mapped.find((x:any)=>x.id===line.replacementLineId);
+    if(matching)fail("EXCHANGE_REPLACEMENT_RESERVATION_MAPPING_INCONSISTENT",409);
+    fail("EXCHANGE_REPLACEMENT_RESERVATION_ORPHAN_NOT_FOUND",409);
+   }
+   const details=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,warehouse_id AS "warehouseId",location_id AS "locationId"
+    FROM inventory.stock_reservations WHERE tenant_id=:tenantId AND reference_type='commerce_exchange' AND reference_id=:quoteId
+     AND variant_id=:variantId AND quantity=:quantity::numeric AND status='active' ORDER BY created_at DESC LIMIT 1`,
+    {replacements:{tenantId,quoteId,variantId:line.variantId,quantity:line.quantity},type:QueryTypes.SELECT,transaction:tx}));
+   if(!details.length)fail("EXCHANGE_REPLACEMENT_RESERVATION_ORPHAN_NOT_FOUND",409);
+   reservationId=details[0].id;
+   await withTenantTransaction(tenantId,tx=>sequelize.query(`INSERT INTO commerce.order_exchange_replacement_reservations
+    (tenant_id,request_id,replacement_line_id,stock_reservation_id,variant_id,warehouse_id,location_id,quantity,status)
+    VALUES(:tenantId,:requestId,:lineId,:reservationId,:variantId,:warehouseId,:locationId,:quantity,'active')
+    ON CONFLICT(tenant_id,request_id,replacement_line_id) DO NOTHING`,
+    {replacements:{tenantId,requestId:claim.requestId,lineId:line.replacementLineId,reservationId,variantId:line.variantId,
+     warehouseId:details[0].warehouseId,locationId:details[0].locationId,quantity:line.quantity},transaction:tx}));
+  }
+  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_replacement_reservation_requests SET status='reserved',completed_at=now(),last_error=NULL WHERE tenant_id=:tenantId AND id=:id AND status='processing'",
+   {replacements:{tenantId,id:claim.requestId},transaction:tx}));
+  return {requestId:claim.requestId,status:"reserved",recovered:true};
+ }catch(error:any){
+  const active=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id FROM inventory.stock_reservations WHERE tenant_id=:tenantId
+   AND reference_type='commerce_exchange' AND reference_id=:quoteId AND status='active' ORDER BY created_at DESC`,
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx}));
+  let compensationFailed=false;
+  for(const item of active){try{await releaseReservation(tenantId,{reservationId:item.id,idempotencyKey:"exchange-replacement-release:"+item.id,actorUserId:actorId});await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_replacement_reservations SET status='released' WHERE tenant_id=:tenantId AND stock_reservation_id=:id",{replacements:{tenantId,id:item.id},transaction:tx}));}catch{compensationFailed=true;}}
+  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_replacement_reservation_requests SET status=:status,last_error=:error,completed_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id:claim.requestId,status:compensationFailed?"compensation_required":"failed",error:String(error?.message??"RECOVERY_FAILED").slice(0,200)},transaction:tx}));
+  throw error;
+ }
+}
