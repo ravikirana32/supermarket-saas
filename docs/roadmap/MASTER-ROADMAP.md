@@ -2218,3 +2218,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P567 — Customer mobile exchange quote request
 - Added a Customer Mobile exchange request builder for completed, paid orders with return-line/quantity selection, available replacement variant/quantity selection, reason and idempotent authenticated/guest quote submission.
 - GAP-211 remains PARTIAL pending inventory/provider/finance and full device acceptance.
+
+
+## P568 — Multi-line customer mobile exchange requests
+- Customer Mobile exchange request builder now supports multiple returned order lines and replacement variants with per-line quantity editing in one idempotent request. Existing server-side bounds, duplicate prevention, reservation and quote rules remain authoritative.
+- GAP-211 remains PARTIAL pending local, inventory/provider/finance and mobile acceptance.

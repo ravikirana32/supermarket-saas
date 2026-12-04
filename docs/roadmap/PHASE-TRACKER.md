@@ -3510,3 +3510,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P567 implementation update — 2026-12-04
 - Customer Mobile can now request exchange quotes on completed, paid orders by selecting return line/quantity and an available replacement variant/quantity, with a reason and idempotency key. Authenticated and guest paths are supported; order detail refreshes to show the quote.
 - GAP-211 remains PARTIAL. Contract authored, not executed; TypeScript/build, authenticated/guest API, quantity/reservation concurrency and mobile device acceptance remain owner-deferred.
+
+
+## Section F — P568 implementation update — 2026-12-04
+- Extended Customer Mobile exchange request builder to support multiple return lines and replacement variants with editable quantities. Submits one idempotent request through existing authenticated/guest APIs.
+- GAP-211 remains PARTIAL. Contract authored, not executed; TypeScript/build, API, reservation concurrency and mobile device acceptance remain owner-deferred.

@@ -1058,3 +1058,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P567 delivered scope
 - Customer Mobile exchange quote request builder for completed/paid orders: return line and quantity, replacement variant and quantity, reason, idempotent submission.
 - Authenticated and guest API paths reuse existing server-side eligibility, line reservation and quote calculation rules.
+
+
+## P568 delivered scope
+- Multi-line exchange request builder with add/remove return lines, add/remove replacement variants and per-line quantity editing.
+- Existing server-side line bounds, duplicate checks, reservation locking, price/tax snapshot and idempotency checks remain authoritative.
