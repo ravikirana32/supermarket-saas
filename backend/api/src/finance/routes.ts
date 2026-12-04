@@ -17,7 +17,7 @@ import {createGstReturnAdjustment,listGstReturnAdjustments,reviewGstReturnAdjust
 import {previewGstItcUtilization} from "./gst-itc-utilization-service.js";
 import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRequest,listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
-import {createGstGspConnector,listGstGspConnectors,reviewGstGspConnector,disableGstGspConnector,createGstReturnSubmission,listGstReturnSubmissions,reviewGstReturnSubmission} from "./gst-gsp-governance-service.js";
+import {createGstGspConnector,listGstGspConnectors,reviewGstGspConnector,disableGstGspConnector,createGstReturnSubmission,listGstReturnSubmissions,reviewGstReturnSubmission,createGstReturnSubmissionReceipt,listGstReturnSubmissionReceipts,reviewGstReturnSubmissionReceipt} from "./gst-gsp-governance-service.js";
 import {createSupplierTdsPaymentRequest,reviewSupplierTdsPaymentRequest,listSupplierTdsPaymentRequests,listOutstandingSupplierTdsLiabilityAccounts} from "./supplier-tds-payment-service.js";
 import {getGstComponentReconciliation} from "./gst-component-reconciliation-service.js";
 import {exportSupplierTdsCompliancePack} from "./supplier-tds-compliance-pack-service.js";
@@ -409,6 +409,23 @@ financeRouter.post("/finance/gst-return-submissions/:submissionId/review",requir
  try{const id=z.string().uuid().safeParse(req.params.submissionId),p=z.object({decision:z.enum(["approved_waiting_transport","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
   return res.json({data:await reviewGstReturnSubmission(req.tenant!.tenantId,req.auth!.userId,id.data,p.data),transportEnabled:false});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/gst-return-submission-receipts",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({submissionId:z.string().uuid().optional()}).strict().safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listGstReturnSubmissionReceipts(req.tenant!.tenantId,p.data.submissionId),externalStatusVerified:false});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-return-submissions/:submissionId/receipts",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.submissionId),p=z.object({providerReference:z.string().trim().min(3).max(160),acknowledgementNumber:z.string().trim().max(160).nullable().optional(),acknowledgementDate:z.string().datetime().nullable().optional(),providerStatus:z.enum(["accepted","rejected","processing","unknown"]),responseSha256:z.string().regex(/^[a-fA-F0-9]{64}$/),evidenceReference:z.string().trim().min(4).max(240),operatorNote:z.string().trim().min(5).max(500),idempotencyKey:z.string().trim().min(8).max(160)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.status(201).json({data:await createGstReturnSubmissionReceipt(req.tenant!.tenantId,req.auth!.userId,id.data,p.data),externalStatusVerified:false});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-return-submission-receipts/:receiptId/review",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.receiptId),p=z.object({decision:z.enum(["recorded_unverified","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await reviewGstReturnSubmissionReceipt(req.tenant!.tenantId,req.auth!.userId,id.data,p.data),externalStatusVerified:false});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/gst-return-adjustments",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
