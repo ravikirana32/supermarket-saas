@@ -1817,4 +1817,4 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 | P483 | Partial marketplace seller reserve releases | Source delivered - runtime/provider/accounting acceptance pending | Support idempotent partial reserve release portions, cumulative balances, maker-checker rejection, definitive failure rollback and Superadmin ledger visibility |
 
-| P485 | Marketplace seller reserve account mapping alignment | Source delivered - runtime/accounting acceptance pending | Align live seller reserve cash journal postings with established platform payment clearing and P484 historical backfill; preserve reserve/payable/receivable mappings |
+| P485 | Marketplace seller reserve journal visibility and tenant correlation | Source delivered - runtime/accounting acceptance pending | Tenant-bind hold/release journal references and accounting exception counts; expose bounded exception detail to authorized platform readers while preserving dedicated marketplace cash clearing |
