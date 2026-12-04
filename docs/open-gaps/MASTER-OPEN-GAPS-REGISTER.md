@@ -2392,3 +2392,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P474 implementation update — GST provider receipt evidence
 - Added an idempotent, tenant-scoped manual provider receipt evidence lifecycle linked to approved-waiting-transport submissions. Provider status and acknowledgement details are stored with response SHA-256 and evidence reference, then independently reviewed as `recorded_unverified` or rejected.
 - No provider callback signature or GSTN acknowledgement is verified, and no filing status is advanced. GAP-203 remains PARTIAL; no gap-count/status promotion.
+
+## P475 implementation update — HSN/SAC and UQC reference catalogue
+- Added tenant-maintained, effective-dated, source-referenced HSN/SAC/UQC entries with independent MFA review and a date-bounded POS/ecommerce match report. Missing/unmapped codes and UQC mapping/mismatch are surfaced.
+- This is not a bundled official government catalogue or statutory certification. GAP-203 remains PARTIAL; official code validation, complete statutory returns and provider/GSTN filing remain outstanding.
