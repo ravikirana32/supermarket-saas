@@ -2336,3 +2336,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P460 implementation update — Supplier TDS payment settlement
 - Added outstanding TDS liability balances and challan-referenced payment settlement requests with allocations, independent MFA maker-checker approval, outstanding-balance revalidation and balanced liability-clearing journal posting; tenant RLS and immutable audit evidence included.
 - GAP-204 remains PARTIAL; this records an external payment already made and does not verify Income Tax Department challan/CIN or file Form 26Q/24Q. Government issuer verification and official eTDS/FVU filing remain. No count/status promotion.
+
+## P461 implementation update — TDS bank reconciliation
+- Added automatic/manual bank statement matching for approved supplier TDS challan payment requests with tenant bank account, amount, date, challan reference and posted-journal validation.
+- GAP-204 remains PARTIAL; this does not verify Income Tax Department challan/CIN or file eTDS/FVU returns. No count/status promotion.
