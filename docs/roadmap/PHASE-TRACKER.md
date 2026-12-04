@@ -3087,3 +3087,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P475 — Governed HSN/SAC and UQC reference catalogue
 - Added tenant-maintained effective-dated HSN/SAC/UQC catalogue with source provenance, independent MFA approval, overlap prevention, forced RLS and append-only audit.
 - Added date-bounded POS/ecommerce snapshot match report for missing/unmapped codes and UQC mapping/mismatch. This is not official CBIC/GSTN certification. GAP-203 remains PARTIAL; contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser acceptance owner-deferred.
+
+## P476 — GST return readiness integration for HSN/SAC and UQC catalogue
+- GST preparation pack now includes P475 catalogue validation; GSTR-1 readiness blocks outward code mappings missing an approved effective-dated tenant reference, missing UQC mapping and UQC mismatch.
+- Pack digest covers the validation evidence and warns that tenant catalogue matches are not official CBIC/GSTN certification. GAP-203 remains PARTIAL; contract authored, not executed; build/database/API/browser/tax acceptance owner-deferred.
