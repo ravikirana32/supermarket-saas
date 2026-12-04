@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const tax=fs.readFileSync(new URL("../src/procurement/supplier-tax-profile-service.ts",import.meta.url),"utf8");
+const portal=fs.readFileSync(new URL("../src/procurement/supplier-portal-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../src/procurement/routes.ts",import.meta.url),"utf8");
+const portalRoutes=fs.readFileSync(new URL("../src/procurement/supplier-portal-routes.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../apps/supplier-portal/src/main.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../database/migrations/202612040036-supplier-foreign-tax-identity.sql",import.meta.url),"utf8");
+test("P436 encrypts foreign TIN with country-bound authenticated encryption and returns masked identity only",()=>{assert.match(tax,/supplier-foreign-tin:v1:/);assert.match(tax,/tin_ciphertext/);assert.match(tax,/tinMasked/);});
+test("P436 enforces independent maker-checker review and keeps treaty benefit separate",()=>{assert.match(tax,/SUPPLIER_FOREIGN_TAX_MAKER_CANNOT_REVIEW/);assert.match(tax,/domestic_default_until_treaty_rules_are_separately_approved/);});
+test("P436 exposes tenant-admin and supplier-portal submit/list workflows",()=>{assert.match(routes,/foreign-tax-profile/);assert.match(portalRoutes,/supplier-portal\/foreign-tax-profiles/);assert.match(portal,/supplierContactQuery/);assert.match(ui,/Foreign supplier tax identity/);});
+test("P436 uses tenant RLS and append-only evidence events",()=>{assert.match(migration,/ENABLE ROW LEVEL SECURITY/);assert.match(migration,/supplier_foreign_tax_profile_events_append_only/);});

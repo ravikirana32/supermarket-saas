@@ -2,7 +2,7 @@ import { Router } from "express";
 import { approvePurchaseOrderStep, rejectPurchaseOrderStep } from "./gr6-service.js";
 import { z } from "zod";
 import { requireAuth,requireRecentMfa } from "../auth/middleware.js";
-import { createSupplierTaxProfile,listSupplierTaxProfiles,reviewSupplierTaxProfile } from "./supplier-tax-profile-service.js";
+import { createSupplierTaxProfile,listSupplierTaxProfiles,reviewSupplierTaxProfile,createSupplierForeignTaxProfile,listSupplierForeignTaxProfiles,reviewSupplierForeignTaxProfile } from "./supplier-tax-profile-service.js";
 import { resolveTenantContext } from "../tenancy/context.js";
 import { requireTenantPermission } from "../tenancy/authorization.js";
 import { createSupplier,listSuppliers,upsertSupplierProduct,addSupplierPrice,createPurchaseOrder,
@@ -34,6 +34,15 @@ procurementRouter.get("/procurement/suppliers/:supplierId/tax-profile",requireTe
 });
 procurementRouter.put("/procurement/suppliers/:supplierId/tax-profile",requireTenantPermission("procurement.supplier.manage"),requireRecentMfa,async(req,res,next)=>{
  try{const id=uuid.safeParse(req.params.supplierId),p=z.object({panNumber:z.string().trim().regex(/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/),legalEntityType:z.enum(["individual","company","huf","firm","association_of_persons","trust","body_of_individuals","local_authority","artificial_juridical_person","government"])}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.status(201).json({data:await createSupplierTaxProfile(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});}catch(e){return next(e);}
+});
+procurementRouter.get("/procurement/suppliers/:supplierId/foreign-tax-profile",requireTenantPermission("procurement.supplier.read"),async(req,res,next)=>{
+ try{const id=uuid.safeParse(req.params.supplierId);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await listSupplierForeignTaxProfiles(req.tenant!.tenantId,id.data)});}catch(e){return next(e);}
+});
+procurementRouter.put("/procurement/suppliers/:supplierId/foreign-tax-profile",requireTenantPermission("procurement.supplier.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=uuid.safeParse(req.params.supplierId),p=z.object({countryCode:z.string().length(2),taxIdentificationNumber:z.string().trim().min(2).max(60),legalEntityType:z.enum(["individual","company","huf","firm","association_of_persons","trust","body_of_individuals","local_authority","artificial_juridical_person","government"]),taxFormType:z.enum(["w8_ben","w8_ben_e","residency_certificate","other"]),treatyReliefClaimed:z.boolean(),treatyArticle:z.string().trim().max(120).nullable().optional(),validFrom:z.string().date(),validTo:z.string().date(),evidenceReference:z.string().trim().min(4).max(500)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.status(201).json({data:await createSupplierForeignTaxProfile(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});}catch(e){return next(e);}
+});
+procurementRouter.post("/procurement/supplier-foreign-tax-profiles/:profileId/review",requireTenantPermission("procurement.supplier.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=uuid.safeParse(req.params.profileId),p=z.object({decision:z.enum(["accepted","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.json({data:await reviewSupplierForeignTaxProfile(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});}catch(e){return next(e);}
 });
 procurementRouter.post("/procurement/supplier-tax-profiles/:profileId/review",requireTenantPermission("procurement.supplier.manage"),requireRecentMfa,async(req,res,next)=>{
  try{const id=uuid.safeParse(req.params.profileId),p=z.object({decision:z.enum(["accepted","rejected"]),evidenceReference:z.string().trim().min(4).max(500),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.json({data:await reviewSupplierTaxProfile(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});}catch(e){return next(e);}

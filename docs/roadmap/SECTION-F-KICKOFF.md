@@ -439,3 +439,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added append-only observation storage, platform permission-gated bounded health API and Superadmin FX provider health panel.
 - GAP-184 remains PARTIAL for finance sign-off and production operational acceptance; P434 FX settlement reconciliation and P435 provider telemetry are source-implemented.
 - Local PostgreSQL/RLS, TypeScript/build, API and Superadmin browser acceptance remain owner-deferred.
+
+
+## Section F — P436 implementation update — 2026-12-04
+- Added encrypted foreign supplier TIN identity capture, supplier-portal submission and tenant procurement review/list APIs.
+- MFA maker-checker review, masked identifiers, country-bound authenticated encryption and append-only event evidence are implemented.
+- Treaty claims are not automatically used to reduce withholding. GAP-204 remains PARTIAL for secure document upload/storage, government verification, official eTDS/FVU filing and three-way exception resolution.
+- Local migration/RLS, encryption-key, build/typecheck and supplier-portal browser acceptance remain owner-deferred.

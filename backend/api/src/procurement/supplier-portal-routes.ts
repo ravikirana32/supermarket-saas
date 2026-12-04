@@ -8,6 +8,7 @@ import {
 } from "./supplier-portal-service.js";
 
 import { listSupplierPortalDeliveryWindows, bookSupplierPortalDelivery } from "./supplier-operations-service.js";
+import { listSupplierPortalForeignTaxProfiles,submitSupplierPortalForeignTaxProfile } from "./supplier-portal-service.js";
 
 export const supplierPortalRouter = Router();
 supplierPortalRouter.use(requireAuth, resolveTenantContext);
@@ -55,6 +56,12 @@ supplierPortalRouter.post("/procurement/supplier-portal/purchase-orders/:purchas
  }catch(error){return next(error);}
 });
 
+supplierPortalRouter.get("/procurement/supplier-portal/foreign-tax-profiles",async(req,res,next)=>{
+ try{return res.json({data:await listSupplierPortalForeignTaxProfiles(req.tenant!.tenantId,req.auth!.userId)});}catch(error){return next(error);}
+});
+supplierPortalRouter.post("/procurement/supplier-portal/foreign-tax-profiles",requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({supplierId:z.string().uuid(),countryCode:z.string().length(2),taxIdentificationNumber:z.string().trim().min(2).max(60),legalEntityType:z.enum(["individual","company","huf","firm","association_of_persons","trust","body_of_individuals","local_authority","artificial_juridical_person","government"]),taxFormType:z.enum(["w8_ben","w8_ben_e","residency_certificate","other"]),treatyReliefClaimed:z.boolean(),treatyArticle:z.string().trim().max(120).nullable().optional(),validFrom:z.string().date(),validTo:z.string().date(),evidenceReference:z.string().trim().min(4).max(500)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.status(201).json({data:await submitSupplierPortalForeignTaxProfile(req.tenant!.tenantId,req.auth!.userId,p.data)});}catch(error){return next(error);}
+});
 supplierPortalRouter.get("/procurement/supplier-portal/tds-certificates",async(req,res,next)=>{
  try{return res.json({data:await listSupplierPortalTdsCertificates(req.tenant!.tenantId,req.auth!.userId)});}
  catch(error){return next(error);}

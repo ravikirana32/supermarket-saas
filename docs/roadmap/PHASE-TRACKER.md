@@ -2906,3 +2906,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Marketplace order FX quote requests now persist best-effort success/failure observations with currency pair, latency, quote timestamp and bounded failure code. Telemetry persistence failures never block checkout.
 - Added append-only user-scoped observation storage with platform read policy and a bounded Superadmin health endpoint showing success rate, failures, latency and recent quote outcomes.
 - GAP-184 remains PARTIAL for finance sign-off and production operational acceptance. Local migration/RLS, typecheck/build and browser/API checks remain owner-deferred.
+
+
+## P436 — Foreign supplier tax identity and review lifecycle
+- Added a separate non-India foreign TIN profile with country-bound AES-GCM encryption, keyed HMAC uniqueness, masked reads, residency/tax form/treaty evidence metadata and validity dates.
+- Supplier portal can submit and list foreign tax profiles; procurement users can inspect profiles and perform MFA maker-checker review. Resubmission resets approval and appends immutable event evidence.
+- Treaty relief is recorded as a claim only; withholding remains on domestic rules until separate treaty-specific rule governance is approved. GAP-204 remains PARTIAL for secure document storage, government issuer verification, official filing and three-way exception resolution.
+- Local migration/RLS, encryption-key, TypeScript/build and browser/API acceptance remain owner-deferred.

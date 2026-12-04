@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { QueryTypes } from "sequelize";
 import { sequelize } from "../db/index.js";
 import { withTenantTransaction } from "../tenancy/context.js";
+import { createSupplierForeignTaxProfile, type ForeignTaxInput } from "./supplier-tax-profile-service.js";
 
 function fail(code: string, statusCode = 409): never {
   throw Object.assign(new Error(code), { statusCode });
