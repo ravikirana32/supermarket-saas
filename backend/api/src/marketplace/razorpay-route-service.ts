@@ -774,17 +774,19 @@ async function recordMarketplaceSellerReserveReleaseTransfer(actorId:string,requ
  const providerStatus=String(transfer.status??"").toLowerCase();
  const next=providerStatus==="processed"?"confirmed":providerStatus==="failed"?"failed":["created","pending","queued"].includes(providerStatus)?"pending":"attention_required";
  return userTx(actorId,async tx=>{
-  const rows=await sequelize.query<any>("UPDATE marketplace.parent_payment_seller_reserve_releases SET status=:status,provider_transfer_id=:transferId,provider_response=CAST(:response AS jsonb),failure_code=:failure,dispatched_at=COALESCE(dispatched_at,now()),confirmed_at=CASE WHEN :status='confirmed' THEN COALESCE(confirmed_at,now()) ELSE confirmed_at END,updated_at=now() WHERE id=:id AND status<>'confirmed' RETURNING id",
+  const current=await sequelize.query<any>("SELECT status,provider_transfer_id FROM marketplace.parent_payment_seller_reserve_releases WHERE id=:id FOR UPDATE",{replacements:{id:request.id},type:QueryTypes.SELECT,transaction:tx});
+  if(!current.length)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_NOT_FOUND",404);
+  if(["confirmed","failed","cancelled"].includes(String(current[0].status)))return {id:request.id,status:current[0].status,providerTransferId:current[0].provider_transfer_id};
+  const rows=await sequelize.query<any>("UPDATE marketplace.parent_payment_seller_reserve_releases SET status=:status,provider_transfer_id=:transferId,provider_response=CAST(:response AS jsonb),failure_code=:failure,dispatched_at=COALESCE(dispatched_at,now()),confirmed_at=CASE WHEN :status='confirmed' THEN COALESCE(confirmed_at,now()) ELSE confirmed_at END,updated_at=now() WHERE id=:id AND status NOT IN ('confirmed','failed','cancelled') RETURNING id",
    {replacements:{status:next,transferId:transfer.id,response:JSON.stringify({id:transfer.id,status:transfer.status,source:transfer.source,recipient:transfer.recipient,amount:transfer.amount,currency:transfer.currency}),failure:next==="failed"?"PROVIDER_SELLER_RESERVE_TRANSFER_FAILED":next==="attention_required"?"PROVIDER_SELLER_RESERVE_TRANSFER_STATUS_UNSUPPORTED":null,id:request.id},type:QueryTypes.SELECT,transaction:tx});
   if(next==="confirmed"&&rows.length){
    await applyMarketplaceSellerReserveReceivableOffsets(tx,request,actorId);
-   const reserve=await sequelize.query<any>("UPDATE marketplace.parent_payment_seller_reserves SET status='released',released_at=now(),release_reason=CASE WHEN :recoveryOffset::bigint>0 THEN 'matured_reserve_netted_and_transferred' ELSE 'matured_reserve_provider_transfer_confirmed' END,updated_at=now() WHERE id=:reserveId AND user_id=:userId AND status='held' RETURNING id,tenant_id,reserve_amount_minor::text AS amount_minor",
-    {replacements:{reserveId:request.reserve_id,userId:request.user_id,recoveryOffset:request.recovery_offset_minor??'0'},type:QueryTypes.SELECT,transaction:tx});
-   if(!reserve.length)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_FINALIZATION_CONFLICT",409);
-   await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_events(reserve_id,attempt_id,parent_order_id,user_id,tenant_id,event_key,event_type,metadata) VALUES(:reserveId,:attemptId,:parentId,:userId,:tenantId,:eventKey,'reserve_released',CAST(:metadata AS jsonb)) ON CONFLICT(tenant_id,event_key) DO NOTHING",
-    {replacements:{reserveId:request.reserve_id,attemptId:request.attempt_id,parentId:request.parent_order_id,userId:request.user_id,tenantId:request.tenant_id,eventKey:"seller-reserve-released:"+request.id,metadata:JSON.stringify({releaseRequestId:request.id,amountMinor:reserve[0].amount_minor,recoveryOffsetMinor:request.recovery_offset_minor??"0",providerTransferId:transfer.id,actorId:actorId})},transaction:tx});
+   await finalizeMarketplaceSellerReserveReleasePortion(tx,request,actorId,BigInt(String(request.recovery_offset_minor??"0"))>0n?"matured_reserve_netted_and_transferred":"matured_reserve_provider_transfer_confirmed",String(transfer.id));
   }
-  if(next==="failed"&&rows.length)await releaseMarketplaceSellerReserveReceivableOffsets(tx,request,actorId);
+  if(next==="failed"&&rows.length){
+   await releaseMarketplaceSellerReserveReceivableOffsets(tx,request,actorId);
+   await releaseMarketplaceSellerReservePendingPortion(tx,request,"provider_transfer_failed");
+  }
   await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_release_events(release_request_id,reserve_id,attempt_id,parent_order_id,user_id,tenant_id,actor_user_id,event_key,event_type,metadata) VALUES(:requestId,:reserveId,:attemptId,:parentId,:userId,:tenantId,:actor,:eventKey,:eventType,CAST(:metadata AS jsonb)) ON CONFLICT(tenant_id,event_key) DO NOTHING",
    {replacements:{requestId:request.id,reserveId:request.reserve_id,attemptId:request.attempt_id,parentId:request.parent_order_id,userId:request.user_id,tenantId:request.tenant_id,actor:actorId,eventKey:"release-transfer-state:"+request.id+":"+next,eventType:"transfer_"+next,metadata:JSON.stringify({providerTransferId:transfer.id,providerStatus:transfer.status,amountMinor:request.amount_minor})},transaction:tx});
   return {id:request.id,status:next,providerTransferId:transfer.id};
