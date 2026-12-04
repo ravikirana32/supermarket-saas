@@ -1,4 +1,5 @@
 BEGIN;
+ALTER TABLE delivery.driver_availability_windows ADD CONSTRAINT driver_availability_windows_id_tenant_unique UNIQUE(id,tenant_id);
 CREATE TABLE delivery.driver_shift_reminder_jobs(
  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
  tenant_id UUID NOT NULL,

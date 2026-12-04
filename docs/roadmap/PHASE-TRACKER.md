@@ -2883,3 +2883,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added durable 24-hour and 2-hour reminder jobs for active driver availability windows and a worker command that processes tenant queues with `SKIP LOCKED`.
 - Queues idempotent `DELIVERY_DRIVER_SHIFT_REMINDER` emails with driver/store identity and shift start/end; windows without email addresses are marked skipped.
 - Added worker package script and RLS-protected reminder-job table. GAP-191 remains PARTIAL only for broader operational acceptance; migration/RLS, worker scheduling/provider delivery, API/build and mobile acceptance remain owner-deferred.
+
+
+## P432 — Driver shift reminder tenant FK correction
+- Added the composite `(id, tenant_id)` unique key to availability windows before the P431 reminder-job foreign key is created.
+- Updated rollback to drop the reminder table first and then remove the additional unique constraint. Added a migration-order contract; PostgreSQL execution remains owner-deferred.
