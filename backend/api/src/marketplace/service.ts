@@ -100,11 +100,13 @@ export async function createMarketplaceOrder(userId:string,input:{
  if(fulfilmentMethod==="delivery"&&!input.address)throw fail("MARKETPLACE_DELIVERY_ADDRESS_REQUIRED",400);
  // Validate every child store's delivery profile, service zone, tax setup and requested slot
  // before the parent saga creates any store order. Checkout repeats the quote and reserves capacity.
+ const deliveryQuoteSnapshots:any[]=[];
  if(fulfilmentMethod==="delivery"){
   const quotes=[];
   for(const item of resolved){
    const quote=await quoteCartDelivery(item.tenantId,userId,{cartId:item.cart.id,address:input.address!,
     paymentMethod,deliverySlotId:item.deliverySlotId,channel:"marketplace"});
+   deliveryQuoteSnapshots.push({tenantSlug:item.tenantSlug,storeId:item.store.id,storeName:item.store.name,localCurrencyCode:quote.currencyCode,deliveryFeeMinor:quote.deliveryFeeMinor??"0",deliveryTaxableMinor:quote.deliveryTaxableMinor??"0",deliveryTaxMinor:quote.deliveryTaxMinor??"0",deliveryCgstMinor:quote.deliveryCgstMinor??"0",deliverySgstMinor:quote.deliverySgstMinor??"0",deliveryIgstMinor:quote.deliveryIgstMinor??"0",deliveryCessMinor:quote.deliveryCessMinor??"0",distanceKm:quote.distanceKm??null,zoneId:quote.zoneId??null,slotId:quote.slotId??null,slotStartsAt:quote.slotStartsAt??null,slotEndsAt:quote.slotEndsAt??null});
    quotes.push({storeId:item.store.id,storeName:item.store.name,slotId:quote.slotId,
     startsAt:quote.slotStartsAt?new Date(quote.slotStartsAt).getTime():null,
     endsAt:quote.slotEndsAt?new Date(quote.slotEndsAt).getTime():null});
@@ -143,11 +145,26 @@ export async function createMarketplaceOrder(userId:string,input:{
  const fx=(source:string)=>{const quote=fxSnapshot[source.toUpperCase()];if(!quote)throw fail("MARKETPLACE_FX_RATE_NOT_CONFIGURED",409);return quote.rate;};
  const fxSource=(source:string)=>fxSnapshot[source.toUpperCase()]?.source??"identity";
  const convert=(minor:string,rate:number)=>((BigInt(minor)*BigInt(Math.round(rate*100000000))+50000000n)/100000000n).toString();
+ const deliveryFeeStores=deliveryQuoteSnapshots.map((q:any)=>{
+  const local=String(q.localCurrencyCode).trim().toUpperCase(),rate=fx(local),fee=BigInt(q.deliveryFeeMinor),tax=BigInt(q.deliveryTaxMinor);
+  return {...q,settlementCurrencyCode:currency,settlementDeliveryFeeMinor:convert(fee.toString(),rate),settlementDeliveryTaxMinor:convert(tax.toString(),rate),settlementDeliveryChargeMinor:convert((fee+tax).toString(),rate),settlementDeliveryCgstMinor:convert(String(q.deliveryCgstMinor),rate),settlementDeliverySgstMinor:convert(String(q.deliverySgstMinor),rate),settlementDeliveryIgstMinor:convert(String(q.deliveryIgstMinor),rate),settlementDeliveryCessMinor:convert(String(q.deliveryCessMinor),rate)};
+ });
+ const deliveryFeeTotals=deliveryFeeStores.reduce((total:any,q:any)=>({
+  deliveryFeeMinor:(BigInt(total.deliveryFeeMinor)+BigInt(q.settlementDeliveryFeeMinor)).toString(),
+  deliveryTaxMinor:(BigInt(total.deliveryTaxMinor)+BigInt(q.settlementDeliveryTaxMinor)).toString(),
+  totalMinor:(BigInt(total.totalMinor)+BigInt(q.settlementDeliveryChargeMinor)).toString(),
+  deliveryCgstMinor:(BigInt(total.deliveryCgstMinor)+BigInt(q.settlementDeliveryCgstMinor)).toString(),
+  deliverySgstMinor:(BigInt(total.deliverySgstMinor)+BigInt(q.settlementDeliverySgstMinor)).toString(),
+  deliveryIgstMinor:(BigInt(total.deliveryIgstMinor)+BigInt(q.settlementDeliveryIgstMinor)).toString(),
+  deliveryCessMinor:(BigInt(total.deliveryCessMinor)+BigInt(q.settlementDeliveryCessMinor)).toString()
+ }),{deliveryFeeMinor:"0",deliveryTaxMinor:"0",totalMinor:"0",deliveryCgstMinor:"0",deliverySgstMinor:"0",deliveryIgstMinor:"0",deliveryCessMinor:"0"});
+ const deliveryFeeSummary={quoteSource:deliveryFeeStores.length?"per_store_preflight":"not_applicable",currencyCode:currency,storeCount:deliveryFeeStores.length,stores:deliveryFeeStores,totals:deliveryFeeTotals};
  const parent=await withUserTransaction(userId,async tx=>{
   await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
    {replacements:{key:`marketplace:${userId}:${input.idempotencyKey}`},transaction:tx});
-  const existing=await sequelize.query<any>(`SELECT id,order_number,status,total_minor,currency_code,child_count
-   FROM marketplace.parent_orders WHERE user_id=:userId AND idempotency_key=:key FOR UPDATE`,
+  const existing=await sequelize.query<any>(`SELECT p.id,p.order_number,p.status,p.total_minor,p.currency_code,p.child_count,c.delivery_fee_summary AS "deliveryFeeSummary"
+   FROM marketplace.parent_orders p LEFT JOIN marketplace.parent_order_saga_context c ON c.parent_order_id=p.id AND c.user_id=p.user_id
+   WHERE p.user_id=:userId AND p.idempotency_key=:key FOR UPDATE OF p`,
    {replacements:{userId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
   if(existing.length)return {existing:true,...existing[0]};
   const number=`MKT-${new Date().toISOString().replace(/\D/g,"").slice(0,14)}-${randomUUID().slice(0,8).toUpperCase()}`;
@@ -159,9 +176,9 @@ export async function createMarketplaceOrder(userId:string,input:{
   await sequelize.query(\`INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata)
    VALUES(:id,:userId,'marketplace_order_preparing',CAST(:metadata AS jsonb))\`,
    {replacements:{id:rows[0].id,userId,metadata:JSON.stringify({storeCount:resolved.length})},transaction:tx});
-  await sequelize.query(\`INSERT INTO marketplace.parent_order_saga_context(parent_order_id,user_id,payment_method,fulfilment_method,currency_code,address,profile,provider_code,fx_snapshot)
-   VALUES(:parentId,:userId,:paymentMethod,:fulfilmentMethod,:currency,CAST(:address AS jsonb),CAST(:profile AS jsonb),:providerCode,CAST(:fxSnapshot AS jsonb))\`,
-   {replacements:{parentId:rows[0].id,userId,paymentMethod,fulfilmentMethod,currency,address:input.address?JSON.stringify(input.address):null,profile:JSON.stringify(input.profile),providerCode:input.providerCode??null,fxSnapshot:JSON.stringify(fxSnapshot)},transaction:tx});
+  await sequelize.query(\`INSERT INTO marketplace.parent_order_saga_context(parent_order_id,user_id,payment_method,fulfilment_method,currency_code,address,profile,provider_code,fx_snapshot,delivery_fee_summary)
+   VALUES(:parentId,:userId,:paymentMethod,:fulfilmentMethod,:currency,CAST(:address AS jsonb),CAST(:profile AS jsonb),:providerCode,CAST(:fxSnapshot AS jsonb),CAST(:deliveryFeeSummary AS jsonb))\`,
+   {replacements:{parentId:rows[0].id,userId,paymentMethod,fulfilmentMethod,currency,address:input.address?JSON.stringify(input.address):null,profile:JSON.stringify(input.profile),providerCode:input.providerCode??null,fxSnapshot:JSON.stringify(fxSnapshot),deliveryFeeSummary:JSON.stringify(deliveryFeeSummary)},transaction:tx});
   for(let index=0;index<resolved.length;index++){
    const item=resolved[index],localCurrency=String(item.store.currency_code).trim().toUpperCase();
    await sequelize.query(\`INSERT INTO marketplace.parent_order_saga_steps
@@ -243,7 +260,7 @@ export async function createMarketplaceOrder(userId:string,input:{
    return rows[0];
   }):{total:"0",count:0};
   const children=await parentChildren(userId,parent.id);
-  return {replayed:false,parentOrder:{...parent,status:paymentMethod==="online"?"payment_pending":"placed",total_minor:total.total,currency_code:currency,child_count:total.count},children:await hydrateChildren(userId,children)};
+  return {replayed:false,parentOrder:{...parent,status:paymentMethod==="online"?"payment_pending":"placed",total_minor:total.total,currency_code:currency,child_count:total.count,deliveryFeeSummary},children:await hydrateChildren(userId,children)};
  }catch(error:any){
   for(const child of created.reverse()){
    try{
@@ -285,10 +302,10 @@ function summarizeChildren(children:any[]){
  return "placed";
 }
 export async function listMarketplaceOrders(userId:string){
- const parents=await withUserTransaction(userId,tx=>sequelize.query<any>(`SELECT id,order_number AS "orderNumber",status,payment_method AS "paymentMethod",
-  total_minor AS "totalMinor",currency_code AS "currencyCode",child_count AS "childCount",placed_at AS "placedAt",
-  created_at AS "createdAt",compensation_required AS "compensationRequired"
-  FROM marketplace.parent_orders WHERE user_id=:userId
+ const parents=await withUserTransaction(userId,tx=>sequelize.query<any>(`SELECT p.id,p.order_number AS "orderNumber",p.status,p.payment_method AS "paymentMethod",
+  p.total_minor AS "totalMinor",p.currency_code AS "currencyCode",p.child_count AS "childCount",p.placed_at AS "placedAt",
+  p.created_at AS "createdAt",p.compensation_required AS "compensationRequired",c.delivery_fee_summary AS "deliveryFeeSummary"
+  FROM marketplace.parent_orders p LEFT JOIN marketplace.parent_order_saga_context c ON c.parent_order_id=p.id AND c.user_id=p.user_id WHERE p.user_id=:userId
   ORDER BY created_at DESC LIMIT 100`,{replacements:{userId},type:QueryTypes.SELECT,transaction:tx}));
  const result=[];
  for(const parent of parents){
@@ -320,10 +337,10 @@ function summarizeMarketplaceDeliveryLegs(children:any[]){
 }
 
 export async function getMarketplaceOrder(userId:string,parentOrderId:string){
- const parents=await withUserTransaction(userId,tx=>sequelize.query<any>(`SELECT id,order_number AS "orderNumber",status,payment_method AS "paymentMethod",
-  total_minor AS "totalMinor",currency_code AS "currencyCode",child_count AS "childCount",placed_at AS "placedAt",
-  created_at AS "createdAt",compensation_required AS "compensationRequired"
-  FROM marketplace.parent_orders WHERE id=:parentOrderId AND user_id=:userId`,
+ const parents=await withUserTransaction(userId,tx=>sequelize.query<any>(`SELECT p.id,p.order_number AS "orderNumber",p.status,p.payment_method AS "paymentMethod",
+  p.total_minor AS "totalMinor",p.currency_code AS "currencyCode",p.child_count AS "childCount",p.placed_at AS "placedAt",
+  p.created_at AS "createdAt",p.compensation_required AS "compensationRequired",c.delivery_fee_summary AS "deliveryFeeSummary"
+  FROM marketplace.parent_orders p LEFT JOIN marketplace.parent_order_saga_context c ON c.parent_order_id=p.id AND c.user_id=p.user_id WHERE p.id=:parentOrderId AND p.user_id=:userId`,
   {replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx}));
  if(!parents.length)throw fail("MARKETPLACE_ORDER_NOT_FOUND",404);
  const children=await parentChildren(userId,parentOrderId);

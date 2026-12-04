@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const service=fs.readFileSync(new URL("./service.ts",import.meta.url),"utf8");
+const app=fs.readFileSync(new URL("../../../../apps/customer-mobile/App.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../../database/migrations/202612040003-marketplace-delivery-fee-aggregation.sql",import.meta.url),"utf8");
+test("P379 captures per-store delivery fee and tax components during marketplace preflight",()=>{assert.match(service,/deliveryQuoteSnapshots\.push/);assert.match(service,/deliveryFeeMinor:quote\.deliveryFeeMinor/);assert.match(service,/deliveryCgstMinor:quote\.deliveryCgstMinor/);assert.match(service,/deliverySgstMinor:quote\.deliverySgstMinor/);assert.match(service,/deliveryIgstMinor:quote\.deliveryIgstMinor/);assert.match(service,/deliveryCessMinor:quote\.deliveryCessMinor/);});
+test("P379 converts and aggregates each origin fee/tax into parent settlement currency",()=>{assert.match(service,/settlementDeliveryChargeMinor:convert\(\(fee\+tax\)\.toString\(\),rate\)/);assert.match(service,/deliveryFeeSummary=\{quoteSource:/);assert.match(service,/delivery_fee_summary/);assert.match(service,/AS "deliveryFeeSummary"/);});
+test("P379 customer mobile displays combined and per-store delivery fees",()=>{assert.match(app,/Combined delivery fees/);assert.match(app,/deliveryFeeSummary\.stores/);assert.match(app,/settlementDeliveryChargeMinor/);});
+test("P379 persists the summary on parent saga context",()=>{assert.match(migration,/ADD COLUMN delivery_fee_summary JSONB/);assert.match(migration,/jsonb_typeof\(delivery_fee_summary\)/);});

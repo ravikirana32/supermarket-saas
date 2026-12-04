@@ -237,3 +237,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Requires order out_for_delivery, sequential queued/assigned/accepted → picked_up → in_transit progression, and immutable tenant-scoped evidence.
 - Carrier-reported delivered remains awaiting recipient proof; native delivery completion still requires the existing OTP/signature/photo workflow.
 - GAP-198 remains PARTIAL for named-carrier qualification and automated POD convergence. Local runtime validation remains owner-deferred.
+
+
+## Section F — P379 implementation update — 2026-12-04
+- Added per-store delivery fee and GST quote snapshots to marketplace preflight and parent saga context, converted to parent settlement currency using the saved FX snapshot.
+- Customer marketplace order detail now shows aggregate delivery charges and a per-store fee/GST breakdown.
+- GAP-183 remains PARTIAL: shared capacity reservation, single-courier dispatch and cross-store route/ETA orchestration remain functional work. Local validation remains owner-deferred.

@@ -2537,3 +2537,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Preview applies the effective-dated verified lower/nil certificate and cumulative certificate base cap; reports the effective rate, certificate evidence and computed withholding.
 - Nil-rate certificate payments retain section, zero rate, taxable base, rule ID and certificate snapshot so future thresholds and certificate caps count them. Updated consistency constraint and lookup index with rollback.
 - GAP-204 remains PARTIAL for document upload/issuer verification, PAN/taxpayer classification, statutory catalogue/reporting and three-way exception resolution. Local validation remains owner-deferred.
+
+
+## P379 — Multi-store delivery fee and GST aggregation
+- Marketplace delivery preflight snapshots each origin store's delivery fee, taxable base, GST components, distance, service zone and slot.
+- Converts each store's fee and tax components to parent settlement currency using the immutable FX quote snapshot and persists a parent-level aggregate plus per-store detail in saga context.
+- Parent order list/detail responses expose the summary; customer mobile order details show the combined charge and per-store fee/GST breakdown. Existing child orders remain the source of final charged totals; this is the preflight quote snapshot.
+- GAP-183 remains PARTIAL for cross-store shared capacity/slot reservation, consolidated courier dispatch and route orchestration. Local validation remains owner-deferred.
