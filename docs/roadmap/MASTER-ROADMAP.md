@@ -1768,3 +1768,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P458 | Audited GST return preparation pack | Source delivered - migration/runtime pending | Bundle outward/inward GST summaries, HSN/SAC coverage, input tax exceptions and RCM evidence into a SHA-256 audited finance review export |
 
 | P459 | GST component reconciliation | Source delivered - runtime pending | Reconcile outward/input GST components, RCM assessments/payments, HSN coverage and input-tax exceptions with explicit pre-eligibility limitations |
+
+| P460 | Supplier TDS challan payment settlement | Source delivered - migration/runtime pending | Track outstanding supplier TDS liabilities and post independently approved challan payment settlement journals with immutable evidence |
