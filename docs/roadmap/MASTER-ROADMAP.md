@@ -2158,3 +2158,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P555 — Store Admin exchange operations workbench
 - Added a Store Admin Exchanges tab for accepted/inspection-complete quotes, return-line restock/disposal inspection, inspection completion, replacement fulfilment creation, inventory issue, carrier booking and tracking assignment. Fulfilment API returns carrier/tracking metadata. Corrected malformed Store Admin state declaration.
 - GAP-211 remains PARTIAL pending end-to-end browser, inventory, carrier sandbox and finance acceptance.
+
+
+## P556 — Exchange carrier tracking worker source integrity repair
+- Restored the complete leased tracking worker source after detecting that P554's prior tree update had accidentally written a blob SHA as literal file content. Added source contract assertions for executable source length, imports, runOnce, lease SQL and hash-only corruption detection.
+- P554 lease design remains intact. GAP-211 remains PARTIAL; local execution and carrier acceptance remain deferred.

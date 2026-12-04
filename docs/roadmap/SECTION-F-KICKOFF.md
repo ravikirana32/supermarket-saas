@@ -996,3 +996,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P555 implementation update — 2026-12-04
 - Added Store Admin Exchanges tab covering return inspection, restock/dispose, inspection completion, replacement inventory issue, carrier booking and tracking assignment. Added fulfilment tracking metadata and fixed malformed UI state declaration.
 - GAP-211 remains PARTIAL.
+
+
+## P556 delivered scope
+- Restored executable source for the leased exchange carrier tracking poller after detecting a hash-only source-file write in P554's commit.
+- Added source-integrity assertions to prevent the same corruption from passing the contract unnoticed.

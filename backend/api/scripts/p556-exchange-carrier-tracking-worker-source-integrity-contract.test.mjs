@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const worker=fs.readFileSync(new URL("../scripts/exchange-carrier-tracking-reconciliation-worker.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../database/migrations/202612040094-exchange-carrier-tracking-worker-leases.sql",import.meta.url),"utf8");
+test("P556 leased exchange tracking worker is complete executable source, not a blob identifier",()=>{assert.ok(worker.length>3000);assert.match(worker,/import \{randomUUID\} from "node:crypto"/);assert.match(worker,/async function runOnce\(\)/);assert.match(worker,/FOR UPDATE SKIP LOCKED/);assert.doesNotMatch(worker,/^[a-f0-9]{40}$/m);});
+test("P556 worker fences outcomes by lease owner and reclaims expired leases",()=>{assert.match(worker,/tracking_poll_lease_until<=now\(\)/);assert.match(worker,/tracking_poll_lease_owner=:leaseOwner/);assert.match(worker,/tracking_poll_lease_owner=NULL,tracking_poll_lease_until=NULL/);});
+test("P556 lease schema persists owner/expiry pair and claim index",()=>{assert.match(migration,/tracking_poll_lease_pair_ck/);assert.match(migration,/carrier_exchange_tracking_claim_idx/);});

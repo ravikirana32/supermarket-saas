@@ -3450,3 +3450,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P555 — Store Admin exchange operations workbench
 - Added Store Admin exchange inspection and replacement fulfilment/carrier operations UI, plus carrier/tracking details in the fulfilment response.
 - GAP-211 remains PARTIAL; browser/build and inventory/carrier acceptance remain open.
+
+
+## Section F — P556 implementation update — 2026-12-04
+- Restored the full P554 leased exchange carrier tracking worker source; strengthened its source contract to detect hash-only content corruption. Lease claim, expiry, attempt accounting and owner-fenced updates are preserved.
+- GAP-211 remains PARTIAL. Contract authored, not executed; runtime and carrier acceptance remain owner-deferred.

@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P555
 Latest known commit: P555 — see current main branch head
-Next product phase: P556
+Next product phase: P557
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -666,3 +666,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P555 checkpoint
 - Added Store Admin exchange operations workbench for return inspection/restock/disposal, inspection completion, replacement fulfilment, inventory issue, carrier booking and tracking assignment. Fulfilment API returns carrier/tracking details.
 - GAP-211 remains PARTIAL. Next work: carrier booking/tracking exception visibility, guest/provider acceptance and remaining Section F gaps.
+
+
+## P556 checkpoint
+- Restored full leased exchange carrier tracking worker source after correcting a hash-only file-content issue from P554. Added source contract assertions for source length, imports, runOnce, leased claims and hash-only corruption detection.
+- GAP-211 remains PARTIAL. Contract authored but not executed; migration/rollback, PostgreSQL/RLS/multi-worker concurrency, TypeScript/build and carrier sandbox acceptance remain owner-deferred.
+- Next phase: P557. Continue from current main without replaying earlier phases.

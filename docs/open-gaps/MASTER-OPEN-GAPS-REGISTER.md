@@ -2777,3 +2777,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P555 implementation update — Store Admin exchange operations
 - Added Store Admin UI for exchange return inspection, restock/disposal, replacement fulfilment creation/issue and carrier booking/tracking; expanded fulfilment metadata response. No gap status promotion.
 - GAP-211 remains PARTIAL pending runtime/browser/inventory/carrier/finance acceptance.
+
+
+### P556 exchange carrier tracking worker source integrity repair
+- Restored the full leased exchange carrier tracking worker source and added contract checks to reject hash-only content. P554 lease semantics remain: atomic claims, two-minute lease, expired-lease recovery and owner-fenced completion/failure updates.
+- GAP-211 remains PARTIAL. Local tests/build, PostgreSQL multi-worker concurrency and carrier sandbox acceptance remain owner-deferred; no global gap counts or status promotions are made.
