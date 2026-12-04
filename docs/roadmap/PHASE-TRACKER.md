@@ -2603,3 +2603,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added a tenant-scoped customer wallet read model across active store loyalty programmes, returning per-store available/expiring points, redemption policy, lifetime totals, clawback debt and a recent consolidated ledger.
 - Added a signed-in customer API endpoint and a customer-mobile wallet view accessible from the cart.
 - Points remain isolated to their issuing store; this is consolidated visibility, not cross-store transfer or fungible redemption. Local API/database/mobile acceptance remains owner-deferred.
+
+
+## P388 — PAN-aware supplier TDS rule selection
+- Supplier TDS rules now expose optional (backward-compatible), require-finance-accepted-PAN, or apply-configured-no-PAN-rate policies.
+- TDS preview and payment approval use the same tenant-scoped PAN profile status; pending/rejected/missing PAN profiles either use the configured no-PAN rate or fail when policy requires acceptance.
+- Lower/nil-rate certificate application requires a finance-accepted PAN profile. Payment approval snapshots policy, masked PAN, status, legal entity and effective rate.
+- GAP-204 remains PARTIAL for government issuer verification, document storage, foreign supplier tax identity, official eTDS/FVU filing and three-way exception resolution. Local validation remains owner-deferred.

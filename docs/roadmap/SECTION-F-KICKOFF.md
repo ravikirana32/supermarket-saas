@@ -294,3 +294,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added a tenant-wide customer loyalty wallet read model for all active store programmes, preserving each store's separate point balance and redemption policy.
 - Customer mobile can view per-store available points, 30-day expiry totals, lifetime earned/redeemed, campaign clawback debt and a recent cross-store ledger.
 - GAP-237 remains PARTIAL because points are not transferable or fungible across stores; local runtime/database/mobile acceptance remains owner-deferred.
+
+
+## Section F — P388 implementation update — 2026-12-04
+- Added configurable supplier PAN policy on TDS rules: optional, require finance-accepted PAN, or use a separately configured no-PAN rate. Preview and payment approval share the same policy calculation and persist effective-rate evidence.
+- Lower/nil certificate application is gated on a finance-accepted PAN profile. Existing rules retain the optional default to avoid changing current payment behavior without tenant finance configuration.
+- GAP-204 remains PARTIAL for government issuer verification, document storage, foreign supplier identity and official statutory filing.

@@ -322,7 +322,7 @@ financeRouter.get("/finance/supplier-tds-rules",requireTenantPermission("finance
 });
 financeRouter.post("/finance/supplier-tds-rules",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
  try{const p=z.object({sectionCode:z.string().trim().min(2).max(20),description:z.string().trim().min(3).max(240),
-  rateBasisPoints:z.number().int().min(1).max(10000),thresholdMinor:z.string().regex(/^\\d{1,16}$/),
+  rateBasisPoints:z.number().int().min(1).max(10000),panPolicy:z.enum(["optional","require_finance_accepted_pan","apply_no_pan_rate"]).default("optional"),rateWithoutPanBasisPoints:z.number().int().min(1).max(10000).nullable().optional(),thresholdMinor:z.string().regex(/^\\d{1,16}$/),
   effectiveFrom:z.string().date(),effectiveTo:z.string().date().nullable().optional(),liabilityAccountCode:z.string().trim().min(2).max(24),enabled:z.boolean().optional()}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await createSupplierTdsRule(req.tenant!.tenantId,req.auth!.userId,p.data)});

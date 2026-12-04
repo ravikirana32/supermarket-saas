@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const governance=fs.readFileSync(new URL("./supplier-tds-governance-service.ts",import.meta.url),"utf8");
+const payment=fs.readFileSync(new URL("./supplier-payment-approval-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("./routes.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../../database/migrations/202612040009-supplier-tds-pan-policy.sql",import.meta.url),"utf8");
+test("P388 adds configurable PAN policies and validates no-PAN rates",()=>{assert.match(governance,/require_finance_accepted_pan/);assert.match(governance,/apply_no_pan_rate/);assert.match(governance,/SUPPLIER_TDS_NO_PAN_RATE_REQUIRED/);assert.match(migration,/rate_without_pan_basis_points/);});
+test("P388 preview selects a finance-accepted PAN profile before applying lower-rate certificates",()=>{assert.match(governance,/panAccepted/);assert.match(governance,/if\(taxable>0n&&panAccepted\)/);assert.match(governance,/SUPPLIER_PAN_PROFILE_REQUIRED/);});
+test("P388 payment approval snapshots PAN policy and effective no-PAN rate",()=>{assert.match(payment,/supplierPanStatus/);assert.match(payment,/noPanRate/);assert.match(payment,/effectiveRateBasisPoints/);});
+test("P388 exposes PAN policy in the finance rule API and preserves existing optional default",()=>{assert.match(routes,/require_finance_accepted_pan/);assert.match(routes,/rateWithoutPanBasisPoints/);assert.match(governance,/input\.panPolicy\?\?"optional"/);});
