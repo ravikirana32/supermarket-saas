@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
@@ -135,4 +136,45 @@ export async function previewGstItcUtilization(tenantId:string,input:Input){
   rcmEligibleItcNotIncluded:{components:Object.fromEntries(heads.map(h=>[h,rcmEligiblePending[h].toString()])),totalMinor:total(rcmEligiblePending).toString(),reason:"Eligible RCM assessment amounts not yet covered by approved, assessment-linked and bank-matched payment allocations"},
   cashRequiredBeforeCashLedgerBalance:{normalOutputTaxRemainingMinor:normalCash.toString(),rcmCashOnlyMinor:rcmCash.toString(),totalMinor:(normalCash+rcmCash).toString()},
   limitations:["Opening electronic credit ledger balances are user-entered and must match the GST portal","Only approved non-RCM supplier ITC reviews are included; RCM ITC is included only to the extent of approved, assessment-linked and bank-matched RCM tax payments","Settlement-fee ITC, imports/bill-of-entry credits and other non-supplier-invoice credits are not included","RCM liability is treated as cash-only; prior-period unpaid RCM liability is not carried forward unless entered in opening liability evidence; section 9(5) e-commerce liability is not separately computed","Interest, late fee, negative liability statement balances, refunds, cash-ledger balances and all other statutory adjustments are not included","No GSTN validation, authentication, filing or payment is performed"]};
+}
+
+export async function createGstItcUtilizationPreviewRequest(tenantId:string,userId:string,input:Input & {idempotencyKey:string}){
+ const key=input.idempotencyKey.trim();if(key.length<8||key.length>160)throw fail("GST_ITC_UTILIZATION_IDEMPOTENCY_KEY_INVALID",400);
+ const snapshot=await previewGstItcUtilization(tenantId,input);
+ const snapshotJson=JSON.stringify(snapshot),snapshotSha=createHash("sha256").update(snapshotJson).digest("hex");
+ const fingerprint=createHash("sha256").update(JSON.stringify({from:input.from,to:input.to,snapshotSha})).digest("hex");
+ return withTenantTransaction(tenantId,async tx=>{
+  const existing=await sequelize.query<any>("SELECT id,request_fingerprint AS \"requestFingerprint\",snapshot_sha256 AS \"snapshotSha256\",status FROM finance.gst_itc_utilization_previews WHERE tenant_id=:tenantId AND idempotency_key=:key FOR UPDATE",{replacements:{tenantId,key},type:QueryTypes.SELECT,transaction:tx});
+  if(existing.length){if(existing[0].requestFingerprint!==fingerprint)throw fail("GST_ITC_UTILIZATION_IDEMPOTENCY_CONFLICT",409);return {...existing[0],replayed:true,snapshot};}
+  const rows=await sequelize.query<any>(`INSERT INTO finance.gst_itc_utilization_previews(tenant_id,from_date,to_date,functional_currency_code,snapshot_json,snapshot_sha256,opening_credit_evidence_reference,idempotency_key,request_fingerprint,requested_by)
+   VALUES(:tenantId,:from,:to,:currency,CAST(:snapshot AS jsonb),:sha,:evidence,:key,:fingerprint,:userId)
+   RETURNING id,from_date AS "from",to_date AS "to",functional_currency_code AS "functionalCurrencyCode",snapshot_sha256 AS "snapshotSha256",status,created_at AS "createdAt"`,
+   {replacements:{tenantId,from:input.from,to:input.to,currency:snapshot.functionalCurrencyCode,snapshot:snapshotJson,sha:snapshotSha,evidence:input.openingCreditEvidenceReference.trim(),key,fingerprint,userId},type:QueryTypes.SELECT,transaction:tx});
+  await sequelize.query("INSERT INTO finance.gst_itc_utilization_preview_events(tenant_id,preview_id,actor_user_id,event_type,metadata) VALUES(:tenantId,:id,:userId,'created',CAST(:metadata AS jsonb))",
+   {replacements:{tenantId,id:rows[0].id,userId,metadata:JSON.stringify({from:input.from,to:input.to,snapshotSha256:snapshotSha,ruleVersion:snapshot.ruleVersion})},transaction:tx});
+  return {...rows[0],replayed:false,snapshot};
+ });
+}
+export async function listGstItcUtilizationPreviewRequests(tenantId:string,input:{from?:string;to?:string;status?:"pending_review"|"approved"|"rejected"}={}){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,from_date AS "from",to_date AS "to",functional_currency_code AS "functionalCurrencyCode",
+ snapshot_json AS snapshot,snapshot_sha256 AS "snapshotSha256",opening_credit_evidence_reference AS "openingCreditEvidenceReference",
+ status,requested_by AS "requestedBy",reviewed_by AS "reviewedBy",reviewed_at AS "reviewedAt",review_note AS "reviewNote",created_at AS "createdAt"
+ FROM finance.gst_itc_utilization_previews WHERE tenant_id=:tenantId
+ AND (:fromDate IS NULL OR from_date>=CAST(:fromDate AS date)) AND (:toDate IS NULL OR to_date<=CAST(:toDate AS date))
+ AND (:status IS NULL OR status=:status) ORDER BY created_at DESC LIMIT 100`,
+ {replacements:{tenantId,fromDate:input.from??null,toDate:input.to??null,status:input.status??null},type:QueryTypes.SELECT,transaction:tx}));
+}
+export async function reviewGstItcUtilizationPreviewRequest(tenantId:string,userId:string,id:string,input:{decision:"approved"|"rejected";note:string}){
+ if(input.note.trim().length<5)throw fail("GST_ITC_UTILIZATION_REVIEW_NOTE_REQUIRED",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>("SELECT id,requested_by AS \"requestedBy\",status,snapshot_sha256 AS \"snapshotSha256\" FROM finance.gst_itc_utilization_previews WHERE tenant_id=:tenantId AND id=:id FOR UPDATE",{replacements:{tenantId,id},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("GST_ITC_UTILIZATION_PREVIEW_NOT_FOUND",404);
+  if(rows[0].requestedBy===userId)throw fail("GST_ITC_UTILIZATION_MAKER_CANNOT_REVIEW",403);
+  if(rows[0].status!=="pending_review")throw fail("GST_ITC_UTILIZATION_PREVIEW_NOT_PENDING",409);
+  await sequelize.query("UPDATE finance.gst_itc_utilization_previews SET status=:decision,reviewed_by=:userId,reviewed_at=now(),review_note=:note,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id,userId,decision:input.decision,note:input.note.trim()},transaction:tx});
+  await sequelize.query("INSERT INTO finance.gst_itc_utilization_preview_events(tenant_id,preview_id,actor_user_id,event_type,metadata) VALUES(:tenantId,:id,:userId,:event,CAST(:metadata AS jsonb))",
+   {replacements:{tenantId,id,userId,event:input.decision,metadata:JSON.stringify({note:input.note.trim(),snapshotSha256:rows[0].snapshotSha256})},transaction:tx});
+  return {previewId:id,status:input.decision,snapshotSha256:rows[0].snapshotSha256};
+ });
 }
