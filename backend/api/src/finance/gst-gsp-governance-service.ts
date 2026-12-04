@@ -121,3 +121,48 @@ export async function reviewGstReturnSubmission(tenantId:string,userId:string,id
   return {submissionId:id,status:input.decision,transportEnabled:false};
  });
 }
+
+export async function createGstReturnSubmissionReceipt(tenantId:string,userId:string,submissionId:string,input:{providerReference:string;acknowledgementNumber?:string|null;acknowledgementDate?:string|null;providerStatus:"accepted"|"rejected"|"processing"|"unknown";responseSha256:string;evidenceReference:string;operatorNote:string;idempotencyKey:string}){
+ const providerReference=input.providerReference.trim(),evidence=input.evidenceReference.trim(),note=input.operatorNote.trim(),responseSha=input.responseSha256.trim().toLowerCase(),key=input.idempotencyKey.trim();
+ if(providerReference.length<3||providerReference.length>160||evidence.length<4||evidence.length>240||note.length<5||note.length>500||! /^[0-9a-f]{64}$/.test(responseSha)||key.length<8||key.length>160)
+  throw fail("GST_RETURN_PROVIDER_RECEIPT_INPUT_INVALID",400);
+ const fingerprint=createHash("sha256").update(JSON.stringify({submissionId,providerReference,acknowledgementNumber:input.acknowledgementNumber??null,acknowledgementDate:input.acknowledgementDate??null,providerStatus:input.providerStatus,responseSha,evidence,note})).digest("hex");
+ return withTenantTransaction(tenantId,async tx=>{
+  const existing=await sequelize.query<any>("SELECT id,request_fingerprint AS \"requestFingerprint\",status FROM finance.gst_return_submission_receipts WHERE tenant_id=:tenantId AND idempotency_key=:key FOR UPDATE",{replacements:{tenantId,key},type:QueryTypes.SELECT,transaction:tx});
+  if(existing.length){if(existing[0].requestFingerprint!==fingerprint)throw fail("GST_RETURN_PROVIDER_RECEIPT_IDEMPOTENCY_CONFLICT",409);return {...existing[0],replayed:true,externalStatusVerified:false};}
+  const submissions=await sequelize.query<any>("SELECT id,status FROM finance.gst_return_submissions WHERE tenant_id=:tenantId AND id=:submissionId FOR SHARE",{replacements:{tenantId,submissionId},type:QueryTypes.SELECT,transaction:tx});
+  if(!submissions.length)throw fail("GST_RETURN_SUBMISSION_NOT_FOUND",404);
+  if(submissions[0].status!=="approved_waiting_transport")throw fail("GST_RETURN_SUBMISSION_NOT_APPROVED_FOR_EXTERNAL_HANDOFF",409);
+  const rows=await sequelize.query<any>(`INSERT INTO finance.gst_return_submission_receipts(tenant_id,submission_id,provider_reference,acknowledgement_number,acknowledgement_date,provider_status,response_sha256,evidence_reference,operator_note,idempotency_key,request_fingerprint,submitted_by)
+   VALUES(:tenantId,:submissionId,:providerReference,:ackNumber,:ackDate,:providerStatus,:responseSha,:evidence,:note,:key,:fingerprint,:userId)
+   RETURNING id,submission_id AS "submissionId",provider_reference AS "providerReference",acknowledgement_number AS "acknowledgementNumber",acknowledgement_date AS "acknowledgementDate",provider_status AS "providerStatus",response_sha256 AS "responseSha256",evidence_reference AS "evidenceReference",status,created_at AS "createdAt"`,
+   {replacements:{tenantId,submissionId,providerReference,ackNumber:input.acknowledgementNumber?.trim()||null,ackDate:input.acknowledgementDate??null,providerStatus:input.providerStatus,responseSha,evidence,note,key,fingerprint,userId},type:QueryTypes.SELECT,transaction:tx});
+  await sequelize.query("INSERT INTO finance.gst_return_submission_receipt_events(tenant_id,receipt_id,actor_user_id,event_type,metadata) VALUES(:tenantId,:id,:userId,'captured',CAST(:metadata AS jsonb))",
+   {replacements:{tenantId,id:rows[0].id,userId,metadata:JSON.stringify({providerReference,providerStatus:input.providerStatus,responseSha256:responseSha,evidenceReference:evidence,verificationLevel:"manual_unverified"})},transaction:tx});
+  return {...rows[0],replayed:false,externalStatusVerified:false};
+ });
+}
+export async function listGstReturnSubmissionReceipts(tenantId:string,submissionId?:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT r.id,r.submission_id AS "submissionId",s.return_type AS "returnType",s.period_from AS "periodFrom",s.period_to AS "periodTo",
+ r.provider_reference AS "providerReference",r.acknowledgement_number AS "acknowledgementNumber",r.acknowledgement_date AS "acknowledgementDate",
+ r.provider_status AS "providerStatus",r.response_sha256 AS "responseSha256",r.evidence_reference AS "evidenceReference",r.operator_note AS "operatorNote",
+ r.status,r.submitted_by AS "submittedBy",r.reviewed_by AS "reviewedBy",r.reviewed_at AS "reviewedAt",r.review_note AS "reviewNote",r.created_at AS "createdAt",
+ 'manual_unverified' AS "verificationLevel"
+ FROM finance.gst_return_submission_receipts r JOIN finance.gst_return_submissions s ON s.id=r.submission_id AND s.tenant_id=r.tenant_id
+ WHERE r.tenant_id=:tenantId AND (:submissionId IS NULL OR r.submission_id=:submissionId) ORDER BY r.created_at DESC LIMIT 200`,
+ {replacements:{tenantId,submissionId:submissionId??null},type:QueryTypes.SELECT,transaction:tx}));
+}
+export async function reviewGstReturnSubmissionReceipt(tenantId:string,userId:string,id:string,input:{decision:"recorded_unverified"|"rejected";note:string}){
+ if(input.note.trim().length<5)throw fail("GST_RETURN_PROVIDER_RECEIPT_REVIEW_NOTE_REQUIRED",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>("SELECT id,submitted_by AS \"submittedBy\",status,response_sha256 AS \"responseSha256\",provider_status AS \"providerStatus\" FROM finance.gst_return_submission_receipts WHERE tenant_id=:tenantId AND id=:id FOR UPDATE",{replacements:{tenantId,id},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("GST_RETURN_PROVIDER_RECEIPT_NOT_FOUND",404);
+  if(rows[0].submittedBy===userId)throw fail("GST_RETURN_PROVIDER_RECEIPT_MAKER_CANNOT_REVIEW",403);
+  if(rows[0].status!=="pending_review")throw fail("GST_RETURN_PROVIDER_RECEIPT_NOT_PENDING",409);
+  await sequelize.query("UPDATE finance.gst_return_submission_receipts SET status=:decision,reviewed_by=:userId,reviewed_at=now(),review_note=:note,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id,userId,decision:input.decision,note:input.note.trim()},transaction:tx});
+  await sequelize.query("INSERT INTO finance.gst_return_submission_receipt_events(tenant_id,receipt_id,actor_user_id,event_type,metadata) VALUES(:tenantId,:id,:userId,:event,CAST(:metadata AS jsonb))",
+   {replacements:{tenantId,id,userId,event:input.decision==="rejected"?"rejected":"reviewed_unverified",metadata:JSON.stringify({note:input.note.trim(),providerStatus:rows[0].providerStatus,responseSha256:rows[0].responseSha256,verificationLevel:"manual_unverified"})},transaction:tx});
+  return {receiptId:id,status:input.decision,externalStatusVerified:false};
+ });
+}
