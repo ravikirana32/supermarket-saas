@@ -2412,3 +2412,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P479 implementation update — GSTR-3B opening ledger evidence
 - Added independently reviewed tenant opening electronic cash ledger and tax liability evidence with source references and audited GST pack inclusion. Missing opening evidence is surfaced as a warning.
 - Values are manually transcribed and not synchronized or verified with GST Portal. GAP-203 remains PARTIAL.
+
+## P480 implementation update — GSTR-3B source-to-return reconciliation
+- Audited GST pack now includes component-level preliminary cash requirement versus approved opening cash ledger, shortfall/excess and opening tax-liability evidence references.
+- Opening balances remain manually transcribed and unverified; no statutory tax payable or GSTN set-off is claimed. GAP-203 remains PARTIAL.
