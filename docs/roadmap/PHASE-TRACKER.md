@@ -3107,3 +3107,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P480 — GSTR-3B source-to-return evidence reconciliation
 - GST preparation pack now reconciles approved ITC preview and approved opening cash ledger by tax component, reports preliminary cash due/available/shortfall and includes opening tax-liability evidence references.
 - Shortfall/missing evidence warnings are included in the pack digest. This is internal preliminary reconciliation only; portal balances and statutory liability remain unverified. GAP-203 remains PARTIAL; contract authored, not executed; build/database/API/browser/tax acceptance owner-deferred.
+
+## P481 — GST return adjustment direction and period integrity
+- Enforced correct customer/supplier credit/debit tax-side direction and required strictly earlier original periods for prior-period corrections at service and database layers.
+- Audited GST pack now summarizes output/input adjustment counts and amounts and blocks invalid prior-period correction references by return type. GAP-203 remains PARTIAL; contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser/tax acceptance owner-deferred.
