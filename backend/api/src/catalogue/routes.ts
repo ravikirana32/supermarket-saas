@@ -5,7 +5,7 @@ import { resolveTenantContext, withTenantTransaction } from "../tenancy/context.
 import { requireTenantPermission } from "../tenancy/authorization.js";
 import { resolveStoreContext } from "../stores/middleware.js";
 import { requireStorePermission } from "../stores/authorization.js";
-import { createProduct, listProducts, setStoreAssortment, addProductMedia } from "./service.js";
+import { createProduct, listProducts, setStoreAssortment, addProductMedia, updateProductHsnSacCode } from "./service.js";
 import { rateLimit } from "../security/rate-limit.js";
 import { QueryTypes } from "sequelize";
 import { sequelize } from "../db/index.js";
@@ -56,6 +56,16 @@ catalogueRouter.post("/catalogue/products/bulk-import", requireRecentMfa, rateLi
   return res.status(created===results.length?201:207).json({data:{submitted:results.length,created,failed:results.length-created,results}});
 });
 
+catalogueRouter.patch("/catalogue/products/:productId/hsn-sac",requireRecentMfa,requireTenantPermission("catalogue.product.update"),async(req,res,next)=>{
+ try{
+  const id=z.string().uuid().safeParse(req.params.productId);
+  const parsed=z.object({hsnSacCode:z.string().regex(/^[0-9]{4}([0-9]{2}([0-9]{2})?)?$/).nullable()}).strict().safeParse(req.body);
+  if(!id.success||!parsed.success)return res.status(400).json({error:"VALIDATION_ERROR",details:parsed.success?undefined:parsed.error.flatten()});
+  const data=await updateProductHsnSacCode(req.tenant!.tenantId,id.data,parsed.data.hsnSacCode);
+  await writeAuditEvent({actorUserId:req.auth!.userId,tenantId:req.tenant!.tenantId,eventType:"catalogue.product.hsn_sac_updated",entityType:"catalogue_product",entityId:id.data,request:req,metadata:{hsnSacCode:data.hsnSacCode}});
+  return res.json({data});
+ }catch(error){return next(error);}
+});
 catalogueRouter.get("/catalogue/products", requireTenantPermission("catalogue.product.read"), async (req,res,next) => {
   try {
     const query=z.object({
