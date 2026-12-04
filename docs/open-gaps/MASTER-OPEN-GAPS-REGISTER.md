@@ -2446,3 +2446,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P488 implementation update — Seller reserve exception disposition
 - Added append-only, idempotent resolution requests and one-time independent reviewer decisions. Corrected proposals are validated against a balanced P486 reclassification journal for the same tenant and release; proposals require recent MFA and the submitter cannot approve their own request.
 - Superadmin now exposes the exception queue, proposal form and independent approval/rejection controls. GAP-182 remains PARTIAL; no count or status promotion is made.
+
+
+## P489 implementation update — Seller reserve exception lifecycle hardening
+- Exception proposals now lock the source exception row, prevent overlapping pending/approved proposals, allow resubmission after rejection, and reject idempotency-key reuse when the payload differs.
+- GAP-182 remains PARTIAL. No global gap count or status promotion is made.

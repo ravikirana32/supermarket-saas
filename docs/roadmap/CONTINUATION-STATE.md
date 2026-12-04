@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P488
-Latest known commit: P488 — see current main branch head
-Next product phase: P489
+Latest completed product phase at this checkpoint: P489
+Latest known commit: P489 — see current main branch head
+Next product phase: P490
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -330,3 +330,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Corrected actions reference the exact release's balanced P486 reclassification journal. Original exception rows and posted accounting journals remain immutable.
 - P486 contract paths were corrected in P488 because the previous relative paths resolved under `backend/database` rather than repository-root `database`.
 - GAP-182 remains PARTIAL; finance sign-off, provider sandbox and local PostgreSQL/RLS/build/browser acceptance are still outstanding.
+
+
+## P489 checkpoint
+- Serialized reserve exception proposal lifecycle and added content-bound idempotency replay checks. Pending/approved decisions block a second proposal; rejected decisions allow a new proposal.
+- GAP-182 remains PARTIAL; runtime/concurrency acceptance remains owner-deferred.

@@ -3137,3 +3137,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P488 — Seller reserve exception disposition
 - Source delivered: append-only proposal/decision tables, RLS policies, immutable triggers, idempotent proposal API, independent MFA-protected review API and read queue.
 - Corrected decisions require a balanced journal tied to the same tenant and release. GAP-182 remains PARTIAL pending finance sign-off, provider sandbox and runtime accounting acceptance.
+
+
+## P489 — Seller reserve exception lifecycle hardening
+- Added row-locked exception proposal sequencing, pending/approved disposition gate, rejected-request resubmission and payload-bound idempotency replay conflict handling.
+- GAP-182 remains PARTIAL; source contract extended but not executed.

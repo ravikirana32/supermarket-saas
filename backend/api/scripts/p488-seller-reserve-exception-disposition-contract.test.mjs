@@ -5,3 +5,5 @@ const ui=fs.readFileSync(new URL("../../../apps/superadmin/src/MarketplaceRouteP
 test("P488 provides MFA-protected independent exception resolution",()=>{assert.match(routes,/seller-reserve-exception-resolutions/);assert.match(routes,/SELLER_RESERVE_RESOLUTION_SELF_APPROVAL_FORBIDDEN/);assert.match(routes,/marketplace_seller_reserve_cash_clearing_reclass/);assert.match(routes,/ON CONFLICT\(request_id\) DO NOTHING/);});
 test("P488 resolution evidence is append-only and RLS protected",()=>{assert.match(migration,/BEFORE UPDATE OR DELETE/);assert.match(migration,/FORCE ROW LEVEL SECURITY/);});
 test("P488 Superadmin exposes exception review controls",()=>{assert.match(ui,/Submit for review/);assert.match(ui,/Approve/);});
+
+test("P489 serializes exception proposal lifecycle and rejects mismatched idempotency replay",()=>{assert.match(routes,/WHERE id=:id FOR UPDATE/);assert.match(routes,/SELLER_RESERVE_EXCEPTION_HAS_PENDING_OR_APPROVED_DISPOSITION/);assert.match(routes,/SELLER_RESERVE_RESOLUTION_IDEMPOTENCY_CONFLICT/);});

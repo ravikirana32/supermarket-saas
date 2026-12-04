@@ -1828,3 +1828,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added append-only resolution proposals and independent approval/rejection evidence for marketplace seller reserve accounting exceptions.
 - Corrected proposals must reference a balanced, tenant-matched P486 cash-clearing reclassification journal for the exact release. Requests are idempotent; self-approval is blocked; read and write APIs enforce platform permissions and recent MFA for mutations.
 - Original exceptions and posted journals remain immutable. Accepted-with-rationale and escalated outcomes record governance disposition, not accounting correction or external finance sign-off. GAP-182 remains PARTIAL.
+
+
+## P489 — Seller reserve exception lifecycle and replay hardening
+- Serialized proposals by locking the tenant-owned exception row. A pending or approved disposition prevents a second proposal; rejected proposals may be resubmitted with fresh evidence.
+- Idempotency replay now compares exception, action, rationale, evidence reference and correction journal; reusing a key for different content returns a conflict instead of returning an unrelated request.
+- GAP-182 remains PARTIAL. Source contract extended; runtime/concurrency acceptance remains owner-deferred.
