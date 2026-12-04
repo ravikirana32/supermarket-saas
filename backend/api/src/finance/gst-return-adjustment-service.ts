@@ -14,8 +14,13 @@ const validPeriod=(v:string)=>/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(v);
 export async function createGstReturnAdjustment(tenantId:string,userId:string,input:Input){
  if((input.adjustmentType==="customer_credit_note"||input.adjustmentType==="customer_debit_note")&&input.taxSide!=="output")throw fail("GST_RETURN_ADJUSTMENT_TAX_SIDE_INVALID",400);
  if((input.adjustmentType==="supplier_credit_note"||input.adjustmentType==="supplier_debit_note")&&input.taxSide!=="input")throw fail("GST_RETURN_ADJUSTMENT_TAX_SIDE_INVALID",400);
+ if((input.adjustmentType==="customer_credit_note"&&input.direction!=="decrease")||(input.adjustmentType==="customer_debit_note"&&input.direction!=="increase")||
+    (input.adjustmentType==="supplier_credit_note"&&input.direction!=="decrease")||(input.adjustmentType==="supplier_debit_note"&&input.direction!=="increase"))
+  throw fail("GST_RETURN_ADJUSTMENT_DIRECTION_INVALID",400);
  if(!validPeriod(input.returnPeriod)||String(input.adjustmentDate).slice(0,7)!==input.returnPeriod)throw fail("GST_RETURN_ADJUSTMENT_PERIOD_INVALID",400);
  if(input.originalReturnPeriod&&!validPeriod(input.originalReturnPeriod))throw fail("GST_RETURN_ADJUSTMENT_ORIGINAL_PERIOD_INVALID",400);
+ if(input.adjustmentType==="prior_period_correction"&&!input.originalReturnPeriod)throw fail("GST_RETURN_ADJUSTMENT_ORIGINAL_PERIOD_REQUIRED",400);
+ if(input.originalReturnPeriod&&input.originalReturnPeriod>=input.returnPeriod)throw fail("GST_RETURN_ADJUSTMENT_ORIGINAL_PERIOD_MUST_PRECEDE_RETURN_PERIOD",400);
  if(amountKeys.some(k=>!/^[0-9]{1,14}$/.test(input[k])))throw fail("GST_RETURN_ADJUSTMENT_AMOUNT_INVALID",400);
  const taxable=BigInt(input.taxableMinor),cgst=BigInt(input.cgstMinor),sgst=BigInt(input.sgstMinor),igst=BigInt(input.igstMinor),cess=BigInt(input.cessMinor);
  const tax=cgst+sgst+igst+cess;if(taxable+tax<=0n)throw fail("GST_RETURN_ADJUSTMENT_AMOUNT_REQUIRED",400);
