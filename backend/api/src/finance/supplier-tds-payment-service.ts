@@ -95,3 +95,16 @@ export async function listSupplierTdsPaymentRequests(tenantId:string){
   WHERE r.tenant_id=:tenantId GROUP BY r.id,j.journal_number ORDER BY r.created_at DESC LIMIT 100`,
   {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
 }
+
+export async function listOutstandingSupplierTdsLiabilityAccounts(tenantId:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT a.id,a.code,a.name,
+  COALESCE(SUM(jl.credit_minor-jl.debit_minor),0)::text AS "outstandingMinor"
+  FROM finance.accounts a
+  JOIN finance.journal_lines jl ON jl.account_id=a.id AND jl.tenant_id=a.tenant_id
+  JOIN finance.journal_entries j ON j.id=jl.journal_entry_id AND j.tenant_id=jl.tenant_id
+  WHERE a.tenant_id=:tenantId AND a.account_type='liability'
+   AND a.id IN (SELECT DISTINCT tds_account_id FROM finance.supplier_payments WHERE tenant_id=:tenantId AND tds_account_id IS NOT NULL)
+   AND j.status='posted' AND j.source_type IN ('supplier_payment','supplier_tds_payment')
+  GROUP BY a.id,a.code,a.name HAVING SUM(jl.credit_minor-jl.debit_minor)>0
+  ORDER BY a.code`,{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
+}
