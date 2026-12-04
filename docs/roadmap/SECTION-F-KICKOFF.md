@@ -1022,3 +1022,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Concurrency-safe exchange carrier booking recovery claims using tenant-scoped row locks and SKIP LOCKED.
 - Two-minute lease owner/expiry with expired-lease recovery and owner-fenced success/failure updates.
 - Existing provider lookup-before-retry, stable idempotency, bounded backoff and manual-review controls are preserved.
+
+
+## P561 delivered scope
+- Store Admin Accounting workspace displays exchange lifecycle reconciliation issue codes and orchestration state.
+- Finance users can process a bounded due batch or retry a dead-lettered quote through existing permission/MFA-protected APIs.
+- Dead-lettered orchestration is a distinct reconciliation issue, not conflated with ordinary failed attempts.

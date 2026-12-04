@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P555
 Latest known commit: P555 — see current main branch head
-Next product phase: P561
+Next product phase: P562
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -694,3 +694,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added tenant-scoped SKIP LOCKED claims, two-minute recovery leases, expired-lease reclaim and lease-owner-fenced completion/failure updates to the exchange carrier booking recovery worker. Existing provider lookup/idempotency/backoff/manual-review logic remains intact.
 - GAP-211 remains PARTIAL. Contract authored but not executed; PostgreSQL/RLS/multi-worker concurrency, TypeScript/build, carrier sandbox/webhook and production acceptance remain owner-deferred.
 - Next phase: P561. Continue from current main without replaying earlier phases.
+
+
+## P561 checkpoint
+- Added Store Admin Accounting visibility for exchange lifecycle discrepancies and orchestration state, bounded process-due execution, dead-letter metadata and manual retry through existing finance/MFA controls. Reconciliation distinguishes dead-lettered orchestration.
+- GAP-211 remains PARTIAL. Contract authored but not executed; TypeScript/build, API, PostgreSQL/RLS, finance workflow and browser acceptance remain owner-deferred.
+- Next phase: P562. Continue from current main without replaying earlier phases.

@@ -2253,7 +2253,7 @@ export async function postExchangeAccountingBundle(tenantId:string,userId:string
 export async function listExchangeAccountingOrchestrations(tenantId:string,limit=50){
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT o.quote_id AS "quoteId",o.status,o.attempts,o.last_error AS "lastError",
  o.cogs_posted_at AS "cogsPostedAt",o.sales_posted_at AS "salesPostedAt",o.sales_journal_entry_id AS "salesJournalEntryId",
- o.started_at AS "startedAt",o.completed_at AS "completedAt",o.updated_at AS "updatedAt"
+ o.started_at AS "startedAt",o.completed_at AS "completedAt",o.next_attempt_at AS "nextAttemptAt",o.dead_lettered_at AS "deadLetteredAt",o.updated_at AS "updatedAt"
  FROM finance.exchange_accounting_orchestrations o WHERE o.tenant_id=:tenantId ORDER BY o.updated_at DESC,o.quote_id LIMIT :limit`,
  {replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
 }
@@ -2296,7 +2296,8 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  CASE WHEN quote_status IN ('inspection_complete','fulfilled') AND settlement_status='settled' AND sales_journal_entry_id IS NULL THEN 'REPLACEMENT_SALE_JOURNAL_MISSING' END,
  CASE WHEN sales_journal_entry_id IS NOT NULL AND (sale_journal_status IS DISTINCT FROM 'posted' OR sale_debits<>sale_credits) THEN 'REPLACEMENT_SALE_JOURNAL_INVALID' END,
  CASE WHEN quote_status='fulfilled' AND (fulfilment_id IS NULL OR NOT has_delivery_proof) THEN 'FULFILMENT_DELIVERY_PROOF_MISSING' END,
- CASE WHEN orchestration_status='failed' THEN 'ACCOUNTING_ORCHESTRATION_FAILED' END
+ CASE WHEN orchestration_status='failed' THEN 'ACCOUNTING_ORCHESTRATION_FAILED' END,
+ CASE WHEN orchestration_status='dead_lettered' THEN 'ACCOUNTING_ORCHESTRATION_DEAD_LETTERED' END
  ],NULL) AS issue_codes FROM base
  )
  SELECT quote_id AS "quoteId",quote_status AS "quoteStatus",settlement_type AS "settlementType",

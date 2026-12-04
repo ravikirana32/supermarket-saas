@@ -73,3 +73,9 @@ Execute the worker in a staging environment with PostgreSQL/RLS and provider tes
 - Worker selects only exchange-linked shipments in created/label_ready/tracking states. Successful polls schedule the next check after five minutes.
 - Failures use five-minute base exponential backoff capped at six hours. Twelve consecutive failures disable polling for that shipment and require operator review.
 - Carrier tracking events are applied through the existing webhook event/idempotency path. Customer delivery OTP/signature proof remains mandatory.
+
+
+## Finance reconciliation workbench (P561)
+- Store Admin Accounting loads GET /finance/commerce-exchange-reconciliation and GET /finance/commerce-exchange-accounting-orchestrations?limit=100.
+- Finance users with journal-manage permission and recent MFA can process up to ten due orchestrations or retry an individual dead-lettered quote after reviewing its discrepancy/error evidence.
+- Reconciliation is read-only; process/retry actions use the existing idempotent orchestration and journal-source controls. Obtain finance-owner approval and staging acceptance before production use.

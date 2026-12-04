@@ -2797,3 +2797,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P560 exchange carrier booking recovery worker concurrency governance
 - Exchange carrier booking recovery worker now claims due rows atomically using FOR UPDATE SKIP LOCKED, persists a two-minute owner/expiry lease, and fences success/failure updates by lease owner. Expired leases are reclaimable after worker interruption.
 - GAP-211 remains PARTIAL. PostgreSQL multi-worker concurrency and carrier sandbox acceptance remain owner-deferred. No global gap counts or status promotions are made.
+
+
+### P561 exchange finance reconciliation and orchestration workbench
+- Store Admin Accounting now surfaces exchange lifecycle discrepancy codes and orchestration attempt/next-retry/dead-letter metadata. Bounded process-due and dead-letter retry actions use existing finance journal-manage and recent-MFA routes. Dead-lettered orchestration is now a distinct reconciliation issue.
+- GAP-211 remains PARTIAL pending local finance/browser acceptance and end-to-end lifecycle closure. No global gap counts or status promotions are made.

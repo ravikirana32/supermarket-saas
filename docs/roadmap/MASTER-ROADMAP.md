@@ -2183,3 +2183,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P560 — Exchange carrier booking recovery worker concurrency leases
 - Added atomic FOR UPDATE SKIP LOCKED claims for due exchange booking recovery rows. Each batch receives a two-minute owner/expiry lease; completion/failure updates are owner-fenced, and expired leases can be reclaimed after worker interruption.
 - Preserves P553 provider lookup-before-retry, stable idempotency, capped backoff and manual-review behavior. GAP-211 remains PARTIAL pending exchange lifecycle/finance convergence and carrier sandbox acceptance.
+
+
+## P561 — Exchange finance reconciliation and orchestration workbench
+- Store Admin Accounting now surfaces the tenant-scoped exchange lifecycle reconciliation and orchestration lists. It exposes bounded process-due and dead-letter retry controls through existing finance journal-manage/recent-MFA endpoints.
+- Diagnostics now distinguish dead-lettered accounting orchestration. GAP-211 remains PARTIAL pending finance acceptance and remaining end-to-end lifecycle closure.

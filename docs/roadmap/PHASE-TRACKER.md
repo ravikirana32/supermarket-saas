@@ -3475,3 +3475,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P560 implementation update — 2026-12-04
 - Added concurrency-safe lease claims to the exchange carrier booking recovery worker using row locks and SKIP LOCKED. Expired leases enable crash recovery; only the lease owner can record recovery success/failure and clear the lease.
 - GAP-211 remains PARTIAL. Regression contract authored, not executed; migration/rollback, PostgreSQL multi-worker concurrency, carrier sandbox and production acceptance remain owner-deferred.
+
+
+## Section F — P561 implementation update — 2026-12-04
+- Added Store Admin Accounting visibility for exchange lifecycle discrepancies and orchestration attempts/errors/next retry/dead-letter state. Added process-due and dead-letter retry controls using existing finance permission and recent MFA gates.
+- GAP-211 remains PARTIAL. Contract authored, not executed; local build/API/PostgreSQL/RLS/finance/browser acceptance remains owner-deferred.
