@@ -3078,3 +3078,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added tenant-isolated GSP connector configuration with encrypted credentials, recent-MFA independent approval/rejection, single-approved-connector guard and disable lifecycle.
 - Added source-readiness-gated GSTR-1/GSTR-3B submission snapshots with immutable payload digest, idempotency and independent review. Approval remains waiting for transport; outbound GSTN/GSP calls are disabled.
 - Added Store Admin workbench and source contract. GAP-203 remains PARTIAL for actual provider protocol, GSTN validation/acknowledgement and statutory filing. Migration/build/API/PostgreSQL/RLS/browser/GSP sandbox acceptance remains owner-deferred.
+
+## P474 — GST provider response receipt evidence lifecycle
+- Added tenant-scoped, idempotent capture of provider response references, acknowledgement metadata, provider-reported status, response SHA-256 and evidence reference for approved-waiting-transport submissions.
+- Added independent MFA review/rejection, immutable evidence, forced RLS and append-only events. Reviewed receipts remain explicitly `recorded_unverified`; no provider/GSTN verification or filing is claimed.
+- Contract authored, not executed. Migration/build/PostgreSQL/RLS/API/browser/provider acceptance remains owner-deferred. GAP-203 remains PARTIAL.
