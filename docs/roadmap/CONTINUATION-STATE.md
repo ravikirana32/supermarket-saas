@@ -285,3 +285,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Missing evidence/cash shortfall are warnings only. Portal balances are manually transcribed and unverified; no statutory payable, set-off or filing is claimed. GAP-203 remains PARTIAL.
 - Contract authored but not executed. Build, API/browser, PostgreSQL/RLS/query plan and tax-advisor acceptance remain owner-deferred.
 - Next phase: P481. Continue from current main without replaying history.
+
+
+## P481 checkpoint
+- Enforced customer/supplier credit/debit direction semantics and strictly earlier original return period for prior-period corrections in service and PostgreSQL trigger.
+- GST pack now summarizes output/input adjustment direction and amounts and blocks invalid prior-period references in the corresponding readiness classification. GAP-203 remains PARTIAL.
+- Contract authored but not executed. Migration/rollback, build, PostgreSQL/RLS/concurrency, API/browser and tax-advisor acceptance remain owner-deferred.
+- Next phase: P482. Continue from current main without replaying history.
