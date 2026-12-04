@@ -1764,3 +1764,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P456 | RCM government payment settlement tracking | Source delivered - migration/runtime pending | Record challan-backed external RCM payments, allocate outstanding liabilities and post independent maker-checker liability-clearing journals with append-only evidence |
 
 | P457 | RCM payment bank reconciliation | Source delivered - migration/runtime pending | Reconcile approved RCM payment requests against imported bank statement debit lines using account, amount, date and challan reference correlation |
+
+| P458 | Audited GST return preparation pack | Source delivered - migration/runtime pending | Bundle outward/inward GST summaries, HSN/SAC coverage, input tax exceptions and RCM evidence into a SHA-256 audited finance review export |
