@@ -136,3 +136,15 @@ export async function addProductMedia(tenantId: string, productId: string, input
     return rows[0];
   });
 }
+
+export async function updateProductHsnSacCode(tenantId:string,productId:string,hsnSacCode:string|null){
+ const code=hsnSacCode?.trim()||null;
+ if(code&&!/^[0-9]{4}([0-9]{2}([0-9]{2})?)?$/.test(code))throw Object.assign(new Error("HSN_SAC_CODE_INVALID"),{statusCode:400});
+ return withTenantTransaction(tenantId,async transaction=>{
+  const rows=await sequelize.query<any>(`UPDATE catalogue.products SET hsn_sac_code=:code,updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:productId RETURNING id,hsn_sac_code AS "hsnSacCode"`,
+   {replacements:{tenantId,productId,code},type:QueryTypes.SELECT,transaction});
+  if(!rows.length)throw Object.assign(new Error("PRODUCT_NOT_FOUND"),{statusCode:404});
+  return rows[0];
+ });
+}
