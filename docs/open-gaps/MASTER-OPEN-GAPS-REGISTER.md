@@ -2717,3 +2717,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P543 implementation update — Exchange lifecycle reconciliation
 - Added read-only, tenant-scoped issue detection across settlement amount/status, provider payment/refund evidence, return COGS effect/journal balance, replacement-sale journal balance, delivery proof and orchestration failures.
 - GAP-211 remains PARTIAL; no automatic correction or global gap-count/status promotion is claimed.
+
+
+## P544 implementation update — Exchange accounting backlog processor
+- Added operator-triggered, bounded tenant-scoped batch processing for settled exchanges with pending accounting effects or missing replacement-sale journal, using recoverable per-quote orchestration and isolated failures.
+- This is not a scheduled worker. GAP-211 remains PARTIAL; no gap-count/status promotion is made.

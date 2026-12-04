@@ -2098,3 +2098,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P543 — Exchange lifecycle financial reconciliation diagnostics
 - Added a bounded tenant-scoped read-only reconciliation across quote/settlement amounts, provider payment/refund confirmations, return COGS effects and journal balance, replacement-sale journal, delivery proof and orchestration failure state. Exposes specific issue codes for follow-up; does not mutate records.
 - GAP-211 remains PARTIAL pending correction workflows, guest lifecycle and end-to-end finance/provider acceptance.
+
+
+## P544 — Bounded exchange accounting backlog processing
+- Added a tenant-scoped operator-triggered backlog processor for settled inspection-complete/fulfilled exchanges with missing replacement-sale journals or pending return accounting effects. It runs the recoverable accounting bundle sequentially with a maximum batch size of 25 and isolated per-quote results.
+- Execution requires finance journal-management permission and recent MFA. This is not a scheduled worker. GAP-211 remains PARTIAL.

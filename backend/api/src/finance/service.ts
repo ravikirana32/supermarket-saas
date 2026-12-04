@@ -2306,3 +2306,21 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  FROM flagged WHERE cardinality(issue_codes)>0 ORDER BY quote_id LIMIT :limit`,
  {replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
 }
+
+export async function processExchangeAccountingBacklog(tenantId:string,userId:string,limit=10){
+ const candidates=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT q.id FROM commerce.order_exchange_quotes q
+ JOIN commerce.order_exchange_settlements s ON s.tenant_id=q.tenant_id AND s.quote_id=q.id
+ LEFT JOIN finance.exchange_accounting_orchestrations o ON o.tenant_id=q.tenant_id AND o.quote_id=q.id
+ WHERE q.tenant_id=:tenantId AND q.status IN ('inspection_complete','fulfilled') AND s.status='settled'
+ AND (s.sales_journal_entry_id IS NULL OR EXISTS(SELECT 1 FROM commerce.order_exchange_inspection_lines il
+  JOIN commerce.order_exchange_inspection_inventory_effects e ON e.tenant_id=il.tenant_id AND e.inspection_line_id=il.id
+  WHERE il.tenant_id=q.tenant_id AND il.quote_id=q.id AND e.accounting_status<>'posted'))
+ AND (o.quote_id IS NULL OR o.status IN ('failed','cogs_posted') OR (o.status='processing' AND o.started_at<now()-interval '15 minutes'))
+ ORDER BY q.updated_at,q.id LIMIT :limit`,
+ {replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
+ const results:any[]=[];
+ for(const candidate of candidates){try{results.push(await postExchangeAccountingBundle(tenantId,userId,candidate.id));}
+  catch(error){results.push({quoteId:candidate.id,status:"failed",error:error instanceof Error?error.message:"EXCHANGE_ACCOUNTING_BUNDLE_FAILED"});}}
+ return {candidateCount:candidates.length,completedCount:results.filter(x=>x.status==="completed").length,
+  failedCount:results.filter(x=>x.status==="failed").length,items:results};
+}

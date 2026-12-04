@@ -3390,3 +3390,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P543 — Exchange lifecycle financial reconciliation diagnostics
 - Added read-only cross-lifecycle diagnostics for settlement, provider confirmation, return COGS journals, replacement-sale journal, delivery proof and orchestration failures.
 - GAP-211 remains PARTIAL; reconciliation visibility does not close underlying issues.
+
+
+## P544 — Bounded exchange accounting backlog processing
+- Added finance/MFA-protected bounded batch processing for eligible exchange accounting bundles, with per-quote failure isolation and recoverable orchestration.
+- GAP-211 remains PARTIAL; no scheduled worker or runtime acceptance is claimed.

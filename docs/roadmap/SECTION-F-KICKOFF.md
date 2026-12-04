@@ -935,3 +935,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P543 implementation update — 2026-12-04
 - Added tenant-scoped finance diagnostics for exchange settlement amount/status, confirmed provider payment/refund, COGS effect/journal, replacement-sale journal, POD evidence and orchestration state. Read-only endpoint surfaces issue codes.
 - GAP-211 remains PARTIAL.
+
+
+## P544 implementation update — 2026-12-04
+- Added bounded operator-triggered processing for settled exchange accounting backlog, capped at 25 quotes per request and using the recoverable COGS/sale journal orchestrator. Individual failures do not stop the batch.
+- GAP-211 remains PARTIAL; scheduled automation and runtime/finance acceptance remain outstanding.
