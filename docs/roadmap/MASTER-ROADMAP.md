@@ -2298,3 +2298,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P583 — Truthful customer return history loading states
 - Customer Mobile now distinguishes a successfully loaded empty return/cancellation history from an unavailable history API. Failed authenticated/guest reads show a retry-oriented unavailable state instead of falsely reporting no requests.
 - GAP-211 remains PARTIAL; Expo/API/device failure-state acceptance remains deferred.
+
+
+## P584 — Customer-visible provider refund evidence
+- Customer return history now includes provider refund reference, confirmation timestamp and tenant-correlated immutable refund events. Customer Mobile displays refund method/status/amount and the provider confirmation timeline.
+- GAP-211 remains PARTIAL; PostgreSQL/RLS/API/provider-event and Expo/device acceptance remain deferred.

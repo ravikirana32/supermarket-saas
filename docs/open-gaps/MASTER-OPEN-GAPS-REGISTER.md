@@ -2912,3 +2912,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P583 implementation update — Accurate customer return history loading states
 - Return history is represented as unavailable until fetched successfully; the empty state is shown only for a successful empty response. This prevents API errors from being presented as proof that no return/cancellation request exists.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; mobile/API acceptance remains outstanding.
+
+
+## P584 implementation update — Customer-visible provider refund evidence
+- Added provider refund reference, confirmation timestamp and immutable provider refund event history to customer return request records and mobile presentation. This improves transparency but does not itself certify provider settlement.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; DB/API/provider/mobile acceptance remains outstanding.

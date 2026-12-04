@@ -3590,3 +3590,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P583 implementation update — 2026-12-04
 - Return history is now nullable until successfully loaded. Customer Mobile only displays the empty state after a successful empty response; API failures show an unavailable/retry message for authenticated and guest customers.
 - GAP-211 remains PARTIAL. Contract authored, not executed; Expo/API/device acceptance remains deferred.
+
+
+## Section F — P584 implementation update — 2026-12-04
+- Added provider refund reference, confirmed timestamp and refund event history to customer return/cancellation records. Customer Mobile displays the provider evidence alongside refund status and amount.
+- GAP-211 remains PARTIAL. Contract authored, not executed; DB/API/provider/Expo acceptance remains deferred.

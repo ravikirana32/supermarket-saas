@@ -1138,3 +1138,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P583 implementation update — 2026-12-04
 - Corrected return history UX to distinguish no requests from an unavailable history endpoint. The customer sees an empty state only after a successful read and a retry message on read failure.
 - GAP-211 remains PARTIAL; local build/API/device acceptance remains outstanding.
+
+
+## P584 implementation update — 2026-12-04
+- Customer return history now exposes provider refund references, confirmation timestamp and refund events; Customer Mobile renders the evidence timeline to distinguish submitted/pending/failed from confirmed refunds.
+- GAP-211 remains PARTIAL; local DB/API/provider/device acceptance remains outstanding.

@@ -832,3 +832,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Customer Mobile now distinguishes a successful empty return/cancellation history from an API failure. Failed authenticated/guest reads show an unavailable/retry state instead of a false empty result.
 - GAP-211 remains PARTIAL. Contract authored but not executed; Expo/API/device acceptance remains deferred.
 - Next phase: P584. Continue from current main without replaying earlier phases.
+
+
+## P584 checkpoint
+- Customer return history API and mobile view now include provider refund reference, confirmation timestamp and tenant-correlated refund event timeline, alongside amount/method/status.
+- GAP-211 remains PARTIAL. Contract authored but not executed; PostgreSQL/RLS/API/provider/Expo/device acceptance remains deferred.
+- Next phase: P585. Continue from current main without replaying earlier phases.
