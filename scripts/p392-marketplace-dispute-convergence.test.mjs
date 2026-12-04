@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const disputes=fs.readFileSync(new URL("../backend/api/src/commerce/dispute-service.ts",import.meta.url),"utf8");
+const service=fs.readFileSync(new URL("../backend/api/src/marketplace/parent-dispute-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../backend/api/src/marketplace/routes.ts",import.meta.url),"utf8");
+const mobile=fs.readFileSync(new URL("../apps/customer-mobile/App.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../database/migrations/202612040013-marketplace-parent-dispute-correlation.sql",import.meta.url),"utf8");
+test("P392 syncs dispute state on first delivery and provider-event replay",()=>{assert.match(disputes,/syncMarketplaceParentDispute\(/);assert.match(disputes,/userId:payment\.userId,orderId:payment\.orderId/);});
+test("P392 snapshots child FX and calculates settlement impact in integer minor units",()=>{assert.match(service,/convertMinor/);assert.match(service,/fx_rate/);assert.match(service,/settlementAmountMinor/);});
+test("P392 protects parent dispute identity and provider events",()=>{assert.match(migration,/UNIQUE\(tenant_id,dispute_id\)/);assert.match(migration,/UNIQUE\(tenant_id,provider_code,provider_event_id\)/);assert.match(migration,/FORCE ROW LEVEL SECURITY/);assert.match(migration,/parent_order_dispute_events_append_only/);});
+test("P392 exposes parent dispute status to authenticated marketplace customers",()=>{assert.match(routes,/marketplace\/orders\/.*disputes/);assert.match(routes,/getMarketplaceParentDisputes/);assert.match(mobile,/Payment disputes across stores/);});

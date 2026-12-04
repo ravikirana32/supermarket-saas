@@ -4,6 +4,7 @@ import {z} from "zod";
 import {requireAuth} from "../auth/middleware.js";
 import {createMarketplaceCart,addMarketplaceCartLine,removeMarketplaceCartLine,createMarketplaceOrder,listMarketplaceOrders,getMarketplaceOrder,requestMarketplaceCancellation} from "./service.js";
 import {createMarketplaceDeliveryConsolidation,getMarketplaceDeliveryConsolidation,dispatchMarketplaceDeliveryRun,cancelMarketplaceDeliveryRun,reconcileMarketplaceDeliveryRun,applyMarketplaceCarrierWebhook} from "./parent-delivery-service.js";
+import {getMarketplaceParentDisputes} from "./parent-dispute-service.js";
 import {createMarketplacePickupConsolidation,getMarketplacePickupConsolidation,cancelMarketplacePickupConsolidation} from "./parent-pickup-service.js";
 import {getMarketplacePickupAvailability} from "../commerce/store-pickup-availability-service.js";
 
@@ -64,6 +65,11 @@ marketplaceRouter.post("/marketplace/orders",async(req,res,next)=>{
 });
 marketplaceRouter.get("/marketplace/orders",async(req,res,next)=>{
  try{return res.json({data:await listMarketplaceOrders(req.auth!.userId)});}catch(e){return next(e);}
+});
+marketplaceRouter.get("/marketplace/orders/:parentOrderId/disputes",async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.parentOrderId);if(!id.success)return res.status(400).json({error:"INVALID_MARKETPLACE_ORDER_ID"});
+  return res.json({data:await getMarketplaceParentDisputes(req.auth!.userId,id.data)});
+ }catch(e){return next(e);}
 });
 marketplaceRouter.get("/marketplace/orders/:parentOrderId",async(req,res,next)=>{
  try{

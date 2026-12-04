@@ -317,3 +317,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added finance maker-checker journal reversals with idempotent requests, reason codes, distinct MFA reviewer and append-only decision evidence.
 - The reversal journal is posted only after approval and only if the selected fiscal period is open. Database guards protect request identity and enforce pending-to-approved/rejected transitions; original journal remains unchanged and reversal-of-reversal is blocked.
 - GAP-212 is RESOLVED at source level; local migration/RLS/build and finance/accounting acceptance remain owner-deferred.
+
+
+## Section F — P392 implementation update — 2026-12-04
+- Child-tenant PSP dispute webhooks now link to the marketplace parent order and preserve the child store's settlement FX snapshot. Parent dispute events are idempotent and append-only.
+- Customer mobile marketplace order details show disputes across child stores with provider reference, local amount, settlement impact, FX rate and evidence deadline.
+- GAP-182 remains PARTIAL for seller transfer reversal/recovery and platform reserve/chargeback settlement convergence. Local runtime/database/mobile acceptance remains owner-deferred.

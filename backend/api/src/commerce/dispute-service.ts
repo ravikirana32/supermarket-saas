@@ -5,6 +5,7 @@ import {queueCustomerOrderNotificationInTransaction} from "./service.js";
 import {mapProviderDisputeStatus,type ProviderDisputeSnapshotStatus} from "../billing/refund-dispute-sync-contract.js";
 import {canTransitionRefundDispute,type RefundDisputeStatus} from "../billing/refund-recovery-contract.js";
 import {enqueueCommerceChargebackPostings,processCommerceChargebackPostingOutbox} from "../finance/chargeback-service.js";
+import {syncMarketplaceParentDispute} from "../marketplace/parent-dispute-service.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode})};
 
@@ -39,7 +40,7 @@ export async function syncCommerceOrderDisputeWebhook(tenantId:string,input:{
    {replacements:{tenantId,providerCode:input.providerCode,eventId:input.providerEventId},type:QueryTypes.SELECT,transaction:tx});
   if(priorEvent.length){
    if(dispute&&priorEvent[0].dispute_id===dispute.id&&priorEvent[0].payload_hash===input.payloadHash)
-    return {replayed:true,disputeId:dispute.id,status:dispute.status};
+    return {replayed:true,disputeId:dispute.id,status:dispute.status,userId:payment.userId,orderId:payment.orderId};
    fail("ORDER_DISPUTE_EVENT_IDEMPOTENCY_CONFLICT");
   }
   if(!dispute){
@@ -72,7 +73,7 @@ export async function syncCommerceOrderDisputeWebhook(tenantId:string,input:{
     WHERE tenant_id=:tenantId AND provider_code=:providerCode AND provider_event_id=:eventId`,
     {replacements:{tenantId,providerCode:input.providerCode,eventId:input.providerEventId},type:QueryTypes.SELECT,transaction:tx});
    if(prior.length&&prior[0].dispute_id===dispute.id&&prior[0].payload_hash===input.payloadHash)
-    return {replayed:true,disputeId:dispute.id,status:dispute.status};
+    return {replayed:true,disputeId:dispute.id,status:dispute.status,userId:payment.userId,orderId:payment.orderId};
    fail("ORDER_DISPUTE_EVENT_IDEMPOTENCY_CONFLICT");
   }
   if(!created&&dispute.status!==status){
@@ -90,8 +91,9 @@ export async function syncCommerceOrderDisputeWebhook(tenantId:string,input:{
     orderId:payment.orderId,orderNumber:payment.orderNumber,status:"payment_dispute_"+status,
     totalMinor:input.amountMinor,currencyCode:input.currencyCode.toUpperCase(),eventCode:"payment-dispute-update"});
   }
-  return {replayed:false,created,disputeId:dispute.id,status};
+  return {replayed:false,created,disputeId:dispute.id,status,userId:payment.userId,orderId:payment.orderId};
  });
+ if(result.disputeId&&result.userId&&result.orderId)await syncMarketplaceParentDispute(result.userId,tenantId,result.orderId,result.disputeId,input.providerEventId,input.payloadHash);
  try{if(!result.replayed)await processCommerceChargebackPostingOutbox(tenantId,50);}catch{/* Durable chargeback postings remain pending for finance reconciliation. */}
  return result;
 }

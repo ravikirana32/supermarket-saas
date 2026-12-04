@@ -297,7 +297,8 @@
     "test:p374-pickup-route-ui": "node apps/customer-mobile/scripts/p374-pickup-route-ui-contract.mjs",
     "test:p388-loyalty-wallet-contract": "node --test scripts/p388-loyalty-wallet-contract.test.mjs",
     "test:p389-moving-average-cost-contract": "node --test scripts/p389-moving-average-cost-contract.test.mjs",
-    "test:p391-journal-reversal-governance": "node --test scripts/p391-journal-reversal-governance.test.mjs"
+    "test:p391-journal-reversal-governance": "node --test scripts/p391-journal-reversal-governance.test.mjs",
+    "test:p392-marketplace-dispute-convergence": "node --test scripts/p392-marketplace-dispute-convergence.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.0",

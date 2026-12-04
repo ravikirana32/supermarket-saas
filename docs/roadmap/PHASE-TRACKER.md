@@ -2630,3 +2630,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - A different MFA-verified finance user must approve or reject. Approval creates the linked reversal journal in the same transaction as request approval; `createJournalInTransaction` enforces an open fiscal period.
 - Added append-only request events, tenant RLS, DB-enforced request identity immutability/valid transitions, unique active request protection and rollback migration.
 - Reversal-of-reversal is rejected, only one active/approved reversal can exist for an original entry, and the original posted journal is never mutated. GAP-212 is RESOLVED at source level; runtime/accounting acceptance remains owner-deferred.
+
+
+## P392 — Marketplace parent-order dispute correlation
+- Child-tenant provider dispute webhook processing now correlates the dispute to its marketplace parent/child order using the customer-owned mapping.
+- Persists immutable provider-event history and a parent dispute allocation with original amount/currency, the child's checkout FX snapshot, settlement-currency impact, store identity and evidence deadline.
+- Added a customer-authenticated parent-order disputes endpoint and customer-mobile cross-store dispute visibility. Replayed provider events remain idempotent.
+- GAP-182 remains PARTIAL: seller transfer reversal/recovery, platform reserve/chargeback settlement convergence and provider sandbox acceptance remain. Local migration/RLS/API/mobile validation is owner-deferred.
