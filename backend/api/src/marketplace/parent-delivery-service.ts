@@ -20,7 +20,7 @@ export async function createMarketplaceDeliveryConsolidation(userId:string,paren
   if(children.length<2)throw fail("MARKETPLACE_DELIVERY_CONSOLIDATION_REQUIRES_MULTIPLE_STORES");
   return {children,context:rows[0]};
  });
- if((parent as any).existing)return {...(parent as any).existing,replayed:true};
+ if((parent as any).existing){const current=await getMarketplaceDeliveryConsolidation(userId,parentOrderId);return {...current,replayed:true};}
  const children=(parent as any).children as Child[],pickupLegs:any[]=[];
  for(const child of children){
   const found=await withTenantTransaction(child.tenant_id,tx=>sequelize.query<any>("SELECT d.id AS \"deliveryId\",d.status,d.assigned_driver_user_id AS \"assignedDriverUserId\",d.slot_id AS \"slotId\",sl.starts_at AS \"slotStartsAt\",sl.ends_at AS \"slotEndsAt\",jsonb_build_object('line1',a.line1,'line2',a.line2,'locality',a.locality,'city',a.city,'district',a.district,'stateCode',a.state_code,'postalCode',a.postal_code,'countryCode',a.country_code,'latitude',a.latitude,'longitude',a.longitude) AS \"pickupAddress\" FROM delivery.deliveries d JOIN store.stores s ON s.id=d.store_id AND s.tenant_id=d.tenant_id LEFT JOIN LATERAL(SELECT * FROM store.store_addresses WHERE tenant_id=s.tenant_id AND store_id=s.id ORDER BY CASE address_type WHEN 'registered' THEN 0 WHEN 'shipping' THEN 1 ELSE 2 END,created_at LIMIT 1)a ON true LEFT JOIN delivery.delivery_slots sl ON sl.id=d.slot_id AND sl.tenant_id=d.tenant_id AND sl.store_id=d.store_id WHERE d.tenant_id=:tenantId AND d.store_id=:storeId AND d.order_id=:orderId LIMIT 1",
@@ -36,41 +36,65 @@ export async function createMarketplaceDeliveryConsolidation(userId:string,paren
  if(scheduled.length){slotStart=Math.max(...scheduled.map(x=>new Date(x.slotStartsAt).getTime()));slotEnd=Math.min(...scheduled.map(x=>new Date(x.slotEndsAt).getTime()));if(!Number.isFinite(slotStart)||!Number.isFinite(slotEnd)||slotStart>=slotEnd)throw fail("MARKETPLACE_DELIVERY_SLOTS_NOT_COORDINATED");}
  const context=(parent as any).context;
  const destination=typeof context.address==="string"?JSON.parse(context.address):context.address;
- let routeSource="slot_sequence",distance:number|null=null,duration:number|null=null,eta:string|null=null;
+ let routeSource="slot_sequence",distance:number|null=null,duration:number|null=null,eta:string|null=null,routeWarning:string|null=null;
+ let routePlan:any={origin:"first_pickup_store",legs:[],destinationEstimatedAt:null};
+ const scheduledAll=pickupLegs.every(x=>x.slotId&&x.slotStartsAt&&x.slotEndsAt);
+ const chronological=[...pickupLegs].sort((x,y)=>scheduledAll?new Date(x.slotStartsAt).getTime()-new Date(y.slotStartsAt).getTime():x.sequence_number-y.sequence_number);
  const allCoordinates=pickupLegs.every(x=>x.pickupAddress.latitude!==null&&x.pickupAddress.latitude!==undefined&&x.pickupAddress.longitude!==null&&x.pickupAddress.longitude!==undefined&&Number.isFinite(Number(x.pickupAddress.latitude))&&Number.isFinite(Number(x.pickupAddress.longitude)))&&destination?.latitude!==null&&destination?.latitude!==undefined&&destination?.longitude!==null&&destination?.longitude!==undefined&&Number.isFinite(Number(destination.latitude))&&Number.isFinite(Number(destination.longitude));
  const provider=(process.env.DELIVERY_ROUTING_PROVIDER_URL??"").trim();
- if(provider&&allCoordinates){
+ const fallback=(warning:string)=>{routeSource="slot_sequence";routeWarning=warning;distance=null;duration=null;eta=null;routePlan={origin:"first_pickup_store",warning,destinationEstimatedAt:null,legs:chronological.map((leg:any,index:number)=>({deliveryId:leg.deliveryId,sequenceNumber:index+1,travelDistanceMeters:null,travelDurationSeconds:null,estimatedArrivalAt:null}))};pickupLegs.splice(0,pickupLegs.length,...chronological);};
+ if(!provider)fallback("Road routing provider is not configured; stores remain in published slot/parent order.");
+ else if(!allCoordinates)fallback("One or more store or destination coordinates are missing; stores remain in published slot/parent order.");
+ else{
+  if(!/^https:\/\//i.test(provider)&&!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(provider))throw fail("MARKETPLACE_DELIVERY_ROUTING_PROVIDER_MUST_USE_HTTPS",503);
   const coords=[...pickupLegs.map(x=>x.pickupAddress),destination].map(x=>String(Number(x.longitude))+","+String(Number(x.latitude))).join(";");
-  const url=provider.replace(/\/$/,"")+"/route/v1/driving/"+coords+"?overview=false&steps=false&alternatives=false";
-  const response=await fetch(url,{headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});
+  let response:Response;try{response=await fetch(provider.replace(/\/$/,"")+"/table/v1/driving/"+coords+"?annotations=duration,distance",{headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});}catch{throw fail("MARKETPLACE_DELIVERY_ROUTE_PROVIDER_UNAVAILABLE",502);}
   if(!response.ok)throw fail("MARKETPLACE_DELIVERY_ROUTE_PROVIDER_FAILED",502);
-  const body:any=await response.json(),route=body?.routes?.[0];
-  if(body?.code!=="Ok"||!route||!Number.isFinite(route.distance)||!Number.isFinite(route.duration))throw fail("MARKETPLACE_DELIVERY_ROUTE_RESPONSE_INVALID",502);
-  distance=Math.round(route.distance);duration=Math.round(route.duration);routeSource="road_route_preview";
-  const depart=slotStart??Date.now();if(slotStart!==null&&duration*1000>slotEnd!-slotStart)throw fail("MARKETPLACE_ROUTE_EXCEEDS_COORDINATED_SLOT_WINDOW");
-  eta=new Date(depart+duration*1000).toISOString();
+  let body:any;try{body=await response.json();}catch{throw fail("MARKETPLACE_DELIVERY_ROUTE_RESPONSE_INVALID",502);}
+  const n=pickupLegs.length,size=n+1,durations=body?.durations,distances=body?.distances;
+  if(body?.code!=="Ok"||!Array.isArray(durations)||!Array.isArray(distances)||durations.length!==size||distances.length!==size||durations.some((row:any)=>!Array.isArray(row)||row.length!==size)||distances.some((row:any)=>!Array.isArray(row)||row.length!==size))throw fail("MARKETPLACE_DELIVERY_ROUTE_MATRIX_INVALID",502);
+  if(durations.some((row:any)=>row.some((v:any)=>v!==null&&(!Number.isFinite(v)||v<0)))||distances.some((row:any)=>row.some((v:any)=>v!==null&&(!Number.isFinite(v)||v<0))))throw fail("MARKETPLACE_DELIVERY_ROUTE_MATRIX_INVALID",502);
+  const first=chronological[0],firstIndex=pickupLegs.indexOf(first),commonStart=scheduledAll?Math.max(...pickupLegs.map(x=>new Date(x.slotStartsAt).getTime())):Date.now(),commonEnd=scheduledAll?Math.min(...pickupLegs.map(x=>new Date(x.slotEndsAt).getTime())):Number.POSITIVE_INFINITY;
+  let arrival=commonStart,totalDistance=0,totalDuration=0,current=firstIndex;
+  const remaining=new Set(Array.from({length:n},(_,i)=>i).filter(i=>i!==firstIndex));
+  const planned:any[]=[{...first,travelDistanceMeters:0,travelDurationSeconds:0,estimatedArrivalAt:scheduledAll?new Date(arrival).toISOString():null}];
+  if(scheduledAll&&(!Number.isFinite(commonStart)||commonStart>=commonEnd||arrival>new Date(first.slotEndsAt).getTime()))fallback("The selected delivery windows do not admit a feasible first pickup; published slot order retained.");
+  else{
+   let feasible=true;
+   while(remaining.size&&feasible){
+    const candidates=[...remaining].map(index=>{const travel=durations[current][index],meters=distances[current][index],leg=pickupLegs[index],earliest=scheduledAll?new Date(leg.slotStartsAt).getTime():0,latest=scheduledAll?new Date(leg.slotEndsAt).getTime():Number.POSITIVE_INFINITY,arrivalAt=Math.max(arrival+10*60000+(travel??Number.POSITIVE_INFINITY)*1000,earliest);return {index,travel,meters,arrivalAt,feasible:travel!==null&&meters!==null&&arrivalAt<=latest};}).filter(x=>x.feasible).sort((x,y)=>x.travel!-y.travel!||x.meters!-y.meters!);
+    if(!candidates.length){feasible=false;break;}
+    const next=candidates[0],leg=pickupLegs[next.index];remaining.delete(next.index);totalDistance+=next.meters!;totalDuration+=next.travel!;arrival=next.arrivalAt;planned.push({...leg,travelDistanceMeters:Math.round(next.meters!),travelDurationSeconds:Math.round(next.travel!),estimatedArrivalAt:scheduledAll?new Date(arrival).toISOString():null});current=next.index;
+   }
+   if(feasible){
+    const toDestination=durations[current][n],destinationMeters=distances[current][n];
+    if(toDestination===null||destinationMeters===null)feasible=false;
+    else{totalDistance+=destinationMeters;totalDuration+=toDestination;const destinationArrival=arrival+10*60000+toDestination*1000;distance=Math.round(totalDistance);duration=Math.round(totalDuration);eta=new Date(destinationArrival).toISOString();routeSource="road_route_optimized";routePlan={origin:"first_pickup_store",legs:planned.map((leg:any,index:number)=>({deliveryId:leg.deliveryId,sequenceNumber:index+1,travelDistanceMeters:leg.travelDistanceMeters,travelDurationSeconds:leg.travelDurationSeconds,estimatedArrivalAt:leg.estimatedArrivalAt})),destinationTravelDistanceMeters:Math.round(destinationMeters),destinationTravelDurationSeconds:Math.round(toDestination),destinationEstimatedAt:eta,drivingDurationSeconds:duration,distanceMeters:distance};pickupLegs.splice(0,pickupLegs.length,...planned);}
+   }
+   if(!feasible)fallback("Road route could not satisfy every selected store delivery window; published slot order retained.");
+  }
  }
  const created=await withUserTransaction(userId,async tx=>{
   const prior=await sequelize.query<any>("SELECT id,status,request_fingerprint AS fingerprint FROM marketplace.parent_order_delivery_runs WHERE parent_order_id=:parentOrderId AND user_id=:userId FOR UPDATE",
    {replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
   if(prior.length){if(prior[0].fingerprint!==fingerprint)throw fail("MARKETPLACE_DELIVERY_CONSOLIDATION_ALREADY_CREATED");return {...prior[0],replayed:true};}
-  const rows=await sequelize.query<any>("INSERT INTO marketplace.parent_order_delivery_runs(parent_order_id,user_id,status,idempotency_key,request_fingerprint,destination_address,pickup_count,route_source,route_distance_meters,route_duration_seconds,estimated_delivery_at) VALUES(:parentOrderId,:userId,'ready_for_dispatch',:key,:fingerprint,CAST(:destination AS jsonb),:count,:source,:distance,:duration,:eta) RETURNING id,status,route_source AS \"routeSource\",route_distance_meters AS \"routeDistanceMeters\",route_duration_seconds AS \"routeDurationSeconds\",estimated_delivery_at AS \"estimatedDeliveryAt\"",
-   {replacements:{parentOrderId,userId,key:idempotencyKey,fingerprint,destination:JSON.stringify(destination),count:pickupLegs.length,source:routeSource,distance,duration,eta},type:QueryTypes.SELECT,transaction:tx});
+  const rows=await sequelize.query<any>("INSERT INTO marketplace.parent_order_delivery_runs(parent_order_id,user_id,status,idempotency_key,request_fingerprint,destination_address,pickup_count,route_source,route_distance_meters,route_duration_seconds,estimated_delivery_at,route_warning,route_plan) VALUES(:parentOrderId,:userId,'ready_for_dispatch',:key,:fingerprint,CAST(:destination AS jsonb),:count,:source,:distance,:duration,:eta,:routeWarning,CAST(:routePlan AS jsonb)) RETURNING id,status,route_source AS \"routeSource\",route_distance_meters AS \"routeDistanceMeters\",route_duration_seconds AS \"routeDurationSeconds\",estimated_delivery_at AS \"estimatedDeliveryAt\"",
+   {replacements:{parentOrderId,userId,key:idempotencyKey,fingerprint,destination:JSON.stringify(destination),count:pickupLegs.length,source:routeSource,distance,duration,eta,routeWarning,routePlan:JSON.stringify(routePlan)},type:QueryTypes.SELECT,transaction:tx});
   const run=rows[0];
-  for(let i=0;i<pickupLegs.length;i++){const leg=pickupLegs[i];await sequelize.query("INSERT INTO marketplace.parent_order_delivery_legs(run_id,parent_order_id,user_id,tenant_id,store_id,child_order_id,delivery_id,sequence_number,store_name,pickup_address,slot_starts_at,slot_ends_at) VALUES(:runId,:parentOrderId,:userId,:tenantId,:storeId,:orderId,:deliveryId,:sequence,:storeName,CAST(:address AS jsonb),:slotStart,:slotEnd)",
-   {replacements:{runId:run.id,parentOrderId,userId,tenantId:leg.tenant_id,storeId:leg.store_id,orderId:leg.order_id,deliveryId:leg.deliveryId,sequence:i+1,storeName:leg.store_name,address:JSON.stringify(leg.pickupAddress),slotStart:leg.slotStartsAt,slotEnd:leg.slotEndsAt},transaction:tx});}
+  for(let i=0;i<pickupLegs.length;i++){const leg=pickupLegs[i];await sequelize.query("INSERT INTO marketplace.parent_order_delivery_legs(run_id,parent_order_id,user_id,tenant_id,store_id,child_order_id,delivery_id,sequence_number,store_name,pickup_address,slot_starts_at,slot_ends_at,travel_distance_meters,travel_duration_seconds,estimated_arrival_at) VALUES(:runId,:parentOrderId,:userId,:tenantId,:storeId,:orderId,:deliveryId,:sequence,:storeName,CAST(:address AS jsonb),:slotStart,:slotEnd,:travelDistance,:travelDuration,:estimatedArrival)",
+   {replacements:{runId:run.id,parentOrderId,userId,tenantId:leg.tenant_id,storeId:leg.store_id,orderId:leg.order_id,deliveryId:leg.deliveryId,sequence:i+1,storeName:leg.store_name,address:JSON.stringify(leg.pickupAddress),slotStart:leg.slotStartsAt,slotEnd:leg.slotEndsAt,travelDistance:leg.travelDistanceMeters??null,travelDuration:leg.travelDurationSeconds??null,estimatedArrival:leg.estimatedArrivalAt??null},transaction:tx});}
   await sequelize.query("INSERT INTO marketplace.parent_order_delivery_run_events(run_id,parent_order_id,user_id,event_type,metadata) VALUES(:runId,:parentOrderId,:userId,'route_preview_created',CAST(:metadata AS jsonb))",
-   {replacements:{runId:run.id,parentOrderId,userId,metadata:JSON.stringify({pickupCount:pickupLegs.length,routeSource,distanceMeters:distance,durationSeconds:duration,estimatedDeliveryAt:eta})},transaction:tx});
+   {replacements:{runId:run.id,parentOrderId,userId,metadata:JSON.stringify({pickupCount:pickupLegs.length,routeSource,distanceMeters:distance,durationSeconds:duration,estimatedDeliveryAt:eta,routeWarning,routePlan})},transaction:tx});
   return {...run,replayed:false};
  });
- return {...created,legs:pickupLegs.map((x,i)=>({sequenceNumber:i+1,tenantId:x.tenant_id,storeId:x.store_id,orderId:x.order_id,deliveryId:x.deliveryId,storeName:x.store_name,pickupAddress:x.pickupAddress,slotStartsAt:x.slotStartsAt,slotEndsAt:x.slotEndsAt}))};
+ return {...created,routeSource,routeDistanceMeters:distance,routeDurationSeconds:duration,estimatedDeliveryAt:eta,routeWarning,routePlan,legs:pickupLegs.map((x,i)=>({sequenceNumber:i+1,tenantId:x.tenant_id,storeId:x.store_id,orderId:x.order_id,deliveryId:x.deliveryId,storeName:x.store_name,pickupAddress:x.pickupAddress,slotStartsAt:x.slotStartsAt,slotEndsAt:x.slotEndsAt,travelDistanceMeters:x.travelDistanceMeters??null,travelDurationSeconds:x.travelDurationSeconds??null,estimatedArrivalAt:x.estimatedArrivalAt??null}))};
 }
 export async function getMarketplaceDeliveryConsolidation(userId:string,parentOrderId:string){
  return withUserTransaction(userId,async tx=>{
-  const runs=await sequelize.query<any>("SELECT id,status,route_source AS \"routeSource\",route_distance_meters AS \"routeDistanceMeters\",route_duration_seconds AS \"routeDurationSeconds\",estimated_delivery_at AS \"estimatedDeliveryAt\",created_at AS \"createdAt\" FROM marketplace.parent_order_delivery_runs WHERE parent_order_id=:parentOrderId AND user_id=:userId",
+  const runs=await sequelize.query<any>("SELECT id,status,provider_code AS \"providerCode\",provider_run_id AS \"providerRunId\",tracking_code AS \"trackingCode\",route_source AS \"routeSource\",route_distance_meters AS \"routeDistanceMeters\",route_duration_seconds AS \"routeDurationSeconds\",estimated_delivery_at AS \"estimatedDeliveryAt\",route_warning AS \"routeWarning\",route_plan AS \"routePlan\",created_at AS \"createdAt\" FROM marketplace.parent_order_delivery_runs WHERE parent_order_id=:parentOrderId AND user_id=:userId",
    {replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
   if(!runs.length)return null;
-  const legs=await sequelize.query<any>("SELECT sequence_number AS \"sequenceNumber\",tenant_id AS \"tenantId\",store_id AS \"storeId\",child_order_id AS \"orderId\",delivery_id AS \"deliveryId\",store_name AS \"storeName\",pickup_address AS \"pickupAddress\",slot_starts_at AS \"slotStartsAt\",slot_ends_at AS \"slotEndsAt\" FROM marketplace.parent_order_delivery_legs WHERE run_id=:runId AND user_id=:userId ORDER BY sequence_number",
+  const legs=await sequelize.query<any>("SELECT sequence_number AS \"sequenceNumber\",tenant_id AS \"tenantId\",store_id AS \"storeId\",child_order_id AS \"orderId\",delivery_id AS \"deliveryId\",store_name AS \"storeName\",pickup_address AS \"pickupAddress\",slot_starts_at AS \"slotStartsAt\",slot_ends_at AS \"slotEndsAt\",leg_status AS \"legStatus\",carrier_status AS \"carrierStatus\",travel_distance_meters AS \"travelDistanceMeters\",travel_duration_seconds AS \"travelDurationSeconds\",estimated_arrival_at AS \"estimatedArrivalAt\" FROM marketplace.parent_order_delivery_legs WHERE run_id=:runId AND user_id=:userId ORDER BY sequence_number",
    {replacements:{runId:runs[0].id,userId},type:QueryTypes.SELECT,transaction:tx});
   return {...runs[0],legs};
  });
@@ -96,7 +120,7 @@ export async function dispatchMarketplaceDeliveryRun(userId:string,parentOrderId
  const url=new URL(String(config.createPath).replace(/^\//,""),base.toString().replace(/\/$/,"")+"/");
  if(url.origin!==base.origin)throw fail("MARKETPLACE_CARRIER_ENDPOINT_ORIGIN_MISMATCH",503);
  const snapshot=await withUserTransaction(userId,async tx=>{
-  const runs=await sequelize.query<any>("SELECT id,status,idempotency_key AS \"idempotencyKey\",destination_address AS destination,route_source AS \"routeSource\",route_distance_meters AS \"routeDistanceMeters\",route_duration_seconds AS \"routeDurationSeconds\",estimated_delivery_at AS \"estimatedDeliveryAt\" FROM marketplace.parent_order_delivery_runs WHERE parent_order_id=:parentOrderId AND user_id=:userId FOR UPDATE",
+  const runs=await sequelize.query<any>("SELECT id,status,idempotency_key AS \"idempotencyKey\",provider_run_id AS \"providerRunId\",tracking_code AS \"trackingCode\",destination_address AS destination,route_source AS \"routeSource\",route_distance_meters AS \"routeDistanceMeters\",route_duration_seconds AS \"routeDurationSeconds\",estimated_delivery_at AS \"estimatedDeliveryAt\",route_warning AS \"routeWarning\",route_plan AS \"routePlan\" FROM marketplace.parent_order_delivery_runs WHERE parent_order_id=:parentOrderId AND user_id=:userId FOR UPDATE",
    {replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
   if(!runs.length)throw fail("MARKETPLACE_DELIVERY_CONSOLIDATION_NOT_FOUND",404);
   const run=runs[0];if(run.status==="dispatched"||run.status==="in_transit"||run.status==="delivered")return {run,replayed:true,legs:[]};
@@ -111,7 +135,7 @@ export async function dispatchMarketplaceDeliveryRun(userId:string,parentOrderId
   return {run,legs,replayed:false};
  });
  if(snapshot.replayed)return {runId:snapshot.run.id,status:snapshot.run.status,replayed:true,trackingCode:(snapshot.run as any).trackingCode??null};
- const payload={reference:snapshot.run.id,ownerUserId:userId,pickups:snapshot.legs.map((leg:any)=>({pickupReference:leg.deliveryId,tenantReference:leg.tenantId,storeReference:leg.storeId,storeName:leg.storeName,address:leg.address,slotStart:leg.slotStartsAt,slotEnd:leg.slotEndsAt})),dropoff:snapshot.run.destination,routePreview:{source:snapshot.run.routeSource,distanceMeters:snapshot.run.routeDistanceMeters,durationSeconds:snapshot.run.routeDurationSeconds,estimatedDeliveryAt:snapshot.run.estimatedDeliveryAt}};
+ const payload={reference:snapshot.run.id,ownerUserId:userId,pickups:snapshot.legs.map((leg:any)=>({pickupReference:leg.deliveryId,tenantReference:leg.tenantId,storeReference:leg.storeId,storeName:leg.storeName,address:leg.address,slotStart:leg.slotStartsAt,slotEnd:leg.slotEndsAt})),dropoff:snapshot.run.destination,routePreview:{source:snapshot.run.routeSource,distanceMeters:snapshot.run.routeDistanceMeters,durationSeconds:snapshot.run.routeDurationSeconds,estimatedDeliveryAt:snapshot.run.estimatedDeliveryAt,warning:snapshot.run.routeWarning,plan:snapshot.run.routePlan}};
  let response:Response,body:any=null;
  try{
   response=await fetch(url,{method:"POST",headers:{accept:"application/json","content-type":"application/json","authorization":"Bearer "+config.apiKey,"idempotency-key":snapshot.run.id},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000),redirect:"error"});

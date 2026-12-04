@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const service=fs.readFileSync(new URL("./parent-delivery-service.ts",import.meta.url),"utf8");
+const app=fs.readFileSync(new URL("../../../../apps/customer-mobile/App.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../../database/migrations/202612040004-marketplace-delivery-route-optimization.sql",import.meta.url),"utf8");
+test("P380 uses a validated OSRM road matrix and time-window-aware multi-stop ordering",()=>{assert.match(service,/table\/v1\/driving/);assert.match(service,/MARKETPLACE_DELIVERY_ROUTE_MATRIX_INVALID/);assert.match(service,/arrival\+10\*60000/);assert.match(service,/road_route_optimized/);});
+test("P380 persists route sequence, ETA and per-leg travel metrics",()=>{assert.match(service,/route_plan/);assert.match(service,/travel_distance_meters/);assert.match(service,/estimated_arrival_at/);assert.match(service,/routeWarning/);});
+test("P380 carrier dispatch receives the optimized plan and customer sees per-stop estimates",()=>{assert.match(service,/plan:snapshot\.run\.routePlan/);assert.match(app,/Estimated pickup/);assert.match(app,/travelDistanceMeters/);});
+test("P380 migration allows optimized route source and retains truthful fallback",()=>{assert.match(migration,/road_route_optimized/);assert.match(migration,/route_warning VARCHAR/);assert.match(migration,/estimated_arrival_at TIMESTAMPTZ/);});

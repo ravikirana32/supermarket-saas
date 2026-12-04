@@ -2544,3 +2544,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Converts each store's fee and tax components to parent settlement currency using the immutable FX quote snapshot and persists a parent-level aggregate plus per-store detail in saga context.
 - Parent order list/detail responses expose the summary; customer mobile order details show the combined charge and per-store fee/GST breakdown. Existing child orders remain the source of final charged totals; this is the preflight quote snapshot.
 - GAP-183 remains PARTIAL for cross-store shared capacity/slot reservation, consolidated courier dispatch and route orchestration. Local validation remains owner-deferred.
+
+
+## P380 — Time-window-aware consolidated multi-store delivery routing
+- Replaced fixed store order with an OSRM-compatible duration/distance matrix across store pickups and customer destination.
+- Earliest published pickup window anchors first stop; shortest feasible next stop respects every store's window and a 10-minute hand-off dwell. Final pickup-to-customer leg contributes to route total and delivery ETA.
+- Persists route plan, fallback warning, stop sequence, per-leg travel metrics and estimated pickup arrival; carrier dispatch receives the same plan and customer UI displays per-stop estimates.
+- GAP-183 remains PARTIAL for shared slot-capacity reservation and single-courier lifecycle; GAP-198 remains PARTIAL for live provider certification/POD. Local validation remains owner-deferred.

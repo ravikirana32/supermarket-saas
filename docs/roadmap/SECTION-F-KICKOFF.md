@@ -243,3 +243,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added per-store delivery fee and GST quote snapshots to marketplace preflight and parent saga context, converted to parent settlement currency using the saved FX snapshot.
 - Customer marketplace order detail now shows aggregate delivery charges and a per-store fee/GST breakdown.
 - GAP-183 remains PARTIAL: shared capacity reservation, single-courier dispatch and cross-store route/ETA orchestration remain functional work. Local validation remains owner-deferred.
+
+
+## Section F — P380 implementation update — 2026-12-04
+- Consolidated delivery routing now uses an OSRM-compatible matrix across every store pickup and the customer destination, optimizing pickup order against published windows with a 10-minute hand-off dwell.
+- Per-store sequence, ETA, road distance/duration, destination ETA and explicit fallback warnings are persisted and exposed to carrier dispatch/customer mobile.
+- GAP-183 remains PARTIAL for shared capacity reservation and complete courier lifecycle; GAP-198 remains PARTIAL for named carrier certification and automated recipient-proof convergence. Local validation remains owner-deferred.
