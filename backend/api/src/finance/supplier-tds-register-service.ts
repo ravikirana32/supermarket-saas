@@ -66,7 +66,22 @@ export async function getSupplierTdsFilingReadiness(tenantId:string,input:{fromD
   });
   const counts:Record<string,number>={};
   for(const item of items)for(const issue of item.issues)counts[issue]=(counts[issue]??0)+1;
-  return {fromDate:input.fromDate,toDate:input.toDate,scannedCount:items.length,readyCount:items.filter(x=>x.issues.length===0).length,blockedCount:items.filter(x=>x.issues.length>0).length,issueCounts:counts,items:items.filter(x=>x.issues.length>0).slice(0,250),classification:"internal_data_completeness_only_not_statutory_validation_or_filing"};
+  const outstanding=await sequelize.query<any>(`SELECT a.id,a.code,COALESCE(SUM(jl.credit_minor-jl.debit_minor),0)::text AS "outstandingMinor"
+   FROM finance.accounts a JOIN finance.journal_lines jl ON jl.account_id=a.id AND jl.tenant_id=a.tenant_id
+   JOIN finance.journal_entries j ON j.id=jl.journal_entry_id AND j.tenant_id=jl.tenant_id
+   WHERE a.tenant_id=:tenantId AND a.account_type='liability'
+    AND a.id IN (SELECT DISTINCT tds_account_id FROM finance.supplier_payments WHERE tenant_id=:tenantId AND tds_account_id IS NOT NULL)
+    AND j.status='posted' AND j.source_type IN ('supplier_payment','supplier_tds_payment')
+   GROUP BY a.id,a.code HAVING SUM(jl.credit_minor-jl.debit_minor)>0 ORDER BY a.code`,
+   {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
+  const pendingBankMatches=await sequelize.query<any>(`SELECT COUNT(*)::int AS count FROM finance.supplier_tds_payment_requests r
+   WHERE r.tenant_id=:tenantId AND r.status='approved' AND r.payment_date BETWEEN :fromDate AND :toDate
+    AND NOT EXISTS(SELECT 1 FROM finance.bank_reconciliation_matches m WHERE m.tenant_id=r.tenant_id AND m.source_type='supplier_tds_payment' AND m.source_id=r.id)`,
+   {replacements:{tenantId,fromDate:input.fromDate,toDate:input.toDate},type:QueryTypes.SELECT,transaction:tx});
+  const outstandingTotal=outstanding.reduce((sum:bigint,a:any)=>sum+BigInt(a.outstandingMinor),0n).toString();
+  return {fromDate:input.fromDate,toDate:input.toDate,scannedCount:items.length,readyCount:items.filter(x=>x.issues.length===0).length,blockedCount:items.filter(x=>x.issues.length>0).length,issueCounts:counts,items:items.filter(x=>x.issues.length>0).slice(0,250),
+   remittanceReadiness:{outstandingLiabilityAccounts:outstanding,outstandingLiabilityMinor:outstandingTotal,approvedPaymentBankMatchPendingCount:pendingBankMatches[0]?.count??0},
+   classification:"internal_data_completeness_only_not_statutory_validation_or_filing"};
  });
 }
  THEN (p.tds_rule_snapshot->>'certificateId')::uuid ELSE NULL END
