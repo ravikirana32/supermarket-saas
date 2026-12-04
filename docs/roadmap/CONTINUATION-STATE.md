@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P554
-Latest known commit: P554 — see current main branch head
-Next product phase: P555
+Latest completed product phase at this checkpoint: P555
+Latest known commit: P555 — see current main branch head
+Next product phase: P556
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -661,3 +661,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added tenant-scoped SKIP LOCKED claims, two-minute worker leases, expired-lease reclaim, attempt-on-claim accounting and lease-owner-fenced completion/failure updates to the exchange carrier tracking poller.
 - GAP-211 remains PARTIAL. Contract authored but not executed; PostgreSQL/RLS/concurrency, TypeScript/build, carrier sandbox/webhook and production acceptance remain owner-deferred.
 - Next phase: P555. Continue from current main without replaying earlier phases.
+
+
+## P555 checkpoint
+- Added Store Admin exchange operations workbench for return inspection/restock/disposal, inspection completion, replacement fulfilment, inventory issue, carrier booking and tracking assignment. Fulfilment API returns carrier/tracking details.
+- GAP-211 remains PARTIAL. Next work: carrier booking/tracking exception visibility, guest/provider acceptance and remaining Section F gaps.

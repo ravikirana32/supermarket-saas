@@ -2153,3 +2153,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P554 — Exchange carrier tracking worker concurrency leases
 - Added atomic FOR UPDATE SKIP LOCKED claims for due exchange carrier tracking polls. Each claimed shipment receives a two-minute lease; completion/failure updates are fenced by lease owner, and expired leases can be reclaimed after worker interruption.
 - Poll attempts are recorded when claimed, preventing overlapping worker instances from repeatedly polling the same due shipment. GAP-211 remains PARTIAL pending broader exchange lifecycle/finance closure and carrier sandbox acceptance.
+
+
+## P555 — Store Admin exchange operations workbench
+- Added a Store Admin Exchanges tab for accepted/inspection-complete quotes, return-line restock/disposal inspection, inspection completion, replacement fulfilment creation, inventory issue, carrier booking and tracking assignment. Fulfilment API returns carrier/tracking metadata. Corrected malformed Store Admin state declaration.
+- GAP-211 remains PARTIAL pending end-to-end browser, inventory, carrier sandbox and finance acceptance.

@@ -991,3 +991,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Concurrency-safe exchange carrier tracking poll claims using tenant-scoped row locks and SKIP LOCKED.
 - Two-minute lease owner/expiry with expired-lease recovery and owner-fenced success/failure updates.
 - Poll attempt count increments on claim so process crashes remain visible in attempt history.
+
+
+## P555 implementation update — 2026-12-04
+- Added Store Admin Exchanges tab covering return inspection, restock/dispose, inspection completion, replacement inventory issue, carrier booking and tracking assignment. Added fulfilment tracking metadata and fixed malformed UI state declaration.
+- GAP-211 remains PARTIAL.

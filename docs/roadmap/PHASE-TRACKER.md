@@ -3445,3 +3445,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P554 implementation update — 2026-12-04
 - Added concurrency-safe lease claims to the exchange carrier tracking poller using row locks and SKIP LOCKED. Lease expiry enables crash recovery; only the lease owner can record poll success/failure and release the lease.
 - GAP-211 remains PARTIAL. Regression contract authored, not executed; migration/rollback, PostgreSQL multi-worker concurrency, carrier sandbox and production acceptance remain owner-deferred.
+
+
+## P555 — Store Admin exchange operations workbench
+- Added Store Admin exchange inspection and replacement fulfilment/carrier operations UI, plus carrier/tracking details in the fulfilment response.
+- GAP-211 remains PARTIAL; browser/build and inventory/carrier acceptance remain open.

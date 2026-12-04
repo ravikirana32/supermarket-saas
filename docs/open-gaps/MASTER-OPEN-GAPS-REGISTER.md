@@ -2772,3 +2772,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P554 exchange carrier tracking poller concurrency governance
 - Exchange carrier tracking worker now claims due rows atomically using FOR UPDATE SKIP LOCKED, persists a two-minute owner/expiry lease, and fences success/failure updates by lease owner. Expired leases are reclaimable after worker interruption; poll attempts are counted at claim time.
 - GAP-211 remains PARTIAL. PostgreSQL multi-worker concurrency and carrier sandbox acceptance remain owner-deferred. No global gap counts or status promotions are made.
+
+
+## P555 implementation update — Store Admin exchange operations
+- Added Store Admin UI for exchange return inspection, restock/disposal, replacement fulfilment creation/issue and carrier booking/tracking; expanded fulfilment metadata response. No gap status promotion.
+- GAP-211 remains PARTIAL pending runtime/browser/inventory/carrier/finance acceptance.
