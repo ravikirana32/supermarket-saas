@@ -2962,3 +2962,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P446 — Supplier input GST component exception review
 - Added a tenant-scoped date-bounded review of posted supplier invoice lines whose input tax total differs from CGST/SGST/IGST/cess components; exposed supplier/invoice context and exception amounts in Store Admin.
 - The report does not determine ITC eligibility or statutory return treatment. GAP-203 remains PARTIAL for HSN/SAC classification, complete statutory adjustments/reconciliation, reverse charge and official filing. Runtime/build/database/browser acceptance remains owner-deferred.
+
+## P447 — Product HSN/SAC classification and sales snapshots
+- Added optional validated HSN/SAC code to catalogue create/list/CSV and JSON bulk import/export plus an MFA/audited update endpoint. Pricing snapshots the classification onto POS and ecommerce lines; GST sales export and rate-wise summary include the snapshot.
+- Historical rows remain unclassified until governed backfill. GAP-203 remains PARTIAL for verified classification coverage, statutory HSN summary rules, return adjustments, reverse charge and filing. Migration/build/POS/ecommerce/PostgreSQL/RLS/browser acceptance remains owner-deferred.
