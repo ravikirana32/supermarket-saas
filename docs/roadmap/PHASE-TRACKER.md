@@ -2994,3 +2994,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P454 — Supplier invoice RCM tax assessment evidence
 - Added per-line RCM tax assessment after independent applicability review, requiring exact invoice taxable-base match and tax components summing to total. Records ITC treatment, calculation reference and note with maker separation, forced RLS and immutable evidence; Store Admin exposes assessment capture.
 - No journal or return is posted. GAP-203 remains PARTIAL for verified statutory rates, RCM liability/ITC journals, payment/settlement, return disclosure and filing. Runtime/build/database/browser acceptance remains owner-deferred.
+
+## P455 — Supplier invoice RCM journal posting
+- Added idempotent RCM accrual journal posting after independent applicability review and immutable assessment. Posting actor differs from invoice creator, reviewer and assessor; finance supplies component liability/offset accounts, account types are validated, invoice FX snapshot is applied, and balanced journal plus append-only posting evidence is committed transactionally.
+- GAP-203 remains PARTIAL: no GSTN remittance/filing or legal ITC/rate verification is claimed. Migration/build/PostgreSQL/RLS/concurrency/FX/accounting/API/browser acceptance remains owner-deferred.
