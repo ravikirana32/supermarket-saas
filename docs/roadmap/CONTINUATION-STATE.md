@@ -55,3 +55,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added a finance-permission/recent-MFA, tenant-scoped and 5,000-row-bounded supplier TDS filing data-readiness preflight. It identifies missing TDS section, missing/unaccepted PAN profile, missing PAN holder classification and missing TDS payment journal; Store Admin shows summary and bounded exception rows without PAN material.
 - Explicitly internal completeness diagnostics only; not statutory validation or government filing. GAP-204 remains PARTIAL. Contract authored, not executed; local build/API/PostgreSQL/RLS/browser acceptance owner-deferred.
 - Next phase: P445. Continue from current main without replaying history.
+
+
+## P445 checkpoint
+- Added outward GST rate-wise management summary grouped by POS/ecommerce source and CGST/SGST/IGST/cess basis-point components; Store Admin exposes date-filtered output.
+- Not a complete GSTR-1/3B return or filing integration. GAP-203 remains PARTIAL. Contract authored, not executed; local build/API/PostgreSQL/RLS/browser acceptance owner-deferred.
+- Next phase: P446. Continue autonomously from current main.
