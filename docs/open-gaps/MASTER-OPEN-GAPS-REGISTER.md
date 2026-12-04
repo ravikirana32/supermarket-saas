@@ -2404,3 +2404,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P477 implementation update — Supplier invoice UQC reconciliation
 - Supplier invoice lines now capture optional UQC; purchase HSN/SAC summary groups by UQC. Supplier invoice code/UQC values are matched by invoice date to approved tenant catalogue references and surfaced in the audited GST pack.
 - Supplier-provided values remain unverified; this is not official code/UQC certification or ITC determination. GAP-203 remains PARTIAL.
+
+## P478 implementation update — GST ITC utilization preview governance
+- Added durable, idempotent and independently reviewed GSTR-3B ITC utilization preview snapshots with immutable payload digest and audited GST pack inclusion for approved previews.
+- Opening ledger remains user-entered and the calculation is preliminary; it is not GSTN-validated statutory set-off or filing. GAP-203 remains PARTIAL.
