@@ -2316,3 +2316,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P455 implementation update — RCM accrual journal posting
 - Added transactional idempotent RCM accrual journals after independent applicability review and immutable assessment, using finance-supplied component liability/offset accounts, account-type checks and invoice FX snapshot. Posting actor differs from invoice creator, applicability reviewer and assessor; append-only posting evidence is retained.
 - GAP-203 remains PARTIAL: statutory rate verification, GSTN remittance/filing, legal ITC eligibility, complete return preparation and external acceptance remain. No count/status promotion.
+
+## P456 implementation update — RCM payment settlement tracking
+- Added challan-referenced external RCM payment requests with liability allocations, bank asset validation, independent recent-MFA maker-checker approval, outstanding-balance revalidation and transactional balanced liability-clearing journals. Immutable allocations/events and tenant RLS included.
+- GAP-203 remains PARTIAL; this records an already-completed external payment and does not initiate bank transfer or verify GSTN challans. Official return disclosure/filing, provider verification and tax-owner acceptance remain. No count/status promotion.
