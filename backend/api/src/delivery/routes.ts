@@ -9,7 +9,7 @@ import {requireTenantPermission} from "../tenancy/authorization.js";
 import {createCarrierShipment,reconcileCarrierShipment,refreshCarrierTracking,getCarrierLabel,normalizeCarrierWebhook,applyCarrierDeliveryWebhook} from "./carrier-adapter.js";
 import {createDriverInvitation,listDriverInvitations,revokeDriverInvitation,acceptDriverInvitation,listStoreDriverProfiles} from "./driver-onboarding-service.js";
 import {createDriverShiftTemplate,listDriverShiftTemplates,setDriverShiftTemplateStatus,generateDriverShiftAvailability} from "./driver-shift-template-service.js";
-import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,generateRecurringDeliverySlots,listDeliveryBlackoutDates,createDeliveryBlackoutDate,deleteDeliveryBlackoutDate,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
+import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,generateRecurringDeliverySlots,listDeliveryBlackoutDates,createDeliveryBlackoutDate,importDeliveryBlackoutDates,deleteDeliveryBlackoutDate,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
  listAvailableDeliverySlots,quoteDelivery,listStoreDeliveries,assignDeliveryDriver,transitionDelivery,listDriverAvailability,createDriverAvailability,setDriverAvailabilityStatus,
  getCustomerDelivery,getCustomerDeliveryEvidence,createCustomerDeliveryDispute,listStoreDeliveryDisputes,reviewStoreDeliveryDispute,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot,recordDriverLocation,issueDeliveryProofOtp,submitDeliveryProof,getCustomerDeliveryProofPhoto,getDeliveryLabelData,applyExternalCarrierNativeStatus} from "./service.js";
 
@@ -125,6 +125,15 @@ deliveryRouter.post("/stores/:storeId/delivery/blackout-dates",resolveStoreConte
  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
  return res.status(201).json({data:await createDeliveryBlackoutDate(req.tenant!.tenantId,req.store!.id,req.auth!.userId,p.data)});}catch(e){return next(e);}
 });
+deliveryRouter.post("/stores/:storeId/delivery/blackout-dates/import",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({entries:z.array(z.object({blackoutDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),reason:z.string().trim().max(240).nullable().optional()}).strict()).min(1).max(500)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const dates=p.data.entries.map(x=>x.blackoutDate);if(new Set(dates).size!==dates.length)return res.status(400).json({error:"DUPLICATE_BLACKOUT_DATES"});
+  return res.status(201).json({data:await importDeliveryBlackoutDates(req.tenant!.tenantId,req.store!.id,req.auth!.userId,p.data.entries)});
+ }catch(e){return next(e);}
+});
+
 deliveryRouter.delete("/stores/:storeId/delivery/blackout-dates/:blackoutId",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{const id=z.string().uuid().safeParse(req.params.blackoutId);if(!id.success)return res.status(400).json({error:"INVALID_BLACKOUT_ID"});
  return res.json({data:await deleteDeliveryBlackoutDate(req.tenant!.tenantId,req.store!.id,id.data)});}catch(e){return next(e);}

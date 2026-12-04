@@ -2742,3 +2742,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Opening stock cost seeding now supports partially costed stock and batch positions by calculating on-hand minus remaining cost-layer quantity under row lock.
 - Only the exact uncosted remainder can be seeded. Existing same-currency layers are preserved; mixed-currency, overallocated, currency-mismatched and fully costed positions are rejected for review.
 - Existing opening-cost document/journal evidence and P404 moving-average refresh triggers apply. GAP-206/GAP-217 remain PARTIAL for historical uncosted movement reconstruction and source-cost evidence.
+
+
+## P409 — Bulk delivery holiday and closure import
+- Added a store-scoped bulk holiday import endpoint accepting up to 500 full-day closure dates, with strict ISO-date validation, duplicate rejection, tenant/store isolation and idempotent upsert semantics.
+- Added a Store Admin JSON import workbench with created/updated counts. Existing recurring slot generation automatically excludes imported blackout dates.
+- GAP-197 remains PARTIAL for partial-day closures, special-hours overrides, recurring exception templates and external holiday-provider feeds. Local timezone/DST, API/database, build and browser acceptance remain owner-deferred.

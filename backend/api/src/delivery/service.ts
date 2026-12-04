@@ -869,6 +869,29 @@ export async function createDeliveryBlackoutDate(tenantId:string,storeId:string,
   return rows[0];
  });
 }
+export async function importDeliveryBlackoutDates(tenantId:string,storeId:string,actorUserId:string,entries:{blackoutDate:string;reason?:string|null}[]){
+ if(!entries.length||entries.length>500)throw fail("DELIVERY_BLACKOUT_IMPORT_RANGE_INVALID",400);
+ const seen=new Set<string>();
+ for(const item of entries){
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(item.blackoutDate)||!Number.isFinite(Date.parse(item.blackoutDate+"T00:00:00Z")))throw fail("DELIVERY_BLACKOUT_IMPORT_DATE_INVALID",400);
+  if(seen.has(item.blackoutDate))throw fail("DELIVERY_BLACKOUT_IMPORT_DUPLICATE_DATE",400);
+  seen.add(item.blackoutDate);
+ }
+ return withTenantTransaction(tenantId,async tx=>{
+  const existing=await sequelize.query<any>("SELECT blackout_date::text AS date FROM delivery.slot_blackout_dates WHERE tenant_id=:tenantId AND store_id=:storeId AND blackout_date IN (:dates) FOR UPDATE",
+   {replacements:{tenantId,storeId,dates:entries.map(x=>x.blackoutDate)},type:QueryTypes.SELECT,transaction:tx});
+  const prior=new Set(existing.map((x:any)=>String(x.date).slice(0,10)));let created=0,updated=0;
+  const imported:any[]=[];
+  for(const item of entries){
+   const rows=await sequelize.query<any>("INSERT INTO delivery.slot_blackout_dates(tenant_id,store_id,blackout_date,reason,created_by) VALUES(:tenantId,:storeId,:date,:reason,:actor) ON CONFLICT(tenant_id,store_id,blackout_date) DO UPDATE SET reason=EXCLUDED.reason RETURNING id,blackout_date AS \"blackoutDate\",reason",
+    {replacements:{tenantId,storeId,date:item.blackoutDate,reason:item.reason?.trim()||"Imported holiday closure",actor:actorUserId},type:QueryTypes.SELECT,transaction:tx});
+   if(prior.has(item.blackoutDate))updated++;else created++;
+   imported.push(rows[0]);
+  }
+  return {createdCount:created,updatedCount:updated,importedCount:imported.length,dates:imported};
+ });
+}
+
 export async function deleteDeliveryBlackoutDate(tenantId:string,storeId:string,id:string){
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(\`DELETE FROM delivery.slot_blackout_dates WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:id RETURNING id\`,{replacements:{tenantId,storeId,id},type:QueryTypes.SELECT,transaction:tx});

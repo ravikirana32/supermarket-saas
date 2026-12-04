@@ -420,3 +420,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Extended opening-stock cost seeding to safely backfill the exact uncosted remainder in partially costed stock and batch positions, preserving existing same-currency layers.
 - Mixed-currency, overallocated, currency-mismatched and fully costed positions are blocked for finance review. Existing journal evidence and moving-average refresh remain active.
 - GAP-206/GAP-217 remain PARTIAL for historical uncosted movement reconstruction and governed legacy cost evidence.
+
+
+## Section F — P409 implementation update — 2026-12-04
+- Added bulk import of up to 500 full-day delivery holiday/closure dates per store, with strict validation, duplicate rejection and idempotent upsert.
+- Store Admin now provides a JSON import workbench; recurring slot generation automatically skips imported closure dates. GAP-197 remains PARTIAL for partial-day/special-hours/recurring exceptions and external holiday feeds.
