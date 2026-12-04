@@ -2807,3 +2807,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P562 exchange fulfilment operational integrity diagnostics
 - Extended read-only exchange lifecycle reconciliation with replacement inventory issue completeness, carrier shipment status/provider reference/tracking, missing tracking flags, fulfilled-versus-delivered consistency and verified POD checks. Store Admin Accounting displays the added evidence.
 - GAP-211 remains PARTIAL. SQL plan, PostgreSQL/RLS, API/build, finance and browser acceptance remain owner-deferred; no global gap counts or status promotions are made.
+
+
+### P563 customer mobile exchange fulfilment status
+- Restored tenant/order/quote/customer-correlated status service and authenticated route alongside existing guest status. Customer Mobile displays replacement fulfilment, carrier/tracking, replacement inventory issue counts and POD verification for regular and marketplace child orders.
+- GAP-211 remains PARTIAL. Local build/API/RLS/mobile acceptance and full finance/provider lifecycle certification remain owner-deferred; no global gap counts or status promotions are made.

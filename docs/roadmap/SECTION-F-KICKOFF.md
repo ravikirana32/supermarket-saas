@@ -1033,3 +1033,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P562 delivered scope
 - Exchange finance reconciliation now includes operational fulfillment integrity: replacement inventory issue counts, carrier booking/tracking state and verified recipient proof.
 - Store Admin displays carrier, tracking, inventory and POD diagnostics. Reconciliation remains read-only; it does not alter fulfilment or accounting state.
+
+
+## P563 delivered scope
+- Customer Mobile exchange status UI for regular orders and marketplace child orders, with replacement fulfilment, carrier/tracking, issued inventory and POD summary.
+- Authenticated customer route added; existing guest-token route retained. Service enforces customer/order/quote/tenant identity and does not expose OTP or photo secrets.

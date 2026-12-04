@@ -3485,3 +3485,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P562 implementation update — 2026-12-04
 - Extended exchange lifecycle reconciliation with carrier shipment identity/status, tracking, replacement fulfilment line issue counts and proof verification timestamp. Added flags for incomplete stock issue, missing tracking, carrier booking review, fulfilled-but-not-delivered and delivered-without-proof states.
 - Store Admin Accounting now shows these fields alongside issue codes. GAP-211 remains PARTIAL. Contract authored, not executed; SQL plan/PostgreSQL/RLS/API/build/finance/browser acceptance remains owner-deferred.
+
+
+## Section F — P563 implementation update — 2026-12-04
+- Restored tenant/order/quote/customer-correlated exchange fulfilment status API and added authenticated route. Customer Mobile now loads exchange quote statuses for regular orders and marketplace child orders and displays replacement fulfilment, carrier/tracking, inventory issue and POD verification.
+- Existing guest route is preserved. GAP-211 remains PARTIAL. Contract authored, not executed; API/RLS/build/mobile acceptance remains owner-deferred.

@@ -2193,3 +2193,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P562 — Exchange fulfilment operational integrity reconciliation
 - Extended exchange lifecycle diagnostics to verify replacement inventory issue completion, carrier booking/tracking state, fulfilled-versus-delivered consistency and recipient proof. Store Admin displays the linked operational evidence.
 - GAP-211 remains PARTIAL pending end-to-end finance/provider acceptance and remaining return/exchange workflow gaps.
+
+
+## P563 — Customer mobile exchange replacement fulfilment status
+- Restored customer exchange fulfilment status service and added authenticated customer status route alongside the existing guest route. Customer Mobile now displays exchange replacement status, carrier/tracking, issued replacement line counts and verified POD for regular and marketplace child orders.
+- GAP-211 remains PARTIAL pending complete customer/store workflow and provider/finance acceptance.
