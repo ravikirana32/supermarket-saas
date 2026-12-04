@@ -1812,3 +1812,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P480 | GSTR-3B source-to-return evidence reconciliation | Source delivered - runtime/tax acceptance pending | Reconcile approved ITC preview, opening cash ledger and tax-liability evidence by period/component; include preliminary cash coverage/shortfall in audited GST pack |
 
 | P481 | GST return adjustment direction and period integrity | Source delivered - runtime/tax acceptance pending | Enforce credit/debit direction semantics and prior-period chronology in service/database; reconcile adjustment counts, amounts and source period integrity in audited GST pack |
+
+| P482 | GST return period readiness sign-off | Source delivered - runtime/tax acceptance pending | Require blocker-free exact-period source pack, explicit warning acknowledgements and independent review; bind GST submission preparation to the approved source digest and review ID |
