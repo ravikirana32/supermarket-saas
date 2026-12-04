@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const costing=fs.readFileSync(new URL("../src/finance/inventory-costing-service.ts",import.meta.url),"utf8");
+const finance=fs.readFileSync(new URL("../src/finance/service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../src/finance/routes.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../apps/store-admin/src/main.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../database/migrations/202612040038-supplier-invoice-match-exceptions.sql",import.meta.url),"utf8");
+test("P440 creates PO and GRN match exceptions and supports independent review",()=>{assert.match(costing,/resolveSupplierInvoiceMatchException/);assert.match(costing,/SUPPLIER_INVOICE_MATCH_MAKER_CANNOT_RESOLVE/);assert.match(costing,/match_type/);});
+test("P440 blocks payment until exceptions are resolved and variances are applied",()=>{assert.match(finance,/SUPPLIER_INVOICE_MATCH_EXCEPTIONS_UNRESOLVED/);assert.match(finance,/SUPPLIER_INVOICE_COST_VARIANCE_MUST_BE_APPLIED_BEFORE_PAYMENT/);assert.match(finance,/SUPPLIER_INVOICE_THREE_WAY_MATCH_INCOMPLETE/);});
+test("P440 exposes permission-gated MFA review and Store Admin exception queue",()=>{assert.match(routes,/supplier-invoice-match-exceptions/);assert.match(routes,/finance\.supplier\.variance\.manage/);assert.match(routes,/requireRecentMfa/);assert.match(ui,/Three-way match exceptions/);});
+test("P440 backfills existing discrepancies and protects tenant/event history",()=>{assert.match(migration,/Backfill existing purchase-order price discrepancies/);assert.match(migration,/ENABLE ROW LEVEL SECURITY/);assert.match(migration,/exception_events_append_only/);});

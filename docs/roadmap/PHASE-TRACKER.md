@@ -2932,3 +2932,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Corrected supplier-portal binary upload API base URL normalization so a trailing slash is removed without matching a literal backslash.
 - Strengthened the P438 source contract to guard the upload URL construction.
 - Local supplier-portal build and binary upload acceptance remain owner-deferred.
+
+
+## P440 — Supplier invoice three-way match exception resolution
+- Added exception records for PO and GRN price variances, backfilled existing discrepancies and recorded immutable finance review events.
+- Finance can accept, reject, require a supplier credit note or dispute a discrepancy using MFA maker-checker review; match creators cannot approve their own exceptions.
+- Complete GRN match quantities/variance synchronize to invoice lines only after all linked exceptions are accepted. Supplier invoice payment is blocked for unresolved exceptions, incomplete started matches or unapplied non-zero cost variance.
+- GAP-204 remains PARTIAL for government issuer verification, official eTDS/FVU filing and remaining statutory workflows. Local migration/backfill, concurrency, build and browser acceptance remain owner-deferred.

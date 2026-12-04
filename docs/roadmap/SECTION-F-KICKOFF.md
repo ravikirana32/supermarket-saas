@@ -463,3 +463,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P439 implementation update — 2026-12-04
 - Fixed trailing-slash normalization in the supplier-portal encrypted evidence upload client and strengthened the source contract.
 - P438 encrypted storage and finance acceptance gate remain unchanged. Local UI/build/API acceptance remains owner-deferred.
+
+
+## Section F — P440 implementation update — 2026-12-04
+- Added PO/GRN supplier invoice match exception creation, historical discrepancy backfill, tenant-scoped exception queue and immutable event history.
+- MFA maker-checker finance decisions now gate cost variance application and supplier invoice payment; incomplete three-way matches are blocked from payment.
+- GAP-204 remains PARTIAL for government issuer verification, official eTDS/FVU filing and statutory closeout. Local migration/build/API/Store Admin acceptance remains owner-deferred.

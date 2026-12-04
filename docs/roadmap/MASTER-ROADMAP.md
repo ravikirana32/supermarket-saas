@@ -1730,3 +1730,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P438 | Secure supplier TDS certificate document storage | Source delivered - runtime pending | MFA binary upload, PDF/PNG/JPEG signature validation, AES-GCM encrypted storage, immutable evidence and finance maker-checker review |
 
 | P439 | Supplier TDS evidence upload client hardening | Source delivered - runtime pending | Corrected API base URL trailing-slash normalization and strengthened supplier-portal upload contract coverage |
+
+| P440 | Supplier invoice three-way match exception resolution | Source delivered - runtime pending | PO/GRN discrepancy queue, MFA maker-checker outcomes, complete-match synchronization and payment/variance gates |

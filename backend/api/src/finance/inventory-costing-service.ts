@@ -94,7 +94,7 @@ export async function createLandedCost(tenantId:string,userId:string,input:{docu
 export async function listCostAdjustments(tenantId:string){
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT d.id,d.document_reference AS document_reference,d.source_type,d.currency_code,d.total_minor::text,d.status,d.created_at,COUNT(a.id)::int allocation_count FROM inventory.cost_adjustment_documents d LEFT JOIN inventory.cost_layer_adjustments a ON a.document_id=d.id AND a.tenant_id=d.tenant_id WHERE d.tenant_id=:tenantId GROUP BY d.id ORDER BY d.created_at DESC LIMIT 200",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
 }
-export async function matchSupplierInvoiceLineToPurchaseOrder(tenantId:string,input:{invoiceId:string;invoiceLineId:string;purchaseOrderLineId:string;quantity:string;invoiceUnitPriceMinor:string}){
+export async function matchSupplierInvoiceLineToPurchaseOrder(tenantId:string,userId:string,input:{invoiceId:string;invoiceLineId:string;purchaseOrderLineId:string;quantity:string;invoiceUnitPriceMinor:string}){
  const q=milli(input.quantity);
  if(!/^\\d{1,14}$/.test(input.invoiceUnitPriceMinor))fail("INVALID_INVOICE_UNIT_PRICE",400);
  const invoicePrice=BigInt(input.invoiceUnitPriceMinor);
@@ -148,6 +148,7 @@ export async function matchSupplierInvoiceLineToPurchaseOrder(tenantId:string,in
     poPrice:poPrice.toString(),invoicePrice:invoicePrice.toString(),variance:computed.varianceMinor,
     lineId:input.invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
   if(!updated.length)fail("SUPPLIER_INVOICE_LINE_MATCH_RACE",409);
+  if(BigInt(computed.varianceMinor)!==0n)await sequelize.query("INSERT INTO finance.supplier_invoice_match_exceptions(tenant_id,invoice_id,invoice_line_id,match_type,source_match_id,po_line_id,currency_code,variance_minor,status,opened_by) VALUES(:tenantId,:invoiceId,:lineId,'purchase_order',:sourceId,:poLine,:currency,:variance,'pending_review',:userId) ON CONFLICT(tenant_id,match_type,source_match_id) DO NOTHING",{replacements:{tenantId,invoiceId:input.invoiceId,lineId:input.invoiceLineId,sourceId:input.invoiceLineId,poLine:input.purchaseOrderLineId,currency:rows[0].currency_code,variance:computed.varianceMinor,userId},transaction:tx});
   return {...updated[0],replayed:false};
  });
 }
@@ -160,6 +161,8 @@ export async function applySupplierInvoiceCostVariance(tenantId:string,userId:st
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>("SELECT i.id invoice_id,i.invoice_number,i.invoice_date::text invoice_date,i.currency_code,i.functional_currency_code,i.exchange_rate::text exchange_rate,i.status invoice_status,l.id line_id,l.variance_minor::text variance_minor,l.variance_status,l.purchase_order_line_id,l.account_id,a.code account_code,a.account_type,p.id po_line_id,p.received_quantity::text received_quantity,po.warehouse_id,po.currency_code po_currency FROM finance.supplier_invoice_lines l JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id JOIN finance.accounts a ON a.id=l.account_id AND a.tenant_id=l.tenant_id JOIN procurement.purchase_order_lines p ON p.id=l.purchase_order_line_id AND p.tenant_id=l.tenant_id JOIN procurement.purchase_orders po ON po.id=p.purchase_order_id AND po.tenant_id=p.tenant_id WHERE l.tenant_id=:tenantId AND l.id=:lineId FOR UPDATE OF l,i,p",{replacements:{tenantId,lineId:invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
   const r=rows[0];if(!r||r.invoice_status!=="posted"||r.variance_status!=="matched")fail("MATCHED_POSTED_INVOICE_LINE_REQUIRED",409);if(r.account_type!=="expense")fail("SUPPLIER_VARIANCE_REQUIRES_EXPENSE_ACCOUNT",409);
+  const exceptionRows=await sequelize.query<any>("SELECT status FROM finance.supplier_invoice_match_exceptions WHERE tenant_id=:tenantId AND invoice_line_id=:lineId AND variance_minor<>0",{replacements:{tenantId,lineId:invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
+  if(exceptionRows.some(x=>x.status!=="accepted"))fail("SUPPLIER_INVOICE_MATCH_EXCEPTION_REVIEW_REQUIRED",409);
   const prior=await sequelize.query<any>("SELECT id,journal_number FROM finance.journal_entries WHERE tenant_id=:tenantId AND source_type='supplier_invoice_variance' AND source_id=:sourceId",{replacements:{tenantId,sourceId:invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
   if(prior.length)return{replayed:true,journal:prior[0]};
   const variance=BigInt(r.variance_minor);if(variance===0n){await sequelize.query("UPDATE finance.supplier_invoice_lines SET variance_status='applied' WHERE tenant_id=:tenantId AND id=:lineId",{replacements:{tenantId,lineId:invoiceLineId},transaction:tx});return{replayed:false,varianceMinor:"0",journal:null};}
@@ -202,6 +205,15 @@ export async function applySupplierInvoiceCostVariance(tenantId:string,userId:st
   await sequelize.query("UPDATE finance.supplier_invoice_lines SET variance_status='applied' WHERE tenant_id=:tenantId AND id=:lineId",{replacements:{tenantId,lineId:invoiceLineId},transaction:tx});
   return{replayed:false,varianceMinor:variance.toString(),functionalVarianceMinor:functionalVariance.toString(),remainingVarianceMinor:remainingVariance.toString(),consumedVarianceMinor:consumedVariance.toString(),costAdjustmentDocumentId:documentId,journal};
  });
+}
+
+
+async function syncSupplierInvoiceGrnLineMatch(tx:any,tenantId:string,invoiceLineId:string){
+ const line=await sequelize.query<any>("SELECT invoice_quantity::text AS quantity FROM finance.supplier_invoice_lines WHERE tenant_id=:tenantId AND id=:lineId FOR UPDATE",{replacements:{tenantId,lineId:invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
+ if(!line.length||!line[0].quantity)return;
+ const rows=await sequelize.query<any>("SELECT count(*)::int AS match_count,COALESCE(sum(m.matched_quantity),0)::numeric(18,3)::text AS matched_quantity,min(m.po_line_id::text) AS min_po,max(m.po_line_id::text) AS max_po,min(m.po_unit_price_minor::numeric)::text AS min_po_price,max(m.po_unit_price_minor::numeric)::text AS max_po_price,min(m.invoice_unit_price_minor::numeric)::text AS min_invoice_price,max(m.invoice_unit_price_minor::numeric)::text AS max_invoice_price,COALESCE(sum(m.variance_minor),0)::text AS variance_minor,count(*) FILTER(WHERE m.status='price_discrepancy' AND COALESCE(e.status,'pending_review')<>'accepted')::int AS unresolved FROM procurement.supplier_invoice_receipt_matches m LEFT JOIN finance.supplier_invoice_match_exceptions e ON e.tenant_id=m.tenant_id AND e.match_type='grn' AND e.source_match_id=m.id WHERE m.tenant_id=:tenantId AND m.invoice_line_id=:lineId",{replacements:{tenantId,lineId:invoiceLineId},type:QueryTypes.SELECT,transaction:tx});
+ const x=rows[0];if(!x.match_count||Number(x.unresolved)>0||x.min_po!==x.max_po||x.min_po_price!==x.max_po_price||x.min_invoice_price!==x.max_invoice_price||milli(String(x.matched_quantity))!==milli(String(line[0].quantity)))return;
+ await sequelize.query("UPDATE finance.supplier_invoice_lines SET purchase_order_line_id=:poLine,matched_quantity=:quantity,po_unit_price_minor=:poPrice,invoice_unit_price_minor=:invoicePrice,variance_minor=:variance,variance_status='matched' WHERE tenant_id=:tenantId AND id=:lineId AND purchase_order_line_id IS NULL",{replacements:{tenantId,lineId:invoiceLineId,poLine:x.min_po,quantity:x.matched_quantity,poPrice:x.min_po_price,invoicePrice:x.min_invoice_price,variance:x.variance_minor},transaction:tx});
 }
 
 export async function matchSupplierInvoiceLineToGrn(tenantId:string,userId:string,input:{
@@ -278,6 +290,8 @@ export async function matchSupplierInvoiceLineToGrn(tenantId:string,userId:strin
     invoicePrice:invoicePrice.toString(),variance:computed.varianceMinor,
     status:computed.varianceMinor==="0"?"matched":"price_discrepancy",key:input.idempotencyKey,
     fingerprint,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(BigInt(computed.varianceMinor)!==0n)await sequelize.query("INSERT INTO finance.supplier_invoice_match_exceptions(tenant_id,invoice_id,invoice_line_id,match_type,source_match_id,po_line_id,receipt_line_id,currency_code,variance_minor,status,opened_by) VALUES(:tenantId,:invoiceId,:lineId,'grn',:sourceId,:poLine,:receiptLine,:currency,:variance,'pending_review',:userId) ON CONFLICT(tenant_id,match_type,source_match_id) DO NOTHING",{replacements:{tenantId,invoiceId:input.invoiceId,lineId:input.invoiceLineId,sourceId:inserted[0].id,poLine:r.purchase_order_line_id,receiptLine:input.receiptLineId,currency:invoice[0].currency_code,variance:computed.varianceMinor,userId},transaction:tx});
+  await syncSupplierInvoiceGrnLineMatch(tx,tenantId,input.invoiceLineId);
   return {...inserted[0],replayed:false};
  });
 }
@@ -311,4 +325,21 @@ export async function listMovingAverageCosts(tenantId:string,input:{warehouseId?
    AND (:coverageStatus IS NULL OR b.coverage_status=:coverageStatus)
   ORDER BY w.name,l.name,v.sku,b.currency_code LIMIT 2000`,
   {replacements:{tenantId,warehouseId:input.warehouseId??null,locationId:input.locationId??null,variantId:input.variantId??null,coverageStatus:input.coverageStatus??null},type:QueryTypes.SELECT,transaction:tx}));
+}
+
+export async function listSupplierInvoiceMatchExceptions(tenantId:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT e.id,e.invoice_id AS \"invoiceId\",i.invoice_number AS \"invoiceNumber\",e.invoice_line_id AS \"invoiceLineId\",l.description,e.match_type AS \"matchType\",e.source_match_id AS \"sourceMatchId\",e.po_line_id AS \"purchaseOrderLineId\",e.receipt_line_id AS \"receiptLineId\",e.currency_code AS \"currencyCode\",e.variance_minor::text AS \"varianceMinor\",e.status,e.opened_by AS \"openedBy\",e.opened_at AS \"openedAt\",e.resolved_by AS \"resolvedBy\",e.resolved_at AS \"resolvedAt\",e.resolution_note AS \"resolutionNote\" FROM finance.supplier_invoice_match_exceptions e JOIN finance.supplier_invoices i ON i.id=e.invoice_id AND i.tenant_id=e.tenant_id JOIN finance.supplier_invoice_lines l ON l.id=e.invoice_line_id AND l.tenant_id=e.tenant_id WHERE e.tenant_id=:tenantId ORDER BY CASE WHEN e.status='pending_review' THEN 0 ELSE 1 END,e.opened_at DESC LIMIT 300",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
+}
+export async function resolveSupplierInvoiceMatchException(tenantId:string,userId:string,exceptionId:string,input:{decision:"accepted"|"rejected"|"credit_note_required"|"disputed";note:string}){
+ if(input.note.trim().length<5)fail("SUPPLIER_INVOICE_MATCH_EXCEPTION_NOTE_REQUIRED",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>("SELECT * FROM finance.supplier_invoice_match_exceptions WHERE tenant_id=:tenantId AND id=:id FOR UPDATE",{replacements:{tenantId,id:exceptionId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("SUPPLIER_INVOICE_MATCH_EXCEPTION_NOT_FOUND",404);
+  const e=rows[0];if(e.opened_by===userId)fail("SUPPLIER_INVOICE_MATCH_MAKER_CANNOT_RESOLVE",403);
+  if(e.status!=="pending_review"){if(e.status===input.decision&&e.resolved_by===userId)return {exceptionId,status:e.status,replayed:true};fail("SUPPLIER_INVOICE_MATCH_EXCEPTION_ALREADY_RESOLVED",409);}
+  const updated=await sequelize.query<any>("UPDATE finance.supplier_invoice_match_exceptions SET status=:decision,resolved_by=:userId,resolved_at=now(),resolution_note=:note WHERE tenant_id=:tenantId AND id=:id RETURNING id,status,resolved_at AS \"resolvedAt\"",{replacements:{tenantId,id:exceptionId,userId,decision:input.decision,note:input.note.trim()},type:QueryTypes.SELECT,transaction:tx});
+  await sequelize.query("INSERT INTO finance.supplier_invoice_match_exception_events(tenant_id,exception_id,actor_user_id,event_type,metadata) VALUES(:tenantId,:id,:userId,:event,CAST(:metadata AS jsonb))",{replacements:{tenantId,id:exceptionId,userId,event:input.decision,metadata:JSON.stringify({note:input.note.trim(),invoiceId:e.invoice_id,invoiceLineId:e.invoice_line_id,matchType:e.match_type,varianceMinor:String(e.variance_minor)})},transaction:tx});
+  if(input.decision==="accepted"&&e.match_type==="grn")await syncSupplierInvoiceGrnLineMatch(tx,tenantId,e.invoice_line_id);
+  return {...updated[0],replayed:false};
+ });
 }

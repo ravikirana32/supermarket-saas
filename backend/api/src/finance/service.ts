@@ -1083,6 +1083,13 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
   if(!invoices.length)throw fail("POSTED_SUPPLIER_INVOICE_NOT_FOUND",404);
   const invoice=invoices[0];
   if(invoice.approval_status!=="approved")throw fail("SUPPLIER_INVOICE_APPROVAL_REQUIRED",409);
+  const openMatchExceptions=await sequelize.query<any>("SELECT id FROM finance.supplier_invoice_match_exceptions WHERE tenant_id=:tenantId AND invoice_id=:id AND status<>'accepted' LIMIT 1",{replacements:{tenantId,id:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
+  if(openMatchExceptions.length)throw fail("SUPPLIER_INVOICE_MATCH_EXCEPTIONS_UNRESOLVED",409);
+  const incompleteThreeWay=await sequelize.query<any>("SELECT l.id FROM finance.supplier_invoice_lines l LEFT JOIN LATERAL(SELECT sum(m.matched_quantity) AS matched_quantity FROM procurement.supplier_invoice_receipt_matches m WHERE m.tenant_id=l.tenant_id AND m.invoice_line_id=l.id) grn ON true WHERE l.tenant_id=:tenantId AND l.invoice_id=:id AND ((l.purchase_order_line_id IS NOT NULL AND COALESCE(l.matched_quantity,0)<COALESCE(l.invoice_quantity,0)) OR (grn.matched_quantity IS NOT NULL AND COALESCE(grn.matched_quantity,0)<COALESCE(l.invoice_quantity,0))) LIMIT 1",{replacements:{tenantId,id:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
+  if(incompleteThreeWay.length)throw fail("SUPPLIER_INVOICE_THREE_WAY_MATCH_INCOMPLETE",409);
+  const unappliedVariance=await sequelize.query<any>("SELECT id FROM finance.supplier_invoice_lines WHERE tenant_id=:tenantId AND invoice_id=:id AND COALESCE(variance_minor,0)<>0 AND variance_status<>'applied' LIMIT 1",{replacements:{tenantId,id:input.invoiceId},type:QueryTypes.SELECT,transaction:tx});
+  if(unappliedVariance.length)throw fail("SUPPLIER_INVOICE_COST_VARIANCE_MUST_BE_APPLIED_BEFORE_PAYMENT",409);
+
   const paid=await sequelize.query<any>(`SELECT COALESCE(SUM(amount_minor),0)::text AS paid,
    COALESCE(SUM(carrying_ap_minor),0)::text AS carrying_paid,
    (SELECT COALESCE(SUM(total_minor),0)::text FROM finance.supplier_credit_notes
