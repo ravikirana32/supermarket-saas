@@ -3026,3 +3026,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P462 — Supplier TDS compliance preparation pack
 - Added a date-bounded audited JSON pack combining withholding register, masked domestic PAN/foreign TIN profiles, TDS rules, lower/nil certificates, certificate document review status and challan payment requests. Includes embedded register digest, pack SHA-256 and immutable tenant export audit; Store Admin download requires recent MFA.
 - Pack is not Form 24Q/26Q or official eTDS/FVU; government issuer/challan verification and filing remain outstanding. GAP-204 remains PARTIAL. Migration/build/PostgreSQL/RLS/API/browser acceptance remains owner-deferred.
+
+## P463 — Supplier TDS filing-readiness controls
+- Strengthened TDS readiness with liability-account validation, effective-dated rule/section checks, certificate status/validity checks at payment date, current outstanding TDS liability and approved-but-unmatched challan counts; Store Admin surfaces remittance readiness.
+- Internal controls only, not government issuer/challan verification or Form 24Q/26Q/eTDS/FVU filing. GAP-204 remains PARTIAL. Runtime/build/PostgreSQL/RLS/API/browser acceptance remains owner-deferred.
