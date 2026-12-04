@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P509
-Latest known commit: P509 — see current main branch head
-Next product phase: P510
+Latest completed product phase at this checkpoint: P510
+Latest known commit: P510 — see current main branch head
+Next product phase: P511
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -435,3 +435,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P509 checkpoint
 - Hardened cumulative return cost allocation chronology: later return cost posting is blocked while an earlier processed return for the same order/variant has no confirmed refund; prior quantity includes earlier confirmed returns even if a zero-rounded delta produced no journal; prior cost includes both restock and disposal journals.
 - GAP-211 remains PARTIAL for exchange replacement/price-difference settlement and full return/POD convergence.
+
+
+## P510 checkpoint
+- Added amount-aware exchange settlement reconciliation: exact expected customer due/refund values are compared with confirmed tender/refund totals; pending amounts and signed variances are exposed in the receipt. Partial amounts remain pending; over-settlement and ambiguous provider outcomes require reconciliation.
+- GAP-211 remains PARTIAL for broader exchange price-difference and return lifecycle convergence.

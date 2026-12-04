@@ -42,6 +42,21 @@ describe("GR-07 exchange settlement recovery contracts", () => {
     expect(deriveExchangeSettlementStatus({ ...base, replacementBillStatus: "posted" })).toBe("settled");
   });
 
+  it("requires exact confirmed tender value for customer-due exchanges", () => {
+    const base = { settlementType: "customer_due" as const, replacementBillStatus: "posted", tenderStatuses: ["confirmed"], openPaymentReconciliationCount: 0, refundStatuses: [] };
+    expect(deriveExchangeSettlementStatus({ ...base, expectedCustomerDueMinor: "1000", confirmedTenderMinor: "1000" })).toBe("settled");
+    expect(deriveExchangeSettlementStatus({ ...base, expectedCustomerDueMinor: "1000", confirmedTenderMinor: "700" })).toBe("pending_payment");
+    expect(deriveExchangeSettlementStatus({ ...base, expectedCustomerDueMinor: "1000", confirmedTenderMinor: "1200" })).toBe("reconciliation_required");
+  });
+
+  it("requires exact confirmed refund value for customer-refund exchanges", () => {
+    const base = { settlementType: "customer_refund" as const, replacementBillStatus: "posted", tenderStatuses: [], openPaymentReconciliationCount: 0, refundStatuses: ["confirmed"] };
+    expect(deriveExchangeSettlementStatus({ ...base, expectedCustomerRefundMinor: "1000", confirmedRefundMinor: "1000" })).toBe("settled");
+    expect(deriveExchangeSettlementStatus({ ...base, expectedCustomerRefundMinor: "1000", confirmedRefundMinor: "400" })).toBe("refund_pending");
+    expect(deriveExchangeSettlementStatus({ ...base, expectedCustomerRefundMinor: "1000", confirmedRefundMinor: "1200" })).toBe("reconciliation_required");
+    expect(deriveExchangeSettlementStatus({ ...base, refundStatuses: ["confirmed","pending"], expectedCustomerRefundMinor: "1000", confirmedRefundMinor: "1000" })).toBe("refund_pending");
+  });
+
   it("requires exactly one correctly linked exchange credit row", () => {
     const expected = { amountMinor: "900", currencyCode: "INR", exchangeId: "exchange-1" };
     expect(() => assertExchangeCreditLinkage([{ amount_minor: "900", currency_code: "INR", exchange_id: "exchange-1" }], expected)).not.toThrow();

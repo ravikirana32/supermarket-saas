@@ -3234,3 +3234,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P509 — Return COGS chronology and cumulative allocation safety
 - Added chronology guard for earlier unconfirmed return refunds and cumulative quantity allocation that includes earlier confirmed return lines even when a rounded journal delta was zero. Prior cost includes restock and disposal journals.
 - GAP-211 remains PARTIAL.
+
+
+## P510 — Exchange settlement amount reconciliation
+- Added exact amount-based settlement derivation and receipt progress totals/variances for customer-due and customer-refund exchanges. GAP-211 remains PARTIAL.

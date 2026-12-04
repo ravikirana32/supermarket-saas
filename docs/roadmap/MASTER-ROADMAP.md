@@ -1932,3 +1932,7 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P509 — Return COGS chronology and cumulative allocation safety
 - Hardened return cost allocation across restock and disposal classifications. Earlier processed return lines without a confirmed refund now block later return-cost posting for the same order/variant, avoiding out-of-order over-allocation. Cumulative quantity now includes earlier confirmed returns even when rounding produced no separate journal, while cumulative prior cost reads both restock and disposal COGS credits.
 - GAP-211 remains PARTIAL for exchange replacement/price-difference settlement and full return/POD lifecycle convergence.
+
+
+## P510 — Exchange settlement amount reconciliation
+- Exchange receipt now compares expected customer due/refund amounts with confirmed tender/refund amounts, exposes pending amounts and signed variances, and derives settled status only when the exact expected external amount is confirmed. Over-settlement and ambiguous outcomes require reconciliation; partial refunds remain refund-pending. GAP-211 remains PARTIAL for remaining exchange lifecycle and price-difference workflows.

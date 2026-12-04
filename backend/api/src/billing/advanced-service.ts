@@ -200,16 +200,28 @@ export async function getExchangeReceipt(tenantId:string,exchangeId:string){
   const retryStatuses=retryRows.flatMap((job:any)=>[
    String(job.status),...(job.providerReferenceConflict?["provider_reference_conflict"] : [])
   ]);
+  const sumMinor=(items:any[],predicate:(item:any)=>boolean)=>items.filter(predicate).reduce((sum:bigint,item:any)=>sum+BigInt(String(item.amountMinor??"0")),0n);
+  const expectedCustomerDueMinor=rows[0].settlement_type==="customer_due"?String(rows[0].net_minor):"0";
+  const expectedCustomerRefundMinor=rows[0].settlement_type==="customer_refund"?String(rows[0].net_minor):"0";
+  const confirmedTenderMinor=sumMinor(tenders,(t:any)=>String(t.status)==="confirmed").toString();
+  const pendingTenderMinor=sumMinor(tenders,(t:any)=>["pending","processing","requires_action"].includes(String(t.status))).toString();
+  const confirmedRefundMinor=sumMinor(refundItems,(r:any)=>String(r.status)==="confirmed").toString();
+  const pendingRefundMinor=sumMinor(refundItems,(r:any)=>["pending","processing","outcome_unknown"].includes(String(r.status))).toString();
   const settlementStatus=deriveExchangeSettlementStatus({
    settlementType:rows[0].settlement_type,
    replacementBillStatus:rows[0].replacement_bill_status,
    tenderStatuses:tenders.map((t:any)=>String(t.status)),
    openPaymentReconciliationCount:paymentCases.length,
    refundStatuses:refundItems.map((r:any)=>String(r.status)),
-   refundRetryStatuses:retryStatuses
+   refundRetryStatuses:retryStatuses,expectedCustomerDueMinor,expectedCustomerRefundMinor,
+   confirmedTenderMinor,confirmedRefundMinor
   });
   return {...rows[0],adjustmentLines,settlementRecovery:{
    status:settlementStatus,externalSettlementRequired:rows[0].settlement_type!=="even",
+   expectedCustomerDueMinor,confirmedTenderMinor,pendingTenderMinor,
+   tenderVarianceMinor:(BigInt(expectedCustomerDueMinor)-BigInt(confirmedTenderMinor)).toString(),
+   expectedCustomerRefundMinor,confirmedRefundMinor,pendingRefundMinor,
+   refundVarianceMinor:(BigInt(expectedCustomerRefundMinor)-BigInt(confirmedRefundMinor)).toString(),
    tenders,paymentReconciliationCases:paymentCases,refundRetryJobs:retryRows
   }};
  });
