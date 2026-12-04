@@ -507,3 +507,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P450 implementation update — 2026-12-04
 - Extended the HSN/SAC outward GST summary with quantities and catalogue unit codes, grouped separately by HSN/SAC, unit, source and tax-rate components.
 - GAP-203 remains PARTIAL; certified statutory UQC mapping/format, code verification, return adjustments, reverse charge and official filing remain outstanding. Local build/API/PostgreSQL/RLS/browser acceptance remains owner-deferred.
+
+## Section F — P451 implementation update — 2026-12-04
+- Added optional HSN/SAC capture on supplier invoice lines, purchase register export and date-bounded supplier input HSN/SAC tax summary in Store Admin.
+- GAP-203 remains PARTIAL; supplier-provided codes require verification, historical invoices remain unclassified, and ITC eligibility/statutory adjustments/reverse charge/official filing remain outstanding. Local migration/build/API/PostgreSQL/RLS/browser acceptance remains owner-deferred.
