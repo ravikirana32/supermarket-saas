@@ -925,3 +925,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P541 implementation update — 2026-12-04
 - Added durable orchestration of exchange return COGS/disposal before replacement-sale finance journal, with resumable checkpoints, bounded processing lease and finance/MFA execution. Delivered exchanges can now complete the return COGS accounting step.
 - GAP-211 remains PARTIAL; guest exchange lifecycle and runtime/finance acceptance remain outstanding.
+
+
+## P542 implementation update — 2026-12-04
+- Repaired the finance service source artifact from P541, restored the full module plus exchange accounting orchestrator and added a regression guard against source truncation/blob-reference substitution.
+- GAP-211 remains PARTIAL; build and finance acceptance remain owner-deferred.

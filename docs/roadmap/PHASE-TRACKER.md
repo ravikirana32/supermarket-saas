@@ -3381,3 +3381,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P541 — Exchange accounting orchestration and recovery
 - Added recoverable ordered orchestration for exchange return COGS/disposal and replacement-sale journals, including persisted step checkpoints, stale processing lease recovery, finance/MFA-protected execution and status listing.
 - GAP-211 remains PARTIAL; guest exchange paths and runtime/finance acceptance remain open.
+
+
+## P542 — Exchange accounting orchestration source-integrity repair
+- Restored full finance service source and reattached the P541 exchange accounting orchestration function; added source-integrity contract coverage. GAP-211 remains PARTIAL.

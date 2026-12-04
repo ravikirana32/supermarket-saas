@@ -2088,3 +2088,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P541 — Exchange accounting orchestration and recovery
 - Added a durable per-quote orchestrator that posts exchange return COGS/disposal journals first, persists the checkpoint, then posts the replacement-sale journal. Failed runs can resume without duplicating completed source journals; a tenant/quote unique key, advisory lock and 15-minute lease guard concurrent execution.
 - Added finance/MFA-protected execution and tenant-scoped status listing. Fulfilled exchange quotes are eligible for COGS posting. GAP-211 remains PARTIAL pending guest exchange flows and full operational reconciliation/acceptance.
+
+
+## P542 — Exchange accounting orchestration source-integrity repair
+- Restored the complete finance service source and reattached the P541 exchange accounting orchestration implementation after a source-artifact serialization error. Added a regression assertion guarding against a blob-reference placeholder replacing source content.
+- P541 migration/routes and orchestration behavior remain in place. GAP-211 remains PARTIAL; build/database/finance acceptance remain deferred.

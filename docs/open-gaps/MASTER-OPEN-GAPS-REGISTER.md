@@ -2707,3 +2707,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P541 implementation update — Exchange accounting orchestration
 - Added tenant/quote-unique orchestration state, persisted COGS checkpoint, replacement-sale journal sequencing, safe resume, 15-minute processing lease, finance/MFA execution route and status listing. Fulfilled exchanges can now post return COGS/disposal effects.
 - GAP-211 remains PARTIAL. Guest exchange paths and full lifecycle reconciliation/finance acceptance remain open; no global gap-count/status promotion is made.
+
+
+## P542 implementation update — Finance source integrity
+- Restored complete finance service source and P541 orchestration implementation; added source-integrity contract guard. No business gap status is promoted by this repair.
+- GAP-211 remains PARTIAL; local build/database/finance acceptance remains outstanding.
