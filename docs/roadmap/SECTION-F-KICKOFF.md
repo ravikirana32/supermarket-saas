@@ -985,3 +985,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P553 implementation update — 2026-12-04
 - Added background recovery for ambiguous exchange carrier booking outcomes, using stable provider idempotency and lookup-before-retry. Eight attempts or definitive rejection moves records to manual review.
 - GAP-211 remains PARTIAL.
+
+
+## P554 delivered scope
+- Concurrency-safe exchange carrier tracking poll claims using tenant-scoped row locks and SKIP LOCKED.
+- Two-minute lease owner/expiry with expired-lease recovery and owner-fenced success/failure updates.
+- Poll attempt count increments on claim so process crashes remain visible in attempt history.

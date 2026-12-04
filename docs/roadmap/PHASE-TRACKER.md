@@ -3440,3 +3440,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P553 — Exchange carrier booking recovery worker
 - Added provider-lookup-first recovery for ambiguous exchange carrier bookings with durable retry schedule, capped backoff and manual-review stop condition.
 - GAP-211 remains PARTIAL; carrier runtime acceptance remains open.
+
+
+## Section F — P554 implementation update — 2026-12-04
+- Added concurrency-safe lease claims to the exchange carrier tracking poller using row locks and SKIP LOCKED. Lease expiry enables crash recovery; only the lease owner can record poll success/failure and release the lease.
+- GAP-211 remains PARTIAL. Regression contract authored, not executed; migration/rollback, PostgreSQL multi-worker concurrency, carrier sandbox and production acceptance remain owner-deferred.

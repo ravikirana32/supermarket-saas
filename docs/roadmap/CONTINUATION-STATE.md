@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P524
-Latest known commit: P524 — see current main branch head
-Next product phase: P554
+Latest completed product phase at this checkpoint: P554
+Latest known commit: P554 — see current main branch head
+Next product phase: P555
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -41,7 +41,7 @@ Next product phase: P554
 6. If a new chat is needed, tell the user to continue with: "Continue Supermarket SaaS from the current main branch using docs/roadmap/CONTINUATION-STATE.md. Preserve all execution rules and continue Section F autonomously."
 
 ## Current checkpoint
-P517 — Return POD order and identity integrity.
+P553 — Exchange carrier booking recovery worker. P554 adds concurrency-safe leased claims and lease-owner fencing to the separate exchange carrier tracking poller.
 P484 exposes reserve journal references and accounting exception count; P485 aligns live cash journal postings with the established platform payment-clearing account. Latest source checkpoint: see the current main branch head.
 
 
@@ -655,3 +655,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P553 checkpoint
 - Added exchange carrier booking recovery worker with provider lookup-before-retry, stable idempotency, durable due-time scheduling, capped backoff and manual-review stop after eight attempts/definitive rejection.
 - GAP-211 remains PARTIAL. Next work: reconcile carrier shipment, tracking, customer POD, fulfilment and accounting completion states.
+
+
+## P554 checkpoint
+- Added tenant-scoped SKIP LOCKED claims, two-minute worker leases, expired-lease reclaim, attempt-on-claim accounting and lease-owner-fenced completion/failure updates to the exchange carrier tracking poller.
+- GAP-211 remains PARTIAL. Contract authored but not executed; PostgreSQL/RLS/concurrency, TypeScript/build, carrier sandbox/webhook and production acceptance remain owner-deferred.
+- Next phase: P555. Continue from current main without replaying earlier phases.

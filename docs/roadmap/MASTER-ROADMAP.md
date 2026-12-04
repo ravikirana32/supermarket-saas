@@ -2148,3 +2148,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P553 — Exchange carrier booking recovery worker
 - Added durable recovery schedule and a tenant-scoped worker for creating/outcome_unknown exchange carrier shipments. It uses provider lookup-before-retry with stable idempotency, capped exponential backoff and manual_review after eight attempts or definitive rejection.
 - GAP-211 remains PARTIAL pending carrier sandbox/webhook/operations acceptance.
+
+
+## P554 — Exchange carrier tracking worker concurrency leases
+- Added atomic FOR UPDATE SKIP LOCKED claims for due exchange carrier tracking polls. Each claimed shipment receives a two-minute lease; completion/failure updates are fenced by lease owner, and expired leases can be reclaimed after worker interruption.
+- Poll attempts are recorded when claimed, preventing overlapping worker instances from repeatedly polling the same due shipment. GAP-211 remains PARTIAL pending broader exchange lifecycle/finance closure and carrier sandbox acceptance.
