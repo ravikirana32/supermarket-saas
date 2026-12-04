@@ -16,7 +16,7 @@ import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
 import {resolveTenantContext} from "../tenancy/context.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
 import {
- initializeFinance,getFinanceSettings,listAccounts,createAccount,createFiscalPeriod,listFiscalPeriods,closeFiscalPeriod,
+ initializeFinance,getFinanceSettings,listAccounts,createAccount,createFiscalPeriod,listFiscalPeriods,closeFiscalPeriod,requestFiscalPeriodReopen,listFiscalPeriodReopenRequests,reviewFiscalPeriodReopenRequest,
  createManualJournal,updateDraftJournal,postJournal,postSalesSource,trialBalance,financialStatement,payMarketplaceCommission,
  createSupplierInvoice,paySupplierInvoice,listSupplierInvoices,reviewSupplierInvoice,createSettlement,listSettlements,reconcileSettlement,
  postInventoryValuation,postInventoryValuationFromBatchCosts,getFinanceJournal,listJournalEntries,createCommissionPolicy,accrueMarketplaceCommission,getGstSummary,listMarketplaceCommissions
@@ -169,6 +169,15 @@ financeRouter.post("/finance/fiscal-periods",requireTenantPermission("finance.pe
   if(p.data.endsOn<p.data.startsOn)return res.status(400).json({error:"INVALID_FISCAL_PERIOD_RANGE"});
   return res.status(201).json({data:await createFiscalPeriod(req.tenant!.tenantId,p.data)});
  }catch(e){return next(e);}
+});
+financeRouter.get("/finance/fiscal-period-reopen-requests",requireTenantPermission("finance.period.manage"),async(req,res,next)=>{
+ try{const p=z.object({periodId:z.string().uuid().optional()}).safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await listFiscalPeriodReopenRequests(req.tenant!.tenantId,p.data.periodId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/fiscal-periods/:periodId/reopen-requests",requireTenantPermission("finance.period.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.periodId),p=z.object({reason:z.string().trim().min(5).max(500),idempotencyKey:z.string().trim().min(12).max(160)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.status(201).json({data:await requestFiscalPeriodReopen(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/fiscal-period-reopen-requests/:requestId/review",requireTenantPermission("finance.period.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.requestId),p=z.object({decision:z.enum(["approved","rejected"]),reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.json({data:await reviewFiscalPeriodReopenRequest(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});}catch(e){return next(e);}
 });
 financeRouter.post("/finance/fiscal-periods/:periodId/close",requireTenantPermission("finance.period.manage"),requireRecentMfa,async(req,res,next)=>{
  try{return res.json({data:await closeFiscalPeriod(req.tenant!.tenantId,req.auth!.userId,req.params.periodId)});}catch(e){return next(e);}

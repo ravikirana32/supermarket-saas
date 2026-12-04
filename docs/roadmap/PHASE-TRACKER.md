@@ -2792,3 +2792,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Fiscal period close now checks for unmatched bank statement lines, unreconciled PSP settlement batches, open cash shifts, cash movements without a GL match, pending safe-custody drops and unmatched cash deposits in the period.
 - Returns structured blocker codes and counts with HTTP 409 instead of closing over unresolved cash/settlement work. Existing annual retained-earnings closing journal behavior is preserved.
 - GAP-210 remains PARTIAL for controlled fiscal-period reopen workflow and runtime finance acceptance. PostgreSQL/RLS, close-race, migration/build and API acceptance remain owner-deferred.
+
+
+## P417 — Fiscal period maker-checker reopening
+- Added tenant-scoped reopen requests with idempotency, MFA-protected request/review endpoints, distinct-user approval, mandatory review reason and append-only events.
+- Approved requests reopen only ordinary closed periods. A posted fiscal-year closing journal must be reversed first; the service fails closed with `FISCAL_YEAR_CLOSE_JOURNAL_REVERSAL_REQUIRED` rather than reopening an inconsistent annual ledger.
+- GAP-210 remains PARTIAL for automated closing-journal reversal orchestration and local runtime acceptance. Migration/RLS, concurrency, build and browser acceptance remain owner-deferred.

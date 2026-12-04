@@ -1704,3 +1704,65 @@ export async function getFinanceJournal(tenantId:string,entryId:string){
   return {...heads[0],lines};
  });
 }
+
+export async function requestFiscalPeriodReopen(tenantId:string,userId:string,periodId:string,input:{reason:string;idempotencyKey:string}){
+ const reason=input.reason.trim();if(reason.length<5||reason.length>500||input.idempotencyKey.trim().length<12)throw fail("INVALID_FISCAL_PERIOD_REOPEN_REQUEST",400);
+ const fingerprint=createHash("sha256").update(JSON.stringify({tenantId,userId,periodId,reason})).digest("hex");
+ return withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",{replacements:{key:`${tenantId}:fiscal-period-reopen:${input.idempotencyKey}`},transaction:tx});
+  const prior=await sequelize.query<any>(`SELECT id,period_id AS "periodId",status,reason,request_fingerprint AS fingerprint,created_at AS "createdAt"
+   FROM finance.fiscal_period_reopen_requests WHERE tenant_id=:tenantId AND idempotency_key=:key`,
+   {replacements:{tenantId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){if(prior[0].fingerprint!==fingerprint)throw fail("FISCAL_PERIOD_REOPEN_IDEMPOTENCY_CONFLICT",409);return {...prior[0],replayed:true};}
+  const periods=await sequelize.query<any>(`SELECT id,status FROM finance.fiscal_periods WHERE tenant_id=:tenantId AND id=:periodId FOR UPDATE`,
+   {replacements:{tenantId,periodId},type:QueryTypes.SELECT,transaction:tx});
+  if(!periods.length||periods[0].status!=="closed")throw fail("CLOSED_FISCAL_PERIOD_REQUIRED",409);
+  const pending=await sequelize.query<any>(`SELECT id FROM finance.fiscal_period_reopen_requests WHERE tenant_id=:tenantId AND period_id=:periodId AND status='pending'`,
+   {replacements:{tenantId,periodId},type:QueryTypes.SELECT,transaction:tx});
+  if(pending.length)throw fail("FISCAL_PERIOD_REOPEN_REQUEST_ALREADY_PENDING",409);
+  const rows=await sequelize.query<any>(`INSERT INTO finance.fiscal_period_reopen_requests(tenant_id,period_id,requested_by,status,reason,idempotency_key,request_fingerprint)
+   VALUES(:tenantId,:periodId,:userId,'pending',:reason,:key,:fingerprint)
+   RETURNING id,period_id AS "periodId",status,reason,created_at AS "createdAt"`,
+   {replacements:{tenantId,periodId,userId,reason,key:input.idempotencyKey,fingerprint},type:QueryTypes.SELECT,transaction:tx});
+  await sequelize.query(`INSERT INTO finance.fiscal_period_reopen_events(tenant_id,request_id,event_type,actor_user_id,reason)
+   VALUES(:tenantId,:id,'requested',:userId,:reason)`,{replacements:{tenantId,id:rows[0].id,userId,reason},transaction:tx});
+  return {...rows[0],replayed:false};
+ });
+}
+export async function listFiscalPeriodReopenRequests(tenantId:string,periodId?:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT r.id,r.period_id AS "periodId",p.name AS "periodName",r.status,r.reason,
+  r.requested_by AS "requestedBy",r.reviewed_by AS "reviewedBy",r.review_reason AS "reviewReason",
+  r.created_at AS "createdAt",r.reviewed_at AS "reviewedAt"
+  FROM finance.fiscal_period_reopen_requests r JOIN finance.fiscal_periods p ON p.id=r.period_id AND p.tenant_id=r.tenant_id
+  WHERE r.tenant_id=:tenantId AND (:periodId::uuid IS NULL OR r.period_id=:periodId)
+  ORDER BY r.created_at DESC LIMIT 100`,{replacements:{tenantId,periodId:periodId??null},type:QueryTypes.SELECT,transaction:tx}));
+}
+export async function reviewFiscalPeriodReopenRequest(tenantId:string,userId:string,requestId:string,input:{decision:"approved"|"rejected";reason:string}){
+ const reason=input.reason.trim();if(reason.length<5||reason.length>500)throw fail("FISCAL_PERIOD_REOPEN_REVIEW_REASON_REQUIRED",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const requests=await sequelize.query<any>(`SELECT id,period_id AS "periodId",requested_by AS "requestedBy",status,decision,reviewed_by AS "reviewedBy"
+   FROM finance.fiscal_period_reopen_requests WHERE tenant_id=:tenantId AND id=:requestId FOR UPDATE`,
+   {replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
+  if(!requests.length)throw fail("FISCAL_PERIOD_REOPEN_REQUEST_NOT_FOUND",404);
+  const request=requests[0];
+  if(request.status!=="pending"){if(request.status===input.decision&&request.reviewedBy===userId)return {requestId,status:request.status,replayed:true};throw fail("FISCAL_PERIOD_REOPEN_REQUEST_ALREADY_REVIEWED",409);}
+  if(request.requestedBy===userId)throw fail("FISCAL_PERIOD_REOPEN_MAKER_CANNOT_APPROVE_OWN_REQUEST",403);
+  if(input.decision==="approved"){
+   const periods=await sequelize.query<any>(`SELECT id,status FROM finance.fiscal_periods WHERE tenant_id=:tenantId AND id=:periodId FOR UPDATE`,
+    {replacements:{tenantId,periodId:request.periodId},type:QueryTypes.SELECT,transaction:tx});
+   if(!periods.length||periods[0].status!=="closed")throw fail("CLOSED_FISCAL_PERIOD_REQUIRED",409);
+   const closeJournal=await sequelize.query<any>(`SELECT id FROM finance.journal_entries WHERE tenant_id=:tenantId AND source_type='fiscal_year_close' AND source_id=:periodId AND status='posted' LIMIT 1`,
+    {replacements:{tenantId,periodId:request.periodId},type:QueryTypes.SELECT,transaction:tx});
+   if(closeJournal.length)throw fail("FISCAL_YEAR_CLOSE_JOURNAL_REVERSAL_REQUIRED",409);
+   await sequelize.query(`UPDATE finance.fiscal_periods SET status='open',closed_at=NULL,closed_by=NULL WHERE tenant_id=:tenantId AND id=:periodId AND status='closed'`,
+    {replacements:{tenantId,periodId:request.periodId},transaction:tx});
+  }
+  await sequelize.query(`UPDATE finance.fiscal_period_reopen_requests SET status=:decision,reviewed_by=:userId,review_reason=:reason,reviewed_at=now(),updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:requestId AND status='pending'`,
+   {replacements:{tenantId,requestId,decision:input.decision,userId,reason},transaction:tx});
+  await sequelize.query(`INSERT INTO finance.fiscal_period_reopen_events(tenant_id,request_id,event_type,actor_user_id,reason)
+   VALUES(:tenantId,:requestId,:eventType,:userId,:reason)`,
+   {replacements:{tenantId,requestId,eventType:input.decision,userId,reason},transaction:tx});
+  return {requestId,periodId:request.periodId,status:input.decision,replayed:false};
+ });
+}
