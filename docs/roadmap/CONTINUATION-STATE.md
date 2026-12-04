@@ -250,3 +250,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added POS/ecommerce snapshot match report for missing/unmapped codes and UQC mapping/mismatch. This is not an official government master or statutory certification. GAP-203 remains PARTIAL.
 - Contract authored but not executed. Migration/rollback, build, PostgreSQL/RLS/concurrency, API/browser and authoritative source-data acceptance remain owner-deferred.
 - Next phase: P476. Continue from current main without replaying history.
+
+
+## P476 checkpoint
+- GST return preparation pack now includes date-bounded tenant HSN/SAC/UQC catalogue validation and GSTR-1 blockers for unmapped code, missing UQC and UQC mismatch. Pack digest covers these results.
+- Explicitly non-authoritative tenant reference matching; no official CBIC/GSTN validation or filing is claimed. GAP-203 remains PARTIAL.
+- Contract authored but not executed. TypeScript/build, PostgreSQL/RLS/query plan, API/browser and tax-master acceptance remain owner-deferred.
+- Next phase: P477. Continue from current main without replaying history.
