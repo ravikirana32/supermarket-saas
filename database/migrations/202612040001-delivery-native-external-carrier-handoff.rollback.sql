@@ -1,0 +1,5 @@
+BEGIN;
+DROP TRIGGER IF EXISTS external_carrier_native_transitions_no_update_delete ON delivery.external_carrier_native_transitions;
+DROP FUNCTION IF EXISTS delivery.reject_external_carrier_native_transition_mutation();
+DROP TABLE IF EXISTS delivery.external_carrier_native_transitions;
+COMMIT;

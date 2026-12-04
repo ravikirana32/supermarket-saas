@@ -2516,3 +2516,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Road matrix includes origin-to-first-pickup travel; first-stop ETA/distance and route totals include that leg. The earliest published pickup window remains the first stop.
 - Idempotency fingerprint binds the origin. Infeasible first-stop arrival falls back to chronological slots with an explicit warning.
 - Device GPS acquisition, live traffic and post-dispatch dynamic rerouting remain future capabilities. Local validation is owner-deferred.
+
+
+## P376 — Store-confirmed native lifecycle for multi-pickup carrier deliveries
+- Added an MFA-protected store action to apply external carrier picked_up/in_transit observations to the native tenant delivery state machine.
+- Requires order out_for_delivery and sequential native transitions. Carrier delivered is retained as proof-pending and cannot mark native delivery delivered.
+- Added tenant-RLS, append-only, unique transition evidence plus customer delivery event/notification.
+- GAP-198 is reduced but remains PARTIAL for named carrier qualification and automated recipient-proof lifecycle convergence. Local validation remains owner-deferred.

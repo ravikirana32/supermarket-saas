@@ -448,6 +448,46 @@ export async function transitionDelivery(tenantId:string,deliveryId:string,actor
   return {id:deliveryId,status};
  });
 }
+export async function applyExternalCarrierNativeStatus(tenantId:string,storeId:string,deliveryId:string,actorUserId:string,status:"picked_up"|"in_transit",note?:string|null){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT d.id,d.order_id AS "orderId",d.status,d.external_carrier_run_id AS "carrierRunId",d.external_carrier_status AS "carrierStatus",d.external_carrier_updated_at AS "carrierUpdatedAt",d.external_carrier_tracking_code AS "trackingCode"
+   FROM delivery.deliveries d WHERE d.tenant_id=:tenantId AND d.store_id=:storeId AND d.id=:deliveryId FOR UPDATE`,
+   {replacements:{tenantId,storeId,deliveryId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("DELIVERY_NOT_FOUND",404);
+  const d=rows[0];
+  if(!d.carrierRunId||!d.carrierStatus||!d.trackingCode)throw fail("EXTERNAL_CARRIER_DISPATCH_NOT_LINKED",409);
+  const supported=status==="picked_up"?["picked_up","in_transit","awaiting_recipient_proof"]:["in_transit","awaiting_recipient_proof"];
+  if(!supported.includes(d.carrierStatus))throw fail("EXTERNAL_CARRIER_STATUS_NOT_READY_FOR_NATIVE_TRANSITION",409);
+  const prior=await sequelize.query<any>(`SELECT id,from_status AS "fromStatus",to_status AS "toStatus",applied_at AS "appliedAt"
+   FROM delivery.external_carrier_native_transitions WHERE tenant_id=:tenantId AND delivery_id=:deliveryId AND native_status=:status`,
+   {replacements:{tenantId,deliveryId,status},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length)return {...prior[0],deliveryId,status:prior[0].toStatus,duplicate:true};
+  const order=await sequelize.query<any>("SELECT status FROM commerce.orders WHERE tenant_id=:tenantId AND id=:orderId FOR UPDATE",
+   {replacements:{tenantId,orderId:d.orderId},type:QueryTypes.SELECT,transaction:tx});
+  if(!order.length||order[0].status!=="out_for_delivery")throw fail("STORE_MUST_MARK_ORDER_OUT_FOR_DELIVERY_FIRST",409);
+  const allowed=status==="picked_up"?["queued","assigned","accepted"]:["picked_up"];
+  if(!allowed.includes(d.status))throw fail("EXTERNAL_CARRIER_NATIVE_TRANSITION_NOT_ALLOWED",409);
+  const updated=await sequelize.query<any>(`UPDATE delivery.deliveries SET status=:status,updated_at=now()
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:deliveryId AND status=:fromStatus
+   RETURNING id,status`,
+   {replacements:{tenantId,storeId,deliveryId,status,fromStatus:d.status},type:QueryTypes.SELECT,transaction:tx});
+  if(!updated.length)throw fail("DELIVERY_STATUS_CHANGED_RETRY",409);
+  const audit=await sequelize.query<any>(`INSERT INTO delivery.external_carrier_native_transitions
+   (tenant_id,delivery_id,carrier_run_id,native_status,from_status,to_status,carrier_status,carrier_tracking_code,carrier_occurred_at,actor_user_id,note)
+   VALUES(:tenantId,:deliveryId,:carrierRunId,:status,:fromStatus,:status,:carrierStatus,:trackingCode,:carrierOccurredAt,:actor,:note)
+   ON CONFLICT(tenant_id,delivery_id,native_status) DO NOTHING
+   RETURNING id,from_status AS "fromStatus",to_status AS "toStatus",applied_at AS "appliedAt"`,
+   {replacements:{tenantId,deliveryId,carrierRunId:d.carrierRunId,status,fromStatus:d.status,carrierStatus:d.carrierStatus,trackingCode:d.trackingCode,carrierOccurredAt:d.carrierUpdatedAt,actor:actorUserId,note:note?.trim()||null},type:QueryTypes.SELECT,transaction:tx});
+  if(!audit.length)throw fail("EXTERNAL_CARRIER_NATIVE_TRANSITION_ALREADY_APPLIED",409);
+  const event=await sequelize.query<any>(`INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,note,actor_user_id)
+   VALUES(:tenantId,:deliveryId,'external_carrier_native_transition',:fromStatus,:status,:note,:actor) RETURNING id`,
+   {replacements:{tenantId,deliveryId,fromStatus:d.status,status,note:(note?.trim()||"Store confirmed carrier hand-off: "+d.trackingCode).slice(0,500),actor:actorUserId},type:QueryTypes.SELECT,transaction:tx});
+  await queueDeliveryNotificationInTransaction(tx,tenantId,deliveryId,"external-carrier-native:"+event[0].id,{
+   title:"Delivery update",body:"Your delivery is now "+status.replaceAll("_"," ")+".",status,note:note?.trim()||null});
+  return {id:audit[0].id,deliveryId,status,fromStatus:d.status,carrierStatus:d.carrierStatus,trackingCode:d.trackingCode,appliedAt:audit[0].appliedAt,duplicate:false};
+ });
+}
+
 export async function getCustomerDelivery(tenantId:string,userId:string,orderId:string){
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`SELECT d.id,d.status,d.tracking_code AS "trackingCode",d.delivery_fee_minor AS "deliveryFeeMinor",

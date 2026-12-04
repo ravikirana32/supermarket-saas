@@ -230,3 +230,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Idempotency binds the supplied origin; infeasible first-stop arrival falls back honestly to chronological slot order.
 - GAP-185 remains PARTIAL for live traffic and post-dispatch rerouting; customer-defined starting point is now source-implemented.
 - Local typecheck/build, contract execution, provider integration and mobile/browser acceptance remain owner-deferred.
+
+
+## Section F — P376 implementation update — 2026-12-04
+- Added an MFA-protected Store Admin native hand-off action for consolidated external-carrier deliveries. Carrier pickup/transit events are first observations; store confirmation applies them to the native delivery state machine.
+- Requires order out_for_delivery, sequential queued/assigned/accepted → picked_up → in_transit progression, and immutable tenant-scoped evidence.
+- Carrier-reported delivered remains awaiting recipient proof; native delivery completion still requires the existing OTP/signature/photo workflow.
+- GAP-198 remains PARTIAL for named-carrier qualification and automated POD convergence. Local runtime validation remains owner-deferred.

@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const service=fs.readFileSync(new URL("./service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("./routes.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../../database/migrations/202612040001-delivery-native-external-carrier-handoff.sql",import.meta.url),"utf8");
+test("P376 requires store scope, recent MFA and a narrow native transition API",()=>{assert.match(routes,/external-carrier\/native-transition/);assert.match(routes,/requireStorePermission\("delivery\.manage"\),requireRecentMfa/);assert.match(routes,/z\.enum\(\["picked_up","in_transit"\]\)/);});
+test("P376 requires a matching carrier state and store order out-for-delivery",()=>{assert.match(service,/EXTERNAL_CARRIER_STATUS_NOT_READY_FOR_NATIVE_TRANSITION/);assert.match(service,/STORE_MUST_MARK_ORDER_OUT_FOR_DELIVERY_FIRST/);assert.match(service,/EXTERNAL_CARRIER_NATIVE_TRANSITION_NOT_ALLOWED/);});
+test("P376 never applies carrier delivered as native delivery completion",()=>{assert.match(service,/const supported=status==="picked_up"\?\["picked_up","in_transit","awaiting_recipient_proof"\]:\["in_transit","awaiting_recipient_proof"\]/);assert.match(service,/DELIVERY_PROOF_REQUIRED/);assert.doesNotMatch(service,/status==="delivered".*external_carrier/);});
+test("P376 records tenant-isolated append-only, one-time native transition evidence",()=>{assert.match(migration,/UNIQUE\(tenant_id,delivery_id,native_status\)/);assert.match(migration,/FORCE ROW LEVEL SECURITY/);assert.match(migration,/BEFORE UPDATE OR DELETE/);assert.match(service,/ON CONFLICT\(tenant_id,delivery_id,native_status\) DO NOTHING/);});

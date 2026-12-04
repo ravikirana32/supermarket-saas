@@ -1,7 +1,7 @@
 import {Router} from "express";
 import {createHmac,timingSafeEqual} from "node:crypto";
 import {z} from "zod";
-import {requireAuth} from "../auth/middleware.js";
+import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
 import {resolveTenantContext} from "../tenancy/context.js";
 import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
@@ -11,7 +11,7 @@ import {createDriverInvitation,listDriverInvitations,revokeDriverInvitation,acce
 import {createDriverShiftTemplate,listDriverShiftTemplates,setDriverShiftTemplateStatus,generateDriverShiftAvailability} from "./driver-shift-template-service.js";
 import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,generateRecurringDeliverySlots,listDeliveryBlackoutDates,createDeliveryBlackoutDate,deleteDeliveryBlackoutDate,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
  listAvailableDeliverySlots,quoteDelivery,listStoreDeliveries,assignDeliveryDriver,transitionDelivery,listDriverAvailability,createDriverAvailability,setDriverAvailabilityStatus,
- getCustomerDelivery,getCustomerDeliveryEvidence,createCustomerDeliveryDispute,listStoreDeliveryDisputes,reviewStoreDeliveryDispute,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot,recordDriverLocation,issueDeliveryProofOtp,submitDeliveryProof,getCustomerDeliveryProofPhoto,getDeliveryLabelData} from "./service.js";
+ getCustomerDelivery,getCustomerDeliveryEvidence,createCustomerDeliveryDispute,listStoreDeliveryDisputes,reviewStoreDeliveryDispute,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot,recordDriverLocation,issueDeliveryProofOtp,submitDeliveryProof,getCustomerDeliveryProofPhoto,getDeliveryLabelData,applyExternalCarrierNativeStatus} from "./service.js";
 
 export const deliveryRouter=Router();
 const profileSchema=z.object({
@@ -79,6 +79,15 @@ deliveryRouter.patch("/stores/:storeId/delivery/drivers/shift-templates/:templat
 });
 deliveryRouter.post("/stores/:storeId/delivery/drivers/shift-templates/generate",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{const p=z.object({fromDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),toDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),driverUserId:z.string().uuid().nullable().optional()}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await generateDriverShiftAvailability(req.tenant!.tenantId,req.store!.id,req.auth!.userId,{...p.data,driverUserId:p.data.driverUserId??null})});}catch(e){return next(e);}
+});
+
+
+deliveryRouter.post("/stores/:storeId/delivery/:deliveryId/external-carrier/native-transition",resolveStoreContext,requireStorePermission("delivery.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{
+  const id=z.string().uuid().safeParse(req.params.deliveryId),p=z.object({status:z.enum(["picked_up","in_transit"]),note:z.string().trim().max(500).nullable().optional()}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.json({data:await applyExternalCarrierNativeStatus(req.tenant!.tenantId,req.store!.id,id.data,req.auth!.userId,p.data.status,p.data.note??null)});
+ }catch(e){return next(e);}
 });
 
 deliveryRouter.get("/stores/:storeId/delivery/config",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
