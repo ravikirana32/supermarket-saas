@@ -6,6 +6,7 @@ import {mapProviderDisputeStatus,type ProviderDisputeSnapshotStatus} from "../bi
 import {canTransitionRefundDispute,type RefundDisputeStatus} from "../billing/refund-recovery-contract.js";
 import {enqueueCommerceChargebackPostings,processCommerceChargebackPostingOutbox} from "../finance/chargeback-service.js";
 import {syncMarketplaceParentDispute} from "../marketplace/parent-dispute-service.js";
+import {recoverMarketplaceDisputeSellerTransfers} from "../marketplace/razorpay-route-service.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode})};
 
@@ -93,7 +94,7 @@ export async function syncCommerceOrderDisputeWebhook(tenantId:string,input:{
   }
   return {replayed:false,created,disputeId:dispute.id,status,userId:payment.userId,orderId:payment.orderId};
  });
- if(result.disputeId&&result.userId&&result.orderId)await syncMarketplaceParentDispute(result.userId,tenantId,result.orderId,result.disputeId,input.providerEventId,input.payloadHash);
+ if(result.disputeId&&result.userId&&result.orderId){const parentDispute=await syncMarketplaceParentDispute(result.userId,tenantId,result.orderId,result.disputeId,input.providerEventId,input.payloadHash);if(result.status==="lost"&&parentDispute.parentDisputeId)await recoverMarketplaceDisputeSellerTransfers(result.userId,parentDispute.parentDisputeId);}
  try{if(!result.replayed)await processCommerceChargebackPostingOutbox(tenantId,50);}catch{/* Durable chargeback postings remain pending for finance reconciliation. */}
  return result;
 }

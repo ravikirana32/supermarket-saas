@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const route=fs.readFileSync(new URL("../backend/api/src/marketplace/razorpay-route-service.ts",import.meta.url),"utf8");
+const dispute=fs.readFileSync(new URL("../backend/api/src/commerce/dispute-service.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../database/migrations/202612040015-marketplace-dispute-seller-recovery.sql",import.meta.url),"utf8");
+test("P394 invokes seller transfer recovery only for lost parent disputes",()=>{assert.match(dispute,/result\.status==="lost"/);assert.match(dispute,/recoverMarketplaceDisputeSellerTransfers/);});
+test("P394 verifies provider transfer identity and cumulative reversal totals",()=>{assert.match(route,/matchesMarketplaceTransfer/);assert.match(route,/assessTransferReversalSnapshot/);assert.match(route,/assessTransferReversalTotal/);});
+test("P394 uses stable provider idempotency and records unknown outcomes",()=>{assert.match(route,/mkt-dispute-reverse-/);assert.match(route,/outcome_unknown/);assert.match(route,/seller_receivable/);});
+test("P394 persists RLS-protected recovery and append-only event ledgers",()=>{assert.match(migration,/parent_order_dispute_recoveries/);assert.match(migration,/FORCE ROW LEVEL SECURITY/);assert.match(migration,/parent_order_dispute_recovery_events_append_only/);});

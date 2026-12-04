@@ -328,3 +328,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P393 implementation update — 2026-12-04
 - Added fresh carrier location ingestion and traffic-aware Google Routes re-evaluation. Each refresh updates remaining per-store ETAs and final ETA, records traffic versus static duration, and appends an immutable revision.
 - Customer mobile shows the traffic-aware ETA comparison. GAP-185 is RESOLVED at source level; provider credentials and local runtime acceptance remain deferred.
+
+
+## Section F — P394 implementation update — 2026-12-04
+- Lost marketplace disputes now trigger idempotent seller transfer reversal attempts against the original Razorpay transfer. Provider transfer identity, amount, recipient and cumulative reversal totals are verified.
+- Ambiguous provider outcomes remain reserved as `outcome_unknown` for same-key reconciliation. Unrecoverable balances become explicit seller-receivable shortfalls with append-only evidence.
+- GAP-182 remains PARTIAL for platform reserve/future-payout netting, finance monitoring UI and provider sandbox acceptance. Local migration/RLS/build/provider acceptance remains owner-deferred.

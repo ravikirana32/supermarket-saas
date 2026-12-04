@@ -2644,3 +2644,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added server-side Google Routes DRIVE/TRAFFIC_AWARE route refresh, throttled to one refresh per run every three minutes. The remaining store-stop sequence is preserved while traffic-aware path/duration and per-store/final ETAs are recalculated.
 - Traffic and static durations plus immutable per-run route revisions are persisted. Customer mobile displays traffic-aware vs typical duration.
 - GAP-185 is RESOLVED at source level. Google API key enablement and runtime acceptance remain owner-deferred. Current Section F status: 0 OPEN, 41 PARTIAL, 14 RESOLVED, 4 DEFERRED (59 total).
+
+
+## P394 — Lost-dispute seller transfer recovery
+- When a child PSP dispute transitions to `lost`, the parent dispute correlation triggers seller transfer recovery across matching marketplace child transfer rows.
+- Recovery verifies the Razorpay transfer's source payment, seller account, amount, currency and parent/child metadata before issuing an idempotent transfer reversal. Provider reversal history and cumulative `amount_reversed` are checked before marking recovery confirmed.
+- Pending and ambiguous outcomes are persisted with the same stable idempotency key; failed/unavailable recovery is recorded as a seller-receivable shortfall instead of silently dropping the loss.
+- Added tenant/customer-scoped recovery rows, append-only recovery events, RLS and rollback migration. GAP-182 remains PARTIAL for platform reserve/future-payout netting, monitoring UI and provider sandbox acceptance.

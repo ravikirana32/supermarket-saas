@@ -405,3 +405,121 @@ export async function executeMarketplaceParentRefund(userId:string,parentOrderId
   throw error;
  }
 }
+
+
+export async function recoverMarketplaceDisputeSellerTransfers(userId:string,parentDisputeId:string){
+ const base=await userTx(userId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT id,parent_order_id AS "parentOrderId",parent_child_id AS "parentChildId",tenant_id AS "tenantId",
+   store_id AS "storeId",settlement_amount_minor::text AS "amountMinor",settlement_currency_code AS "currencyCode",status
+   FROM marketplace.parent_order_disputes WHERE id=:id AND user_id=:userId FOR UPDATE`,
+   {replacements:{id:parentDisputeId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("MARKETPLACE_PARENT_DISPUTE_NOT_FOUND",404);
+  if(rows[0].status!=="lost")return {dispute:rows[0],transfers:[],skipped:true};
+  const transfers=await sequelize.query<any>(`SELECT t.id,t.transfer_id AS "transferId",t.amount_minor::text AS "amountMinor",
+   t.reversed_minor::text AS "reversedMinor",t.razorpay_account_id AS "razorpayAccountId",t.parent_order_id AS "parentOrderId",
+   t.parent_child_id AS "parentChildId",t.status,a.provider_payment_id AS "providerPaymentId",c.store_id AS "storeId"
+   FROM marketplace.parent_payment_transfers t JOIN marketplace.parent_payment_attempts a ON a.id=t.attempt_id AND a.user_id=t.user_id
+   JOIN marketplace.parent_order_children c ON c.id=t.parent_child_id AND c.parent_order_id=t.parent_order_id AND c.user_id=t.user_id
+   WHERE t.parent_child_id=:child AND t.user_id=:userId AND t.transfer_id IS NOT NULL ORDER BY t.created_at,t.id`,
+   {replacements:{child:rows[0].parentChildId,userId},type:QueryTypes.SELECT,transaction:tx});
+  return {dispute:rows[0],transfers,skipped:false};
+ });
+ if(base.skipped)return {status:"not_lost",replayed:true};
+ let remaining=BigInt(base.dispute.amountMinor),confirmed=0n,pending=0n,attention=0;
+ const recordEvent=async(recovery:any,eventType:string,metadata:any)=>userTx(userId,tx=>sequelize.query(`INSERT INTO marketplace.parent_order_dispute_recovery_events
+  (recovery_id,parent_dispute_id,parent_order_id,user_id,tenant_id,event_key,event_type,metadata)
+  VALUES(:recoveryId,:disputeId,:parentId,:userId,:tenantId,:eventKey,:eventType,CAST(:metadata AS jsonb))
+  ON CONFLICT(tenant_id,event_key) DO NOTHING`,
+  {replacements:{recoveryId:recovery.id,disputeId:parentDisputeId,parentId:base.dispute.parentOrderId,userId,tenantId:base.dispute.tenantId,
+   eventKey:recovery.id+":"+eventType+":"+(metadata.providerReversalId??metadata.failureCode??"v1"),eventType,metadata:JSON.stringify(metadata)},transaction:tx}));
+ for(const transfer of base.transfers){
+  if(remaining<=0n||transfer.status==="failed")continue;
+  const found=await userTx(userId,tx=>sequelize.query<any>(`SELECT id,amount_minor::text AS "amountMinor",
+   transfer_reversed_before_minor::text AS "reversedBefore",status FROM marketplace.parent_order_dispute_recoveries
+   WHERE parent_dispute_id=:disputeId AND transfer_row_id=:transferId AND user_id=:userId FOR UPDATE`,
+   {replacements:{disputeId:parentDisputeId,transferId:transfer.id,userId},type:QueryTypes.SELECT,transaction:tx}));
+  let row:any=found[0]??null,amount=row?BigInt(row.amountMinor):0n;
+  if(row?.status==="confirmed"){remaining-=amount;confirmed+=amount;continue;}
+  if(row?.status==="attention_required"||row?.status==="seller_receivable"){attention++;continue;}
+  try{
+   const providerTransfer=await api("/v1/transfers/"+encodeURIComponent(transfer.transferId),"GET");
+   if(!matchesMarketplaceTransfer({transferId:providerTransfer.id,expectedTransferId:String(transfer.transferId),
+    sourcePaymentId:providerTransfer.source,expectedPaymentId:String(transfer.providerPaymentId),recipient:providerTransfer.recipient,
+    expectedRecipient:String(transfer.razorpayAccountId),amount:providerTransfer.amount,expectedAmount:String(transfer.amountMinor),
+    currency:providerTransfer.currency,notes:providerTransfer.notes,
+    expectedNotes:{parentOrderId:base.dispute.parentOrderId,parentChildId:String(transfer.parentChildId),userId,storeId:String(transfer.storeId)}}))
+    throw new Error("MARKETPLACE_DISPUTE_TRANSFER_IDENTITY_MISMATCH");
+   if(providerTransfer.amount_reversed===null||providerTransfer.amount_reversed===undefined||!/^[0-9]+$/.test(String(providerTransfer.amount_reversed)))
+    throw new Error("MARKETPLACE_DISPUTE_TRANSFER_REVERSAL_TOTAL_UNAVAILABLE");
+   const providerReversed=String(providerTransfer.amount_reversed);
+   const baseline=assessTransferReversalSnapshot({providerAmountReversed:providerReversed,transferAmount:String(transfer.amountMinor),previousAmountReversed:String(transfer.reversedMinor)});
+   if(baseline.status!=="accepted")throw new Error(baseline.status==="invalid"?"MARKETPLACE_DISPUTE_TRANSFER_REVERSAL_TOTAL_INVALID":"MARKETPLACE_DISPUTE_TRANSFER_REVERSAL_TOTAL_STALE");
+   if(BigInt(providerReversed)>BigInt(transfer.reversedMinor)){
+    await userTx(userId,tx=>sequelize.query("UPDATE marketplace.parent_payment_transfers SET reversed_minor=GREATEST(reversed_minor,:reversed::bigint),status=CASE WHEN :reversed::bigint>=amount_minor THEN 'reversed' ELSE 'partially_reversed' END,updated_at=now() WHERE id=:id",
+     {replacements:{reversed:providerReversed,id:transfer.id},transaction:tx}));transfer.reversedMinor=providerReversed;
+   }
+   if(!row){
+    const available=BigInt(transfer.amountMinor)-BigInt(providerReversed);if(available<=0n)continue;
+    amount=remaining<available?remaining:available;
+    const inserted=await userTx(userId,tx=>sequelize.query<any>(`INSERT INTO marketplace.parent_order_dispute_recoveries
+     (parent_dispute_id,parent_order_id,user_id,parent_child_id,transfer_row_id,tenant_id,store_id,dispute_amount_minor,
+      reversal_amount_minor,shortfall_amount_minor,currency_code,transfer_reversed_before_minor,status,idempotency_key)
+     VALUES(:disputeId,:parentId,:userId,:childId,:transferId,:tenantId,:storeId,:disputeAmount,:amount,0,:currency,:before,'creating',:key)
+     ON CONFLICT DO NOTHING RETURNING id,amount_minor::text AS "amountMinor",transfer_reversed_before_minor::text AS "reversedBefore"`,
+     {replacements:{disputeId:parentDisputeId,parentId:base.dispute.parentOrderId,userId,childId:transfer.parentChildId,transferId:transfer.id,
+      tenantId:base.dispute.tenantId,storeId:transfer.storeId,disputeAmount:base.dispute.amountMinor,amount:amount.toString(),
+      currency:base.dispute.currencyCode,before:providerReversed,key:"mkt-dispute-reverse-"+parentDisputeId+"-"+transfer.id},type:QueryTypes.SELECT,transaction:tx}));
+    row=inserted[0];
+    if(!row){const prior=await userTx(userId,tx=>sequelize.query<any>("SELECT id,amount_minor::text AS \"amountMinor\",transfer_reversed_before_minor::text AS \"reversedBefore\" FROM marketplace.parent_order_dispute_recoveries WHERE parent_dispute_id=:disputeId AND transfer_row_id=:transferId AND user_id=:userId FOR UPDATE",{replacements:{disputeId:parentDisputeId,transferId:transfer.id,userId},type:QueryTypes.SELECT,transaction:tx}));row=prior[0];if(!row)throw new Error("MARKETPLACE_DISPUTE_RECOVERY_CREATE_CONFLICT");amount=BigInt(row.amountMinor);}
+    else amount=BigInt(row.amountMinor);
+    if(amount>remaining||amount>BigInt(transfer.amountMinor)-BigInt(row.reversedBefore))throw new Error("MARKETPLACE_DISPUTE_RECOVERY_AMOUNT_CONFLICT");
+   }
+   const list=await api("/v1/transfers/"+encodeURIComponent(transfer.transferId)+"/reversals?count=100","GET");
+   const matches=(list.items??[]).filter((v:any)=>v.notes?.parentDisputeId===parentDisputeId&&v.notes?.transferRowId===transfer.id);
+   if(matches.length>1)throw new Error("MARKETPLACE_DISPUTE_REVERSAL_PROVIDER_COLLISION");
+   let response:any=matches[0];if(response&&String(response.amount)!==amount.toString())throw new Error("MARKETPLACE_DISPUTE_REVERSAL_PROVIDER_AMOUNT_MISMATCH");
+   if(!response)response=await api("/v1/transfers/"+encodeURIComponent(transfer.transferId)+"/reversals","POST",
+    {amount:Number(amount),notes:{parentOrderId:base.dispute.parentOrderId,parentDisputeId,transferRowId:transfer.id,storeId:transfer.storeId}},
+    "mkt-dispute-reverse-"+parentDisputeId+"-"+transfer.id);
+   if(!response?.id)throw new Error("MARKETPLACE_DISPUTE_REVERSAL_PROVIDER_ID_MISSING");
+   let status=response.status==="processed"||response.status==="reversed"?"confirmed":response.status==="failed"?"attention_required":"pending";
+   let verifiedTotal:string|null=null;
+   if(status==="confirmed"){
+    const refreshed=await api("/v1/transfers/"+encodeURIComponent(transfer.transferId),"GET");
+    if(refreshed.amount_reversed===null||refreshed.amount_reversed===undefined)throw new Error("MARKETPLACE_DISPUTE_REVERSAL_TOTAL_UNAVAILABLE");
+    verifiedTotal=String(refreshed.amount_reversed);
+    const check=assessTransferReversalTotal({providerAmountReversed:verifiedTotal,transferAmount:String(transfer.amountMinor),
+     reversedBefore:String(row.reversedBefore),reversalAmount:amount.toString()});
+    if(check.status==="invalid")throw new Error("MARKETPLACE_DISPUTE_REVERSAL_TOTAL_INVALID");if(check.status==="pending")status="pending";
+   }
+   await userTx(userId,async tx=>{
+    await sequelize.query(`UPDATE marketplace.parent_order_dispute_recoveries SET provider_reversal_id=COALESCE(provider_reversal_id,:rid),
+     status=:status,provider_response=CAST(:response AS jsonb),failure_code=CASE WHEN :status='attention_required' THEN 'PROVIDER_REVERSAL_FAILED' ELSE NULL END,updated_at=now() WHERE id=:id`,
+     {replacements:{rid:response.id,status,response:JSON.stringify({id:response.id,status:response.status,amount:response.amount,amountReversed:verifiedTotal}),id:row.id},transaction:tx});
+    if(status==="confirmed"&&verifiedTotal!==null)await sequelize.query("UPDATE marketplace.parent_payment_transfers SET reversed_minor=GREATEST(reversed_minor,LEAST(amount_minor,:reversed::bigint)),status=CASE WHEN GREATEST(reversed_minor,LEAST(amount_minor,:reversed::bigint))>=amount_minor THEN 'reversed' ELSE 'partially_reversed' END,updated_at=now() WHERE id=:id",
+     {replacements:{reversed:verifiedTotal,id:transfer.id},transaction:tx});
+   });
+   await recordEvent(row,status,{providerReversalId:response.id,amountMinor:amount.toString(),verifiedTotal});
+   if(status==="confirmed"){remaining-=amount;confirmed+=amount;}else if(status==="pending"){remaining-=amount;pending+=amount;}else attention++;
+  }catch(error:any){
+   attention++;const code=String(error?.message??"MARKETPLACE_DISPUTE_TRANSFER_RECOVERY_UNKNOWN").replace(/[^A-Z0-9_:-]/gi,"_").slice(0,100);
+   if(row){await userTx(userId,tx=>sequelize.query("UPDATE marketplace.parent_order_dispute_recoveries SET status='outcome_unknown',failure_code=:code,updated_at=now() WHERE id=:id AND status<>'confirmed'",{replacements:{code,id:row.id},transaction:tx}));await recordEvent(row,"outcome_unknown",{failureCode:code});remaining=remaining>amount?remaining-amount:0n;pending+=amount;}
+  }
+ }
+ const shortfall=await userTx(userId,async tx=>{
+  const prior=await sequelize.query<any>("SELECT id FROM marketplace.parent_order_dispute_recoveries WHERE parent_dispute_id=:id AND transfer_row_id IS NULL AND user_id=:userId FOR UPDATE",{replacements:{id:parentDisputeId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){await sequelize.query("UPDATE marketplace.parent_order_dispute_recoveries SET shortfall_amount_minor=:amount,status=:status,updated_at=now() WHERE id=:id",{replacements:{amount:remaining.toString(),status:remaining>0n?"seller_receivable":"resolved",id:prior[0].id},transaction:tx});return {id:prior[0].id};}
+  if(remaining<=0n)return null;
+  const inserted=await sequelize.query<any>(`INSERT INTO marketplace.parent_order_dispute_recoveries
+   (parent_dispute_id,parent_order_id,user_id,parent_child_id,tenant_id,store_id,dispute_amount_minor,reversal_amount_minor,shortfall_amount_minor,currency_code,status,idempotency_key)
+   VALUES(:disputeId,:parentId,:userId,:childId,:tenantId,:storeId,:disputeAmount,0,:shortfall,:currency,'seller_receivable',:key)
+   ON CONFLICT DO NOTHING RETURNING id`,
+   {replacements:{disputeId:parentDisputeId,parentId:base.dispute.parentOrderId,userId,childId:base.dispute.parentChildId,tenantId:base.dispute.tenantId,storeId:base.dispute.storeId,
+    disputeAmount:base.dispute.amountMinor,shortfall:remaining.toString(),currency:base.dispute.currencyCode,key:"mkt-dispute-shortfall-"+parentDisputeId},type:QueryTypes.SELECT,transaction:tx});
+  if(inserted.length)return {id:inserted[0].id};
+  const retry=await sequelize.query<any>("SELECT id FROM marketplace.parent_order_dispute_recoveries WHERE parent_dispute_id=:id AND transfer_row_id IS NULL AND user_id=:userId",{replacements:{id:parentDisputeId,userId},type:QueryTypes.SELECT,transaction:tx});
+  return retry[0]??null;
+ });
+ if(shortfall)await recordEvent(shortfall,remaining>0n?"seller_receivable":"resolved",{shortfallAmountMinor:remaining.toString()});
+ return {status:remaining>0n?"seller_receivable":pending>0n?"pending":attention>0?"attention_required":"recovered",confirmedAmountMinor:confirmed.toString(),pendingAmountMinor:pending.toString(),shortfallAmountMinor:remaining.toString(),attentionCount:attention};
+}

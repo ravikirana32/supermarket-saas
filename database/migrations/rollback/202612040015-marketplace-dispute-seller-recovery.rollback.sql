@@ -1,0 +1,6 @@
+BEGIN;
+DROP TRIGGER IF EXISTS parent_order_dispute_recovery_events_append_only ON marketplace.parent_order_dispute_recovery_events;
+DROP FUNCTION IF EXISTS marketplace.reject_parent_dispute_recovery_event_mutation_p393();
+DROP TABLE IF EXISTS marketplace.parent_order_dispute_recovery_events;
+DROP TABLE IF EXISTS marketplace.parent_order_dispute_recoveries;
+COMMIT;
