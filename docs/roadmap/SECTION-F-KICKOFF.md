@@ -282,3 +282,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P386 implementation update — 2026-12-04
 - Added cross-store delivery slot reservation integrity checks and one-transaction child delivery claims before single-carrier dispatch. Conflicting store assignment/cancellation is blocked; deterministic provider rejection releases claims, while ambiguous outcomes remain locked for reconciliation.
 - P386 completes the original GAP-183 functional scope when combined with P342/P345/P355/P357/P379/P380/P384; GAP-183 is marked RESOLVED at source level. Runtime acceptance remains owner-deferred.
+
+
+## Section F — P387 implementation update — 2026-12-04
+- Added idempotent carrier cancellation with explicit per-carrier capability and same-origin HTTPS cancel endpoint configuration. Cancellation is blocked once any store pickup or proof stage has begun.
+- Confirmed cancellation releases all child carrier claims in one transaction; ambiguous outcomes remain reconcilable through provider lookup. Store-level fulfilment can resume after confirmed cancellation.
+- GAP-198 remains PARTIAL for named carrier qualification, provider sandbox acceptance and manual exception release.

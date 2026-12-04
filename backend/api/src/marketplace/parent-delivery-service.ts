@@ -196,6 +196,76 @@ export async function dispatchMarketplaceDeliveryRun(userId:string,parentOrderId
  return {runId:snapshot.run.id,status:"dispatched",providerRunId,trackingCode,estimatedDeliveryAt:eta?.toISOString()??snapshot.run.estimatedDeliveryAt,replayed:false};
 }
 
+async function finalizeMarketplaceCarrierCancellation(userId:string,runId:string,parentOrderId:string,providerRunId:string|null,reason:string){
+ return withUserTransaction(userId,async tx=>{
+  const runRows=await sequelize.query<any>("SELECT id,status FROM marketplace.parent_order_delivery_runs WHERE id=:runId AND parent_order_id=:parentOrderId AND user_id=:userId FOR UPDATE",
+   {replacements:{runId,parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!runRows.length)throw fail("MARKETPLACE_DELIVERY_RUN_NOT_FOUND",404);
+  if(runRows[0].status==="cancelled")return {runId,status:"cancelled",replayed:true};
+  const legs=await sequelize.query<any>("SELECT id,tenant_id AS \\"tenantId\\",delivery_id AS \\"deliveryId\\",leg_status AS \\"legStatus\\" FROM marketplace.parent_order_delivery_legs WHERE run_id=:runId AND user_id=:userId ORDER BY sequence_number FOR UPDATE",
+   {replacements:{runId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(legs.some((leg:any)=>["picked_up","in_transit","awaiting_recipient_proof","delivered"].includes(leg.legStatus)))throw fail("MARKETPLACE_DELIVERY_RUN_ALREADY_IN_PROGRESS",409);
+  for(const leg of legs){
+   await sequelize.query("SELECT set_config('app.tenant_id',:tenantId,true)",{replacements:{tenantId:leg.tenantId},transaction:tx});
+   await sequelize.query("UPDATE delivery.deliveries SET external_carrier_run_id=NULL,external_carrier_status='cancelled',external_carrier_parent_user_id=NULL,external_carrier_parent_leg_id=NULL,external_carrier_updated_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND id=:deliveryId AND external_carrier_run_id=:runId",
+    {replacements:{tenantId:leg.tenantId,deliveryId:leg.deliveryId,runId},transaction:tx});
+  }
+  await sequelize.query("SELECT set_config('app.tenant_id','',true)",{transaction:tx});
+  await sequelize.query("UPDATE marketplace.parent_order_delivery_legs SET leg_status='queued',carrier_status='cancelled',updated_at=now() WHERE run_id=:runId AND user_id=:userId",
+   {replacements:{runId,userId},transaction:tx});
+  await sequelize.query("UPDATE marketplace.parent_order_delivery_runs SET status='cancelled',provider_run_id=COALESCE(:providerRunId,provider_run_id),last_error=NULL,updated_at=now() WHERE id=:runId AND user_id=:userId",
+   {replacements:{runId,userId,providerRunId},transaction:tx});
+  await sequelize.query("INSERT INTO marketplace.parent_order_delivery_run_events(run_id,parent_order_id,user_id,event_type,metadata) VALUES(:runId,:parentOrderId,:userId,'carrier_run_cancelled',CAST(:metadata AS jsonb))",
+   {replacements:{runId,parentOrderId,userId,metadata:JSON.stringify({reason,providerRunId})},transaction:tx});
+  return {runId,status:"cancelled",replayed:false};
+ });
+}
+export async function cancelMarketplaceDeliveryRun(userId:string,parentOrderId:string,reason:string){
+ const snapshot=await withUserTransaction(userId,async tx=>{
+  const rows=await sequelize.query<any>("SELECT id,status,provider_code AS \\"providerCode\\",provider_run_id AS \\"providerRunId\\",tracking_code AS \\"trackingCode\\" FROM marketplace.parent_order_delivery_runs WHERE parent_order_id=:parentOrderId AND user_id=:userId FOR UPDATE",
+   {replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("MARKETPLACE_DELIVERY_CONSOLIDATION_NOT_FOUND",404);
+  const run=rows[0];
+  if(run.status==="cancelled")return {run,replayed:true};
+  const legs=await sequelize.query<any>("SELECT leg_status AS \\"legStatus\\" FROM marketplace.parent_order_delivery_legs WHERE run_id=:runId AND user_id=:userId",
+   {replacements:{runId:run.id,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(legs.some((leg:any)=>["picked_up","in_transit","awaiting_recipient_proof","delivered"].includes(leg.legStatus)))throw fail("MARKETPLACE_DELIVERY_RUN_ALREADY_IN_PROGRESS",409);
+  if(!["dispatch_requested","outcome_unknown","dispatched","attention_required"].includes(run.status))throw fail("MARKETPLACE_DELIVERY_RUN_NOT_CANCELLABLE",409);
+  return {run,replayed:false};
+ });
+ if(snapshot.replayed)return {...snapshot.run,replayed:true};
+ const configs:any=(()=>{try{return JSON.parse(process.env.MARKETPLACE_MULTI_PICKUP_CARRIERS_JSON??"{}");}catch{throw fail("MARKETPLACE_MULTI_PICKUP_CARRIER_CONFIG_INVALID",503);}})();
+ const config=configs[snapshot.run.providerCode];
+ if(!config||config.supportsCancellation!==true||config.supportsIdempotencyKey!==true||!config.cancelPath)throw fail("MARKETPLACE_CARRIER_CANCELLATION_NOT_CONFIGURED",409);
+ let base:URL;try{base=new URL(config.baseUrl);}catch{throw fail("MARKETPLACE_MULTI_PICKUP_CARRIER_URL_INVALID",503);}
+ if(base.protocol!=="https:"||base.username||base.password||String(config.cancelPath).startsWith("http")||!String(config.cancelPath).includes("{reference}"))throw fail("MARKETPLACE_CARRIER_CANCEL_PATH_INVALID",503);
+ const reference=snapshot.run.providerRunId??snapshot.run.id;
+ const path=String(config.cancelPath).replace("{reference}",encodeURIComponent(reference));
+ const url=new URL(path.replace(/^\//,""),base.toString().replace(/\/$/,"")+"/");if(url.origin!==base.origin)throw fail("MARKETPLACE_CARRIER_ENDPOINT_ORIGIN_MISMATCH",503);
+ let response:Response,body:any;
+ try{response=await fetch(url,{method:"POST",headers:{accept:"application/json","content-type":"application/json","authorization":"Bearer "+config.apiKey,"idempotency-key":snapshot.run.id},body:JSON.stringify({reference,reason:reason.trim()}),signal:AbortSignal.timeout(12000),redirect:"error"});body=await readCarrierBody(response);}
+ catch(error:any){
+  await withUserTransaction(userId,tx=>sequelize.query("UPDATE marketplace.parent_order_delivery_runs SET status='outcome_unknown',last_error='carrier_cancellation_outcome_unknown',updated_at=now() WHERE id=:runId AND user_id=:userId",{replacements:{runId:snapshot.run.id,userId},transaction:tx}));
+  return {runId:snapshot.run.id,status:"outcome_unknown",reconcileRequired:true,error:String(error?.message??"cancel_failed").slice(0,200)};
+ }
+ if(!response.ok){
+  const ambiguous=[408,409,425,429].includes(response.status)||response.status>=500;
+  await withUserTransaction(userId,async tx=>{
+   await sequelize.query("UPDATE marketplace.parent_order_delivery_runs SET status=:status,last_error=:error,updated_at=now() WHERE id=:runId AND user_id=:userId",
+    {replacements:{status:ambiguous?"outcome_unknown":"attention_required",error:"carrier_cancellation_http_"+response.status,runId:snapshot.run.id,userId},transaction:tx});
+   await sequelize.query("INSERT INTO marketplace.parent_order_delivery_run_events(run_id,parent_order_id,user_id,event_type,metadata) VALUES(:runId,:parentOrderId,:userId,:eventType,CAST(:metadata AS jsonb))",
+    {replacements:{runId:snapshot.run.id,parentOrderId,userId,eventType:ambiguous?"carrier_cancel_outcome_unknown":"carrier_cancel_rejected",metadata:JSON.stringify({httpStatus:response.status,reason})},transaction:tx});
+  });
+  return {runId:snapshot.run.id,status:ambiguous?"outcome_unknown":"attention_required",reconcileRequired:ambiguous,httpStatus:response.status};
+ }
+ const fields=config.responseFields??{},providerRunId=String(readCarrierField(body,fields.providerRunId??"shipmentId")??snapshot.run.providerRunId??"").trim(),status=String(readCarrierField(body,fields.status??"status")??"").trim().toLowerCase();
+ if(!["cancelled","canceled","voided"].includes(status)||(snapshot.run.providerRunId&&providerRunId!==snapshot.run.providerRunId)){
+  await withUserTransaction(userId,tx=>sequelize.query("UPDATE marketplace.parent_order_delivery_runs SET status='outcome_unknown',last_error='carrier_cancellation_response_unconfirmed',updated_at=now() WHERE id=:runId AND user_id=:userId",{replacements:{runId:snapshot.run.id,userId},transaction:tx}));
+  return {runId:snapshot.run.id,status:"outcome_unknown",reconcileRequired:true,providerStatus:status||null};
+ }
+ return finalizeMarketplaceCarrierCancellation(userId,snapshot.run.id,parentOrderId,providerRunId,"provider_confirmed:"+reason);
+}
+
 export async function reconcileMarketplaceDeliveryRun(userId:string,parentOrderId:string){
  const snapshot=await withUserTransaction(userId,async tx=>{
   const rows=await sequelize.query<any>("SELECT id,status,provider_code AS \"providerCode\",provider_run_id AS \"providerRunId\",tracking_code AS \"trackingCode\",idempotency_key AS \"idempotencyKey\" FROM marketplace.parent_order_delivery_runs WHERE parent_order_id=:parentOrderId AND user_id=:userId FOR UPDATE",
@@ -220,11 +290,12 @@ export async function reconcileMarketplaceDeliveryRun(userId:string,parentOrderI
  const fields=config.responseFields??{},providerRunId=String(readCarrierField(body,fields.providerRunId??"shipmentId")??snapshot.run.providerRunId??"").trim();
  const trackingCode=String(readCarrierField(body,fields.trackingCode??"trackingCode")??snapshot.run.trackingCode??"").trim();
  const providerStatus=String(readCarrierField(body,fields.status??"status")??"").trim().toLowerCase();
- const configuredMap=config.statusMap??{},mapped=configuredMap[providerStatus]??({"created":"dispatched","accepted":"dispatched","booked":"dispatched","picked_up":"in_transit","collected":"in_transit","in_transit":"in_transit","out_for_delivery":"in_transit","delivered":"attention_required","failed":"attention_required","cancelled":"attention_required","returned":"attention_required"} as Record<string,string>)[providerStatus];
- if(!providerRunId||providerRunId.length>180||!trackingCode||trackingCode.length>100||typeof mapped!=="string"||!["dispatched","in_transit","attention_required"].includes(mapped))throw fail("MARKETPLACE_CARRIER_RECONCILIATION_RESPONSE_INVALID",502);
+ const configuredMap=config.statusMap??{},mapped=configuredMap[providerStatus]??({"created":"dispatched","accepted":"dispatched","booked":"dispatched","picked_up":"in_transit","collected":"in_transit","in_transit":"in_transit","out_for_delivery":"in_transit","delivered":"attention_required","failed":"attention_required","cancelled":"cancelled","canceled":"cancelled","voided":"cancelled","returned":"attention_required"} as Record<string,string>)[providerStatus];
+ if(!providerRunId||providerRunId.length>180||!trackingCode||trackingCode.length>100||typeof mapped!=="string"||!["dispatched","in_transit","attention_required","cancelled"].includes(mapped))throw fail("MARKETPLACE_CARRIER_RECONCILIATION_RESPONSE_INVALID",502);
  const etaValue=readCarrierField(body,fields.estimatedDeliveryAt??"estimatedDeliveryAt"),eta=etaValue?new Date(String(etaValue)):null;
  if(eta&&!Number.isFinite(eta.getTime()))throw fail("MARKETPLACE_CARRIER_ETA_INVALID",502);
  const reason=providerStatus==="delivered"?"carrier_reported_delivered_recipient_proof_pending":providerStatus;
+ if(mapped==="cancelled")return finalizeMarketplaceCarrierCancellation(userId,snapshot.run.id,parentOrderId,providerRunId,"provider_reconciled_cancelled");
  await withUserTransaction(userId,async tx=>{
   await sequelize.query("UPDATE marketplace.parent_order_delivery_runs SET status=:status,provider_run_id=:providerRunId,tracking_code=:tracking,estimated_delivery_at=COALESCE(:eta,estimated_delivery_at),last_error=:error,updated_at=now() WHERE id=:id AND user_id=:userId",
    {replacements:{status:mapped,providerRunId,tracking:trackingCode,eta:eta?.toISOString()??null,error:mapped==="attention_required"?reason:null,id:snapshot.run.id,userId},transaction:tx});

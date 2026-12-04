@@ -2589,3 +2589,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Before dispatch, a single transaction locks every child delivery and slot across tenant contexts, verifies all remain queued/unassigned and atomically claims all for the same carrier run.
 - Store driver assignment and cancellation are blocked while a carrier claim is active. Deterministic provider rejection releases claims; ambiguous outcomes retain them to prevent duplicate dispatch. Native recipient proof marks the slot reservation consumed.
 - GAP-183 is RESOLVED at source level. Global provider fleet quotas and automated carrier cancellation remain future enhancements, not blockers to the original multi-store coordination gap. Local validation remains owner-deferred.
+
+
+## P387 — Idempotent consolidated carrier cancellation and recovery
+- Added authenticated parent-run cancellation through an explicitly configured same-origin HTTPS provider cancel path and stable run UUID idempotency key.
+- Blocks cancellation after any pickup/in-transit/recipient-proof stage. Confirmed cancellation resets parent legs to queued and atomically releases child carrier ownership so Store Admin can resume local fulfilment.
+- Network/ambiguous HTTP outcomes remain outcome_unknown and use provider lookup reconciliation; deterministic rejection retains claims.
+- Provider lookup cancelled/canceled/voided states use the same finalizer. Named carrier sandbox acceptance and manual exception release remain owner-deferred.
+- GAP-198 remains PARTIAL for named carrier qualification and external provider acceptance.

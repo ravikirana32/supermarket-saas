@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const service=fs.readFileSync(new URL("./parent-delivery-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("./routes.ts",import.meta.url),"utf8");
+test("P387 requires explicit carrier cancellation capability and stable idempotency",()=>{assert.match(service,/supportsCancellation!==true/);assert.match(service,/supportsIdempotencyKey!==true/);assert.match(service,/idempotency-key/);});
+test("P387 rejects cancellation after native pickup or recipient proof",()=>{assert.match(service,/MARKETPLACE_DELIVERY_RUN_ALREADY_IN_PROGRESS/);assert.match(service,/awaiting_recipient_proof/);assert.match(service,/delivered/);});
+test("P387 preserves ambiguous cancellation outcomes for provider reconciliation",()=>{assert.match(service,/carrier_cancellation_outcome_unknown/);assert.match(service,/carrier_cancel_outcome_unknown/);assert.match(service,/reconcileRequired:true/);});
+test("P387 reconciles cancelled/canceled/voided provider states and releases child carrier claims",()=>{assert.match(service,/provider_reconciled_cancelled/);assert.match(service,/external_carrier_run_id=NULL/);assert.match(service,/status='cancelled'/);});
+test("P387 exposes authenticated parent delivery cancellation endpoint",()=>{assert.match(routes,/delivery-consolidation\/cancel/);assert.match(routes,/cancelMarketplaceDeliveryRun/);});

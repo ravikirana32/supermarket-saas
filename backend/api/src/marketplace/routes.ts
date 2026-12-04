@@ -3,7 +3,7 @@ import {createHmac,timingSafeEqual} from "node:crypto";
 import {z} from "zod";
 import {requireAuth} from "../auth/middleware.js";
 import {createMarketplaceCart,addMarketplaceCartLine,removeMarketplaceCartLine,createMarketplaceOrder,listMarketplaceOrders,getMarketplaceOrder,requestMarketplaceCancellation} from "./service.js";
-import {createMarketplaceDeliveryConsolidation,getMarketplaceDeliveryConsolidation,dispatchMarketplaceDeliveryRun,reconcileMarketplaceDeliveryRun,applyMarketplaceCarrierWebhook} from "./parent-delivery-service.js";
+import {createMarketplaceDeliveryConsolidation,getMarketplaceDeliveryConsolidation,dispatchMarketplaceDeliveryRun,cancelMarketplaceDeliveryRun,reconcileMarketplaceDeliveryRun,applyMarketplaceCarrierWebhook} from "./parent-delivery-service.js";
 import {createMarketplacePickupConsolidation,getMarketplacePickupConsolidation,cancelMarketplacePickupConsolidation} from "./parent-pickup-service.js";
 import {getMarketplacePickupAvailability} from "../commerce/store-pickup-availability-service.js";
 
@@ -112,6 +112,9 @@ marketplaceRouter.post("/marketplace/orders/:parentOrderId/delivery-consolidatio
  }catch(e){return next(e);}
 });
 
+marketplaceRouter.post("/marketplace/orders/:parentOrderId/delivery-consolidation/cancel",async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.parentOrderId),p=z.object({reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.json({data:await cancelMarketplaceDeliveryRun(req.auth!.userId,id.data,p.data.reason)});}catch(e){return next(e);}
+});
 marketplaceRouter.post("/marketplace/orders/:parentOrderId/delivery-consolidation/reconcile",async(req,res,next)=>{
  try{const id=z.string().uuid().safeParse(req.params.parentOrderId);if(!id.success)return res.status(400).json({error:"INVALID_MARKETPLACE_ORDER_ID"});
   return res.json({data:await reconcileMarketplaceDeliveryRun(req.auth!.userId,id.data)});
