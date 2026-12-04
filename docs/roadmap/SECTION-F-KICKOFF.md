@@ -623,3 +623,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P477 implementation update — 2026-12-04
 - Added optional UQC capture on supplier invoice lines and purchase summary grouping by UQC.
 - Added purchase HSN/SAC/UQC catalogue matching and integrated results as source-review warnings in the audited GST pack. Supplier-entered values remain unverified; GAP-203 remains PARTIAL. Runtime and data acceptance owner-deferred.
+
+## Section F — P478 implementation update — 2026-12-04
+- Added tenant-scoped immutable GST ITC utilization preview snapshots, SHA-256, idempotency and independent MFA review. Approved previews are included in the audited GST preparation pack.
+- This remains a preliminary internal calculation, not statutory set-off or GSTN filing. GAP-203 remains PARTIAL; runtime/build/database/API/browser/tax acceptance owner-deferred.
