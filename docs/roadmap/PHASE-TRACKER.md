@@ -3002,3 +3002,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P456 — RCM government payment settlement tracking
 - Added challan/payment-referenced RCM payment requests with liability allocations, bank asset account validation, outstanding balance checks and independent recent-MFA approval. Approval rechecks balances and posts a balanced liability-clearing/bank-credit journal transactionally; allocations/events are immutable and tenant-isolated. Store Admin exposes workflow.
 - Records already-completed external payment only; no bank transfer or GSTN challan verification. GAP-203 remains PARTIAL for provider verification, statutory return disclosure/filing and tax-owner acceptance. Runtime/build/database/concurrency/browser acceptance remains owner-deferred.
+
+## P457 — RCM payment bank reconciliation
+- Extended bank statement auto/manual matching to approved supplier RCM payment requests, with exact tenant bank account/amount and bounded date correlation, challan external-reference matching and approval/journal revalidation.
+- GAP-203 remains PARTIAL; bank statement match is not government challan/CIN verification, payment initiation or statutory filing. Migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
