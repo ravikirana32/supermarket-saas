@@ -1774,3 +1774,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P461 | Supplier TDS bank reconciliation | Source delivered - migration/runtime pending | Reconcile approved supplier TDS challan payment requests to imported bank statement debits using account, amount, date and challan reference |
 
 | P462 | Supplier TDS compliance preparation pack | Source delivered - migration/runtime pending | Bundle withholding register, masked tax identities, TDS rules/certificates/documents and challan payment evidence into an audited tax-advisor review export |
+
+| P463 | Supplier TDS filing-readiness controls | Source delivered - runtime pending | Validate rule/certificate/account snapshots and report outstanding TDS liabilities plus bank-unmatched challan payments in filing-readiness workspace |
