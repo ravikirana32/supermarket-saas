@@ -21,6 +21,10 @@ export async function getGstComponentReconciliation(tenantId:string,input:{from:
   igstMinor:sum(assessed,"assessedIgstMinor"),cessMinor:sum(assessed,"assessedCessMinor"),totalTaxMinor:sum(assessed,"assessedTotalTaxMinor")};
  const eligible=assessed.filter((x:any)=>x.itcTreatment==="eligible"),ineligible=assessed.filter((x:any)=>x.itcTreatment==="ineligible");
  const periodPayments=rcmPayments.filter((x:any)=>x.status==="approved"&&String(x.paymentDate).slice(0,10)>=input.from&&String(x.paymentDate).slice(0,10)<=input.to);
+ const itcTreatmentSummary={eligibleTaxMinor:purchaseHsn.groups.filter((x:any)=>x.itcTreatment==="eligible").reduce((v:bigint,x:any)=>v+BigInt(x.taxMinor),0n).toString(),
+  ineligibleTaxMinor:purchaseHsn.groups.filter((x:any)=>x.itcTreatment==="ineligible").reduce((v:bigint,x:any)=>v+BigInt(x.taxMinor),0n).toString(),
+  blockedTaxMinor:purchaseHsn.groups.filter((x:any)=>x.itcTreatment==="blocked").reduce((v:bigint,x:any)=>v+BigInt(x.taxMinor),0n).toString(),
+  pendingReviewTaxMinor:purchaseHsn.groups.filter((x:any)=>x.itcTreatment==="pending_review").reduce((v:bigint,x:any)=>v+BigInt(x.taxMinor),0n).toString()};
  const output=summary.outward,inputTax=summary.inward;
  const componentDifferenceBeforeEligibilityAndRcm={
   cgstMinor:(BigInt(output.cgstMinor)-BigInt(inputTax.cgstMinor)).toString(),
@@ -30,7 +34,7 @@ export async function getGstComponentReconciliation(tenantId:string,input:{from:
  };
  return {from:input.from,to:input.to,classification:"preliminary_component_reconciliation_not_final_tax_payable_or_statutory_return",
   outputTax:{cgstMinor:output.cgstMinor,sgstMinor:output.sgstMinor,igstMinor:output.igstMinor,cessMinor:output.cessMinor,totalTaxMinor:output.outputTaxMinor},
-  supplierInputTax:{cgstMinor:inputTax.cgstMinor,sgstMinor:inputTax.sgstMinor,igstMinor:inputTax.igstMinor,cessMinor:inputTax.cessMinor,totalTaxMinor:inputTax.inputTaxMinor},
+  supplierInputTax:{cgstMinor:inputTax.cgstMinor,sgstMinor:inputTax.sgstMinor,igstMinor:inputTax.igstMinor,cessMinor:inputTax.cessMinor,totalTaxMinor:inputTax.inputTaxMinor,itcTreatmentSummary},
   componentDifferenceBeforeEligibilityAndRcm,
   rcm:{flaggedLineCount:inPeriodRcm.length,assessedLineCount:assessed.length,unassessedApplicableLineCount:inPeriodRcm.filter((x:any)=>x.decision==="applicable"&&!x.assessmentId).length,
    assessedComponents:rcmComponents,eligibleItcAssessedMinor:sum(eligible,"assessedTotalTaxMinor"),ineligibleItcAssessedMinor:sum(ineligible,"assessedTotalTaxMinor"),
