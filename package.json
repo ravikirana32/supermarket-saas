@@ -316,7 +316,8 @@
     "test:p409-delivery-holiday-import": "node --test scripts/p409-delivery-holiday-import-contract.test.mjs",
     "test:p434-provider-settlement-fx": "node --test backend/api/scripts/p434-provider-settlement-fx-contract.test.mjs",
     "test:p435-marketplace-fx-provider-health": "node --test backend/api/scripts/p435-marketplace-fx-provider-health-contract.test.mjs",
-    "test:p436-supplier-foreign-tax-identity": "node --test backend/api/scripts/p436-supplier-foreign-tax-identity-contract.test.mjs"
+    "test:p436-supplier-foreign-tax-identity": "node --test backend/api/scripts/p436-supplier-foreign-tax-identity-contract.test.mjs",
+    "test:p438-supplier-tds-document-storage": "node --test backend/api/scripts/p438-supplier-tds-secure-document-storage-contract.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.0",

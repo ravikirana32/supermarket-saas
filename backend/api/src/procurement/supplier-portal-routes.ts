@@ -8,6 +8,8 @@ import {
 } from "./supplier-portal-service.js";
 
 import { listSupplierPortalDeliveryWindows, bookSupplierPortalDelivery } from "./supplier-operations-service.js";
+import { raw } from "express";
+import { uploadSupplierPortalTdsCertificateDocument } from "./supplier-portal-service.js";
 import { listSupplierPortalForeignTaxProfiles,submitSupplierPortalForeignTaxProfile } from "./supplier-portal-service.js";
 
 export const supplierPortalRouter = Router();
@@ -61,6 +63,9 @@ supplierPortalRouter.get("/procurement/supplier-portal/foreign-tax-profiles",asy
 });
 supplierPortalRouter.post("/procurement/supplier-portal/foreign-tax-profiles",requireRecentMfa,async(req,res,next)=>{
  try{const p=z.object({supplierId:z.string().uuid(),countryCode:z.string().length(2),taxIdentificationNumber:z.string().trim().min(2).max(60),legalEntityType:z.enum(["individual","company","huf","firm","association_of_persons","trust","body_of_individuals","local_authority","artificial_juridical_person","government"]),taxFormType:z.enum(["w8_ben","w8_ben_e","residency_certificate","other"]),treatyReliefClaimed:z.boolean(),treatyArticle:z.string().trim().max(120).nullable().optional(),validFrom:z.string().date(),validTo:z.string().date(),evidenceReference:z.string().trim().min(4).max(500)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.status(201).json({data:await submitSupplierPortalForeignTaxProfile(req.tenant!.tenantId,req.auth!.userId,p.data)});}catch(error){return next(error);}
+});
+supplierPortalRouter.post("/procurement/supplier-portal/tds-certificates/:certificateId/documents",requireRecentMfa,raw({type:["application/pdf","image/png","image/jpeg"],limit:"2mb"}),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.certificateId),fileName=String(req.header("x-file-name")??"");if(!id.success||!Buffer.isBuffer(req.body))return res.status(400).json({error:"DOCUMENT_BODY_REQUIRED"});let decoded=fileName;try{decoded=decodeURIComponent(fileName);}catch{return res.status(400).json({error:"INVALID_FILE_NAME"});}return res.status(201).json({data:await uploadSupplierPortalTdsCertificateDocument(req.tenant!.tenantId,req.auth!.userId,id.data,req.body,decoded,String(req.header("content-type")??""))});}catch(error){return next(error);}
 });
 supplierPortalRouter.get("/procurement/supplier-portal/tds-certificates",async(req,res,next)=>{
  try{return res.json({data:await listSupplierPortalTdsCertificates(req.tenant!.tenantId,req.auth!.userId)});}

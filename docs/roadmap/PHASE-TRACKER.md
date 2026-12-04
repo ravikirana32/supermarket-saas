@@ -2919,3 +2919,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Corrected the P436 service module so its exported ForeignTaxInput contract and foreign TIN create/list/review service implementations are present for the procurement and supplier-portal imports.
 - Reconciled GAP-204 wording to distinguish P436-delivered foreign identity capture from remaining secure document storage, government verification, official filing and three-way exception handling.
 - P436 source contract tests remain authored but unexecuted; local TypeScript/build/API/database acceptance remains owner-deferred.
+
+
+## P438 — Secure supplier TDS certificate document storage
+- Added raw-binary supplier portal upload for PDF, PNG and JPEG with a 2 MiB cap, MIME/signature validation, SHA-256 deduplication and AES-256-GCM encryption at rest using a dedicated deployment key.
+- Added tenant-RLS document metadata, immutable encrypted bytes, append-only upload/review events, finance MFA maker-checker document acceptance and MFA-protected content download.
+- Portal-submitted certificates are document-required; finance verification now fails until at least one linked document has been accepted.
+- GAP-204 remains PARTIAL for government issuer verification, official eTDS/FVU filing and full three-way exception resolution. Malware scanning is not included; local key/migration/build/API/browser acceptance remains owner-deferred.

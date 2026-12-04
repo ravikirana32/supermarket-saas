@@ -452,3 +452,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Repaired the foreign tax profile service export and ensured the P436 supplier portal/procurement imports resolve to actual service implementations.
 - Corrected the GAP-204 register description to remove duplicate and contradictory foreign tax identity wording.
 - Runtime/typecheck acceptance remains owner-deferred.
+
+
+## Section F — P438 implementation update — 2026-12-04
+- Added secure supplier TDS certificate document upload and storage with raw binary transport, 2 MiB file limit, PDF/PNG/JPEG signature checks, AES-GCM encryption, tenant RLS and immutable content metadata.
+- Finance review is MFA maker-checker; certificate verification is blocked until linked evidence is accepted. Supplier portal UI supports upload and displays evidence status.
+- GAP-204 remains PARTIAL for government issuer verification, official eTDS/FVU filing and three-way exception resolution. Malware scanning and local acceptance remain deferred.

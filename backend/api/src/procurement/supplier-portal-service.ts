@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { QueryTypes } from "sequelize";
 import { sequelize } from "../db/index.js";
 import { withTenantTransaction } from "../tenancy/context.js";
+import { uploadSupplierTdsCertificateDocument } from "../finance/supplier-tds-certificate-service.js";
 import { createSupplierForeignTaxProfile, type ForeignTaxInput } from "./supplier-tax-profile-service.js";
 
 function fail(code: string, statusCode = 409): never {
@@ -133,7 +134,7 @@ export async function listSupplierPortalTdsCertificates(tenantId:string,userId:s
  return withTenantTransaction(tenantId,async tx=>{
   const suppliers=await supplierContactQuery(tenantId,userId,tx);if(!suppliers.length)fail("SUPPLIER_PORTAL_CONTACT_NOT_LINKED",403);
   const ids=suppliers.map((s:any)=>s.id);
-  return sequelize.query<any>(`SELECT id,supplier_id AS "supplierId",section_code AS "sectionCode",certificate_number AS "certificateNumber",authorized_rate_basis_points AS "authorizedRateBasisPoints",max_base_minor::text AS "maxBaseMinor",valid_from AS "validFrom",valid_to AS "validTo",status,evidence_reference AS "evidenceReference",created_at AS "createdAt",verified_at AS "verifiedAt" FROM finance.supplier_tds_certificates WHERE tenant_id=:tenantId AND supplier_id IN (:supplierIds) ORDER BY created_at DESC`,
+  return sequelize.query<any>(`SELECT c.id,c.supplier_id AS "supplierId",c.section_code AS "sectionCode",c.certificate_number AS "certificateNumber",c.authorized_rate_basis_points AS "authorizedRateBasisPoints",c.max_base_minor::text AS "maxBaseMinor",c.valid_from AS "validFrom",c.valid_to AS "validTo",c.status,c.evidence_reference AS "evidenceReference",c.document_required AS "documentRequired",c.created_at AS "createdAt",c.verified_at AS "verifiedAt",COALESCE(d.items,'[]'::jsonb) AS documents FROM finance.supplier_tds_certificates c LEFT JOIN LATERAL(SELECT jsonb_agg(jsonb_build_object('id',x.id,'fileName',x.original_filename,'mimeType',x.mime_type,'sizeBytes',x.size_bytes,'status',x.status,'uploadedAt',x.uploaded_at) ORDER BY x.uploaded_at DESC) items FROM finance.supplier_tds_certificate_documents x WHERE x.tenant_id=c.tenant_id AND x.certificate_id=c.id) d ON true WHERE c.tenant_id=:tenantId AND c.supplier_id IN (:supplierIds) ORDER BY c.created_at DESC`,
    {replacements:{tenantId,supplierIds:ids},type:QueryTypes.SELECT,transaction:tx});
  });
 }
@@ -153,10 +154,12 @@ export async function submitSupplierPortalTdsCertificate(tenantId:string,userId:
   const rules=await sequelize.query<any>(`SELECT id FROM finance.supplier_tds_rules WHERE tenant_id=:tenantId AND section_code=:section AND enabled=true AND effective_from<=:to AND (effective_to IS NULL OR effective_to>=:from) LIMIT 1`,
    {replacements:{tenantId,section,from:input.validFrom,to:input.validTo},type:QueryTypes.SELECT,transaction:tx});
   if(!rules.length)fail("SUPPLIER_TDS_RULE_REQUIRED_FOR_CERTIFICATE",409);
-  const rows=await sequelize.query<any>(`INSERT INTO finance.supplier_tds_certificates(tenant_id,supplier_id,section_code,certificate_number,authorized_rate_basis_points,max_base_minor,valid_from,valid_to,evidence_reference,created_by,idempotency_key,request_fingerprint)
-   VALUES(:tenantId,:supplierId,:section,:number,:rate,:cap,:from,:to,:evidence,:userId,:key,:fingerprint) RETURNING id,status`,
+  const rows=await sequelize.query<any>(`INSERT INTO finance.supplier_tds_certificates(tenant_id,supplier_id,section_code,certificate_number,authorized_rate_basis_points,max_base_minor,valid_from,valid_to,evidence_reference,created_by,idempotency_key,request_fingerprint,document_required)
+   VALUES(:tenantId,:supplierId,:section,:number,:rate,:cap,:from,:to,:evidence,:userId,:key,:fingerprint,true) RETURNING id,status`,
    {replacements:{tenantId,supplierId:input.supplierId,section,number,rate:input.authorizedRateBasisPoints,cap:input.maxBaseMinor??null,from:input.validFrom,to:input.validTo,evidence:input.evidenceReference.trim(),userId,key:input.idempotencyKey,fingerprint},type:QueryTypes.SELECT,transaction:tx});
   await sequelize.query(`INSERT INTO finance.supplier_tds_certificate_events(tenant_id,certificate_id,actor_user_id,event_type,note) VALUES(:tenantId,:id,:userId,'created','Supplier portal certificate submission; awaiting finance verification')`,{replacements:{tenantId,id:rows[0].id,userId},transaction:tx});
   return {certificateId:rows[0].id,status:rows[0].status,replayed:false};
  });
 }
+
+export async function uploadSupplierPortalTdsCertificateDocument(tenantId:string,userId:string,certificateId:string,content:Buffer,fileName:string,mimeType:string){return uploadSupplierTdsCertificateDocument(tenantId,userId,certificateId,content,fileName,mimeType,true);}

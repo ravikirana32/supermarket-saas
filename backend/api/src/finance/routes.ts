@@ -6,7 +6,7 @@ import {Router} from "express";
 import {chargebackFinanceRouter} from "./chargeback-routes.js";
 import {issueSupplierCreditNote,listSupplierCreditNotes} from "./supplier-credit-note-service.js";
 import {createSupplierPaymentApprovalRequest,reviewSupplierPaymentApprovalRequest,listSupplierPaymentApprovalRequests} from "./supplier-payment-approval-service.js";
-import {createSupplierTdsCertificate,verifySupplierTdsCertificate,revokeSupplierTdsCertificate,listSupplierTdsCertificates} from "./supplier-tds-certificate-service.js";
+import {createSupplierTdsCertificate,verifySupplierTdsCertificate,revokeSupplierTdsCertificate,listSupplierTdsCertificates,listSupplierTdsCertificateDocuments,reviewSupplierTdsCertificateDocument,getSupplierTdsCertificateDocument} from "./supplier-tds-certificate-service.js";
 import {createSupplierTdsRule,listSupplierTdsRules,previewSupplierTds} from "./supplier-tds-governance-service.js";
 import {exportSupplierTdsRegister} from "./supplier-tds-register-service.js";
 import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
@@ -391,6 +391,15 @@ financeRouter.post("/finance/supplier-tds-certificates/:certificateId/revoke",re
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
   return res.json({data:await revokeSupplierTdsCertificate(req.tenant!.tenantId,req.auth!.userId,id.data,p.data.note)});
  }catch(e){return next(e);}
+});
+financeRouter.get("/finance/supplier-tds-certificates/:certificateId/documents",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.certificateId);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await listSupplierTdsCertificateDocuments(req.tenant!.tenantId,id.data)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-tds-certificate-documents/:documentId/review",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.documentId),p=z.object({decision:z.enum(["accepted","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.json({data:await reviewSupplierTdsCertificateDocument(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});}catch(e){return next(e);}
+});
+financeRouter.get("/finance/supplier-tds-certificate-documents/:documentId/content",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.documentId);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});const file=await getSupplierTdsCertificateDocument(req.tenant!.tenantId,id.data);res.setHeader("Content-Type",file.mimeType);res.setHeader("Content-Disposition","attachment; filename=\""+file.fileName.replace(/[^A-Za-z0-9._ -]/g,"_")+"\"");return res.send(file.content);}catch(e){return next(e);}
 });
 financeRouter.get("/finance/supplier-tds-rules",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
  try{return res.json({data:await listSupplierTdsRules(req.tenant!.tenantId)});}catch(e){return next(e);}

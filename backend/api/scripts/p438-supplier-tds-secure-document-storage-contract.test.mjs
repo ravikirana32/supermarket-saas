@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/finance/supplier-tds-certificate-service.ts",import.meta.url),"utf8");
+const portal=fs.readFileSync(new URL("../src/procurement/supplier-portal-routes.ts",import.meta.url),"utf8");
+const finance=fs.readFileSync(new URL("../src/finance/routes.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../apps/supplier-portal/src/main.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../database/migrations/202612040037-supplier-tds-secure-document-storage.sql",import.meta.url),"utf8");
+test("P438 validates supported document signatures and encrypts stored bytes with AES-GCM",()=>{assert.match(service,/SUPPLIER_TDS_DOCUMENT_SIZE_INVALID/);assert.match(service,/createCipheriv\("aes-256-gcm"/);assert.match(service,/createDecipheriv\("aes-256-gcm"/);});
+test("P438 supplier upload is raw-binary, MFA-protected and bounded",()=>{assert.match(portal,/raw\(\{type:\["application\/pdf","image\/png","image\/jpeg"\],limit:"2mb"\}\)/);assert.match(portal,/requireRecentMfa/);});
+test("P438 finance maker-checker review and certificate verification require accepted evidence",()=>{assert.match(finance,/supplier-tds-certificate-documents/);assert.match(service,/SUPPLIER_TDS_DOCUMENT_MAKER_CANNOT_REVIEW/);assert.match(service,/SUPPLIER_TDS_ACCEPTED_DOCUMENT_REQUIRED/);});
+test("P438 document bytes are tenant isolated and immutable while review events are append-only",()=>{assert.match(migration,/ENABLE ROW LEVEL SECURITY/);assert.match(migration,/document_content_immutable/);assert.match(migration,/document_events_append_only/);assert.match(ui,/Upload encrypted evidence/);});
