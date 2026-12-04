@@ -2248,3 +2248,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P573 — Server-authoritative exchange draft quantity recovery
 - Restored Customer Mobile exchange drafts are reconciled against the latest server returnable-lines response. Exhausted lines are removed, quantities are clamped to current remaining amounts, and drafts with no eligible lines are cleared. Failed returnable-lines reads are not treated as authoritative empty results.
 - GAP-211 remains PARTIAL; device, concurrency and API acceptance remain deferred.
+
+
+## P574 — Customer exchange quote financial transparency
+- Customer Mobile exchange quote cards now display returned and replacement line quantities, returned value, replacement value, exchange difference and settlement type from the server quote snapshot, alongside existing expiry, payment/refund and fulfilment state.
+- GAP-211 remains PARTIAL; Expo/device/currency/API acceptance remains deferred.

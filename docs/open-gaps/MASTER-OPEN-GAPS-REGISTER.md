@@ -2862,3 +2862,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P573 implementation update — Server-authoritative exchange draft quantity recovery
 - Reconciles persisted exchange drafts with current server returnable quantities before presenting them. Removes exhausted lines, clamps quantities, clears drafts with no eligible return lines and preserves drafts if the source read fails.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; mobile/API/concurrency acceptance remains outstanding.
+
+
+## P574 implementation update — Customer exchange quote financial transparency
+- Added customer-facing line and financial breakdown to exchange quote cards: returned/replacement quantities and items, both values, difference and settlement type. Does not change server pricing or settlement calculations.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; local device/API acceptance remains outstanding.

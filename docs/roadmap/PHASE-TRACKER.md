@@ -3540,3 +3540,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P573 implementation update — 2026-12-04
 - Customer Mobile now reconciles restored exchange drafts with fresh server remaining quantities, removing exhausted lines and clamping over-limit quantities. A failed returnable-lines read preserves the saved draft instead of deleting it.
 - GAP-211 remains PARTIAL. Contract authored, not executed; Expo/device/concurrency/API acceptance remains deferred.
+
+
+## Section F — P574 implementation update — 2026-12-04
+- Added customer-visible exchange quote details in Customer Mobile: returned/replacement items and quantities, returned/replacement values, signed difference and settlement type. Existing decision/payment/fulfilment actions remain.
+- GAP-211 remains PARTIAL. Contract authored, not executed; Expo/device/currency acceptance remains deferred.

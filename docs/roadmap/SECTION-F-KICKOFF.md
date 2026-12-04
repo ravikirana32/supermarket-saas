@@ -1088,3 +1088,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P573 implementation update — 2026-12-04
 - Added server-authoritative reconciliation when restoring exchange drafts: exhausted lines are removed, quantities are clamped to latest remaining amounts, and an empty eligible draft is cleared. Failed reads do not erase a saved request.
 - GAP-211 remains PARTIAL; device/API acceptance remains outstanding.
+
+
+## P574 implementation update — 2026-12-04
+- Customer exchange cards now expose the full quote breakdown from server snapshot: return and replacement lines, quantities, returned/replacement values, difference and settlement type.
+- GAP-211 remains PARTIAL; local device/API acceptance remains outstanding.

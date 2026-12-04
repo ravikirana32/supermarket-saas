@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const app=fs.readFileSync(new URL("../../../apps/customer-mobile/App.tsx",import.meta.url),"utf8");
+test("P574 customer exchange quote cards show returned and replacement line quantities",()=>{assert.match(app,/Items returned:/);assert.match(app,/q\.returnLines\?\?\[\]/);assert.match(app,/Replacement items:/);assert.match(app,/q\.replacementLines\?\?\[\]/);});
+test("P574 customer exchange quote cards show returned value, replacement value and difference",()=>{assert.match(app,/Returned value: \{money\(q\.returnedValueMinor,q\.currencyCode\)\}/);assert.match(app,/Replacement value: \{money\(q\.replacementValueMinor,q\.currencyCode\)\}/);assert.match(app,/Difference: \{money\(q\.differenceMinor,q\.currencyCode\)\}/);assert.match(app,/q\.settlementType/);});
