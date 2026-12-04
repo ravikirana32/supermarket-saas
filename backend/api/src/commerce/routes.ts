@@ -22,7 +22,7 @@ import {createOrderCancellationRequest,listCustomerCancellationRequests,listCust
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
 import {createOrderExchangeSettlementPaymentSession,confirmOrderExchangeSettlementPayment,reconcileOrderExchangeSettlementPayment,dispatchOrderExchangeSettlementRefund,confirmOrderExchangeSettlementRefund} from "./exchange-settlement-payment-service.js";
 import {createOrderExchangeReplacementFulfilment,dispatchOrderExchangeReplacementFulfilment,getOrderExchangeReplacementFulfilment,assignOrderExchangeReplacementTracking,issueExchangeReplacementDeliveryProofOtp,submitExchangeReplacementDeliveryProof,getExchangeReplacementDeliveryProofPhoto,getCustomerOrderExchangeFulfilmentStatus} from "./exchange-replacement-fulfilment-service.js";
-import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes} from "./exchange-service.js";
+import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes,getCustomerOrderExchangeSettlementStatus} from "./exchange-service.js";
 import {reserveOrderExchangeReplacementStock,listOrderExchangeReplacementReservations,recoverOrderExchangeReplacementStockReservation,compensateOrderExchangeReplacementStockReservation} from "./exchange-replacement-reservation-service.js";
 import {processOrderExchangeInspectionInventoryEffects} from "./exchange-inspection-service.js";
 import {listStoreOrderExchangeQuotes,listStoreOrderExchangeInspectionLines,inspectOrderExchangeReturnLine,completeOrderExchangeInspection} from "./exchange-inspection-service.js";
@@ -309,6 +309,12 @@ commerceRouter.post("/commerce/orders/:orderId/exchange-quotes",requireTenantPer
 commerceRouter.get("/commerce/orders/:orderId/exchange-quotes",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
  try{return res.json({data:await listCustomerOrderExchangeQuotes(req.tenant!.tenantId,req.auth!.userId,req.params.orderId)});}catch(e){return next(e);}
 });
+
+commerceRouter.get("/commerce/orders/:orderId/exchange-quotes/:quoteId/settlement-status",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{const p=z.object({orderId:z.string().uuid(),quoteId:z.string().uuid()}).safeParse(req.params);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ return res.json({data:await getCustomerOrderExchangeSettlementStatus(req.tenant!.tenantId,req.auth!.userId,p.data.orderId,p.data.quoteId)});}catch(e){return next(e);}
+});
+
 commerceRouter.post("/commerce/orders/:orderId/exchange-quotes/:quoteId/accept",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
  try{return res.json({data:await acceptOrderExchangeQuote(req.tenant!.tenantId,req.auth!.userId,req.params.orderId,req.params.quoteId)});}catch(e){return next(e);}
 });

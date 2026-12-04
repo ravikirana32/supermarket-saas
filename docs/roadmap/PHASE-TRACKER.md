@@ -3490,3 +3490,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P563 implementation update — 2026-12-04
 - Restored tenant/order/quote/customer-correlated exchange fulfilment status API and added authenticated route. Customer Mobile now loads exchange quote statuses for regular orders and marketplace child orders and displays replacement fulfilment, carrier/tracking, inventory issue and POD verification.
 - Existing guest route is preserved. GAP-211 remains PARTIAL. Contract authored, not executed; API/RLS/build/mobile acceptance remains owner-deferred.
+
+
+## Section F — P564 implementation update — 2026-12-04
+- Added authenticated customer exchange settlement status and Customer Mobile display of settlement type/amount/status, latest payment attempt and refund state alongside fulfilment/POD status. Guest route remains supported.
+- GAP-211 remains PARTIAL. Contract authored, not executed; TypeScript/build, authenticated/guest API, PostgreSQL/RLS and mobile acceptance remain owner-deferred.

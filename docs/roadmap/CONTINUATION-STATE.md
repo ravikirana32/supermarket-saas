@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P555
 Latest known commit: P555 — see current main branch head
-Next product phase: P564
+Next product phase: P565
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -712,3 +712,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Restored customer exchange fulfilment status service and added authenticated customer status route while preserving guest route. Customer Mobile now displays exchange replacement fulfilment, carrier/tracking, inventory issue counts and POD verification for regular and marketplace child orders.
 - GAP-211 remains PARTIAL. Contract authored but not executed; TypeScript/build, API, PostgreSQL/RLS and mobile browser/device acceptance remain owner-deferred.
 - Next phase: P564. Continue from current main without replaying earlier phases.
+
+
+## P564 checkpoint
+- Added authenticated customer exchange settlement-status route and Customer Mobile display of settlement type/amount/status, latest payment attempt/expiry and refund status/confirmation for regular and marketplace child orders. Guest route remains supported.
+- GAP-211 remains PARTIAL. Contract authored but not executed; TypeScript/build, authenticated/guest API, PostgreSQL/RLS and mobile browser/device acceptance remain owner-deferred.
+- Next phase: P565. Continue from current main without replaying earlier phases.

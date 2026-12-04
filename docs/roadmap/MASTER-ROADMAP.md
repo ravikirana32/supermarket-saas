@@ -2198,3 +2198,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P563 — Customer mobile exchange replacement fulfilment status
 - Restored customer exchange fulfilment status service and added authenticated customer status route alongside the existing guest route. Customer Mobile now displays exchange replacement status, carrier/tracking, issued replacement line counts and verified POD for regular and marketplace child orders.
 - GAP-211 remains PARTIAL pending complete customer/store workflow and provider/finance acceptance.
+
+
+## P564 — Customer exchange settlement status visibility
+- Added authenticated customer exchange settlement-status route alongside the guest route. Customer Mobile displays exchange due/refund/even amount and status, latest payment attempt and refund confirmation state for regular and marketplace child orders.
+- GAP-211 remains PARTIAL pending live provider, finance and complete end-to-end acceptance.

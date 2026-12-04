@@ -1038,3 +1038,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P563 delivered scope
 - Customer Mobile exchange status UI for regular orders and marketplace child orders, with replacement fulfilment, carrier/tracking, issued inventory and POD summary.
 - Authenticated customer route added; existing guest-token route retained. Service enforces customer/order/quote/tenant identity and does not expose OTP or photo secrets.
+
+
+## P564 delivered scope
+- Customer Mobile exchange status now includes settlement amount/type/status, latest payment attempt and refund confirmation state, alongside carrier/tracking, replacement inventory and POD.
+- Authenticated route added; existing guest-token settlement-status route is preserved.
