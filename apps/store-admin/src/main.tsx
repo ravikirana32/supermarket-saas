@@ -160,7 +160,7 @@ async function recordSupplierInvoiceRcmAssessment(line:any){
  catch(e:any){setError(e.message);setBusy(false);}
 }
 async function postSupplierInvoiceRcmJournal(line:any){
- const blank={liabilityAccountCode:"",offsetAccountCode:""};
+ const blank={liabilityAccountCode:"unused",offsetAccountCode:"unused"};
  const template={accounts:{cgst:{...blank},sgst:{...blank},igst:{...blank},cess:{...blank}}};
  const raw=prompt("Enter configured liability and offset account codes for each non-zero tax component. Eligible ITC requires asset offset accounts; ineligible ITC requires expense offset accounts.",JSON.stringify(template));
  if(!raw)return;
