@@ -1806,3 +1806,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P477 | Supplier invoice UQC capture and purchase catalogue reconciliation | Source delivered - runtime/source-data acceptance pending | Persist optional supplier invoice UQC, group purchase summaries by UQC and reconcile supplier HSN/SAC/UQC to approved tenant catalogue; report review warnings in GST pack |
 
 | P478 | Governed GST ITC utilization preview records | Source delivered - runtime/tax acceptance pending | Persist immutable GSTR-3B ITC preview with digest/idempotency, independent review and audited GST pack inclusion; internal preview only |
+
+| P479 | GSTR-3B opening ledger and liability evidence | Source delivered - portal/runtime acceptance pending | Capture idempotent maker-checker electronic cash ledger and opening tax liability evidence; include approved period evidence and missing-evidence warnings in audited GST pack |
