@@ -9,7 +9,7 @@ import {requireTenantPermission} from "../tenancy/authorization.js";
 import {createCarrierShipment,reconcileCarrierShipment,refreshCarrierTracking,getCarrierLabel,normalizeCarrierWebhook,applyCarrierDeliveryWebhook} from "./carrier-adapter.js";
 import {createDriverInvitation,listDriverInvitations,revokeDriverInvitation,acceptDriverInvitation,listStoreDriverProfiles} from "./driver-onboarding-service.js";
 import {createDriverShiftTemplate,listDriverShiftTemplates,setDriverShiftTemplateStatus,generateDriverShiftAvailability} from "./driver-shift-template-service.js";
-import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,generateRecurringDeliverySlots,listDeliveryBlackoutDates,createDeliveryBlackoutDate,importDeliveryBlackoutDates,deleteDeliveryBlackoutDate,listDeliverySpecialHours,upsertDeliverySpecialHours,deleteDeliverySpecialHours,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
+import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,generateRecurringDeliverySlots,listDeliveryBlackoutDates,createDeliveryBlackoutDate,importDeliveryBlackoutDates,deleteDeliveryBlackoutDate,listDeliverySpecialHours,upsertDeliverySpecialHours,deleteDeliverySpecialHours,listDeliveryRecurringHolidayTemplates,upsertDeliveryRecurringHolidayTemplate,deleteDeliveryRecurringHolidayTemplate,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
  listAvailableDeliverySlots,quoteDelivery,listStoreDeliveries,assignDeliveryDriver,transitionDelivery,listDriverAvailability,createDriverAvailability,setDriverAvailabilityStatus,
  getCustomerDelivery,getCustomerDeliveryEvidence,createCustomerDeliveryDispute,listStoreDeliveryDisputes,reviewStoreDeliveryDispute,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot,recordDriverLocation,issueDeliveryProofOtp,submitDeliveryProof,getCustomerDeliveryProofPhoto,getDeliveryLabelData,applyExternalCarrierNativeStatus} from "./service.js";
 
@@ -110,6 +110,19 @@ deliveryRouter.patch("/stores/:storeId/delivery/zones/:zoneId/enabled",resolveSt
  return res.json({data:await setServiceZoneEnabled(req.tenant!.tenantId,req.store!.id,req.params.zoneId,p.data.enabled)});}catch(e){return next(e);}
 });
 
+deliveryRouter.get("/stores/:storeId/delivery/recurring-holiday-templates",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listDeliveryRecurringHolidayTemplates(req.tenant!.tenantId,req.store!.id)});}catch(e){return next(e);}
+});
+deliveryRouter.post("/stores/:storeId/delivery/recurring-holiday-templates",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({ruleType:z.enum(["fixed_date","nth_weekday"]),month:z.number().int().min(1).max(12),day:z.number().int().min(1).max(31).nullable().optional(),weekday:z.number().int().min(0).max(6).nullable().optional(),ordinal:z.number().int().refine(v=>v===-1||(v>=1&&v<=5)).nullable().optional(),reason:z.string().trim().max(240).nullable().optional(),active:z.boolean().default(true)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await upsertDeliveryRecurringHolidayTemplate(req.tenant!.tenantId,req.store!.id,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+deliveryRouter.delete("/stores/:storeId/delivery/recurring-holiday-templates/:templateId",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.templateId);if(!id.success)return res.status(400).json({error:"INVALID_RECURRING_HOLIDAY_TEMPLATE_ID"});return res.json({data:await deleteDeliveryRecurringHolidayTemplate(req.tenant!.tenantId,req.store!.id,id.data)});}catch(e){return next(e);}
+});
 deliveryRouter.get("/stores/:storeId/delivery/special-hours",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{const p=z.object({fromDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),toDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/)}).strict().safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});if(p.data.toDate<p.data.fromDate)return res.status(400).json({error:"INVALID_SPECIAL_HOURS_RANGE"});return res.json({data:await listDeliverySpecialHours(req.tenant!.tenantId,req.store!.id,p.data.fromDate,p.data.toDate)});}catch(e){return next(e);}
 });

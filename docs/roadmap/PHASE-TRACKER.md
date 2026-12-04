@@ -2840,3 +2840,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Recurring generation uses the special window instead of the weekly template; a closed override suppresses all recurring slots for that date.
 - Manual slot generation, availability listing and checkout quote validation enforce special-hour boundaries in the store timezone.
 - GAP-197 remains PARTIAL for recurring exception templates and external holiday-provider feeds. Local migration/RLS, DST, concurrency, API/build and browser acceptance remain owner-deferred.
+
+
+## P425 — Recurring delivery holiday templates
+- Added Store Admin recurring holiday templates for annual fixed dates and nth weekdays (including last weekday of a month).
+- Recurring rules suppress weekly and special-hours slot generation on matching local dates; manual slot creation, availability listing and checkout reject slots on matching dates.
+- GAP-197 remains PARTIAL for external holiday-provider feeds. Migration/RLS, leap-year, timezone/DST, concurrency, API/build and browser acceptance remain owner-deferred.
