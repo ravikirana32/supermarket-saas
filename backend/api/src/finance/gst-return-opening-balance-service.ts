@@ -12,7 +12,6 @@ export async function createGstReturnOpeningBalanceEvidence(tenantId:string,user
   [input.igstMinor,input.cgstMinor,input.sgstMinor,input.cessMinor,input.interestMinor,input.lateFeeMinor].some(v=>!/^[0-9]{1,14}$/.test(v)))
   throw fail("GST_RETURN_OPENING_BALANCE_INPUT_INVALID",400);
  if(input.balanceType==="electronic_cash_ledger"&&(BigInt(input.interestMinor)!==0n||BigInt(input.lateFeeMinor)!==0n))throw fail("GST_RETURN_CASH_LEDGER_INTEREST_FIELDS_NOT_ALLOWED",400);
- if([input.igstMinor,input.cgstMinor,input.sgstMinor,input.cessMinor,input.interestMinor,input.lateFeeMinor].every(v=>BigInt(v)===0n))throw fail("GST_RETURN_OPENING_BALANCE_MUST_BE_NONZERO",400);
  return withTenantTransaction(tenantId,async tx=>{
   const settings=await sequelize.query<any>("SELECT functional_currency_code FROM finance.tenant_settings WHERE tenant_id=:tenantId",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
   if(!settings.length)throw fail("FINANCE_NOT_INITIALIZED",409);
@@ -42,6 +41,10 @@ export async function reviewGstReturnOpeningBalanceEvidence(tenantId:string,user
   if(rows[0].requestedBy===userId)throw fail("GST_RETURN_OPENING_BALANCE_MAKER_CANNOT_REVIEW",403);
   if(rows[0].status!=="pending_review")throw fail("GST_RETURN_OPENING_BALANCE_NOT_PENDING",409);
   await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:lockKey,0))",{replacements:{lockKey:tenantId+":"+rows[0].returnPeriod+":"+rows[0].balanceType},type:QueryTypes.SELECT,transaction:tx});
+  if(input.decision==="approved"){
+   const existing=await sequelize.query<any>("SELECT id FROM finance.gst_return_opening_balance_evidence WHERE tenant_id=:tenantId AND return_period=:period AND balance_type=:type AND status='approved' AND id<>:id FOR UPDATE",{replacements:{tenantId,period:rows[0].returnPeriod,type:rows[0].balanceType,id},type:QueryTypes.SELECT,transaction:tx});
+   if(existing.length)throw fail("GST_RETURN_OPENING_BALANCE_ALREADY_APPROVED",409);
+  }
   await sequelize.query("UPDATE finance.gst_return_opening_balance_evidence SET status=:decision,reviewed_by=:userId,reviewed_at=now(),review_note=:note,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
    {replacements:{tenantId,id,userId,decision:input.decision,note:input.note.trim()},transaction:tx});
   await sequelize.query("INSERT INTO finance.gst_return_opening_balance_events(tenant_id,evidence_id,actor_user_id,event_type,metadata) VALUES(:tenantId,:id,:userId,:event,CAST(:metadata AS jsonb))",
