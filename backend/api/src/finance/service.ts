@@ -1740,7 +1740,7 @@ export async function listFiscalPeriodReopenRequests(tenantId:string,periodId?:s
 export async function reviewFiscalPeriodReopenRequest(tenantId:string,userId:string,requestId:string,input:{decision:"approved"|"rejected";reason:string}){
  const reason=input.reason.trim();if(reason.length<5||reason.length>500)throw fail("FISCAL_PERIOD_REOPEN_REVIEW_REASON_REQUIRED",400);
  return withTenantTransaction(tenantId,async tx=>{
-  const requests=await sequelize.query<any>(`SELECT id,period_id AS "periodId",requested_by AS "requestedBy",status,decision,reviewed_by AS "reviewedBy"
+  const requests=await sequelize.query<any>(`SELECT id,period_id AS "periodId",requested_by AS "requestedBy",status,reviewed_by AS "reviewedBy"
    FROM finance.fiscal_period_reopen_requests WHERE tenant_id=:tenantId AND id=:requestId FOR UPDATE`,
    {replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
   if(!requests.length)throw fail("FISCAL_PERIOD_REOPEN_REQUEST_NOT_FOUND",404);

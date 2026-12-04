@@ -2798,3 +2798,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added tenant-scoped reopen requests with idempotency, MFA-protected request/review endpoints, distinct-user approval, mandatory review reason and append-only events.
 - Approved requests reopen only ordinary closed periods. A posted fiscal-year closing journal must be reversed first; the service fails closed with `FISCAL_YEAR_CLOSE_JOURNAL_REVERSAL_REQUIRED` rather than reopening an inconsistent annual ledger.
 - GAP-210 remains PARTIAL for automated closing-journal reversal orchestration and local runtime acceptance. Migration/RLS, concurrency, build and browser acceptance remain owner-deferred.
+
+
+## P418 — Fiscal reopen request query alignment
+- Removed a stale `decision` column reference from the P417 review query; the request's persisted `status` is the decision source.
+- Added a focused schema-alignment regression contract. PostgreSQL/API execution remains owner-deferred.
