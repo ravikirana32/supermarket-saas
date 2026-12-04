@@ -214,7 +214,7 @@ async function downloadGstReturnPreparationPack(){
  setBusy(true);setError("");
  try{
   const q=new URLSearchParams({from:accountingFrom,to:accountingTo});
-  const response=await fetch(api.replace(/\\/$/,"")+"/finance/reports/gst-return-preparation-pack?"+q.toString(),{headers:{"x-tenant-slug":tenant,...(token?{Authorization:"Bearer "+token}:{})}});
+  const response=await fetch(api.replace(/\/$/,"")+"/finance/reports/gst-return-preparation-pack?"+q.toString(),{headers:{"x-tenant-slug":tenant,...(token?{Authorization:"Bearer "+token}:{})}});
   if(!response.ok){const body=await response.json().catch(()=>null);throw new Error(body?.error?.message??body?.message??body?.error??"GST return preparation pack export failed ("+response.status+")");}
   const blob=await response.blob(),url=URL.createObjectURL(blob),anchor=document.createElement("a");
   anchor.href=url;anchor.download="gst-return-preparation-"+accountingFrom+"-to-"+accountingTo+".json";document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
