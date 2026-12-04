@@ -627,3 +627,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P478 implementation update — 2026-12-04
 - Added tenant-scoped immutable GST ITC utilization preview snapshots, SHA-256, idempotency and independent MFA review. Approved previews are included in the audited GST preparation pack.
 - This remains a preliminary internal calculation, not statutory set-off or GSTN filing. GAP-203 remains PARTIAL; runtime/build/database/API/browser/tax acceptance owner-deferred.
+
+## Section F — P479 implementation update — 2026-12-04
+- Added period-scoped opening electronic cash ledger and tax liability evidence with functional-currency validation, idempotency and independent MFA review.
+- Approved evidence is included in the GST preparation pack; missing evidence warnings are emitted. Values are manually transcribed and not portal-verified. GAP-203 remains PARTIAL; runtime/build/database/API/browser acceptance owner-deferred.
