@@ -3115,3 +3115,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P482 — GST return period readiness sign-off
 - Added exact-period GSTR-1/GSTR-3B readiness sign-off with blocker gating, exact warning acknowledgements, normalized source-pack digest, idempotency and independent MFA review.
 - Reviewer revalidates source digest before approval. GST submission preparation now requires and persists the exact approved period-review reference. Transport remains disabled; GAP-203 remains PARTIAL. Contract authored, not executed; runtime/build/database/API/browser/tax acceptance owner-deferred.
+
+## P483 — Partial marketplace seller reserve releases
+- Added cumulative reserve released/pending balances, idempotent partial release requests, sequential unresolved-request guard, portion-based transfer/netting finalization, rejection and definitive-failure rollback.
+- Superadmin now supports partial/full amount requests and shows released/pending/available balances. GAP-182 remains PARTIAL for accounting journal mapping, provider sandbox, finance sign-off and runtime acceptance. Contract authored, not executed.
