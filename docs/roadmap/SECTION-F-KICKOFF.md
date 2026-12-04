@@ -547,3 +547,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P460 implementation update — 2026-12-04
 - Added outstanding supplier TDS liability reporting and challan-referenced payment requests with account allocations, independent recent-MFA maker-checker approval and transactional balanced liability-clearing journal posting; Store Admin exposes the workflow.
 - Records external payment only; no bank transfer initiation, Income Tax Department challan verification or Form 26Q/24Q filing. GAP-204 remains PARTIAL. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
+
+## Section F — P461 implementation update — 2026-12-04
+- Extended bank statement automatic/manual matching to approved supplier TDS payment requests, checking bank account, amount, date, challan reference, approved status and posted journal.
+- GAP-204 remains PARTIAL; bank matching is not Income Tax Department challan/CIN verification or eTDS/FVU filing. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
