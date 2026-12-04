@@ -146,7 +146,7 @@ Invitation creation writes a one-time token payload to `identity.notification_ou
 
 ## GR-02 catalogue import/export
 
-Product CSV import accepts up to 500 rows / 900 KB. Required headers are `name`, `baseUomId`, `productType`, and `variantsJson`; optional headers are `description`, `categoryId`, `brandId`, `taxCode`, and `isPerishable`. Call `/api/catalogue/products/import-csv` with `mode=preview` before `mode=commit`. Product/category/variant bulk JSON imports are also bounded to 500 rows and return per-row results. Product/category/variant CSV exports are bounded to 10,000 rows. Product activation requires an active tax code, at least one effective tax rate for today and active price-list coverage for every active variant.
+Product CSV import accepts up to 500 rows / 900 KB. Required headers are `name`, `baseUomId`, `productType`, and `variantsJson`; optional headers are `description`, `categoryId`, `brandId`, `taxCode`, `hsnSacCode` (4/6/8 digit HSN/SAC code), and `isPerishable`. Call `/api/catalogue/products/import-csv` with `mode=preview` before `mode=commit`. Product/category/variant bulk JSON imports are also bounded to 500 rows and return per-row results. Product/category/variant CSV exports are bounded to 10,000 rows. Product activation requires an active tax code, at least one effective tax rate for today and active price-list coverage for every active variant.
 
 
 ## Gap remediation — GR-03
