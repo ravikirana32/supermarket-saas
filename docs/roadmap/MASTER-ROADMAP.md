@@ -1889,3 +1889,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P500 — P499 artifact restoration and source verification
 - Restored the full P499 migration, rollback, evidence-submission service, RefundDisputes UI and regression contract source files after detecting that their blob identifiers had been committed as literal file contents. No P499 functional design was changed; this phase restores the intended source payloads so subsequent phases build on real implementation files.
 - GAP-102 remains PARTIAL. P499 source contracts remain authored, not executed; migration/runtime/provider acceptance remains owner-deferred.
+
+
+## P501 — P499/P500 source payload integrity correction
+- Repointed the P499 retry migration, rollback, evidence-submission service, RefundDisputes UI and regression contract to the verified original source blobs. P499 and P500 had both retained literal SHA strings in those file bodies due to using blob identifiers as blob content. This phase corrects the actual Git tree entries to the verified source blobs and explicitly supersedes the inaccurate P500 restoration note.
+- GAP-102 remains PARTIAL; tests and local migration/runtime/provider acceptance remain unexecuted/deferred.

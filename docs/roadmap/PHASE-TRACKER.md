@@ -3195,3 +3195,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P500 — P499 source artifact restoration
 - Restored the full P499 evidence retry migration/rollback, service implementation, UI and contract source payloads where literal blob identifiers had been committed instead of source text. No functional scope promotion; GAP-102 remains PARTIAL.
+
+
+## P501 — P499/P500 source payload integrity correction
+- Corrected the Git tree entries for P499 retry migration/rollback, evidence submission service, RefundDisputes UI and contract to use verified original source blobs. This supersedes P500's inaccurate statement that the source bodies had been restored.
+- GAP-102 remains PARTIAL; no runtime acceptance claimed.

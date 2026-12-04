@@ -725,3 +725,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 ## P500 implementation update — 2026-12-04
 - Corrected P499 artifact payload integrity: restored complete source text for the evidence retry migration/rollback, submission service, RefundDisputes UI and regression contract. P499 retry logic is now present as source rather than SHA text. Runtime acceptance remains unverified.
+
+
+## P501 implementation update — 2026-12-04
+- Corrected the P499/P500 source payload issue by restoring the exact original source blobs into the Git tree for migration, rollback, service, UI and regression contract. Verified the original migration blob contains SQL source text rather than a SHA string.
+- GAP-102 remains PARTIAL; runtime acceptance remains deferred.

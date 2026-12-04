@@ -2506,3 +2506,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P500 — P499 source artifact restoration
 - Restored the actual P499 migration/rollback, evidence submission retry service, UI and regression contract source content; previous file bodies were literal blob identifiers. This correction repairs source integrity without claiming runtime acceptance or gap closure.
 - GAP-102 remains PARTIAL. No global gap-count/status promotion.
+
+
+### P501 — P499/P500 source payload integrity correction
+- Repointed P499 retry migration/rollback, evidence submission service, RefundDisputes UI and regression contract to verified original source blobs. This supersedes P500's inaccurate source-restoration claim; P500 had also retained literal SHA strings in file bodies.
+- GAP-102 remains PARTIAL. Tests/runtime/provider acceptance remain deferred; no global gap-count/status promotion.
