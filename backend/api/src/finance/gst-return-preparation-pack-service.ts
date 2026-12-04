@@ -8,12 +8,13 @@ import {listSupplierInvoiceItcReviewQueue} from "./supplier-invoice-itc-review-s
 import {listSupplierInvoiceItcReversalRequests} from "./supplier-invoice-itc-reversal-service.js";
 import {listGstReturnAdjustments} from "./gst-return-adjustment-service.js";
 import {listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
+import {getGstHsnSacCatalogueValidation} from "./gst-hsn-sac-catalogue-service.js";
 const fail=(code:string,statusCode=400)=>Object.assign(new Error(code),{statusCode});
 export async function exportGstReturnPreparationPack(tenantId:string,userId:string,input:{from:string;to:string}){
  if(input.to<input.from)throw fail("INVALID_DATE_RANGE",400);
  const from=new Date(input.from+"T00:00:00Z").getTime(),to=new Date(input.to+"T00:00:00Z").getTime();
  if(!Number.isFinite(from)||!Number.isFinite(to)||to-from>366*86400000)throw fail("GST_RETURN_PREPARATION_MAX_RANGE_366_DAYS",400);
- const [gstSummary,outwardHsnRateSummary,purchaseHsnSummary,inputTaxExceptions,outwardHsnCoverage,rcmQueue,itcQueue,itcReversals,returnAdjustments,rcmPaymentRequests]=await Promise.all([
+ const [gstSummary,outwardHsnRateSummary,purchaseHsnSummary,inputTaxExceptions,outwardHsnCoverage,rcmQueue,itcQueue,itcReversals,returnAdjustments,rcmPaymentRequests,hsnSacCatalogueValidation]=await Promise.all([
   getGstSummary(tenantId,{from:input.from,to:input.to}),
   getGstRateSummary(tenantId,{from:input.from,to:input.to}),
   getGstPurchaseHsnSummary(tenantId,{from:input.from,to:input.to}),
@@ -23,7 +24,8 @@ export async function exportGstReturnPreparationPack(tenantId:string,userId:stri
   listSupplierInvoiceItcReviewQueue(tenantId),
   listSupplierInvoiceItcReversalRequests(tenantId),
   listGstReturnAdjustments(tenantId,{from:input.from,to:input.to}),
-  listSupplierInvoiceRcmPaymentRequests(tenantId)
+  listSupplierInvoiceRcmPaymentRequests(tenantId),
+  getGstHsnSacCatalogueValidation(tenantId,{from:input.from,to:input.to})
  ]);
  const rcmItems=rcmQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);
  const itcItems=itcQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);
@@ -37,6 +39,10 @@ export async function exportGstReturnPreparationPack(tenantId:string,userId:stri
   functionalCurrencyCode:postedItcReversals[0]?.functionalCurrencyCode??null,
   postedJournals:postedItcReversals.map((x:any)=>({requestId:x.id,invoiceNumber:x.invoiceNumber,reasonCode:x.reasonCode,journalNumber:x.journalNumber,postingDate:x.postingDate,amountFunctionalMinor:x.amountFunctionalMinor,functionalCurrencyCode:x.functionalCurrencyCode,offsetAccountCode:x.offsetAccountCode}))};
  const unclassifiedOutwardHsnLines=outwardHsnCoverage.groups.reduce((n:number,x:any)=>n+Number(x.unclassifiedLineCount??0),0);
+ const catalogueTotals=hsnSacCatalogueValidation.totals;
+ const unmappedOutwardHsnCodes=Number(catalogueTotals.unmappedCodeCount??0);
+ const missingOutwardUqcMappings=Number(catalogueTotals.uqcNotConfiguredCount??0);
+ const mismatchedOutwardUqc=Number(catalogueTotals.uqcMismatchCount??0);
  const pendingItcReviewLines=itcItems.filter((x:any)=>!x.decision).length;
  const pendingRcmReviewLines=rcmItems.filter((x:any)=>!x.decision).length;
  const applicableRcmWithoutAssessment=rcmItems.filter((x:any)=>x.decision==="applicable"&&!x.assessmentId).length;
@@ -50,6 +56,9 @@ export async function exportGstReturnPreparationPack(tenantId:string,userId:stri
  const gstr1Blockers:string[]=[];
  if(unclassifiedOutwardHsnLines)gstr1Blockers.push("OUTWARD_HSN_SAC_CLASSIFICATION_INCOMPLETE");
  if(pendingOutputAdjustments)gstr1Blockers.push("PENDING_OUTPUT_GST_RETURN_ADJUSTMENTS");
+ if(unmappedOutwardHsnCodes)gstr1Blockers.push("OUTWARD_HSN_SAC_NOT_IN_APPROVED_TENANT_CATALOGUE");
+ if(missingOutwardUqcMappings)gstr1Blockers.push("OUTWARD_GST_UQC_MAPPING_MISSING");
+ if(mismatchedOutwardUqc)gstr1Blockers.push("OUTWARD_GST_UQC_MISMATCH");
  const gstr3bBlockers:string[]=[];
  if(inputTaxExceptions.exceptionCount)gstr3bBlockers.push("INPUT_TAX_COMPONENT_EXCEPTIONS");
  if(pendingItcReviewLines)gstr3bBlockers.push("PENDING_ITC_REVIEW_LINES");
@@ -65,7 +74,7 @@ export async function exportGstReturnPreparationPack(tenantId:string,userId:stri
  if(bankMatchedAggregateRcmPayments)warnings.push("AGGREGATE_RCM_PAYMENTS_NOT_LINKED_TO_INVOICE_ASSESSMENTS");
  const readiness={classification:"source_evidence_readiness_only_not_statutory_validation",
   overallStatus:blockers.length?"blocked_for_tax_advisor_review":"ready_for_manual_tax_advisor_review",
-  gstr1:{status:gstr1Blockers.length?"blocked":"ready_for_manual_tax_advisor_review",blockers:gstr1Blockers,unclassifiedOutwardHsnLines,pendingOutputAdjustments},
+  gstr1:{status:gstr1Blockers.length?"blocked":"ready_for_manual_tax_advisor_review",blockers:gstr1Blockers,unclassifiedOutwardHsnLines,pendingOutputAdjustments,unmappedOutwardHsnCodes,missingOutwardUqcMappings,mismatchedOutwardUqc},
   gstr3b:{status:gstr3bBlockers.length?"blocked":"ready_for_manual_tax_advisor_review",blockers:gstr3bBlockers,
    pendingItcReviewLines,pendingItcReversals:pendingItcReversals.length,approvedUnpostedItcReversals:approvedUnpostedItcReversals.length,
    pendingInputAdjustments,pendingRcmReviewLines,applicableRcmWithoutAssessment,rcmAssessmentWithoutJournal},
@@ -74,11 +83,11 @@ export async function exportGstReturnPreparationPack(tenantId:string,userId:stri
   blockerCount:blockers.length,warningCount:warnings.length,blockers,warnings};
  const rowCounts={outwardHsnRateGroups:outwardHsnRateSummary.groups.length,purchaseHsnGroups:purchaseHsnSummary.groups.length,
   inputTaxComponentExceptions:inputTaxExceptions.exceptionCount,rcmInvoiceLines:rcmItems.length,
-  rcmAssessedLines:rcmItems.filter((x:any)=>Boolean(x.assessmentId)).length,rcmJournalPostedLines:rcmItems.filter((x:any)=>Boolean(x.journalEntryId)).length,itcReviewLines:itcItems.length,itcReviewedLines:itcItems.filter((x:any)=>Boolean(x.decision)).length,itcReversalRequests:itcReversalItems.length,approvedItcReversals:itcReversalItems.filter((x:any)=>x.status==="approved").length,postedItcReversals:postedItcReversals.length,approvedUnpostedItcReversals:approvedUnpostedItcReversals.length,pendingItcReversals:pendingItcReversals.length,gstReturnAdjustments:returnAdjustments.length,approvedGstReturnAdjustments:returnAdjustments.filter((x:any)=>x.status==="approved").length,rcmPaymentRequests:rcmPaymentItems.length,approvedRcmPayments:rcmPaymentItems.filter((x:any)=>x.status==="approved").length,bankMatchedRcmPayments:rcmPaymentItems.filter((x:any)=>x.bankReconciled).length,assessmentLinkedRcmPayments:rcmPaymentItems.filter((x:any)=>x.bankReconciled&&(x.allocations??[]).some((a:any)=>Boolean(a.assessmentId))).length,gstr1ReadinessBlockers:gstr1Blockers.length,gstr3bReadinessBlockers:gstr3bBlockers.length,readinessWarnings:warnings.length};
+  rcmAssessedLines:rcmItems.filter((x:any)=>Boolean(x.assessmentId)).length,rcmJournalPostedLines:rcmItems.filter((x:any)=>Boolean(x.journalEntryId)).length,itcReviewLines:itcItems.length,itcReviewedLines:itcItems.filter((x:any)=>Boolean(x.decision)).length,itcReversalRequests:itcReversalItems.length,approvedItcReversals:itcReversalItems.filter((x:any)=>x.status==="approved").length,postedItcReversals:postedItcReversals.length,approvedUnpostedItcReversals:approvedUnpostedItcReversals.length,pendingItcReversals:pendingItcReversals.length,gstReturnAdjustments:returnAdjustments.length,approvedGstReturnAdjustments:returnAdjustments.filter((x:any)=>x.status==="approved").length,rcmPaymentRequests:rcmPaymentItems.length,approvedRcmPayments:rcmPaymentItems.filter((x:any)=>x.status==="approved").length,bankMatchedRcmPayments:rcmPaymentItems.filter((x:any)=>x.bankReconciled).length,assessmentLinkedRcmPayments:rcmPaymentItems.filter((x:any)=>x.bankReconciled&&(x.allocations??[]).some((a:any)=>Boolean(a.assessmentId))).length,gstr1ReadinessBlockers:gstr1Blockers.length,unmappedOutwardHsnCodes,missingOutwardUqcMappings,mismatchedOutwardUqc,gstr3bReadinessBlockers:gstr3bBlockers.length,readinessWarnings:warnings.length};
  const pack={schemaVersion:"1.0",generatedAt:new Date().toISOString(),period:{from:input.from,to:input.to},
   purpose:"finance_and_tax_advisor_review_preparation_only",
   limitations:["Not a statutory GSTR-1 or GSTR-3B return","Not GSTN-validated and not submitted","HSN/SAC presence does not certify code validity or statutory UQC classification","Input tax and ITC treatment require independent statutory review","RCM assessment and payment evidence are internal records; challan/CIN has not been verified with GSTN","Readiness blockers and warnings are source-completeness checks, not statutory GSTN validation or a filing guarantee"],
-  gstSummary,outwardHsnRateSummary,purchaseHsnSummary,inputTaxExceptions,outwardHsnCoverage,rcmInvoiceLines:rcmItems,itcReviewLines:itcItems,itcReversalRequests:itcReversalItems,itcReversalAccounting,gstReturnAdjustments:returnAdjustments,rcmPaymentRequests:rcmPaymentItems,readiness,rowCounts};
+  gstSummary,outwardHsnRateSummary,purchaseHsnSummary,inputTaxExceptions,outwardHsnCoverage,hsnSacCatalogueValidation,rcmInvoiceLines:rcmItems,itcReviewLines:itcItems,itcReversalRequests:itcReversalItems,itcReversalAccounting,gstReturnAdjustments:returnAdjustments,rcmPaymentRequests:rcmPaymentItems,readiness,rowCounts};
  const content=JSON.stringify(pack,null,2)+"\n",sha256=createHash("sha256").update(content,"utf8").digest("hex");
  const fileName="gst-return-preparation-"+input.from+"-to-"+input.to+".json";
  const audit=await withTenantTransaction(tenantId,async tx=>{
