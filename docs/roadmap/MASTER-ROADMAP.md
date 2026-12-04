@@ -1762,3 +1762,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P455 | Supplier invoice RCM journal posting | Source delivered - migration/runtime pending | Post a balanced idempotent RCM accrual journal from independently reviewed assessment using configured liability/offset accounts and invoice FX snapshot |
 
 | P456 | RCM government payment settlement tracking | Source delivered - migration/runtime pending | Record challan-backed external RCM payments, allocate outstanding liabilities and post independent maker-checker liability-clearing journals with append-only evidence |
+
+| P457 | RCM payment bank reconciliation | Source delivered - migration/runtime pending | Reconcile approved RCM payment requests against imported bank statement debit lines using account, amount, date and challan reference correlation |
