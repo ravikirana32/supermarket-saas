@@ -1929,3 +1929,67 @@ export async function getGstPurchaseHsnSummary(tenantId:string,input:{from:strin
   return {from:input.from,to:input.to,groups:rows,classification:"supplier_invoice_input_hsn_management_summary_only_not_itc_eligibility_or_statutory_return"};
  });
 }
+
+export async function postSupplierInvoiceRcmAssessmentJournal(tenantId:string,userId:string,lineId:string,input:{
+ accounts:{cgst:{liabilityAccountCode:string;offsetAccountCode:string};sgst:{liabilityAccountCode:string;offsetAccountCode:string};igst:{liabilityAccountCode:string;offsetAccountCode:string};cess:{liabilityAccountCode:string;offsetAccountCode:string}};
+}){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT l.id,l.reverse_charge,i.id AS "invoiceId",i.invoice_number AS "invoiceNumber",
+   i.invoice_date::text AS "invoiceDate",i.created_by AS "invoiceCreatedBy",i.currency_code AS "invoiceCurrency",
+   i.functional_currency_code AS "functionalCurrency",i.exchange_rate::text AS "exchangeRate",
+   r.decision AS "reviewDecision",r.reviewed_by AS "reviewedBy",
+   a.id AS "assessmentId",a.assessed_by AS "assessedBy",a.taxable_base_minor::text AS "taxableBaseMinor",
+   a.cgst_minor::text AS "cgstMinor",a.sgst_minor::text AS "sgstMinor",a.igst_minor::text AS "igstMinor",
+   a.cess_minor::text AS "cessMinor",a.total_tax_minor::text AS "totalTaxMinor",a.itc_treatment AS "itcTreatment"
+   FROM finance.supplier_invoice_lines l
+   JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id
+   JOIN finance.supplier_invoice_rcm_reviews r ON r.tenant_id=l.tenant_id AND r.invoice_line_id=l.id AND r.decision='applicable'
+   JOIN finance.supplier_invoice_rcm_assessments a ON a.tenant_id=l.tenant_id AND a.invoice_line_id=l.id
+   WHERE l.tenant_id=:tenantId AND l.id=:lineId FOR UPDATE OF l,i,r,a`,
+   {replacements:{tenantId,lineId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("SUPPLIER_INVOICE_RCM_ASSESSMENT_REQUIRED",409);
+  const row=rows[0];
+  if(!row.reverse_charge)throw fail("SUPPLIER_INVOICE_LINE_NOT_MARKED_REVERSE_CHARGE",409);
+  if(row.invoiceCreatedBy===userId||row.assessedBy===userId||row.reviewedBy===userId)
+   throw fail("SUPPLIER_INVOICE_RCM_POSTER_MUST_BE_INDEPENDENT",403);
+  const existing=await sequelize.query<any>(`SELECT p.id,p.journal_entry_id AS "journalEntryId",j.status
+   FROM finance.supplier_invoice_rcm_journal_postings p
+   JOIN finance.journal_entries j ON j.id=p.journal_entry_id AND j.tenant_id=p.tenant_id
+   WHERE p.tenant_id=:tenantId AND p.assessment_id=:assessmentId`,
+   {replacements:{tenantId,assessmentId:row.assessmentId},type:QueryTypes.SELECT,transaction:tx});
+  if(existing.length){if(existing[0].status!=="posted")throw fail("SUPPLIER_INVOICE_RCM_JOURNAL_REQUIRES_REVIEW",409);return {...existing[0],replayed:true};}
+  const components=[["cgst",BigInt(row.cgstMinor)],["sgst",BigInt(row.sgstMinor)],["igst",BigInt(row.igstMinor)],["cess",BigInt(row.cessMinor)]] as const;
+  const mappings=components.filter(([,amount])=>amount>0n).map(([name])=>input.accounts[name]);
+  if(mappings.some(x=>!x?.liabilityAccountCode||!x?.offsetAccountCode))throw fail("SUPPLIER_INVOICE_RCM_ACCOUNT_MAPPING_REQUIRED",400);
+  const codes=[...new Set(mappings.flatMap(x=>[x.liabilityAccountCode,x.offsetAccountCode]))];
+  const accountRows=await sequelize.query<any>(`SELECT code,account_type AS "accountType" FROM finance.accounts
+   WHERE tenant_id=:tenantId AND is_active=true AND code IN (:codes)`,
+   {replacements:{tenantId,codes},type:QueryTypes.SELECT,transaction:tx});
+  const accountTypes=new Map(accountRows.map((x:any)=>[x.code,x.accountType]));
+  const expectedOffset=row.itcTreatment==="eligible"?"asset":"expense";
+  const lines:JournalLine[]=[];
+  let functionalTotal=0n;
+  for(const [name,amount] of components){
+   if(amount<=0n)continue;
+   const mapping=input.accounts[name];
+   if(accountTypes.get(mapping.liabilityAccountCode)!=="liability")throw fail("SUPPLIER_INVOICE_RCM_LIABILITY_ACCOUNT_INVALID",400);
+   if(accountTypes.get(mapping.offsetAccountCode)!==expectedOffset)throw fail("SUPPLIER_INVOICE_RCM_OFFSET_ACCOUNT_INVALID",400);
+   const converted=BigInt(convertMinor283(amount.toString(),String(row.exchangeRate)));
+   if(converted<=0n)throw fail("SUPPLIER_INVOICE_RCM_CONVERTED_COMPONENT_INVALID",409);
+   functionalTotal+=converted;
+   lines.push({accountCode:mapping.offsetAccountCode,debitMinor:converted.toString(),creditMinor:"0",description:"RCM "+name.toUpperCase()+" "+row.itcTreatment+" offset"});
+   lines.push({accountCode:mapping.liabilityAccountCode,debitMinor:"0",creditMinor:converted.toString(),description:"RCM "+name.toUpperCase()+" tax payable"});
+  }
+  if(functionalTotal<=0n)throw fail("SUPPLIER_INVOICE_RCM_TAX_REQUIRED",409);
+  const journal=await createJournalInTransaction(tx,tenantId,userId,{entryDate:String(row.invoiceDate).slice(0,10),
+   description:"Supplier invoice RCM assessment "+row.invoiceNumber+" line "+lineId,reference:row.invoiceNumber,
+   sourceType:"supplier_invoice_rcm",sourceId:row.assessmentId,currencyCode:String(row.functionalCurrency).trim(),lines,post:true});
+  const posting=await sequelize.query<any>(`INSERT INTO finance.supplier_invoice_rcm_journal_postings(tenant_id,assessment_id,journal_entry_id,posted_by,currency_code,total_tax_minor)
+   VALUES(:tenantId,:assessmentId,:journalId,:userId,:currency,:total) RETURNING id,posted_at AS "postedAt"`,
+   {replacements:{tenantId,assessmentId:row.assessmentId,journalId:journal.id,userId,currency:row.functionalCurrency,total:functionalTotal.toString()},type:QueryTypes.SELECT,transaction:tx});
+  await sequelize.query(`INSERT INTO finance.supplier_invoice_rcm_journal_events(tenant_id,posting_id,assessment_id,journal_entry_id,actor_user_id,event_type,metadata)
+   VALUES(:tenantId,:postingId,:assessmentId,:journalId,:userId,'journal_posted',CAST(:metadata AS jsonb))`,
+   {replacements:{tenantId,postingId:posting[0].id,assessmentId:row.assessmentId,journalId:journal.id,userId,metadata:JSON.stringify({lineId,invoiceId:row.invoiceId,itcTreatment:row.itcTreatment,functionalCurrency:row.functionalCurrency,functionalTotalMinor:functionalTotal.toString(),exchangeRate:row.exchangeRate,accounts:input.accounts})},transaction:tx});
+  return {invoiceLineId:lineId,assessmentId:row.assessmentId,journalEntryId:journal.id,journalNumber:journal.journalNumber,status:journal.status,currencyCode:row.functionalCurrency,totalTaxMinor:functionalTotal.toString(),postingId:posting[0].id,replayed:false};
+ });
+}
