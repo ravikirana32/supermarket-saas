@@ -309,7 +309,7 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 
 
 ## P484–P485 checkpoint
-- P484 exposes seller reserve hold/release journal references and counts accounting exceptions in the Superadmin reserve view.
-- P485 aligns live reserve cash journal postings to the established `1010-PAYMENT-CLEARING` account used by platform payment posting and P484 historical backfill; seller payable, reserve payable and recovery receivable mappings are retained.
-- P485 contract authored but not executed. PostgreSQL migration/rollback, journal balance/account existence, concurrency, build and Superadmin acceptance remain owner-deferred. GAP-182 remains PARTIAL for finance sign-off, provider sandbox and runtime accounting acceptance.
+- P484 added double-entry reserve payout accrual, hold and release journals, historical reconciliation exceptions, and Superadmin journal references/exception count. It intentionally uses the dedicated `1020-MARKETPLACE-SELLER-CASH-CLEARING` account, separate from SaaS payment clearing.
+- P485 tenant-binds hold/release journal references and accounting exception joins; exposes a bounded latest-100 exception detail list to authorized platform readers. No change to the dedicated P484 cash-clearing account.
+- P485 contract authored but not executed. PostgreSQL/RLS, query-performance, build and Superadmin acceptance remain owner-deferred. GAP-182 remains PARTIAL for finance sign-off, provider sandbox and runtime accounting acceptance.
 - Next phase: P486. Continue autonomously from current main; do not replay historical phases.
