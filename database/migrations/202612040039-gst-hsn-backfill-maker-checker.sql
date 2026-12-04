@@ -64,4 +64,15 @@ CREATE FUNCTION finance.guard_gst_hsn_backfill_event_immutable_p449() RETURNS tr
 BEGIN RAISE EXCEPTION 'GST_HSN_BACKFILL_EVENTS_APPEND_ONLY'; END $$;
 CREATE TRIGGER gst_hsn_backfill_events_append_only BEFORE UPDATE OR DELETE ON finance.gst_hsn_backfill_events
  FOR EACH ROW EXECUTE FUNCTION finance.guard_gst_hsn_backfill_event_immutable_p449();
+CREATE FUNCTION finance.guard_gst_hsn_backfill_request_transition_p449() RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+ IF ROW(NEW.tenant_id,NEW.from_date,NEW.to_date,NEW.reason,NEW.candidate_count,NEW.requested_by,NEW.created_at)
+  IS DISTINCT FROM ROW(OLD.tenant_id,OLD.from_date,OLD.to_date,OLD.reason,OLD.candidate_count,OLD.requested_by,OLD.created_at)
+ THEN RAISE EXCEPTION 'GST_HSN_BACKFILL_REQUEST_SCOPE_IMMUTABLE'; END IF;
+ IF OLD.status<>'pending' OR NEW.status NOT IN ('approved','rejected') OR NEW.reviewed_by IS NULL OR NEW.reviewed_at IS NULL OR NEW.review_note IS NULL
+ THEN RAISE EXCEPTION 'GST_HSN_BACKFILL_REQUEST_INVALID_TRANSITION'; END IF;
+ RETURN NEW;
+END $;
+CREATE TRIGGER gst_hsn_backfill_request_transition_guard BEFORE UPDATE ON finance.gst_hsn_backfill_requests
+ FOR EACH ROW EXECUTE FUNCTION finance.guard_gst_hsn_backfill_request_transition_p449();
 COMMIT;
