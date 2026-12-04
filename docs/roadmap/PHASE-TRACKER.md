@@ -3006,3 +3006,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P457 — RCM payment bank reconciliation
 - Extended bank statement auto/manual matching to approved supplier RCM payment requests, with exact tenant bank account/amount and bounded date correlation, challan external-reference matching and approval/journal revalidation.
 - GAP-203 remains PARTIAL; bank statement match is not government challan/CIN verification, payment initiation or statutory filing. Migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
+
+## P458 — Audited GST return preparation pack
+- Added a bounded JSON preparation pack combining outward/inward HSN/SAC and tax summaries, input tax exceptions, HSN coverage and RCM review/assessment/journal evidence. SHA-256 and export metadata are recorded in immutable tenant audit; finance-read/recent-MFA download is exposed in Store Admin.
+- Pack is tax-advisor preparation only, not statutory GSTR-1/3B or GSTN validation/submission. GAP-203 remains PARTIAL for statutory formats/adjustments/reconciliation/provider acceptance. Runtime/build/database/browser download acceptance remains owner-deferred.
