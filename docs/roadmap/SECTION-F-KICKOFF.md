@@ -491,3 +491,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P446 implementation update — 2026-12-04
 - Added a bounded tenant/date-scoped supplier invoice tax-component discrepancy report and Store Admin review action for tax amounts that do not equal CGST/SGST/IGST/cess components.
 - GAP-203 remains PARTIAL; HSN/SAC classification, statutory ITC eligibility/adjustments, reverse charge and official filing remain outstanding. This source reconciliation report does not make statutory eligibility decisions. Local acceptance remains owner-deferred.
+
+## Section F — P447 implementation update — 2026-12-04
+- Added validated product HSN/SAC classification, audited MFA maintenance, POS/ecommerce transaction snapshots and GST export/rate-wise summary propagation. Existing historical lines remain nullable pending governed backfill.
+- GAP-203 remains PARTIAL for historical classification coverage, statutory HSN summary rules, return adjustments, reverse charge and official filing. Migration/build/POS/ecommerce/PostgreSQL/RLS/browser acceptance remains owner-deferred.
