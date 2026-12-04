@@ -1738,3 +1738,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P443 | Supplier PAN holder classification in TDS reporting | Source delivered - runtime pending | Expose PAN holder type in authoritative withholding preview and audited tenant-scoped TDS register while retaining masked PAN handling |
 
 | P444 | Supplier TDS filing data-readiness preflight | Source delivered - runtime pending | Add tenant-scoped, MFA-protected, bounded checks for missing supplier tax identity/classification, TDS section and posting evidence, surfaced in Store Admin without exposing PAN |
+
+| P445 | Outward GST rate-wise management summary | Source delivered - runtime pending | Aggregate POS/ecommerce outward taxable values and CGST/SGST/IGST/cess by rate components and expose in Store Admin with clear statutory limitations |
