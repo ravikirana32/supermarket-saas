@@ -1,0 +1,44 @@
+# Supermarket SaaS — Continuation State
+
+Last reconciled: 2026-12-04
+Repository: https://github.com/ravikirana32/supermarket-saas
+Branch: main
+Latest completed product phase at this checkpoint: P441
+Latest known commit: 9fc8ae5035d319ae42aef72489b04b02f73a4ea7
+Next product phase: P442
+
+## Source of truth
+- Implemented code on `main` is authoritative; do not rebuild historical phases.
+- `docs/open-gaps/MASTER-OPEN-GAPS-REGISTER.md` is authoritative for functional gaps and status.
+- `docs/roadmap/MASTER-ROADMAP.md` is the roadmap.
+- `docs/roadmap/PHASE-TRACKER.md` is the phase history.
+- `docs/roadmap/SECTION-F-KICKOFF.md` is the Section F execution log.
+- Read only the latest relevant entries and files needed for the next phase. Do not fetch every historical phase or replay chat transcripts.
+
+## Product and architecture continuity
+- Preserve the existing supermarket SaaS architecture, tenancy boundaries, authorization, MFA, RLS, audit trails, idempotency and existing user workflows.
+- Preserve all existing functionality. Make focused, end-to-end changes.
+- Continue Section F until every functional gap is resolved. Do not call deferred local acceptance work a functional gap.
+- Current P441 supplier invoice exception lifecycle supports independent re-review after rejected, disputed and credit-note-required decisions; original opener and previous reviewer cannot perform the next review; accepted is terminal; decisions are append-only.
+- P441 remaining GAP-204 scope includes government issuer verification and official eTDS/FVU filing. Do not claim live government verification or filing without a real configured provider and confirmed response.
+
+## Execution rules
+- Continue autonomously without asking permission between phases.
+- One coherent Git commit per completed phase; push to `main`.
+- Before writing, inspect the current branch head and relevant source/contracts. Never overwrite newer work.
+- Update the gap register, master roadmap, phase tracker and Section F kickoff after each phase.
+- Add focused regression/source contract tests. Report tests as authored versus executed accurately.
+- Local PostgreSQL/migrations/RLS, concurrency, TypeScript/build, API, browser/mobile and production acceptance remain owner-deferred unless actually run and verified.
+- Do not claim a phase, gap or application is 100% complete without evidence.
+
+## Chat efficiency protocol
+1. Start from this file and the current `main` head.
+2. Inspect the latest commit list (small page) and the current phase/gap entries.
+3. Fetch only the source files, tests and docs required for the next phase.
+4. Keep responses to a compact phase summary: phase, commit, delivered scope, gap status/count delta, tests authored/executed/deferred, next phase.
+5. Do not paste full historical roadmaps, source files or prior chat summaries into the conversation.
+6. If a new chat is needed, tell the user to continue with: "Continue Supermarket SaaS from the current main branch using docs/roadmap/CONTINUATION-STATE.md. Preserve all execution rules and continue Section F autonomously."
+
+## Current checkpoint
+P441 — Supplier invoice exception re-review lifecycle.
+Commit: 9fc8ae5035d319ae42aef72489b04b02f73a4ea7.
