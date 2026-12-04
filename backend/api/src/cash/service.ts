@@ -220,6 +220,44 @@ export async function getCashShiftGlReconciliation(tenantId:string,shiftId:strin
    WHERE m.tenant_id=:tenantId AND m.shift_id=:shiftId ORDER BY m.created_at,m.id`,
    {replacements:{tenantId,shiftId},type:QueryTypes.SELECT,transaction:tx});
   const totals=items.reduce((acc:any,item:any)=>{const amount=BigInt(item.signedAmountMinor);acc.count++;acc.signedMovementMinor=(BigInt(acc.signedMovementMinor)+amount).toString();if(item.reconciliationStatus==="matched"){acc.matchedCount++;acc.matchedSignedMinor=(BigInt(acc.matchedSignedMinor)+amount).toString();}else{acc.unmatchedCount++;acc.unmatchedSignedMinor=(BigInt(acc.unmatchedSignedMinor)+amount).toString();}return acc;},{count:0,matchedCount:0,unmatchedCount:0,signedMovementMinor:"0",matchedSignedMinor:"0",unmatchedSignedMinor:"0"});
-  return {...shifts[0],totals,items};
+  const posCashSales=await sequelize.query<any>(`WITH cash_bills AS(
+   SELECT b.id,sum(t.amount_minor)::numeric AS amount_minor
+   FROM billing.tenders t JOIN billing.bills b ON b.id=t.bill_id AND b.tenant_id=t.tenant_id
+   WHERE t.tenant_id=:tenantId AND t.cash_shift_id=:shiftId AND t.method='cash' AND t.status='confirmed' AND b.status<>'cancelled'
+   GROUP BY b.id
+  ), linked AS(
+   SELECT b.id,b.amount_minor,j.id AS journal_id,j.status,
+    COALESCE(gl.line_count,0)::int AS line_count,COALESCE(gl.debit_minor,0)::numeric AS debit_minor
+   FROM cash_bills b LEFT JOIN finance.journal_entries j ON j.tenant_id=:tenantId AND j.source_type='pos_bill' AND j.source_id=b.id::text
+   LEFT JOIN LATERAL(SELECT count(l.id) AS line_count,sum(l.debit_minor) AS debit_minor
+    FROM finance.journal_lines l JOIN finance.accounts a ON a.id=l.account_id AND a.tenant_id=l.tenant_id AND a.code='1000'
+    WHERE l.tenant_id=:tenantId AND l.journal_entry_id=j.id) gl ON true
+  )
+  SELECT count(*)::int AS "sourceCount",COALESCE(sum(amount_minor),0)::text AS "sourceAmountMinor",
+   count(*) FILTER(WHERE status='posted')::int AS "postedJournalCount",
+   count(*) FILTER(WHERE status='posted' AND line_count=1 AND debit_minor=amount_minor)::int AS "matchedCount",
+   count(*) FILTER(WHERE journal_id IS NULL OR status<>'posted')::int AS "missingJournalCount",
+   count(*) FILTER(WHERE status='posted' AND (line_count<>1 OR debit_minor<>amount_minor))::int AS "amountMismatchCount",
+   COALESCE(sum(debit_minor) FILTER(WHERE status='posted'),0)::text AS "glCashDebitMinor"
+  FROM linked`,{replacements:{tenantId,shiftId},type:QueryTypes.SELECT,transaction:tx});
+  const posCashRefunds=await sequelize.query<any>(`WITH cash_refunds AS(
+   SELECT r.id,r.amount_minor::numeric AS amount_minor
+   FROM billing.refund_intents r WHERE r.tenant_id=:tenantId AND r.cash_shift_id=:shiftId AND r.method='cash' AND r.status='confirmed'
+  ), linked AS(
+   SELECT r.id,r.amount_minor,j.id AS journal_id,j.status,
+    COALESCE(gl.line_count,0)::int AS line_count,COALESCE(gl.credit_minor,0)::numeric AS credit_minor
+   FROM cash_refunds r LEFT JOIN finance.journal_entries j ON j.tenant_id=:tenantId AND j.source_type='pos_refund' AND j.source_id=r.id::text
+   LEFT JOIN LATERAL(SELECT count(l.id) AS line_count,sum(l.credit_minor) AS credit_minor
+    FROM finance.journal_lines l JOIN finance.accounts a ON a.id=l.account_id AND a.tenant_id=l.tenant_id AND a.code='1000'
+    WHERE l.tenant_id=:tenantId AND l.journal_entry_id=j.id) gl ON true
+  )
+  SELECT count(*)::int AS "sourceCount",COALESCE(sum(amount_minor),0)::text AS "sourceAmountMinor",
+   count(*) FILTER(WHERE status='posted')::int AS "postedJournalCount",
+   count(*) FILTER(WHERE status='posted' AND line_count=1 AND credit_minor=amount_minor)::int AS "matchedCount",
+   count(*) FILTER(WHERE journal_id IS NULL OR status<>'posted')::int AS "missingJournalCount",
+   count(*) FILTER(WHERE status='posted' AND (line_count<>1 OR credit_minor<>amount_minor))::int AS "amountMismatchCount",
+   COALESCE(sum(credit_minor) FILTER(WHERE status='posted'),0)::text AS "glCashCreditMinor"
+  FROM linked`,{replacements:{tenantId,shiftId},type:QueryTypes.SELECT,transaction:tx});
+  return {...shifts[0],totals,items,posCashSales:posCashSales[0],posCashRefunds:posCashRefunds[0]};
  });
 }

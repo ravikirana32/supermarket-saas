@@ -2803,3 +2803,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P418 — Fiscal reopen request query alignment
 - Removed a stale `decision` column reference from the P417 review query; the request's persisted `status` is the decision source.
 - Added a focused schema-alignment regression contract. PostgreSQL/API execution remains owner-deferred.
+
+
+## P419 — POS cash tender and refund GL reconciliation
+- Extended the per-shift cash GL reconciliation view to compare each confirmed cash POS bill tender with its posted `pos_bill` journal's cash-on-hand debit and each confirmed cash refund with its `pos_refund` journal's cash-on-hand credit.
+- Reports source totals, posted journal counts, exact matched counts, missing journals, amount/line mismatches and GL debit/credit totals.
+- GAP-216 remains PARTIAL for automated bank feeds. Local PostgreSQL/RLS, query plans, API/build and browser acceptance remain owner-deferred.
