@@ -842,6 +842,7 @@ export async function requestMarketplaceSellerReserveRelease(actorId:string,rese
     fail("MARKETPLACE_SELLER_RESERVE_RELEASE_IDEMPOTENCY_CONFLICT",409);
    return {...existing[0],replayed:true};
   }
+  if(releaseAmountMinor!==undefined&&!/^[1-9][0-9]{0,17}$/.test(releaseAmountMinor))fail("MARKETPLACE_SELLER_RESERVE_RELEASE_AMOUNT_INVALID",400);
   const available=BigInt(r.reserve_amount_minor)-BigInt(r.released_amount_minor??"0")-BigInt(r.pending_release_amount_minor??"0");
   const amount=releaseAmountMinor===undefined?available:BigInt(releaseAmountMinor);
   if(amount<=0n||amount>available)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_AMOUNT_EXCEEDS_AVAILABLE",409);
