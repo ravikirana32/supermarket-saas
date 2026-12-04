@@ -16,9 +16,11 @@ export async function exportGstReturnPreparationPack(tenantId:string,userId:stri
   getGstPurchaseHsnSummary(tenantId,{from:input.from,to:input.to}),
   getGstInputTaxExceptions(tenantId,{from:input.from,to:input.to}),
   getGstHsnClassificationCoverage(tenantId,{from:input.from,to:input.to}),
-  listSupplierInvoiceRcmReviewQueue(tenantId)
+  listSupplierInvoiceRcmReviewQueue(tenantId),
+  listSupplierInvoiceItcReviewQueue(tenantId)
  ]);
- const rcmItems=rcmQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);\n const itcItems=itcQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);
+ const rcmItems=rcmQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);
+ const itcItems=itcQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);
  const rowCounts={outwardHsnRateGroups:outwardHsnRateSummary.groups.length,purchaseHsnGroups:purchaseHsnSummary.groups.length,
   inputTaxComponentExceptions:inputTaxExceptions.exceptionCount,rcmInvoiceLines:rcmItems.length,
   rcmAssessedLines:rcmItems.filter((x:any)=>Boolean(x.assessmentId)).length,rcmJournalPostedLines:rcmItems.filter((x:any)=>Boolean(x.journalEntryId)).length,itcReviewLines:itcItems.length,itcReviewedLines:itcItems.filter((x:any)=>Boolean(x.decision)).length};
