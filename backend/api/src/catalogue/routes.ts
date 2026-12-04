@@ -18,7 +18,7 @@ const createSchema = z.object({
   name: z.string().trim().min(2).max(220), description: z.string().max(10000).nullable().optional(),
   categoryId: z.string().uuid().nullable().optional(), brandId: z.string().uuid().nullable().optional(),
   baseUomId: z.string().uuid(), productType: z.enum(["standard","weighted","bundle","service"]),
-  taxCode: z.string().max(32).nullable().optional(), isPerishable: z.boolean().optional(),
+  taxCode: z.string().max(32).nullable().optional(), hsnSacCode: z.string().regex(/^[0-9]{4}([0-9]{2}([0-9]{2})?)?$/).nullable().optional(), isPerishable: z.boolean().optional(),
   variants: z.array(z.object({
     sku: z.string().trim().min(2).max(80).regex(/^[A-Za-z0-9._-]+$/),
     barcode: z.string().max(80).nullable().optional(), variantName: z.string().max(160).nullable().optional(),
@@ -36,9 +36,9 @@ catalogueRouter.post("/catalogue/products", rateLimit({windowMs:60_000,max:60}),
 // Bounded bulk catalogue operations. Rows are independently validated and committed; failures are returned per row.
 catalogueRouter.get("/catalogue/products/export", requireTenantPermission("catalogue.product.read"), async (req,res,next) => {
   try {
-    const rows=await withTenantTransaction(req.tenant!.tenantId,tx=>sequelize.query<any>(`SELECT p.id,p.name,p.status,p.category_id,p.brand_id,p.tax_code,p.base_uom_id,c.name AS category_name,b.name AS brand_name FROM catalogue.products p LEFT JOIN catalogue.product_categories c ON c.id=p.category_id AND c.tenant_id=p.tenant_id LEFT JOIN catalogue.brands b ON b.id=p.brand_id AND b.tenant_id=p.tenant_id WHERE p.tenant_id=:tenantId ORDER BY p.name LIMIT 10000`,{replacements:{tenantId:req.tenant!.tenantId},type:QueryTypes.SELECT,transaction:tx}));
+    const rows=await withTenantTransaction(req.tenant!.tenantId,tx=>sequelize.query<any>(`SELECT p.id,p.name,p.status,p.category_id,p.brand_id,p.tax_code,p.hsn_sac_code,p.base_uom_id,c.name AS category_name,b.name AS brand_name FROM catalogue.products p LEFT JOIN catalogue.product_categories c ON c.id=p.category_id AND c.tenant_id=p.tenant_id LEFT JOIN catalogue.brands b ON b.id=p.brand_id AND b.tenant_id=p.tenant_id WHERE p.tenant_id=:tenantId ORDER BY p.name LIMIT 10000`,{replacements:{tenantId:req.tenant!.tenantId},type:QueryTypes.SELECT,transaction:tx}));
     const quote=(value:unknown)=>`"${String(value??"").replace(/"/g,'""')}"`;
-    const header=["id","name","status","category_id","category_name","brand_id","brand_name","tax_code","base_uom_id"];
+    const header=["id","name","status","category_id","category_name","brand_id","brand_name","tax_code","hsn_sac_code","base_uom_id"];
     const csv=[header.join(","),...rows.map((row:any)=>header.map(key=>quote(row[key])).join(","))].join("\r\n");
     res.setHeader("Content-Type","text/csv; charset=utf-8");res.setHeader("Content-Disposition",'attachment; filename="products-export.csv"');return res.send(csv);
   } catch(error){return next(error);}
