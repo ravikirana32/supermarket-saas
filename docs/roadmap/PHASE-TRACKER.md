@@ -2678,3 +2678,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Marketplace split-payout calculation applies commission first, then outstanding seller-receivable offsets, then the platform reserve. The reduced seller transfer and reserve policy snapshot are persisted with the payment attempt; reserve amounts are recorded in a dedicated ledger and immutable event history. Entries remain reserved while provider payment is pending, become held with their hold clock only after provider capture and seller-transfer reconciliation match, and are released on P397's verified provider-order absence path.
 - Added Superadmin policy controls and reserved/held/released reserve ledger visibility with gross, commission, recovery offset, reserve and seller payout amounts.
 - GAP-182 remains PARTIAL pending matured reserve release/approval workflow, provider sandbox, finance sign-off and owner-deferred runtime acceptance.
+
+
+## P399 — Matured seller reserve release and maker-checker settlement
+- Added platform MFA-protected reserve release requests with a mandatory reason and distinct-user approval. Requests are blocked until hold maturity, confirmed source payment capture and no outstanding seller-dispute receivable for the store.
+- Approved requests dispatch an idempotent Razorpay Route transfer from the original captured payment to the seller Linked Account captured in the immutable payout allocation snapshot.
+- Provider source payment, recipient account, amount, currency and reserve/request notes are validated. The reserve ledger changes from held to released only when Razorpay reports the transfer as processed; pending, ambiguous, failed and mismatched outcomes remain visible and do not release the reserve.
+- Added append-only release request/approval/transfer events and Superadmin request, approve and reconcile actions. GAP-182 remains PARTIAL for partial release/netting, provider sandbox, finance sign-off and owner-deferred runtime acceptance.

@@ -1672,3 +1672,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P397 | Marketplace recovery reservation expiry and safe release | Source delivered - runtime pending | Two provider-order absence checks at least 24 hours apart before releasing reservations for ambiguous order-creation attempts; immutable release evidence |
 
 | P398 | Platform seller payout reserve policy and ledger | Source delivered - runtime pending | MFA-governed platform reserve percentage/hold policy, immutable per-attempt seller reserve snapshots, append-only events and Superadmin reserved/held/released balance visibility |
+
+| P399 | Matured seller reserve release and maker-checker settlement | Source delivered - runtime pending | Maturity and receivable guards, distinct-user MFA approval, stable-idempotency Razorpay Route release transfer, provider identity reconciliation and append-only release evidence |

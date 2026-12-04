@@ -360,3 +360,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Seller net is calculated after commission and existing dispute-receivable offsets; the reserve is then withheld from the seller split. The allocation snapshot and provider transfer notes preserve the calculation. Per-seller reserve entries remain reserved while payment is pending, become held only after verified capture/transfer reconciliation, and retain append-only transition events.
 - Superadmin now configures the policy and monitors reserved/held/released balances and per-store reserve entries.
 - GAP-182 remains PARTIAL for matured reserve release/approval, provider sandbox, finance sign-off and local runtime acceptance.
+
+
+## Section F — P399 implementation update — 2026-12-04
+- Added matured reserve release requests with reason, MFA and distinct-user maker-checker approval. Release is blocked before hold maturity, before source payment capture or while the store has an outstanding seller-dispute receivable.
+- Approval dispatches a stable-idempotency Razorpay Route transfer from the original payment to the seller Linked Account in the immutable payout snapshot.
+- Provider transfer identity and amount are verified. Only provider status processed changes the reserve from held to released; pending/unknown/failed outcomes retain the hold and are reconcilable from Superadmin.
+- GAP-182 remains PARTIAL for partial release/netting, provider sandbox, finance sign-off and local runtime acceptance.

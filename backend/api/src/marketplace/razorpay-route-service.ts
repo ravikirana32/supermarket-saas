@@ -587,6 +587,124 @@ export async function applyMarketplaceSellerReserveHoldsInTransaction(tx:any,use
  }
 }
 
+
+function marketplaceReserveTransferMatches(transfer:any,request:any){
+ const notes=transfer?.notes??{};
+ return Boolean(transfer?.id)&&String(transfer.source??"")===String(request.provider_payment_id)&&
+  String(transfer.recipient??"")===String(request.recipient_account_id)&&
+  String(transfer.amount??"")===String(request.amount_minor)&&String(transfer.currency??"").toUpperCase()==="INR"&&
+  String(notes.reserveReleaseId??"")===String(request.id)&&String(notes.reserveId??"")===String(request.reserve_id)&&
+  String(notes.parentOrderId??"")===String(request.parent_order_id)&&String(notes.parentChildId??"")===String(request.parent_child_id)&&
+  String(notes.userId??"")===String(request.user_id)&&String(notes.storeId??"")===String(request.store_id);
+}
+async function recordMarketplaceSellerReserveReleaseTransfer(actorId:string,request:any,transfer:any){
+ if(!marketplaceReserveTransferMatches(transfer,request))fail("MARKETPLACE_SELLER_RESERVE_TRANSFER_IDENTITY_MISMATCH",409);
+ const providerStatus=String(transfer.status??"").toLowerCase();
+ const next=providerStatus==="processed"?"confirmed":providerStatus==="failed"?"failed":["created","pending","queued"].includes(providerStatus)?"pending":"attention_required";
+ return userTx(actorId,async tx=>{
+  const rows=await sequelize.query<any>("UPDATE marketplace.parent_payment_seller_reserve_releases SET status=:status,provider_transfer_id=:transferId,provider_response=CAST(:response AS jsonb),failure_code=:failure,dispatched_at=COALESCE(dispatched_at,now()),confirmed_at=CASE WHEN :status='confirmed' THEN COALESCE(confirmed_at,now()) ELSE confirmed_at END,updated_at=now() WHERE id=:id AND status<>'confirmed' RETURNING id",
+   {replacements:{status:next,transferId:transfer.id,response:JSON.stringify({id:transfer.id,status:transfer.status,source:transfer.source,recipient:transfer.recipient,amount:transfer.amount,currency:transfer.currency}),failure:next==="failed"?"PROVIDER_SELLER_RESERVE_TRANSFER_FAILED":next==="attention_required"?"PROVIDER_SELLER_RESERVE_TRANSFER_STATUS_UNSUPPORTED":null,id:request.id},type:QueryTypes.SELECT,transaction:tx});
+  if(next==="confirmed"&&rows.length){
+   const reserve=await sequelize.query<any>("UPDATE marketplace.parent_payment_seller_reserves SET status='released',released_at=now(),release_reason='matured_reserve_provider_transfer_confirmed',updated_at=now() WHERE id=:reserveId AND user_id=:userId AND status='held' RETURNING id,tenant_id,reserve_amount_minor::text AS amount_minor",
+    {replacements:{reserveId:request.reserve_id,userId:request.user_id},type:QueryTypes.SELECT,transaction:tx});
+   if(!reserve.length)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_FINALIZATION_CONFLICT",409);
+   await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_events(reserve_id,attempt_id,parent_order_id,user_id,tenant_id,event_key,event_type,metadata) VALUES(:reserveId,:attemptId,:parentId,:userId,:tenantId,:eventKey,'reserve_released',CAST(:metadata AS jsonb)) ON CONFLICT(tenant_id,event_key) DO NOTHING",
+    {replacements:{reserveId:request.reserve_id,attemptId:request.attempt_id,parentId:request.parent_order_id,userId:request.user_id,tenantId:request.tenant_id,eventKey:"seller-reserve-released:"+request.id,metadata:JSON.stringify({releaseRequestId:request.id,amountMinor:reserve[0].amount_minor,providerTransferId:transfer.id,actorId:actorId})},transaction:tx});
+  }
+  await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_release_events(release_request_id,reserve_id,attempt_id,parent_order_id,user_id,tenant_id,actor_user_id,event_key,event_type,metadata) VALUES(:requestId,:reserveId,:attemptId,:parentId,:userId,:tenantId,:actor,:eventKey,:eventType,CAST(:metadata AS jsonb)) ON CONFLICT(tenant_id,event_key) DO NOTHING",
+   {replacements:{requestId:request.id,reserveId:request.reserve_id,attemptId:request.attempt_id,parentId:request.parent_order_id,userId:request.user_id,tenantId:request.tenant_id,actor:actorId,eventKey:"release-transfer-state:"+request.id+":"+next,eventType:"transfer_"+next,metadata:JSON.stringify({providerTransferId:transfer.id,providerStatus:transfer.status,amountMinor:request.amount_minor})},transaction:tx});
+  return {id:request.id,status:next,providerTransferId:transfer.id};
+ });
+}
+async function dispatchMarketplaceSellerReserveRelease(actorId:string,requestId:string){
+ const request=await userTx(actorId,async tx=>{
+  const rows=await sequelize.query<any>("SELECT * FROM marketplace.parent_payment_seller_reserve_releases WHERE id=:id FOR UPDATE",{replacements:{id:requestId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_NOT_FOUND",404);
+  if(rows[0].status==="confirmed")return rows[0];
+  if(!["approved","dispatching","outcome_unknown"].includes(String(rows[0].status)))fail("MARKETPLACE_SELLER_RESERVE_RELEASE_NOT_DISPATCHABLE",409);
+  await sequelize.query("UPDATE marketplace.parent_payment_seller_reserve_releases SET status='dispatching',updated_at=now() WHERE id=:id AND status IN ('approved','outcome_unknown')",{replacements:{id:requestId},transaction:tx});
+  return rows[0];
+ });
+ if(request.status==="confirmed")return {id:request.id,status:"confirmed",providerTransferId:request.provider_transfer_id};
+ try{
+  const result=await api("/v1/payments/"+encodeURIComponent(request.provider_payment_id)+"/transfers","POST",{transfers:[{
+   account:request.recipient_account_id,amount:Number(request.amount_minor),currency:"INR",
+   notes:{reserveReleaseId:request.id,reserveId:request.reserve_id,parentOrderId:request.parent_order_id,parentChildId:request.parent_child_id,userId:request.user_id,storeId:request.store_id}
+  }]},request.idempotency_key);
+  const items=Array.isArray(result?.items)?result.items:Array.isArray(result?.transfers)?result.transfers:result?.id?[result]:[];
+  const matches=items.filter((item:any)=>String(item?.notes?.reserveReleaseId??"")===String(request.id));
+  if(matches.length!==1)fail("MARKETPLACE_SELLER_RESERVE_TRANSFER_RESPONSE_AMBIGUOUS",502);
+  return recordMarketplaceSellerReserveReleaseTransfer(actorId,request,matches[0]);
+ }catch(error:any){
+  const next=error?.providerStatus?"failed":String(error?.message??"").includes("IDENTITY_MISMATCH")?"attention_required":"outcome_unknown";
+  await userTx(actorId,async tx=>{
+   await sequelize.query("UPDATE marketplace.parent_payment_seller_reserve_releases SET status=:status,failure_code=:failure,updated_at=now() WHERE id=:id AND status<>'confirmed'",
+    {replacements:{status:next,failure:String(error?.message??"PROVIDER_TRANSFER_OUTCOME_UNKNOWN").slice(0,100),id:request.id},transaction:tx});
+   await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_release_events(release_request_id,reserve_id,attempt_id,parent_order_id,user_id,tenant_id,actor_user_id,event_key,event_type,metadata) VALUES(:requestId,:reserveId,:attemptId,:parentId,:userId,:tenantId,:actor,:eventKey,:eventType,CAST(:metadata AS jsonb)) ON CONFLICT(tenant_id,event_key) DO NOTHING",
+    {replacements:{requestId:request.id,reserveId:request.reserve_id,attemptId:request.attempt_id,parentId:request.parent_order_id,userId:request.user_id,tenantId:request.tenant_id,actor:actorId,eventKey:"release-dispatch-outcome:"+request.id+":"+next,eventType:next==="failed"?"transfer_failed":next==="attention_required"?"transfer_attention_required":"transfer_outcome_unknown",metadata:JSON.stringify({error:String(error?.message??"PROVIDER_ERROR").slice(0,100)})},transaction:tx});
+  });
+  return {id:request.id,status:next};
+ }
+}
+export async function requestMarketplaceSellerReserveRelease(actorId:string,reserveId:string,reason:string){
+ const clean=reason.trim();if(clean.length<20||clean.length>1000)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_REASON_INVALID",400);
+ const fingerprint=createHash("sha256").update(JSON.stringify({reserveId,reason:clean})).digest("hex");
+ return userTx(actorId,async tx=>{
+  const rows=await sequelize.query<any>("SELECT r.id AS reserve_id,r.attempt_id,r.parent_order_id,r.user_id,r.parent_child_id,r.tenant_id,r.store_id,r.currency_code,r.reserve_amount_minor::text AS amount_minor,r.status AS reserve_status,r.hold_until,a.status AS attempt_status,a.provider_payment_id,a.allocation_snapshot FROM marketplace.parent_payment_seller_reserves r JOIN marketplace.parent_payment_attempts a ON a.id=r.attempt_id AND a.user_id=r.user_id WHERE r.id=:reserveId FOR UPDATE OF r",
+   {replacements:{reserveId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("MARKETPLACE_SELLER_RESERVE_NOT_FOUND",404);
+  const r=rows[0];
+  if(r.reserve_status!=="held"||!r.hold_until||new Date(r.hold_until).getTime()>Date.now())fail("MARKETPLACE_SELLER_RESERVE_NOT_MATURED",409);
+  if(r.attempt_status!=="captured"||!r.provider_payment_id)fail("MARKETPLACE_SELLER_RESERVE_PAYMENT_NOT_CAPTURED",409);
+  if(BigInt(r.amount_minor)>BigInt(Number.MAX_SAFE_INTEGER))fail("MARKETPLACE_SELLER_RESERVE_RELEASE_AMOUNT_EXCEEDS_SAFE_PROVIDER_RANGE",409);
+  const receivables=await sequelize.query<any>("SELECT id FROM marketplace.parent_order_dispute_recoveries WHERE user_id=:userId AND tenant_id=:tenantId AND store_id=:storeId AND currency_code=:currency AND status='seller_receivable' AND shortfall_amount_minor>0 LIMIT 1",
+   {replacements:{userId:r.user_id,tenantId:r.tenant_id,storeId:r.store_id,currency:r.currency_code},type:QueryTypes.SELECT,transaction:tx});
+  if(receivables.length)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_BLOCKED_BY_OUTSTANDING_RECEIVABLE",409);
+  const snapshot=Array.isArray(r.allocation_snapshot)?r.allocation_snapshot:JSON.parse(String(r.allocation_snapshot??"[]"));
+  const allocation=snapshot.find((item:any)=>String(item.parentChildId)===String(r.parent_child_id));
+  if(!allocation?.account)fail("MARKETPLACE_SELLER_RESERVE_RECIPIENT_SNAPSHOT_MISSING",409);
+  const existing=await sequelize.query<any>("SELECT id,status,request_fingerprint AS fingerprint FROM marketplace.parent_payment_seller_reserve_releases WHERE reserve_id=:reserveId FOR UPDATE",
+   {replacements:{reserveId},type:QueryTypes.SELECT,transaction:tx});
+  if(existing.length){if(existing[0].fingerprint!==fingerprint)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_ALREADY_REQUESTED",409);return existing[0];}
+  const idempotencyKey="marketplace-seller-reserve-release:"+reserveId;
+  const created=await sequelize.query<any>("INSERT INTO marketplace.parent_payment_seller_reserve_releases(reserve_id,attempt_id,parent_order_id,user_id,parent_child_id,tenant_id,store_id,amount_minor,currency_code,provider_payment_id,recipient_account_id,requested_by,reason,idempotency_key,request_fingerprint,status) VALUES(:reserveId,:attemptId,:parentId,:userId,:childId,:tenantId,:storeId,:amount,:currency,:paymentId,:account,:actor,:reason,:key,:fingerprint,'requested') RETURNING id,status,amount_minor::text AS amount_minor",
+   {replacements:{reserveId,attemptId:r.attempt_id,parentId:r.parent_order_id,userId:r.user_id,childId:r.parent_child_id,tenantId:r.tenant_id,storeId:r.store_id,amount:r.amount_minor,currency:r.currency_code,paymentId:r.provider_payment_id,account:allocation.account,actor:actorId,reason:clean,key:idempotencyKey,fingerprint},type:QueryTypes.SELECT,transaction:tx});
+  await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_release_events(release_request_id,reserve_id,attempt_id,parent_order_id,user_id,tenant_id,actor_user_id,event_key,event_type,metadata) VALUES(:requestId,:reserveId,:attemptId,:parentId,:userId,:tenantId,:actor,:eventKey,'release_requested',CAST(:metadata AS jsonb))",
+   {replacements:{requestId:created[0].id,reserveId,attemptId:r.attempt_id,parentId:r.parent_order_id,userId:r.user_id,tenantId:r.tenant_id,actor:actorId,eventKey:"release-requested:"+created[0].id,metadata:JSON.stringify({amountMinor:r.amount_minor,reason:clean})},transaction:tx});
+  return created[0];
+ });
+}
+export async function approveMarketplaceSellerReserveRelease(actorId:string,releaseRequestId:string){
+ const request=await userTx(actorId,async tx=>{
+  const rows=await sequelize.query<any>("SELECT * FROM marketplace.parent_payment_seller_reserve_releases WHERE id=:id FOR UPDATE",{replacements:{id:releaseRequestId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_NOT_FOUND",404);
+  if(rows[0].status!=="requested")fail("MARKETPLACE_SELLER_RESERVE_RELEASE_NOT_PENDING_APPROVAL",409);
+  if(String(rows[0].requested_by)===actorId)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_SELF_APPROVAL_FORBIDDEN",403);
+  await sequelize.query("UPDATE marketplace.parent_payment_seller_reserve_releases SET status='approved',approved_by=:actor,approved_at=now(),updated_at=now() WHERE id=:id",
+   {replacements:{actor:actorId,id:releaseRequestId},transaction:tx});
+  await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_release_events(release_request_id,reserve_id,attempt_id,parent_order_id,user_id,tenant_id,actor_user_id,event_key,event_type,metadata) VALUES(:requestId,:reserveId,:attemptId,:parentId,:userId,:tenantId,:actor,:eventKey,'release_approved',CAST(:metadata AS jsonb))",
+   {replacements:{requestId:rows[0].id,reserveId:rows[0].reserve_id,attemptId:rows[0].attempt_id,parentId:rows[0].parent_order_id,userId:rows[0].user_id,tenantId:rows[0].tenant_id,actor:actorId,eventKey:"release-approved:"+rows[0].id,metadata:JSON.stringify({amountMinor:rows[0].amount_minor,requestedBy:rows[0].requested_by})},transaction:tx});
+  return rows[0];
+ });
+ return dispatchMarketplaceSellerReserveRelease(actorId,request.id);
+}
+export async function reconcileMarketplaceSellerReserveRelease(actorId:string,releaseRequestId:string){
+ const rows=await userTx(actorId,tx=>sequelize.query<any>("SELECT * FROM marketplace.parent_payment_seller_reserve_releases WHERE id=:id",{replacements:{id:releaseRequestId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_NOT_FOUND",404);
+ const request=rows[0];if(request.status==="confirmed")return {id:request.id,status:"confirmed",providerTransferId:request.provider_transfer_id};
+ if(request.status==="requested")fail("MARKETPLACE_SELLER_RESERVE_RELEASE_NOT_APPROVED",409);
+ if(request.provider_transfer_id){
+  const transfer=await api("/v1/transfers/"+encodeURIComponent(request.provider_transfer_id),"GET");
+  return recordMarketplaceSellerReserveReleaseTransfer(actorId,request,transfer);
+ }
+ const list=await api("/v1/payments/"+encodeURIComponent(request.provider_payment_id)+"/transfers","GET");
+ if(!Array.isArray(list?.items))fail("RAZORPAY_TRANSFER_LIST_RESPONSE_INVALID",502);
+ const matches=list.items.filter((item:any)=>String(item?.notes?.reserveReleaseId??"")===String(request.id));
+ if(matches.length>1)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_PROVIDER_COLLISION",409);
+ if(matches.length===1)return recordMarketplaceSellerReserveReleaseTransfer(actorId,request,matches[0]);
+ return dispatchMarketplaceSellerReserveRelease(actorId,request.id);
+}
+
 async function applyMarketplaceSellerRecoveryOffsetsInTransaction(tx:any,userId:string,attemptId:string,snapshot:any[]){
  for(const item of snapshot){
   for(const allocation of (Array.isArray(item.recoveryAllocations)?item.recoveryAllocations:[])){

@@ -303,7 +303,8 @@
     "test:p395-marketplace-seller-recovery-netting": "node --test scripts/p395-marketplace-seller-recovery-netting.test.mjs",
     "test:p396-marketplace-dispute-recovery-monitor": "node --test scripts/p396-marketplace-dispute-recovery-monitor.test.mjs",
     "test:p397-marketplace-recovery-reservation-release": "node --test scripts/p397-marketplace-recovery-reservation-release-contract.test.mjs",
-    "test:p398-marketplace-seller-reserve-policy": "node --test scripts/p398-marketplace-seller-reserve-policy-contract.test.mjs"
+    "test:p398-marketplace-seller-reserve-policy": "node --test scripts/p398-marketplace-seller-reserve-policy-contract.test.mjs",
+    "test:p399-marketplace-seller-reserve-release-approval": "node --test scripts/p399-marketplace-seller-reserve-release-approval-contract.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.0",
