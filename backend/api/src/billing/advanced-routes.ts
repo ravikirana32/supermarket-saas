@@ -410,6 +410,18 @@ billingAdvancedRouter.post("/billing/refund-disputes/evidence/submissions/reconc
  }catch(e){return next(e);}
 });
 
+billingAdvancedRouter.post("/billing/refund-disputes/:disputeId/evidence/submissions/:submissionId/retry",requireRecentMfa,
+ requireTenantPermission("billing.refund.dispute.evidence.submit"),async(req,res,next)=>{
+ try{
+  const disputeId=z.string().uuid().safeParse(req.params.disputeId);
+  const submissionId=z.string().uuid().safeParse(req.params.submissionId);
+  const p=z.object({note:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);
+  if(!disputeId.success||!submissionId.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const data=await submitRefundDisputeEvidence(req.tenant!.tenantId,req.auth!.userId,disputeId.data,p.data.note,submissionId.data);
+  return res.status(data.replayed?200:202).json({data});
+ }catch(e){return next(e);}
+});
+
 billingAdvancedRouter.post("/billing/refund-disputes/:disputeId/evidence/submissions/reconcile-stale",requireRecentMfa,
  requireTenantPermission("billing.refund.dispute.evidence.submission.reconcile"),async(req,res,next)=>{
  try{

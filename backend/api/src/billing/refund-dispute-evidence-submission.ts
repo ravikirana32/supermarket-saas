@@ -64,7 +64,7 @@ export async function getRefundDisputeEvidenceDownloadUrl(tenantId: string, disp
   return { fileName: evidence.file_name, url: await createStorageDownloadUrl(evidence.object_key, evidence.sha256), expiresInSeconds: 300 };
 }
 
-export async function submitRefundDisputeEvidence(tenantId: string, actorId: string, disputeId: string, note: string) {
+export async function submitRefundDisputeEvidence(tenantId: string, actorId: string, disputeId: string, note: string, expectedSubmissionId?: string) {
   if (note.trim().length < 8) fail("DISPUTE_EVIDENCE_SUBMISSION_NOTE_REQUIRED", 400);
   const source = await withTenantTransaction(tenantId, async tx => {
     const disputes = await sequelize.query<any>(`SELECT id,provider_code,provider_dispute_id,status FROM billing.refund_disputes
@@ -88,6 +88,7 @@ export async function submitRefundDisputeEvidence(tenantId: string, actorId: str
       FROM billing.refund_dispute_evidence_submissions
       WHERE tenant_id=:tenantId AND dispute_id=:disputeId AND evidence_fingerprint=:evidenceFingerprint FOR UPDATE`,
       { replacements: { tenantId, disputeId, evidenceFingerprint }, type: QueryTypes.SELECT, transaction: tx });
+    if (expectedSubmissionId && (!existing.length || existing[0].id !== expectedSubmissionId)) fail("DISPUTE_EVIDENCE_RETRY_FINGERPRINT_OR_IDENTITY_MISMATCH");
     if (existing.length) {
       if (existing[0].request_fingerprint !== requestFingerprint) fail("DISPUTE_EVIDENCE_SUBMISSION_IDEMPOTENCY_CONFLICT");
       if (existing[0].status === "submitted") return { ...existing[0], replayed: true, shouldSend: false };

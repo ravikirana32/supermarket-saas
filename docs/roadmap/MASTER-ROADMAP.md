@@ -1908,3 +1908,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 ## P504 — P503 Superadmin source payload correction
 - Corrected P503's Superadmin panel and UI contract tree entries to the verified original source blobs. P503's initial tree had again stored SHA text in place of the UI/contract source. This phase restores the actual diagnostics UI and contract; backend P502 diagnostics remain unchanged.
+
+
+## P505 — Evidence submission identity-bound manual retry
+- Added a dedicated retry endpoint for one failed evidence submission. The service requires the currently attached evidence set to resolve to the exact stored submission ID/fingerprint, preventing a row-level retry action from silently creating a new submission for changed evidence.
+- Retry is enabled in the UI only for failed submissions below ten attempts and after the persisted next-attempt time. Recent MFA and the existing provider evidence submit permission remain required; ambiguous/in-progress outcomes stay reconciliation-only. GAP-102 remains PARTIAL.

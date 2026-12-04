@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateRefundDisputeEvidenceFile, canReconcileEvidenceSubmission, canSubmitDisputeEvidence } from "./refund-dispute-ui-contract.ts";
+import { validateRefundDisputeEvidenceFile, canReconcileEvidenceSubmission, canSubmitDisputeEvidence, canRetryEvidenceSubmission } from "./refund-dispute-ui-contract.ts";
 
 test("evidence upload accepts only bounded PDF/JPEG/PNG files", () => {
   assert.equal(validateRefundDisputeEvidenceFile({ size: 1, type: "application/pdf" }), null);
@@ -30,3 +30,5 @@ test("evidence submission history renders safe lifecycle summaries for known and
   assert.match(summarizeEvidenceSubmissionEvent("reconciliation_started"), /reconciliation started/);
   assert.equal(summarizeEvidenceSubmissionEvent("future_provider_event"), "Evidence submission lifecycle event");
 });
+
+test("failed evidence submission retry is enabled only after backoff and below the attempt limit",()=>{const now=Date.parse("2026-12-04T12:00:00Z");assert.equal(canRetryEvidenceSubmission("failed",2,"2026-12-04T11:59:00Z",now),true);assert.equal(canRetryEvidenceSubmission("failed",2,"2026-12-04T12:01:00Z",now),false);assert.equal(canRetryEvidenceSubmission("failed",10,null,now),false);assert.equal(canRetryEvidenceSubmission("dead_lettered",3,null,now),false);assert.equal(canRetryEvidenceSubmission("outcome_unknown",1,null,now),false);});

@@ -35,3 +35,12 @@ export function summarizeEvidenceSubmissionEvent(eventType: string): string {
   };
   return summaries[eventType] ?? "Evidence submission lifecycle event";
 }
+
+export function canRetryEvidenceSubmission(status:string,attemptCount:unknown,nextAttemptAt:unknown,now=Date.now()):boolean{
+ if(status!=="failed")return false;
+ const attempts=Number(attemptCount);
+ if(!Number.isInteger(attempts)||attempts<1||attempts>=10)return false;
+ if(nextAttemptAt===null||nextAttemptAt===undefined||nextAttemptAt==="")return true;
+ const due=Date.parse(String(nextAttemptAt));
+ return Number.isFinite(due)&&due<=now;
+}

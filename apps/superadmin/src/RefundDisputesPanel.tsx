@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { validateRefundDisputeEvidenceFile, canReconcileEvidenceSubmission, canSubmitDisputeEvidence } from "./refund-dispute-ui-contract.js";
+import { validateRefundDisputeEvidenceFile, canReconcileEvidenceSubmission, canSubmitDisputeEvidence, canRetryEvidenceSubmission } from "./refund-dispute-ui-contract.js";
 
 type Row = Record<string, unknown>;
 type Request = (path: string, method?: string, body?: unknown) => Promise<unknown>;
@@ -280,6 +280,7 @@ export default function RefundDisputesPanel({ request, setError, setNotice }: Pr
           if (submissionHistory?.submissionId === id) setSubmissionHistory(null);
           else loadSubmissionHistory(String(selected.id), id).catch(error => setError(error instanceof Error ? error.message : "Unable to load submission history"));
         }}>{submissionHistory?.submissionId === String(submission.id) ? "Hide history" : "View history"}</button>
+        {canRetryEvidenceSubmission(String(submission.status),submission.attempt_count,submission.next_attempt_at) && <button className="secondary" disabled={busy||submissionNote.trim().length<8} onClick={()=>run("retry this provider evidence submission",`/billing/refund-disputes/${encodeURIComponent(String(selected.id))}/evidence/submissions/${encodeURIComponent(String(submission.id))}/retry`,{note:submissionNote.trim()})}>Retry this submission</button>}
         {canReconcileEvidenceSubmission(String(submission.status)) && <div><textarea rows={2} placeholder="Reconciliation note (8+ chars)" value={reconcileNotes[String(submission.id)] ?? ""} onChange={event => setReconcileNotes(v => ({ ...v, [String(submission.id)]: event.target.value }))} /><button className="secondary" disabled={busy || (reconcileNotes[String(submission.id)] ?? "").trim().length < 8} onClick={() => run("reconcile provider evidence submission", `/billing/refund-disputes/${encodeURIComponent(String(selected.id))}/evidence/submissions/${encodeURIComponent(String(submission.id))}/reconcile`, { note: reconcileNotes[String(submission.id)].trim() })}>Reconcile</button></div>}</div></td></tr>)}
       </tbody></table></div>
       {submissionHistory && <section aria-label="Evidence submission event history">

@@ -743,3 +743,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 ## P504 implementation update — 2026-12-04
 - Restored full P503 Superadmin chargeback integrity UI and contract payloads from verified original blobs, correcting the P503 tree entries that had stored SHA text. Backend diagnostic endpoint/service remain unchanged.
+
+
+## P505 implementation update — 2026-12-04
+- Added row-level retry for failed provider evidence submissions, bound to the exact stored submission ID and current evidence fingerprint. UI enables retry only after next_attempt_at and below the ten-attempt limit; API still enforces the due-time guard.
+- Ambiguous/in-progress states remain provider-reconciliation-only. GAP-102 remains PARTIAL.

@@ -3213,3 +3213,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P504 — P503 Superadmin source payload correction
 - Restored the verified full Superadmin chargeback integrity panel and UI contract source blobs; P503's first commit had written blob identifiers as file contents. P502 backend diagnostics remain present.
+
+
+## P505 — Evidence submission identity-bound manual retry
+- Added per-submission manual retry with exact evidence fingerprint/record identity guard and UI backoff/attempt-limit gating. Existing MFA and submit permission apply. GAP-102 remains PARTIAL.

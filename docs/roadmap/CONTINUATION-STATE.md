@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P504
-Latest known commit: P504 — see current main branch head
-Next product phase: P505
+Latest completed product phase at this checkpoint: P505
+Latest known commit: P505 — see current main branch head
+Next product phase: P506
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -410,3 +410,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P504 checkpoint
 - Restored P503 Superadmin chargeback integrity panel and UI contract from verified original source blobs. This corrects the P503 tree entries that contained literal blob IDs instead of source text; P502 backend diagnostics remain unchanged.
 - Post-commit verification of full UI and contract contents is required. Tests/build/browser acceptance remain owner-deferred.
+
+
+## P505 checkpoint
+- Added exact-record manual retry for failed evidence submissions. Retry requires the same current evidence fingerprint to resolve to the exact requested submission ID, and is gated by the backoff deadline and ten-attempt limit in both UI and service. Ambiguous outcomes are still reconciled, never resent blindly.
+- GAP-102 remains PARTIAL; provider certification and runtime acceptance remain outstanding.
