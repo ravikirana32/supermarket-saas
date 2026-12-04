@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P482
+Latest completed product phase at this checkpoint: P483
 Latest known commit: see current main branch head
-Next product phase: P483
+Next product phase: P484
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -41,7 +41,7 @@ Next product phase: P483
 6. If a new chat is needed, tell the user to continue with: "Continue Supermarket SaaS from the current main branch using docs/roadmap/CONTINUATION-STATE.md. Preserve all execution rules and continue Section F autonomously."
 
 ## Current checkpoint
-P482 — GST return period readiness sign-off.
+P483 — Partial marketplace seller reserve releases.
 Implementation and documentation commits are recorded in the P442 phase history. Latest source checkpoint: see the current main branch head.
 
 
