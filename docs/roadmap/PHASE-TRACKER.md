@@ -3270,3 +3270,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P517 — Return POD order and identity integrity
 - Added composite database correlation constraints and completion-time checks for exact return request/order/delivery/proof/driver/timestamp linkage. Store Admin shows linked POD provenance. GAP-211 remains PARTIAL.
+
+
+## P518 — Guest partial-return selection
+- Added guest returnable-line lookup, guest partial-return request schema and storefront selector using guest session token. GAP-211 remains PARTIAL.

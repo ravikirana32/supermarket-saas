@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P517
 Latest known commit: P517 — see current main branch head
-Next product phase: P518
+Next product phase: P519
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -475,3 +475,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P517 checkpoint
 - Strengthened P516 return POD linkage with composite FKs binding the request, order, delivery, proof, driver and proof timestamp. Inspection completion rechecks exact correlation; Store Admin displays delivery/driver/time.
 - GAP-211 remains PARTIAL; exchange price-difference and remaining return/marketplace lifecycle scope continue.
+
+
+## P518 checkpoint
+- Added rate-limited guest returnable-line lookup scoped to session user/store, optional guest return line scope, and guest storefront partial-return selector. Legacy guest requests without a line scope continue to default to full-order scope.
+- Contract authored, not executed. GAP-211 remains PARTIAL for full guest lifecycle and delivery/marketplace convergence.

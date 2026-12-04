@@ -118,12 +118,13 @@ export async function createOrderCancellationRequest(tenantId:string,userId:stri
  });
 }
 
-export async function listCustomerReturnableLines(tenantId:string,userId:string,orderId:string){
+export async function listCustomerReturnableLines(tenantId:string,userId:string,orderId:string,storeId?:string){
  return withTenantTransaction(tenantId,async tx=>{
   const orders=await sequelize.query<any>(`SELECT id FROM commerce.orders
    WHERE tenant_id=:tenantId AND id=:orderId AND status='completed'
+    AND (:storeId IS NULL OR store_id=:storeId)
     AND customer_id IN (SELECT id FROM commerce.customers WHERE tenant_id=:tenantId AND user_id=:userId)`,
-   {replacements:{tenantId,orderId,userId},type:QueryTypes.SELECT,transaction:tx});
+   {replacements:{tenantId,orderId,userId,storeId:storeId??null},type:QueryTypes.SELECT,transaction:tx});
   if(!orders.length)fail("RETURNABLE_ORDER_NOT_FOUND",404);
   return sequelize.query<any>(`SELECT ol.id AS "orderLineId",ol.line_number AS "lineNumber",ol.sku,
    ol.product_name AS "productName",ol.quantity::text AS "orderedQuantity",

@@ -1973,3 +1973,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 ## P517 — Return POD order and identity integrity
 - Added composite foreign keys that enforce same-order and same-tenant linkage across return request, delivery and exact POD proof/driver/timestamp. Inspection completion rechecks all correlations; Store Admin shows delivery, driver and proof time. GAP-211 remains PARTIAL.
+
+
+## P518 — Guest partial-return selection
+- Added guest-session-scoped returnable-line lookup and optional line/quantity payload for guest return requests. Guest storefront now uses its session token to show partial return selection; legacy requests without scope retain the full-order default.
+- GAP-211 remains PARTIAL for complete guest return journey and delivery/marketplace lifecycle convergence.

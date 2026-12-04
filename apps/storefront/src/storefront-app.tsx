@@ -327,8 +327,10 @@ export function StorefrontApp(){
   if(!reason||reason.trim().length<5)return;
   try{
    let returnLines:undefined|Array<{orderLineId:string;quantity:string}>;
-   if(isReturn&&accessToken){
-    const available=await apiRequest("/commerce/orders/"+orderId+"/returnable-lines") as Array<{orderLineId:string;lineNumber:number;sku:string;productName:string;remainingQuantity:string}>;
+   if(isReturn&&(accessToken||guestToken)){
+    const available=(guestToken&&!accessToken
+     ?await guestApiRequest(guestPath("orders/"+orderId+"/returnable-lines"))
+     :await apiRequest("/commerce/orders/"+orderId+"/returnable-lines")) as Array<{orderLineId:string;lineNumber:number;sku:string;productName:string;remainingQuantity:string}>;
     const lines=available.filter(line=>Number(line.remainingQuantity)>0);
     if(!lines.length)throw new Error("No returnable quantity remains for this order.");
     const promptText=lines.map(line=>line.lineNumber+". "+line.productName+" ("+line.sku+") — remaining "+line.remainingQuantity).join("\n");

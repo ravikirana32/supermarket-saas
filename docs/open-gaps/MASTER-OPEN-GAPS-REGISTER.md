@@ -2588,3 +2588,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P517 implementation update — Return POD correlation integrity
 - Composite FKs now bind each return POD link to the same order and tenant across request and delivery, and to the exact proof ID/delivery/driver/timestamp tuple. Completion revalidates the correlation. GAP-211 remains PARTIAL; no global gap-count/status promotion is made.
+
+
+### P518 — guest partial-return selection
+- Guest sessions can retrieve remaining returnable lines scoped to their session identity and store, then submit exact partial line quantities. Guest storefront uses the guest token for selection; legacy payloads remain compatible with full-order default.
+- GAP-211 remains PARTIAL; no global gap-count/status promotion.

@@ -6,7 +6,7 @@ import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
 import {rateLimit} from "../security/rate-limit.js";
 import {listAvailableDeliverySlots} from "../delivery/service.js";
-import {createOrderCancellationRequest,listCustomerCancellationRequests} from "../commerce/cancellation-service.js";
+import {createOrderCancellationRequest,listCustomerCancellationRequests,listCustomerReturnableLines} from "../commerce/cancellation-service.js";
 import {listCustomerOrderDisputes} from "../commerce/dispute-service.js";
 import {env} from "../config/env.js";
 import {applyCustomerReferralCode,getCustomerLoyalty,getCustomerLoyaltyRedemptionQuote,getOrCreateCustomerReferralCode} from "../loyalty/service.js";
@@ -181,11 +181,20 @@ storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest
   return res.json({data:await listCustomerOrderDisputes(ctx.tenantId,session.userId,id.data,session.storeId)});
  }catch(e){return next(e);}
 });
+storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/returnable-lines",
+ rateLimit({windowMs:60_000,max:30}),async(req,res,next)=>{
+ try{
+  const id=z.string().uuid().safeParse(req.params.orderId);if(!id.success)return res.status(400).json({error:"INVALID_ORDER_ID"});
+  const ctx=await guestContext(req);const session=await guestSession(req,ctx);
+  return res.json({data:await listCustomerReturnableLines(ctx.tenantId,session.userId,id.data,session.storeId)});
+ }catch(e){return next(e);}
+});
 storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/cancellation-requests",
  rateLimit({windowMs:60_000,max:10}),async(req,res,next)=>{
  try{
   const id=z.string().uuid().safeParse(req.params.orderId);if(!id.success)return res.status(400).json({error:"INVALID_ORDER_ID"});
-  const p=z.object({idempotencyKey:z.string().min(12).max(120),reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  const p=z.object({idempotencyKey:z.string().min(12).max(120),reason:z.string().trim().min(5).max(500),
+   returnLines:z.array(z.object({orderLineId:z.string().uuid(),quantity:z.string().regex(/^\\d{1,12}(\\.\\d{1,3})?$/)})).min(1).max(100).optional()}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   const ctx=await guestContext(req);const session=await guestSession(req,ctx);
   return res.status(201).json({data:await createOrderCancellationRequest(ctx.tenantId,session.userId,id.data,p.data,session.storeId)});

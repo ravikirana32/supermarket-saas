@@ -806,3 +806,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P517 implementation update — 2026-12-04
 - Hardened return POD linkage so a database row cannot cross-link a return request, order, delivery or proof identity; proof driver and timestamp are constrained to the immutable delivery proof. Inspection completion rechecks the exact chain.
 - GAP-211 remains PARTIAL.
+
+
+## P518 implementation update — 2026-12-04
+- Guest checkout users can now view returnable lines scoped to their guest session/store and select specific quantities through the storefront. Older guest payloads remain full-order default.
+- GAP-211 remains PARTIAL for remaining return lifecycle convergence.
