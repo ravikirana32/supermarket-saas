@@ -145,3 +145,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added date-bounded GST component reconciliation combining outward/input tax components, input-tax exceptions, HSN/SAC coverage, RCM assessments and approved payment evidence; Store Admin exposes preliminary component differences.
 - Explicitly not final tax payable or statutory filing. GAP-203 remains PARTIAL for ITC/set-off, return adjustments, full RCM treatment and GSTN acceptance. Contract authored, not executed; local build/API/PostgreSQL/RLS/browser acceptance owner-deferred.
 - Next phase: P460. Continue autonomously from current main.
+
+
+## P460 checkpoint
+- Added outstanding supplier TDS liability reporting and challan-referenced payment requests with allocations, independent recent-MFA maker-checker approval, balance revalidation and balanced liability-debit/bank-credit journal posting. Store Admin exposes request/review; tenant RLS and immutable evidence included.
+- Records external payment only; no bank transfer initiation, government challan verification or eTDS/FVU filing. GAP-204 remains PARTIAL. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
+- Next phase: P461. Continue autonomously from current main.
