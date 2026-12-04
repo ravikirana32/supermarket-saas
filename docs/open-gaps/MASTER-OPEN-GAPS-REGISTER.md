@@ -2942,3 +2942,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P589 implementation update — Exchange payment attempt freshness
 - Added read-only stale/expired payment attempt detection for requesting/unknown attempts older than 15 minutes and ready links beyond expiry, with latest attempt state, expiry, update timestamp and provider error surfaced in Store Admin.
 - GAP-211 remains PARTIAL. No automatic provider reissue or gap-count/status promotion is claimed.
+
+
+## P590 implementation update — Exchange duplicate payment evidence diagnostics
+- Added read-only duplicate confirmed provider reference and multiple confirmed attempts detection in exchange lifecycle reconciliation, with Store Admin counts. Intended to surface historical records that would block P588 uniqueness migration.
+- GAP-211 remains PARTIAL. No historical repair, gap count recalculation or status promotion is claimed.

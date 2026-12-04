@@ -868,3 +868,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added stale/expired exchange payment attempt diagnostics: requesting/unknown older than 15 minutes and ready links past expiry are flagged; Store Admin displays latest attempt state, expiry and error. No automatic reissue occurs.
 - GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/query plan, API/build/browser and Razorpay sandbox acceptance remain deferred.
 - Next phase: P590. Continue from current main without replaying earlier phases.
+
+
+## P590 checkpoint
+- Added diagnostics for historical duplicate confirmed provider payment references and multiple confirmed payment attempts within a settlement. Store Admin displays counts; no data is changed automatically.
+- GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/query plan, finance, build/browser and Razorpay acceptance remain deferred.
+- Next phase: P591. Continue from current main without replaying earlier phases.

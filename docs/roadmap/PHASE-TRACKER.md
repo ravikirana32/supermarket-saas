@@ -3620,3 +3620,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P589 — Exchange payment attempt freshness diagnostics
 - Added stale/expired exchange payment attempt detection and latest attempt diagnostics in Store Admin. No automatic payment-link reissue is triggered.
 - GAP-211 remains PARTIAL; source contract authored, not executed.
+
+
+## P590 — Historical duplicate exchange payment evidence diagnostics
+- Added duplicate confirmed provider reference and multiple-confirmed-attempt detection to exchange lifecycle reconciliation and Store Admin.
+- GAP-211 remains PARTIAL; source contract authored, not executed.

@@ -1168,3 +1168,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P589 implementation update — 2026-12-04
 - Flags exchange payment attempts stuck requesting/unknown beyond 15 minutes and ready links past expiry. Store Admin shows latest attempt state, expiry, last update and provider error. Diagnostics remain read-only.
 - GAP-211 remains PARTIAL.
+
+
+## P590 implementation update — 2026-12-04
+- Added read-only detection for provider payment reference reuse across confirmed attempts and multiple confirmed attempts for one exchange settlement. Store Admin displays both counts to support manual historical-data review.
+- GAP-211 remains PARTIAL.

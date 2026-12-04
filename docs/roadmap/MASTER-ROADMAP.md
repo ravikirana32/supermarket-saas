@@ -2328,3 +2328,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P589 — Exchange payment attempt freshness diagnostics
 - Exchange lifecycle reconciliation now flags payment attempts stuck in requesting/unknown for more than 15 minutes and ready payment links whose expiry has passed. It returns latest attempt status, expiry, update time and provider error; Store Admin exposes these details beside confirmed payment evidence.
 - Diagnostics are read-only and do not automatically create another payment link or dispatch a provider operation. GAP-211 remains PARTIAL.
+
+
+## P590 — Historical duplicate exchange payment evidence diagnostics
+- Added lifecycle reconciliation checks for duplicate confirmed provider payment references across exchange attempts and multiple confirmed payment attempts within one settlement. Store Admin displays both counts to support safe remediation before/after P588 uniqueness migration.
+- Diagnostics are read-only; no historical payment evidence is rewritten. GAP-211 remains PARTIAL.
