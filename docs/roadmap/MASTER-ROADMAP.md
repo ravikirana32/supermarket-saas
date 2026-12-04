@@ -2418,3 +2418,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Request requires an HTTPS support/dashboard evidence reference and explanation. Independent reviewer with recent MFA approves/rejects; approval revalidates the source is still outcome_unknown, has no reference and has no active reconciliation lease.
 - Approved reference is attached without changing outcome_unknown; provider status reconciliation must still confirm acceptance. No blind resend or provider acceptance is inferred.
 - GAP-102 remains PARTIAL pending provider/runtime acceptance.
+
+
+## P608 — Chargeback posting worker leases
+- Added durable processing status and expiring lease token to the chargeback ledger posting outbox. Workers atomically claim due pending or expired processing rows and recheck due/lease state under lock.
+- Successful posting clears the lease. Failed posting clears the lease and preserves capped exponential backoff and ten-attempt dead-lettering. Expired claims recover after worker crashes.
+- GAP-139 remains PARTIAL pending finance/provider/runtime acceptance.

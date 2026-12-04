@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P607
-Latest known commit: P607 — see current main branch head
-Next product phase: P608
+Latest completed product phase at this checkpoint: P608
+Latest known commit: P608 — see current main branch head
+Next product phase: P609
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -980,3 +980,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added a maker-checker workflow to recover missing provider evidence submission references. Operators submit the provider submission ID with HTTPS support/dashboard evidence; a different reviewer with recent MFA approves or rejects. Approval revalidates the source submission and lease state, attaches the reference, and leaves the record outcome_unknown for provider status lookup. It does not claim provider acceptance.
 - GAP-102 remains PARTIAL. Contract authored, not executed; migration/RLS, API/build/browser, multi-worker and provider sandbox acceptance remain deferred.
 - Next phase: P608. Continue from current main without replaying earlier phases.
+
+
+## P608 checkpoint
+- Chargeback ledger posting outbox now uses durable processing claims and two-minute worker leases. Due-time and lease expiry are rechecked under row lock; expired claims can be recovered after worker crashes. Success clears the lease; failures clear the lease and preserve capped backoff/dead-letter policy.
+- GAP-139 remains PARTIAL. Contract authored, not executed; migration/RLS, concurrent workers, finance, build and provider acceptance remain deferred.
+- Next phase: P609. Continue from current main without replaying earlier phases.

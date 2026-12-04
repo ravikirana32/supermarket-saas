@@ -1270,3 +1270,12 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Attach approved reference but retain outcome_unknown until provider lookup confirms the actual status.
 - Immutable tenant-scoped request/decision records and Superadmin review controls.
 - GAP-102 remains PARTIAL pending provider sandbox and runtime acceptance.
+
+
+## P608 delivered scope
+- Durable processing status, lease token and lease expiry for chargeback posting outbox.
+- Atomic due/expired claim with row locking.
+- Recheck pending next-attempt time and processing lease expiry before claim.
+- Clear lease on success/failure; recover expired processing claims after worker crash.
+- Preserve exponential retry schedule and ten-attempt dead-lettering.
+- GAP-139 remains PARTIAL pending local runtime and provider acceptance.

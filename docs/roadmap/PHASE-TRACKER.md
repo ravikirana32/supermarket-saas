@@ -3706,3 +3706,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P607 implementation update — 2026-12-04
 - Added immutable maker-checker recovery for ambiguous refund-dispute evidence submissions missing provider references. A verified provider ID and HTTPS support/dashboard evidence are submitted for independent review; approved IDs are attached only after source/lease revalidation and remain outcome_unknown pending provider lookup.
 - Added tenant RLS, append-only evidence, MFA/permission-gated APIs and Superadmin request/review controls. Contract authored, not executed. GAP-102 remains PARTIAL.
+
+
+## Section F — P608 implementation update — 2026-12-04
+- Chargeback posting outbox now uses durable processing leases to prevent concurrent workers from processing the same item and to recover abandoned claims after two minutes. Due-time is rechecked under row lock; retries retain exponential backoff and dead-lettering.
+- Contract authored, not executed. GAP-139 remains PARTIAL pending PostgreSQL/RLS, multi-worker and finance/provider acceptance.

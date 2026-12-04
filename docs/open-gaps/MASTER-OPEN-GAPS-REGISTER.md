@@ -3027,3 +3027,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P607 implementation update — Provider evidence reference recovery
 - Added a tenant-isolated immutable maker-checker process to recover missing provider submission IDs from external provider evidence. Approval is independent, MFA-gated and source/lease revalidated; the recovered reference is attached without claiming submission acceptance.
 - GAP-102 remains PARTIAL. No gap count/status promotion is made; provider lookup, sandbox and runtime acceptance remain outstanding.
+
+
+## P608 implementation update — Chargeback posting worker concurrency
+- Added expiring leases and processing state to chargeback posting outbox worker claims. Prevents overlapping workers from racing retries, enforces retry due times under row lock and recovers abandoned claims after expiry.
+- GAP-139 remains PARTIAL. No gap count/status promotion is made; PostgreSQL/RLS, multi-worker and finance/provider acceptance remain outstanding.

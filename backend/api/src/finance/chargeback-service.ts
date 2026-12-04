@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
@@ -17,24 +18,74 @@ export async function enqueueCommerceChargebackPostings(tx:any,tenantId:string,d
  }
 }
 export async function processCommerceChargebackPostingOutbox(tenantId:string,limit=100){
- const ids=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id FROM finance.chargeback_posting_outbox WHERE tenant_id=:tenantId AND status='pending' AND (next_attempt_at IS NULL OR next_attempt_at<=now()) ORDER BY CASE event_type WHEN 'reserve' THEN 0 ELSE 1 END,created_at,id LIMIT :limit",{replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
- let posted=0,blocked=0,failed=0;
- for(const item of ids){try{
-  const result=await withTenantTransaction(tenantId,async tx=>{
-   const rows=await sequelize.query<any>('SELECT o.*,d.store_id,d.provider_dispute_id FROM finance.chargeback_posting_outbox o JOIN commerce.order_disputes d ON d.id=o.dispute_id AND d.tenant_id=o.tenant_id WHERE o.tenant_id=:tenantId AND o.id=:id FOR UPDATE OF o',{replacements:{tenantId,id:item.id},type:QueryTypes.SELECT,transaction:tx});
-   if(!rows.length||rows[0].status==="posted")return "skipped";const row=rows[0];
-   if(row.event_type!=="reserve"){const prior=await sequelize.query<any>("SELECT status FROM finance.chargeback_posting_outbox WHERE tenant_id=:tenantId AND dispute_id=:disputeId AND event_type='reserve'",{replacements:{tenantId,disputeId:row.dispute_id},type:QueryTypes.SELECT,transaction:tx});if(!prior.length||prior[0].status!=="posted")return "blocked";}
-   const cfg=posting(row.event_type as EventType),dates=await sequelize.query<any>("SELECT CURRENT_DATE::text AS date",{type:QueryTypes.SELECT,transaction:tx});
-   const journal=await createJournalInTransaction(tx,tenantId,null,{entryDate:dates[0].date,description:"Chargeback "+row.event_type+" - "+row.provider_dispute_id,reference:row.provider_dispute_id,sourceType:"commerce_chargeback",sourceId:row.id,currencyCode:String(row.currency_code).trim().toUpperCase(),post:true,lines:[{accountCode:cfg.debit,storeId:row.store_id,description:cfg.description,debitMinor:String(row.amount_minor),creditMinor:"0"},{accountCode:cfg.credit,storeId:row.store_id,description:cfg.description,debitMinor:"0",creditMinor:String(row.amount_minor)}]});
-   await sequelize.query("INSERT INTO finance.chargeback_ledger(tenant_id,outbox_id,dispute_id,event_type,amount_minor,currency_code,debit_account_code,credit_account_code,journal_entry_id) VALUES(:tenantId,:outboxId,:disputeId,:eventType,:amount,:currency,:debit,:credit,:journalId)",{replacements:{tenantId,outboxId:row.id,disputeId:row.dispute_id,eventType:row.event_type,amount:row.amount_minor,currency:String(row.currency_code).trim().toUpperCase(),debit:cfg.debit,credit:cfg.credit,journalId:journal.id},transaction:tx});
-   await sequelize.query("UPDATE finance.chargeback_posting_outbox SET status='posted',journal_entry_id=:journalId,posted_at=now(),updated_at=now(),attempts=attempts+1,last_error=NULL WHERE tenant_id=:tenantId AND id=:id",{replacements:{tenantId,journalId:journal.id,id:row.id},transaction:tx});return "posted";
+ const ids=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id FROM finance.chargeback_posting_outbox
+  WHERE tenant_id=:tenantId AND ((status='pending' AND (next_attempt_at IS NULL OR next_attempt_at<=now()))
+   OR (status='processing' AND lease_expires_at<=now()))
+  ORDER BY CASE event_type WHEN 'reserve' THEN 0 ELSE 1 END,created_at,id LIMIT :limit`,
+  {replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
+ let posted=0,blocked=0,failed=0,skipped=0;
+ for(const item of ids){
+  const token=randomUUID();
+  const claim=await withTenantTransaction(tenantId,async tx=>{
+   const rows=await sequelize.query<any>("SELECT id,status,attempts,next_attempt_at,lease_expires_at FROM finance.chargeback_posting_outbox WHERE tenant_id=:tenantId AND id=:id FOR UPDATE",
+    {replacements:{tenantId,id:item.id},type:QueryTypes.SELECT,transaction:tx});
+   if(!rows.length||rows[0].status==="posted"||rows[0].status==="dead_lettered")return null;
+   const row=rows[0],due=row.status==="pending"?(!row.next_attempt_at||new Date(row.next_attempt_at).getTime()<=Date.now()):row.status==="processing"&&(!row.lease_expires_at||new Date(row.lease_expires_at).getTime()<=Date.now());
+   if(!due)return null;
+   if(Number(row.attempts)>=10){
+    await sequelize.query("UPDATE finance.chargeback_posting_outbox SET status='dead_lettered',dead_lettered_at=now(),lease_token=NULL,lease_expires_at=NULL,next_attempt_at=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+     {replacements:{tenantId,id:item.id},transaction:tx});return null;
+   }
+   const claimed=await sequelize.query<any>(`UPDATE finance.chargeback_posting_outbox
+    SET status='processing',attempts=attempts+1,last_attempt_at=now(),next_attempt_at=NULL,
+      lease_token=:token,lease_expires_at=now()+interval '2 minutes',updated_at=now()
+    WHERE tenant_id=:tenantId AND id=:id
+      AND ((status='pending' AND (next_attempt_at IS NULL OR next_attempt_at<=now()))
+       OR (status='processing' AND lease_expires_at<=now()))
+    RETURNING id`,{replacements:{tenantId,id:item.id,token},type:QueryTypes.SELECT,transaction:tx});
+   return claimed.length?token:null;
   });
-  if(result==="posted")posted++;else if(result==="blocked")blocked++;
- }catch(error){failed++;const message=error instanceof Error?error.message:"CHARGEBACK_POSTING_FAILED";await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE finance.chargeback_posting_outbox SET attempts=attempts+1,last_attempt_at=now(),last_error=:error,status=CASE WHEN attempts+1>=10 THEN 'dead_lettered' ELSE 'pending' END,dead_lettered_at=CASE WHEN attempts+1>=10 THEN now() ELSE NULL END,next_attempt_at=CASE WHEN attempts+1>=10 THEN NULL ELSE now()+(LEAST(3600,30*power(2,LEAST(attempts,7)))::int * interval '1 second') END,updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND status='pending'",{replacements:{tenantId,id:item.id,error:message.replace(/[\u0000-\u001f\u007f]/g," ").slice(0,240)},transaction:tx}));}}
- return {examined:ids.length,posted,blocked,failed};
+  if(!claim){skipped++;continue;}
+  try{
+   const result=await withTenantTransaction(tenantId,async tx=>{
+    const rows=await sequelize.query<any>(`SELECT o.*,d.store_id,d.provider_dispute_id FROM finance.chargeback_posting_outbox o
+     JOIN commerce.order_disputes d ON d.id=o.dispute_id AND d.tenant_id=o.tenant_id
+     WHERE o.tenant_id=:tenantId AND o.id=:id AND o.status='processing' AND o.lease_token=:token FOR UPDATE OF o`,
+     {replacements:{tenantId,id:item.id,token:claim},type:QueryTypes.SELECT,transaction:tx});
+    if(!rows.length)return "skipped";const row=rows[0];
+    if(row.event_type!=="reserve"){
+     const prior=await sequelize.query<any>("SELECT status FROM finance.chargeback_posting_outbox WHERE tenant_id=:tenantId AND dispute_id=:disputeId AND event_type='reserve'",
+      {replacements:{tenantId,disputeId:row.dispute_id},type:QueryTypes.SELECT,transaction:tx});
+     if(!prior.length||prior[0].status!=="posted"){
+      await sequelize.query(`UPDATE finance.chargeback_posting_outbox SET status='pending',next_attempt_at=now()+interval '30 seconds',
+       lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND lease_token=:token`,
+       {replacements:{tenantId,id:item.id,token:claim},transaction:tx});return "blocked";
+     }
+    }
+    const cfg=posting(row.event_type as EventType),dates=await sequelize.query<any>("SELECT CURRENT_DATE::text AS date",{type:QueryTypes.SELECT,transaction:tx});
+    const journal=await createJournalInTransaction(tx,tenantId,null,{entryDate:dates[0].date,description:"Chargeback "+row.event_type+" - "+row.provider_dispute_id,reference:row.provider_dispute_id,sourceType:"commerce_chargeback",sourceId:row.id,currencyCode:String(row.currency_code).trim().toUpperCase(),post:true,lines:[{accountCode:cfg.debit,storeId:row.store_id,description:cfg.description,debitMinor:String(row.amount_minor),creditMinor:"0"},{accountCode:cfg.credit,storeId:row.store_id,description:cfg.description,debitMinor:"0",creditMinor:String(row.amount_minor)}]});
+    await sequelize.query("INSERT INTO finance.chargeback_ledger(tenant_id,outbox_id,dispute_id,event_type,amount_minor,currency_code,debit_account_code,credit_account_code,journal_entry_id) VALUES(:tenantId,:outboxId,:disputeId,:eventType,:amount,:currency,:debit,:credit,:journalId)",
+     {replacements:{tenantId,outboxId:row.id,disputeId:row.dispute_id,eventType:row.event_type,amount:row.amount_minor,currency:String(row.currency_code).trim().toUpperCase(),debit:cfg.debit,credit:cfg.credit,journalId:journal.id},transaction:tx});
+    await sequelize.query(`UPDATE finance.chargeback_posting_outbox SET status='posted',journal_entry_id=:journalId,posted_at=now(),
+     lease_token=NULL,lease_expires_at=NULL,updated_at=now(),last_error=NULL WHERE tenant_id=:tenantId AND id=:id AND lease_token=:token`,
+     {replacements:{tenantId,journalId:journal.id,id:row.id,token:claim},transaction:tx});return "posted";
+   });
+   if(result==="posted")posted++;else if(result==="blocked")blocked++;else skipped++;
+  }catch(error){
+   failed++;const message=(error instanceof Error?error.message:"CHARGEBACK_POSTING_FAILED").replace(/[\u0000-\u001f\u007f]/g," ").slice(0,240);
+   await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE finance.chargeback_posting_outbox
+    SET last_error=:error,status=CASE WHEN attempts>=10 THEN 'dead_lettered' ELSE 'pending' END,
+      dead_lettered_at=CASE WHEN attempts>=10 THEN now() ELSE NULL END,
+      next_attempt_at=CASE WHEN attempts>=10 THEN NULL ELSE now()+(LEAST(3600,30*power(2,LEAST(attempts-1,7)))::int*interval '1 second') END,
+      lease_token=NULL,lease_expires_at=NULL,updated_at=now()
+    WHERE tenant_id=:tenantId AND id=:id AND status='processing' AND lease_token=:token`,
+    {replacements:{tenantId,id:item.id,token:claim,error:message},transaction:tx}));
+  }
+ }
+ return {examined:ids.length,posted,blocked,failed,skipped};
 }
 export async function listCommerceChargebackPostings(tenantId:string,limit=100){
- return withTenantTransaction(tenantId,tx=>sequelize.query<any>('SELECT o.id,o.dispute_id AS "disputeId",d.provider_code AS "providerCode",d.provider_dispute_id AS "providerDisputeId",d.order_id AS "orderId",d.store_id AS "storeId",o.event_type AS "eventType",o.amount_minor::text AS "amountMinor",o.currency_code AS "currencyCode",o.status,o.attempts,o.last_error AS "lastError",o.next_attempt_at AS "nextAttemptAt",o.last_attempt_at AS "lastAttemptAt",o.dead_lettered_at AS "deadLetteredAt",o.journal_entry_id AS "journalEntryId",o.created_at AS "createdAt",o.posted_at AS "postedAt" FROM finance.chargeback_posting_outbox o JOIN commerce.order_disputes d ON d.id=o.dispute_id AND d.tenant_id=o.tenant_id WHERE o.tenant_id=:tenantId ORDER BY o.created_at DESC,o.id LIMIT :limit',{replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>('SELECT o.id,o.dispute_id AS "disputeId",d.provider_code AS "providerCode",d.provider_dispute_id AS "providerDisputeId",d.order_id AS "orderId",d.store_id AS "storeId",o.event_type AS "eventType",o.amount_minor::text AS "amountMinor",o.currency_code AS "currencyCode",o.status,o.attempts,o.last_error AS "lastError",o.next_attempt_at AS "nextAttemptAt",o.last_attempt_at AS "lastAttemptAt",o.dead_lettered_at AS "deadLetteredAt",o.lease_expires_at AS "leaseExpiresAt",o.journal_entry_id AS "journalEntryId",o.created_at AS "createdAt",o.posted_at AS "postedAt" FROM finance.chargeback_posting_outbox o JOIN commerce.order_disputes d ON d.id=o.dispute_id AND d.tenant_id=o.tenant_id WHERE o.tenant_id=:tenantId ORDER BY o.created_at DESC,o.id LIMIT :limit',{replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
 }
 export async function retryCommerceChargebackPosting(tenantId:string,outboxId:string,actorId:string){
  return withTenantTransaction(tenantId,async tx=>{
@@ -43,7 +94,7 @@ export async function retryCommerceChargebackPosting(tenantId:string,outboxId:st
   if(rows[0].status!=="dead_lettered")fail("CHARGEBACK_POSTING_NOT_DEAD_LETTERED",409);
   const posted=await sequelize.query<any>("SELECT id FROM finance.chargeback_ledger WHERE tenant_id=:tenantId AND outbox_id=:id",{replacements:{tenantId,id:outboxId},type:QueryTypes.SELECT,transaction:tx});
   if(posted.length)fail("CHARGEBACK_POSTING_ALREADY_HAS_LEDGER",409);
-  await sequelize.query("UPDATE finance.chargeback_posting_outbox SET status='pending',attempts=0,last_error=NULL,last_attempt_at=now(),next_attempt_at=now(),dead_lettered_at=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND status='dead_lettered'",{replacements:{tenantId,id:outboxId},transaction:tx});
+  await sequelize.query("UPDATE finance.chargeback_posting_outbox SET status='pending',attempts=0,last_error=NULL,last_attempt_at=now(),next_attempt_at=now(),dead_lettered_at=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND status='dead_lettered'",{replacements:{tenantId,id:outboxId},transaction:tx});
   return {id:outboxId,status:"pending",queuedBy:actorId};
  });
 }
