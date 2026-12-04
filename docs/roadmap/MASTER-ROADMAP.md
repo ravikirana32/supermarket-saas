@@ -1796,3 +1796,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P472 | GSTR-1/GSTR-3B source readiness matrix | Source delivered - runtime pending | Add separate return-type readiness blockers and warnings to the audited preparation pack, with period-bounded RCM payment evidence and explicit unconfigured electronic submission state |
 
 | P473 | Governed GST GSP connector and return submission lifecycle | Source delivered - runtime/provider acceptance pending | Encrypted tenant GSP configuration, MFA maker-checker governance, source-readiness-gated GSTR-1/GSTR-3B snapshots, immutable SHA-256/idempotency and review queue; outbound transport deliberately disabled |
+
+| P474 | GST provider response receipt evidence lifecycle | Source delivered - external verification pending | Capture idempotent provider receipt metadata and response digest against approved submission; independent review records manual-unverified evidence without changing filing status |
