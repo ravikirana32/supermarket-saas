@@ -2664,3 +2664,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added detail history and MFA-protected actions to retry seller transfer recovery or reconcile the associated payment/payout attempt.
 - Added a reservation ledger linking each future-payout recovery allocation to its marketplace payment attempt. Reservation records are created with the payment attempt, marked applied only after successful capture/transfer reconciliation, and backfilled from P395 allocation snapshots.
 - Added platform-read RLS policies for recovery, event, reservation, dispute and payment-attempt data while retaining customer ownership policies for normal access. GAP-182 remains PARTIAL for expiry-driven reservation release, platform-wide reserve policy, provider sandbox and local acceptance.
+
+
+## P397 — Marketplace recovery reservation expiry and safe release
+- Extended the existing Razorpay reconciliation worker to record provider order lookup misses for ambiguous order-creation attempts with no persisted provider order ID.
+- A release requires two exact-note provider searches with no match, an attempt age of at least 24 hours, and lookups separated by at least 24 hours. Known provider orders and attempts with a payment ID remain reserved.
+- Atomically marks the attempt failed, releases only still-reserved recovery allocations, decrements seller receivable reservations and writes append-only recovery/parent-order evidence.
+- The Superadmin queue can inspect released reservation state and immutable event metadata. GAP-182 remains PARTIAL for platform-wide reserve policy and provider/runtime acceptance.

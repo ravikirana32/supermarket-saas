@@ -346,3 +346,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added Superadmin marketplace dispute recovery queue, cross-tenant filtering, summary totals, per-recovery event history and MFA-protected retry/reconciliation actions.
 - Future-payout reservations are now linked to payment attempts and visible with attempt status. They are finalized only after capture/transfer reconciliation; existing P395 allocation snapshots are backfilled.
 - Platform read policies are additive and do not remove user-scoped RLS. GAP-182 remains PARTIAL for expiry-driven reservation release, platform-wide reserve policy and provider/runtime acceptance.
+
+
+## Section F — P397 implementation update — 2026-12-04
+- Added safe reservation release for ambiguous marketplace payment-order creation only after two provider order searches return no exact match, with at least 24 hours between checks and an attempt age of at least 24 hours.
+- The release transaction fails the uncreated attempt, releases only still-reserved recovery allocations, decrements seller reserved receivables and appends immutable recovery/parent-order events.
+- Known provider orders, captured/payment-identified attempts and other ambiguous outcomes remain held. The Superadmin recovery event history exposes release evidence.
+- GAP-182 remains PARTIAL for platform-wide rolling/percentage reserve policy, provider sandbox and owner-deferred runtime acceptance.

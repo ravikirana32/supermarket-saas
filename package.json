@@ -301,7 +301,8 @@
     "test:p392-marketplace-dispute-convergence": "node --test scripts/p392-marketplace-dispute-convergence.test.mjs",
     "test:p394-marketplace-dispute-transfer-recovery": "node --test scripts/p394-marketplace-dispute-transfer-recovery.test.mjs",
     "test:p395-marketplace-seller-recovery-netting": "node --test scripts/p395-marketplace-seller-recovery-netting.test.mjs",
-    "test:p396-marketplace-dispute-recovery-monitor": "node --test scripts/p396-marketplace-dispute-recovery-monitor.test.mjs"
+    "test:p396-marketplace-dispute-recovery-monitor": "node --test scripts/p396-marketplace-dispute-recovery-monitor.test.mjs",
+    "test:p397-marketplace-recovery-reservation-release": "node --test scripts/p397-marketplace-recovery-reservation-release-contract.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.0",

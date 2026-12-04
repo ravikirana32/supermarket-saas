@@ -35,6 +35,74 @@ async function reconcileTransferReversals(userId:string,parentOrderId:string){
  }
  return {reconciled,pending,failed};
 }
+
+async function recordProviderOrderLookupMiss(userId:string,attemptId:string,parentOrderId:string){
+ return txUser(userId,async tx=>{
+  const locked=await sequelize.query<any>(`SELECT id,status,provider_order_id,provider_payment_id,provider_lookup_miss_count,
+   last_provider_lookup_miss_at FROM marketplace.parent_payment_attempts
+   WHERE id=:attemptId AND parent_order_id=:parentOrderId AND user_id=:userId FOR UPDATE`,
+   {replacements:{attemptId,parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!locked.length)return {released:false,reason:"attempt_missing"};
+  const attempt=locked[0];
+  if(!["creating","outcome_unknown"].includes(String(attempt.status))||attempt.provider_order_id||attempt.provider_payment_id)
+   return {released:false,reason:"attempt_not_release_eligible"};
+  const miss=await sequelize.query<any>(`UPDATE marketplace.parent_payment_attempts
+   SET provider_lookup_miss_count=provider_lookup_miss_count+1,last_provider_lookup_miss_at=now(),updated_at=now()
+   WHERE id=:attemptId AND user_id=:userId AND created_at<=now()-interval '24 hours'
+    AND (provider_lookup_miss_count=0 OR last_provider_lookup_miss_at<=now()-interval '24 hours')
+   RETURNING provider_lookup_miss_count AS "lookupMissCount"`,
+   {replacements:{attemptId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!miss.length)return {released:false,reason:"waiting_for_second_absence_check",lookupMissCount:Number(attempt.provider_lookup_miss_count??0)};
+  const lookupMissCount=Number(miss[0].lookupMissCount);
+  if(lookupMissCount<2)return {released:false,reason:"first_absence_check_recorded",lookupMissCount};
+  const reservations=await sequelize.query<any>(`SELECT v.id AS "reservationId",v.recovery_id AS "recoveryId",
+   v.amount_minor::text AS "amountMinor",v.tenant_id AS "tenantId",r.parent_dispute_id AS "parentDisputeId",
+   r.parent_order_id AS "recoveryParentOrderId",v.status FROM marketplace.parent_order_dispute_recovery_reservations v
+   JOIN marketplace.parent_order_dispute_recoveries r ON r.id=v.recovery_id AND r.user_id=v.user_id
+   WHERE v.parent_payment_attempt_id=:attemptId AND v.user_id=:userId
+   ORDER BY v.created_at,v.id FOR UPDATE OF v,r`,
+   {replacements:{attemptId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(reservations.some((r:any)=>r.status==="applied"))fail("MARKETPLACE_RECOVERY_RESERVATION_ALREADY_APPLIED",409);
+  let released=0;
+  for(const reservation of reservations){
+   if(reservation.status!=="reserved")continue;
+   const amount=String(reservation.amountMinor);
+   const recovery=await sequelize.query<any>(`UPDATE marketplace.parent_order_dispute_recoveries
+    SET reserved_amount_minor=reserved_amount_minor-:amount::bigint,updated_at=now()
+    WHERE id=:recoveryId AND user_id=:userId AND reserved_amount_minor>=:amount::bigint
+    RETURNING reserved_amount_minor::text AS "remainingReservedMinor"`,
+    {replacements:{amount,recoveryId:reservation.recoveryId,userId},type:QueryTypes.SELECT,transaction:tx});
+   if(!recovery.length)fail("MARKETPLACE_RECOVERY_RESERVATION_RELEASE_CONFLICT",409);
+   const changed=await sequelize.query<any>(`UPDATE marketplace.parent_order_dispute_recovery_reservations
+    SET status='released',updated_at=now()
+    WHERE id=:reservationId AND user_id=:userId AND status='reserved' RETURNING id`,
+    {replacements:{reservationId:reservation.reservationId,userId},type:QueryTypes.SELECT,transaction:tx});
+   if(!changed.length)fail("MARKETPLACE_RECOVERY_RESERVATION_RELEASE_RACE",409);
+   await sequelize.query(`INSERT INTO marketplace.parent_order_dispute_recovery_events
+    (recovery_id,parent_dispute_id,parent_order_id,user_id,tenant_id,event_key,event_type,metadata)
+    VALUES(:recoveryId,:disputeId,:parentId,:userId,:tenantId,:eventKey,'reservation_released',CAST(:metadata AS jsonb))
+    ON CONFLICT(tenant_id,event_key) DO NOTHING`,
+    {replacements:{recoveryId:reservation.recoveryId,disputeId:reservation.parentDisputeId,parentId:reservation.recoveryParentOrderId,
+     userId,tenantId:reservation.tenantId,eventKey:"provider-order-absent:"+attemptId+":"+reservation.recoveryId,
+     metadata:JSON.stringify({attemptId,amountMinor:amount,reason:"provider_order_absent_after_two_lookups_24h_apart",
+      lookupMissCount,remainingReservedMinor:recovery[0].remainingReservedMinor})},transaction:tx});
+   released++;
+  }
+  const failed=await sequelize.query<any>(`UPDATE marketplace.parent_payment_attempts
+   SET status='failed',failure_code='PROVIDER_ORDER_NOT_FOUND_AFTER_REPEATED_LOOKUP',
+    recovery_reservations_released_at=now(),updated_at=now()
+   WHERE id=:attemptId AND user_id=:userId AND status IN ('creating','outcome_unknown')
+    AND provider_order_id IS NULL AND provider_payment_id IS NULL RETURNING id`,
+   {replacements:{attemptId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!failed.length)fail("MARKETPLACE_PAYMENT_ATTEMPT_RELEASE_STATE_CONFLICT",409);
+  await sequelize.query(`INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata)
+   VALUES(:parentOrderId,:userId,'marketplace_payment_order_absence_confirmed',CAST(:metadata AS jsonb))`,
+   {replacements:{parentOrderId,userId,metadata:JSON.stringify({attemptId,lookupMissCount,releasedReservations:released,
+    reason:"provider_order_absent_after_two_lookups_24h_apart"})},transaction:tx});
+  return {released:true,releasedReservations:released,lookupMissCount,attemptId};
+ });
+}
+
 export async function reconcileMarketplaceRazorpayOrder(userId:string,parentOrderId:string,actorId:string){
  const rows=await txUser(userId,tx=>sequelize.query<any>("SELECT a.id,a.provider_order_id,a.status,a.amount_minor::text AS amount,a.allocation_snapshot,p.order_number,p.currency_code,p.total_minor::text AS parent_amount FROM marketplace.parent_payment_attempts a JOIN marketplace.parent_orders p ON p.id=a.parent_order_id AND p.user_id=a.user_id WHERE a.parent_order_id=:p AND a.user_id=:u ORDER BY a.created_at DESC LIMIT 1 FOR UPDATE OF a",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx}));
  if(!rows.length)fail("MARKETPLACE_PAYMENT_ATTEMPT_NOT_FOUND",404);
@@ -44,12 +112,14 @@ export async function reconcileMarketplaceRazorpayOrder(userId:string,parentOrde
  if(!orderId){
   if(!["creating","outcome_unknown"].includes(a.status))fail("MARKETPLACE_PAYMENT_ORDER_ID_MISSING",409);
   const list=await get("/v1/orders?receipt="+encodeURIComponent(String(a.order_number).slice(0,40))+"&count=100");
-  const matches=(list.items??[]).filter((o:any)=>o.notes?.attemptId===a.id&&o.notes?.parentOrderId===parentOrderId&&o.notes?.userId===userId);
-  if(!matches.length)return {status:"not_found_yet",attemptId:a.id,retryable:true};
+  if(!Array.isArray(list.items))fail("RAZORPAY_ORDER_LIST_RESPONSE_INVALID",502);
+  if(list.items.length>=100)fail("RAZORPAY_ORDER_LIST_RESPONSE_TRUNCATED",502);
+  const matches=list.items.filter((o:any)=>o.notes?.attemptId===a.id&&o.notes?.parentOrderId===parentOrderId&&o.notes?.userId===userId);
+  if(!matches.length){const release=await recordProviderOrderLookupMiss(userId,a.id,parentOrderId);return release.released?{status:"failed_order_absent",...release}:{status:"not_found_yet",attemptId:a.id,retryable:true,...release};}
   if(matches.length!==1)fail("RAZORPAY_ORDER_RECONCILIATION_COLLISION",409);
   orderId=String(matches[0].id);
   await txUser(userId,async tx=>{
-   await sequelize.query("UPDATE marketplace.parent_payment_attempts SET provider_order_id=:oid,status='created',failure_code=NULL,provider_response=CAST(:r AS jsonb),updated_at=now() WHERE id=:id AND user_id=:u",{replacements:{oid:orderId,r:JSON.stringify({id:orderId,status:matches[0].status,source:"provider_reconciliation"}),id:a.id,u:userId},transaction:tx});
+   await sequelize.query("UPDATE marketplace.parent_payment_attempts SET provider_order_id=:oid,status='created',failure_code=NULL,provider_lookup_miss_count=0,last_provider_lookup_miss_at=NULL,provider_response=CAST(:r AS jsonb),updated_at=now() WHERE id=:id AND user_id=:u",{replacements:{oid:orderId,r:JSON.stringify({id:orderId,status:matches[0].status,source:"provider_reconciliation"}),id:a.id,u:userId},transaction:tx});
    await sequelize.query("INSERT INTO marketplace.razorpay_webhook_lookup(provider_order_id,parent_order_id,user_id) VALUES(:oid,:p,:u) ON CONFLICT(provider_order_id) DO NOTHING",{replacements:{oid:orderId,p:parentOrderId,u:userId},transaction:tx});
   });
  }
@@ -125,7 +195,7 @@ export async function runMarketplaceRazorpayReconciliation(batchSize=25,minAgeSe
   const rows=await txUser(user.user_id,tx=>sequelize.query<any>("SELECT p.id FROM marketplace.parent_orders p JOIN marketplace.parent_payment_attempts a ON a.parent_order_id=p.id AND a.user_id=p.user_id WHERE p.user_id=:u AND COALESCE(a.reconciliation_checked_at,a.created_at)<=now()-(:age*interval '1 second') AND (a.status IN ('creating','outcome_unknown','created') OR EXISTS(SELECT 1 FROM marketplace.parent_order_events e WHERE e.parent_order_id=p.id AND e.user_id=p.user_id AND e.event_type='marketplace_route_transfer_attention' AND COALESCE(e.metadata->>'resolved','false')<>'true') OR EXISTS(SELECT 1 FROM marketplace.parent_payment_transfers t WHERE t.parent_order_id=p.id AND t.user_id=p.user_id AND t.status IN ('pending','created','attention_required')) OR EXISTS(SELECT 1 FROM marketplace.parent_payment_transfer_reversals r WHERE r.parent_order_id=p.id AND r.user_id=p.user_id AND r.status IN ('creating','outcome_unknown','pending','attention_required')) OR EXISTS(SELECT 1 FROM marketplace.parent_payment_refunds r WHERE r.parent_order_id=p.id AND r.user_id=p.user_id AND (r.status IN ('reversal_pending','refund_pending') OR (r.status='attention_required' AND r.provider_refund_id IS NOT NULL)))) ORDER BY p.created_at,p.id LIMIT :limit",{replacements:{u:user.user_id,age,limit:remaining},type:QueryTypes.SELECT,transaction:tx}));
   candidates.push(...rows.map((row:any)=>({userId:user.user_id,parentOrderId:row.id})));
  }
- let examined=0,reconciled=0,pending=0,failed=0;
- for(const candidate of candidates){examined++;try{const result=await reconcileMarketplaceRazorpayOrder(candidate.userId,candidate.parentOrderId,"system:marketplace-razorpay-reconciliation-worker");if(result.status==="captured")reconciled++;else pending++;}catch{failed++;}}
- return {examined,reconciled,pending,failed};
+ let examined=0,reconciled=0,pending=0,failed=0,releasedReservations=0;
+ for(const candidate of candidates){examined++;try{const result=await reconcileMarketplaceRazorpayOrder(candidate.userId,candidate.parentOrderId,"system:marketplace-razorpay-reconciliation-worker");if(result.status==="captured")reconciled++;else if(result.status==="failed_order_absent")releasedReservations+=Number(result.releasedReservations??0);else pending++;}catch{failed++;}}
+ return {examined,reconciled,pending,failed,releasedReservations};
 }
