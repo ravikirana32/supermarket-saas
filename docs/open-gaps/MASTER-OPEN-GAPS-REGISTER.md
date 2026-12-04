@@ -2372,3 +2372,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P469 implementation update — GSTR-3B ITC utilization preview
 - Added evidence-backed opening electronic credit ledger input and a preliminary component-wise utilization preview based on approved non-RCM supplier ITC, invoice FX snapshots, approved reversals and tax-side classified GST return adjustments. IGST-first ordering and both permitted cross-utilization sequences are configurable; no CGST-to-SGST cross-use is allowed; cess remains cess-only.
 - RCM liability is cash-only and RCM ITC is excluded until payment evidence is independently verified. Preview is not GSTN validated or filed. GAP-203 remains PARTIAL. No count/status promotion.
+
+## P470 implementation update — RCM payment-to-assessment evidence
+- Added assessment-linked RCM payment allocations with tenant-safe foreign keys, exact component liability-account mapping from original RCM journal evidence, invoice-FX conversion, cumulative pending/approved cap checks and aggregate liability cap checks. Legacy aggregate allocations remain supported but are not eligible invoice-specific evidence.
+- RCM payment listing exposes linked assessments and whether the external payment is matched to a bank statement. P471 will use only approved, assessment-linked and bank-matched allocations for RCM ITC eligibility. GAP-203 remains PARTIAL; government challan/GSTN verification and filing remain. No count/status promotion.

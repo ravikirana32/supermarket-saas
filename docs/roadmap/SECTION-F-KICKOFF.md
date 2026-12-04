@@ -586,3 +586,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added GSTR-3B ITC utilization preview with opening electronic credit ledger evidence, invoice-FX converted eligible supplier credits, approved reversal deductions and input/output adjustment classification. Both permitted cross-utilization directions have separately configurable CGST/SGST sequence; CGST and SGST cannot offset each other; cess remains same-head.
 - RCM tax liability is cash-only and RCM ITC is reported separately but excluded pending verified payment evidence. Preview reports cash requirement before cash-ledger balance and does not file a return.
 - GAP-203 remains PARTIAL for complete statutory adjustments, RCM ITC/payment verification, GSTN validation/authentication/filing. Local validation owner-deferred.
+
+## Section F — P470 implementation update — 2026-12-04
+- RCM payment allocations can now reference a tenant-owned RCM assessment and its original journal component liability account. The service validates RCM applicability, account mapping, FX-converted component cap and cumulative pending/approved allocations; aggregate liability totals remain capped.
+- Payment request list exposes bank statement match state and linked assessment IDs. Store Admin instructs finance to provide assessment linkage for invoice-specific RCM ITC evidence. Aggregate legacy allocations remain valid but are not invoice-specific ITC evidence.
+- Corrected RCM payment digit-only amount validation. GAP-203 remains PARTIAL for independent government challan/GSTN verification and statutory filing. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.

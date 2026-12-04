@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P469
+Latest completed product phase at this checkpoint: P470
 Latest known commit: see current main branch head
-Next product phase: P470
+Next product phase: P471
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -208,3 +208,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Applies IGST credit to IGST first, then CGST/SGST in separately configurable permitted order; CGST and SGST credits each first offset their own liability before either offsets IGST; CGST credit offsets CGST then IGST; SGST offsets SGST then IGST; cess offsets cess only. No CGST-to-SGST cross-use. RCM liability is cash-only; RCM ITC is shown separately and excluded pending verified payment evidence.
 - GST adjustment records now carry input/output tax side; customer credit/debit notes map to output, supplier credit/debit notes to input. Contract authored, not executed; migration/rollback, PostgreSQL/RLS/FX/build/API/browser acceptance owner-deferred. GAP-203 remains PARTIAL; preview does not file/validate with GSTN.
 - Next phase: P470 — improve RCM ITC payment evidence matching and return readiness; do not claim filing absent authorized GSP/GSTN provider integration and verified acceptance.
+
+
+## P470 checkpoint
+- RCM payment allocations can be linked to exact tenant-owned RCM assessments and component liability accounts from original RCM journal evidence. The service validates applicable RCM review, original liability-account mapping, invoice FX conversion, cumulative pending/approved allocation caps and total outstanding liability.
+- Aggregate legacy RCM payment allocations remain supported but cannot prove invoice-specific RCM ITC. Payment request list exposes assessment IDs and bank statement match status; Store Admin prompts for assessment linkage.
+- Fixed RCM payment digit-only amount regex in service and route. Contract authored, not executed; migration/rollback, PostgreSQL/RLS/concurrency, bank-match, build/API/browser acceptance owner-deferred. GAP-203 remains PARTIAL.
+- Next phase: P471 — include only approved, assessment-linked, bank-matched RCM payments in GSTR-3B ITC preview and reconcile RCM liability payment evidence.

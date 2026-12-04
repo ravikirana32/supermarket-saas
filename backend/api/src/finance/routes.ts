@@ -531,7 +531,7 @@ financeRouter.get("/finance/supplier-invoice-rcm-payment-requests",requireTenant
 financeRouter.post("/finance/supplier-invoice-rcm-payment-requests",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
  try{const p=z.object({challanReference:z.string().trim().min(4).max(120),paymentReference:z.string().trim().min(4).max(120),
   paymentDate:z.string().date(),bankAccountCode:z.string().trim().min(2).max(24),
-  allocations:z.array(z.object({liabilityAccountCode:z.string().trim().min(2).max(24),amountMinor:z.string().regex(/^\\d{1,14}$/)}).strict()).min(1).max(20)
+  allocations:z.array(z.object({assessmentId:z.string().uuid().nullable().optional(),liabilityAccountCode:z.string().trim().min(2).max(24),amountMinor:z.string().regex(/^[0-9]{1,14}$/)}).strict()).min(1).max(20)
  }).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await createSupplierInvoiceRcmPaymentRequest(req.tenant!.tenantId,req.auth!.userId,p.data)});
