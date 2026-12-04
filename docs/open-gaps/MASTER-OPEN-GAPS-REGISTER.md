@@ -2296,3 +2296,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P450 implementation update — HSN/SAC quantity summary
 - Added sale quantity and catalogue unit code to the HSN/SAC outward GST management summary, keeping unit and tax-rate buckets separate for POS/ecommerce sales.
 - GAP-203 remains PARTIAL for certified UQC/statutory summary format, HSN validation, return adjustments/reconciliation, reverse charge and official GSTR filing. No count/status promotion.
+
+## P451 implementation update — Supplier invoice HSN/SAC
+- Added optional supplier invoice line HSN/SAC capture, GST purchase register inclusion and a tenant/date-scoped supplier input HSN summary with tax components and unclassified tax differences.
+- GAP-203 remains PARTIAL for supplier-code verification, historical backfill, ITC eligibility, statutory adjustments/reverse charge and official filing. No count/status promotion.
