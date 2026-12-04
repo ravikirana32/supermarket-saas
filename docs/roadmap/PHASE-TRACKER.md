@@ -2966,3 +2966,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P447 — Product HSN/SAC classification and sales snapshots
 - Added optional validated HSN/SAC code to catalogue create/list/CSV and JSON bulk import/export plus an MFA/audited update endpoint. Pricing snapshots the classification onto POS and ecommerce lines; GST sales export and rate-wise summary include the snapshot.
 - Historical rows remain unclassified until governed backfill. GAP-203 remains PARTIAL for verified classification coverage, statutory HSN summary rules, return adjustments, reverse charge and filing. Migration/build/POS/ecommerce/PostgreSQL/RLS/browser acceptance remains owner-deferred.
+
+## P448 — HSN/SAC transaction classification coverage
+- Added tenant/date/store-scoped coverage reporting for POS and paid/refunded ecommerce lines, including classified/unclassified counts, coverage basis points and unclassified taxable value; Store Admin exposes the report.
+- Coverage does not validate HSN/SAC code correctness or statutory summary eligibility. GAP-203 remains PARTIAL for historical classification/backfill, statutory rules, return adjustments, reverse charge and filing. Runtime/build/database/browser acceptance remains owner-deferred.
