@@ -21,7 +21,7 @@ CREATE TABLE finance.gst_return_opening_balance_evidence(
  UNIQUE(id,tenant_id),UNIQUE(tenant_id,idempotency_key),
  CHECK(to_char(as_of_date,'YYYY-MM')=return_period),
  CHECK((balance_type='electronic_cash_ledger' AND interest_minor=0 AND late_fee_minor=0) OR balance_type='opening_tax_liability'),
- CHECK((igst_minor+cgst_minor+sgst_minor+cess_minor+interest_minor+late_fee_minor)>0),
+
  CHECK((status='pending_review' AND reviewed_by IS NULL AND reviewed_at IS NULL) OR (status IN ('approved','rejected') AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)),
  CHECK(review_note IS NULL OR length(trim(review_note))>=5)
 );
