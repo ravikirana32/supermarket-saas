@@ -209,7 +209,7 @@ export async function dispatchOrderExchangeSettlementRefund(tenantId:string,stor
   const x=rows[0];if(x.settlementType!=="customer_refund"||!["refund_due","refund_pending"].includes(x.settlementStatus))fail("EXCHANGE_CUSTOMER_REFUND_NOT_DUE",409);
   if(!x.paymentReference||String(x.paymentCurrency).trim().toUpperCase()!=="INR"||String(x.currencyCode).trim().toUpperCase()!=="INR"||BigInt(x.amountMinor)<100n)fail("EXCHANGE_REFUND_PAYMENT_SOURCE_NOT_SUPPORTED",409);
   if(BigInt(x.amountMinor)>BigInt(x.paymentAmount))fail("EXCHANGE_REFUND_EXCEEDS_ORIGINAL_PAYMENT",409);
-  let refs=await sequelize.query<any>("SELECT id,status,original_payment_reference AS payment,amount_minor::text AS amount FROM commerce.order_exchange_settlement_refunds WHERE tenant_id=:tenantId AND settlement_id=:settlementId FOR UPDATE",
+  let refs=await sequelize.query<any>("SELECT id,status,original_payment_reference AS payment,amount_minor::text AS amount,dispatch_attempts AS "dispatchAttempts" FROM commerce.order_exchange_settlement_refunds WHERE tenant_id=:tenantId AND settlement_id=:settlementId FOR UPDATE",
    {replacements:{tenantId,settlementId:x.settlementId},type:QueryTypes.SELECT,transaction:tx});
   if(!refs.length){
    const prior=await sequelize.query<any>(`SELECT COALESCE(sum(amount_minor),0)::text AS amount FROM commerce.order_refunds WHERE tenant_id=:tenantId AND order_id=:orderId AND status IN ('pending_dispatch','submitted','outcome_unknown','confirmed')`,
@@ -251,10 +251,16 @@ export async function dispatchOrderExchangeSettlementRefund(tenantId:string,stor
  const dispatched=await dispatchRazorpayRefund({keyId:env.RAZORPAY_KEY_ID!,keySecret:env.RAZORPAY_KEY_SECRET!,tenantId,storeId:claim.storeId,
   refundId:claim.refundId,orderId:claim.orderId,paymentId:claim.paymentReference,amountMinor:claim.amountMinor,currencyCode:claim.currencyCode,execute});
  const status=dispatched.outcome==="accepted"?"submitted":dispatched.outcome==="rejected"?"manual_review":"outcome_unknown";
- await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_settlement_refunds SET status=:status,provider_refund_reference=:reference,dispatch_attempts=dispatch_attempts+1,last_error=:error,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
-  {replacements:{tenantId,id:claim.refundId,status,reference:dispatched.providerReference,error:dispatched.errorCode??null},transaction:tx}));
+ const retryLimitReached=Number(claim.dispatchAttempts)+1>=10;
+ const finalStatus=status==="manual_review"||retryLimitReached?"manual_review":status;
+ const finalError=retryLimitReached?"EXCHANGE_REFUND_RETRY_LIMIT_REACHED":dispatched.errorCode??null;
+ await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE commerce.order_exchange_settlement_refunds SET status=:status,provider_refund_reference=:reference,
+  dispatch_attempts=dispatch_attempts+1,last_attempt_at=now(),next_attempt_at=CASE WHEN :status='manual_review' THEN NULL
+   ELSE now()+(LEAST(3600,30*power(2,LEAST(dispatch_attempts,7)))::int*interval '1 second') END,
+  last_error=:error,updated_at=now() WHERE tenant_id=:tenantId AND id=:id`,
+  {replacements:{tenantId,id:claim.refundId,status:finalStatus,reference:dispatched.providerReference,error:finalError},transaction:tx}));
  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_settlements SET status=CASE WHEN :status='manual_review' THEN 'manual_review' ELSE 'refund_pending' END,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
-  {replacements:{tenantId,id:claim.settlementId,status},transaction:tx}));
+  {replacements:{tenantId,id:claim.settlementId,status:finalStatus},transaction:tx}));
  if(["processed","failed"].includes(String(dispatched.providerStatus))&&dispatched.providerReference&&dispatched.payloadHash)
   return confirmOrderExchangeSettlementRefund(tenantId,{refundId:claim.refundId,providerCode:"razorpay",providerEventId:"razorpay-exchange-refund-response:"+claim.refundId+":"+dispatched.providerReference,
    providerReference:dispatched.providerReference,paymentId:claim.paymentReference,amountMinor:claim.amountMinor,currencyCode:claim.currencyCode,payloadHash:dispatched.payloadHash,success:dispatched.providerStatus==="processed"});

@@ -1,0 +1,10 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/commerce/exchange-settlement-payment-service.ts",import.meta.url),"utf8");
+const worker=fs.readFileSync(new URL("./exchange-refund-reconciliation-worker.ts",import.meta.url),"utf8");
+const finance=fs.readFileSync(new URL("../src/finance/service.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../../apps/store-admin/src/main.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../database/migrations/202612040094-exchange-refund-retry-governance.sql",import.meta.url),"utf8");
+test("P595 exchange refund dispatch applies capped exponential backoff",()=>{assert.match(service,/next_attempt_at=CASE/);assert.match(service,/LEAST\(3600,30\*power\(2,LEAST\(dispatch_attempts,7\)\)\)/);});
+test("P595 exchange refund dispatch moves ten-attempt failures to manual review",()=>{assert.match(service,/dispatchAttempts\)\+1>=10/);assert.match(service,/EXCHANGE_REFUND_RETRY_LIMIT_REACHED/);assert.match(worker,/dispatch_attempts,0\)<10/);});
+test("P595 exchange refund worker respects durable next attempt schedule",()=>{assert.match(worker,/r\.next_attempt_at/);assert.match(migration,/next_attempt_at/);assert.match(migration,/retry_policy_version/);});
+test("P595 finance workbench exposes next retry and last attempt timestamps",()=>{assert.match(finance,/refund_next_attempt_at/);assert.match(finance,/refund_last_attempt_at/);assert.match(ui,/row\.refundNextAttemptAt/);assert.match(ui,/row\.refundLastAttemptAt/);});

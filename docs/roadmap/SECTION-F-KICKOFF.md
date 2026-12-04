@@ -1193,3 +1193,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P594 implementation update — 2026-12-04
 - Exchange refund dispatch now acquires a two-minute tenant-scoped lease before provider calls, releases its own token in a finally block, and rejects concurrent dispatch. The background worker filters active leases.
 - GAP-211 remains PARTIAL.
+
+
+## P595 implementation update — 2026-12-04
+- Exchange refund worker now honors durable next-attempt time; dispatch applies capped exponential backoff and moves ten-attempt failures/definitive rejection to manual review. Store Admin shows next retry and last attempt timestamps.
+- GAP-211 remains PARTIAL.

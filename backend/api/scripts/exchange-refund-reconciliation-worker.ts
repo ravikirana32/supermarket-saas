@@ -28,7 +28,9 @@ async function runOnce(){
    WHERE s.tenant_id=:tenantId AND s.settlement_type='customer_refund'
     AND s.status IN ('refund_due','refund_pending')
     AND (r.id IS NULL OR r.status IN ('pending_dispatch','submitted','outcome_unknown'))
+    AND COALESCE(r.next_attempt_at,r.updated_at,s.updated_at)<=now()
     AND COALESCE(r.updated_at,s.updated_at)<=now()-interval '60 seconds'
+    AND COALESCE(r.dispatch_attempts,0)<10
     AND NOT EXISTS(SELECT 1 FROM commerce.order_exchange_settlement_refund_dispatch_leases l
      WHERE l.tenant_id=s.tenant_id AND l.settlement_id=s.id AND l.lease_expires_at>now())
    ORDER BY s.updated_at,s.id LIMIT :batchSize`,

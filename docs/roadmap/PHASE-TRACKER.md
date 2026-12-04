@@ -3645,3 +3645,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P594 — Exchange refund dispatch worker leases
 - Added tenant-scoped expiring dispatch leases to serialize provider refund operations and updated the reconciliation worker to skip active leases.
 - GAP-211 remains PARTIAL; source contract authored, not executed.
+
+
+## P595 — Exchange refund retry governance
+- Added durable retry schedule, capped exponential backoff, ten-attempt manual-review ceiling, worker due-time filtering and finance workbench retry timestamps.
+- GAP-211 remains PARTIAL; source contract authored, not executed.

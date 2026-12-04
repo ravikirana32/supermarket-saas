@@ -879,7 +879,7 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P591 checkpoint
 - Added tenant-scoped provider refund reference uniqueness using advisory-lock serialization and a partial unique index. Migration preflights historical duplicate references without rewriting them.
 - GAP-211 remains PARTIAL. Contract authored, not executed; migration/rollback, PostgreSQL concurrency, finance and Razorpay sandbox acceptance remain deferred.
-- Next phase: P594. Continue from current main without replaying earlier phases.
+- Next phase: P596. Continue from current main without replaying earlier phases.
 
 
 ## P592 checkpoint
@@ -898,3 +898,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added tenant-scoped expiring dispatch leases to exchange refund execution, with owner-token release in finally; background worker skips active leases. This prevents concurrent worker/API dispatch attempts for the same settlement while the lease is active.
 - GAP-211 remains PARTIAL. Contract authored, not executed; migration/RLS, multi-worker concurrency, API/build/browser and Razorpay sandbox acceptance remain deferred.
 - Next phase: P595. Continue from current main without replaying earlier phases.
+
+
+## P595 checkpoint
+- Added durable exchange refund retry schedule, capped exponential backoff, a ten-attempt ceiling that moves work to manual review, worker due-time filtering and Store Admin retry timestamps.
+- GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL migration/RLS, worker concurrency, build/browser, finance and Razorpay acceptance remain deferred.
+- Next phase: P596. Continue from current main without replaying earlier phases.

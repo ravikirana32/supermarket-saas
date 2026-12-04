@@ -2353,3 +2353,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P594 — Exchange refund dispatch worker leases
 - Added tenant-scoped, two-minute settlement dispatch leases acquired transactionally before external provider refund operations. A concurrent caller is rejected while a lease is active; the owner releases only its own token in a finally block, and expired leases can be reclaimed. The worker skips settlements with active leases.
 - Lease rows use forced RLS and a settlement foreign key. GAP-211 remains PARTIAL pending PostgreSQL multi-worker/provider acceptance.
+
+
+## P595 — Exchange refund retry governance
+- Added durable next-attempt and last-attempt timestamps plus retry-policy version for exchange refunds. Worker honors the due schedule; dispatch uses capped exponential backoff and moves a refund to manual review after ten provider dispatch attempts or a definitive rejection. Store Admin shows next retry and last attempt.
+- GAP-211 remains PARTIAL pending PostgreSQL/worker/provider acceptance and finance-reviewed recovery procedure.
