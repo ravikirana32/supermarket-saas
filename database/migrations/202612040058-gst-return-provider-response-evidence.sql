@@ -7,11 +7,12 @@ CREATE TABLE finance.gst_return_submission_receipts(
  response_sha256 CHAR(64) NOT NULL CHECK(response_sha256 ~ '^[0-9a-f]{64}$'),
  evidence_reference VARCHAR(240) NOT NULL CHECK(length(trim(evidence_reference))>=4),
  operator_note VARCHAR(500) NOT NULL CHECK(length(trim(operator_note))>=5),
+ idempotency_key VARCHAR(160) NOT NULL,request_fingerprint CHAR(64) NOT NULL,
  status VARCHAR(24) NOT NULL DEFAULT 'pending_review' CHECK(status IN ('pending_review','recorded_unverified','rejected')),
  submitted_by UUID NOT NULL REFERENCES identity.users(id) ON DELETE RESTRICT,
  reviewed_by UUID REFERENCES identity.users(id) ON DELETE RESTRICT,reviewed_at TIMESTAMPTZ,review_note VARCHAR(500),
  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
- UNIQUE(id,tenant_id),
+ UNIQUE(id,tenant_id),UNIQUE(tenant_id,idempotency_key),
  FOREIGN KEY(submission_id,tenant_id) REFERENCES finance.gst_return_submissions(id,tenant_id) ON DELETE RESTRICT,
  CHECK((status='pending_review' AND reviewed_by IS NULL AND reviewed_at IS NULL) OR
        (status IN ('recorded_unverified','rejected') AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)),
