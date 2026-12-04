@@ -2792,3 +2792,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P559 operator recovery for manual-review exchange carrier bookings
 - Added explicit Store Admin reconciliation for uncertain/manual-review exchange carrier shipments. Exact tenant/store/quote linkage is checked before provider lookup; provider identity checks are reused and the action does not blindly create another shipment.
 - GAP-211 remains PARTIAL. Local build/runtime, PostgreSQL/RLS/concurrency and carrier sandbox acceptance remain owner-deferred; no global gap counts or status promotions are made.
+
+
+### P560 exchange carrier booking recovery worker concurrency governance
+- Exchange carrier booking recovery worker now claims due rows atomically using FOR UPDATE SKIP LOCKED, persists a two-minute owner/expiry lease, and fences success/failure updates by lease owner. Expired leases are reclaimable after worker interruption.
+- GAP-211 remains PARTIAL. PostgreSQL multi-worker concurrency and carrier sandbox acceptance remain owner-deferred. No global gap counts or status promotions are made.

@@ -22,3 +22,8 @@
 
 ## Acceptance
 Run migrations/rollback in staging, configure a carrier sandbox, verify idempotent booking and lookup recovery, test webhook replay/collision, tracking polling/backoff, manual-review handling and customer proof gating. Obtain carrier/operations sign-off before production enablement.
+
+
+## Booking recovery worker concurrency (P560)
+- Recovery worker claims due exchange carrier bookings with PostgreSQL SKIP LOCKED row claims and a two-minute owner/expiry lease. Expired leases are reclaimable after a worker interruption.
+- Completion and failure updates are accepted only from the lease owner. This prevents concurrent worker instances from independently processing the same due shipment; provider idempotency and lookup-before-retry remain additional safeguards.

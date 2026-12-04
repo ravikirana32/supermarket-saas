@@ -2178,3 +2178,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P559 — Operator recovery for manual-review exchange carrier bookings
 - Added an explicit Store Admin reconciliation action for creating, outcome_unknown and manual_review exchange carrier bookings. It verifies tenant/store/exchange-quote ownership and uses provider lookup before any further booking attempt; it does not blindly create another shipment.
 - GAP-211 remains PARTIAL pending remaining exchange lifecycle/finance convergence and carrier sandbox acceptance.
+
+
+## P560 — Exchange carrier booking recovery worker concurrency leases
+- Added atomic FOR UPDATE SKIP LOCKED claims for due exchange booking recovery rows. Each batch receives a two-minute owner/expiry lease; completion/failure updates are owner-fenced, and expired leases can be reclaimed after worker interruption.
+- Preserves P553 provider lookup-before-retry, stable idempotency, capped backoff and manual-review behavior. GAP-211 remains PARTIAL pending exchange lifecycle/finance convergence and carrier sandbox acceptance.

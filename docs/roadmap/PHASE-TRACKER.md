@@ -3470,3 +3470,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P559 implementation update — 2026-12-04
 - Added tenant/store/quote-correlated operator reconciliation for uncertain/manual-review exchange carrier bookings, protected by commerce order-management permission and recent MFA. Store Admin now displays the linked carrier shipment and recovery action.
 - GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS, TypeScript/build, carrier sandbox and browser acceptance remain owner-deferred.
+
+
+## Section F — P560 implementation update — 2026-12-04
+- Added concurrency-safe lease claims to the exchange carrier booking recovery worker using row locks and SKIP LOCKED. Expired leases enable crash recovery; only the lease owner can record recovery success/failure and clear the lease.
+- GAP-211 remains PARTIAL. Regression contract authored, not executed; migration/rollback, PostgreSQL multi-worker concurrency, carrier sandbox and production acceptance remain owner-deferred.
