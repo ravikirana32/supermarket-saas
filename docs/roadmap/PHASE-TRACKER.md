@@ -3435,3 +3435,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P552 — Exchange carrier tracking reconciliation worker
 - Added exchange-only tracking poller with durable schedule, exponential backoff, consecutive-failure disablement and immutable webhook event processing.
 - GAP-211 remains PARTIAL; carrier sandbox/runtime acceptance remains open.
+
+
+## P553 — Exchange carrier booking recovery worker
+- Added provider-lookup-first recovery for ambiguous exchange carrier bookings with durable retry schedule, capped backoff and manual-review stop condition.
+- GAP-211 remains PARTIAL; carrier runtime acceptance remains open.

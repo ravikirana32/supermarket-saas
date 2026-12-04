@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P553
+Next product phase: P554
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -650,3 +650,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P552 checkpoint
 - Added exchange-only carrier tracking poller with durable due schedule, immutable event ingestion, five-minute success reschedule, capped exponential failure backoff and disablement after twelve consecutive failures.
 - GAP-211 remains PARTIAL. Next work: complete exchange carrier/POD/accounting reconciliation and continue other Section F open gaps.
+
+
+## P553 checkpoint
+- Added exchange carrier booking recovery worker with provider lookup-before-retry, stable idempotency, durable due-time scheduling, capped backoff and manual-review stop after eight attempts/definitive rejection.
+- GAP-211 remains PARTIAL. Next work: reconcile carrier shipment, tracking, customer POD, fulfilment and accounting completion states.

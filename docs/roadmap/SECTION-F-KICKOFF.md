@@ -980,3 +980,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P552 implementation update — 2026-12-04
 - Added background tracking reconciliation for exchange replacement carrier shipments, with durable next-poll time, bounded polling/batch, five-minute success interval and exponential backoff/disablement after twelve consecutive failures.
 - GAP-211 remains PARTIAL.
+
+
+## P553 implementation update — 2026-12-04
+- Added background recovery for ambiguous exchange carrier booking outcomes, using stable provider idempotency and lookup-before-retry. Eight attempts or definitive rejection moves records to manual review.
+- GAP-211 remains PARTIAL.

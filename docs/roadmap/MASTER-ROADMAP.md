@@ -2143,3 +2143,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P552 — Exchange carrier tracking reconciliation worker
 - Added durable tracking poll scheduling and an exchange-only carrier tracking worker. Successful polls reschedule after five minutes; failures use capped exponential backoff and disable after twelve consecutive failures. Provider events flow through the existing immutable webhook transition path.
 - GAP-211 remains PARTIAL pending carrier sandbox, webhook and production acceptance.
+
+
+## P553 — Exchange carrier booking recovery worker
+- Added durable recovery schedule and a tenant-scoped worker for creating/outcome_unknown exchange carrier shipments. It uses provider lookup-before-retry with stable idempotency, capped exponential backoff and manual_review after eight attempts or definitive rejection.
+- GAP-211 remains PARTIAL pending carrier sandbox/webhook/operations acceptance.
