@@ -19,3 +19,9 @@ export function isSameProviderDisputeEvent(existing: {
 }, incoming: { disputeId: string; providerStatus: ProviderDisputeSnapshotStatus }): boolean {
   return existing.disputeId === incoming.disputeId && existing.providerStatus === incoming.providerStatus;
 }
+
+export function isStaleProviderDisputeSnapshot(existingLastEventAt:string|Date,incomingOccurredAt:string|Date):boolean{
+ const existing=existingLastEventAt instanceof Date?existingLastEventAt.getTime():Date.parse(existingLastEventAt);
+ const incoming=incomingOccurredAt instanceof Date?incomingOccurredAt.getTime():Date.parse(incomingOccurredAt);
+ return Number.isFinite(existing)&&Number.isFinite(incoming)&&incoming<existing;
+}

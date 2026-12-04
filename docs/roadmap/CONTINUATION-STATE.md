@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P602
-Latest known commit: P602 — see current main branch head
-Next product phase: P603
+Latest completed product phase at this checkpoint: P604
+Latest known commit: P604 — see current main branch head
+Next product phase: P605
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -956,3 +956,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Completed the shared authenticated/guest exchange settlement-status projection for Customer Mobile evidence: payment/refund provider references, confirmation timestamps, refund dispatch diagnostics and immutable payment/refund event timelines.
 - GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS, API/build, Expo/device and Razorpay sandbox acceptance remain deferred.
 - Next phase: P604. Continue from current main without replaying earlier phases.
+
+
+## P604 checkpoint
+- Provider dispute webhook synchronization now records out-of-order snapshots as immutable provider events without changing current dispute status, evidence deadline or latest-provider-event timestamp. Stale snapshots do not enqueue chargeback journals, customer notifications, marketplace dispute synchronization or seller-transfer recovery.
+- GAP-139 remains PARTIAL. Contract authored, not executed; provider event ordering, PostgreSQL concurrency, webhook integration, build and Razorpay/provider acceptance remain deferred.
+- Next phase: P605. Continue from current main without replaying earlier phases.

@@ -2401,3 +2401,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P603 — Exchange settlement customer evidence projection completion
 - Completed the shared authenticated/guest settlement-status SQL projection consumed by Customer Mobile. It returns payment provider reference/link, confirmation timestamp and error; refund provider reference, attempts, error and update/confirmation times; plus tenant-correlated immutable payment/refund event timelines.
 - GAP-211 remains PARTIAL pending PostgreSQL/RLS, API/Expo/device and Razorpay acceptance.
+
+
+## P604 — Provider dispute snapshot freshness
+- Added explicit timestamp freshness checks to provider dispute webhook synchronization. Older snapshots are retained as provider evidence but cannot regress status, deadline, latest-event timestamp or trigger chargeback/marketplace financial side effects.
+- GAP-139 remains PARTIAL pending provider-specific and runtime acceptance.

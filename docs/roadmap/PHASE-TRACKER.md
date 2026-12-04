@@ -3691,3 +3691,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P603 — Exchange settlement customer evidence projection completion
 - Completed the backend projection for customer payment/refund evidence and immutable event timelines consumed by Customer Mobile. Authenticated and guest routes share the same tenant/customer-scoped query.
 - GAP-211 remains PARTIAL; source contract authored, not executed.
+
+
+## Section F — P604 implementation update — 2026-12-04
+- Added out-of-order provider dispute snapshot protection. Stale events are retained in immutable provider event history with an explanatory note, while current dispute state and financial/marketplace side effects remain unchanged.
+- Added freshness contract unit tests and a focused source regression contract. Tests are authored, not executed. GAP-139 remains PARTIAL.

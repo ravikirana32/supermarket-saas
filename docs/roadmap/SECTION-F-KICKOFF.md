@@ -1248,3 +1248,11 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P603 implementation update — 2026-12-04
 - Completed the exchange settlement-status projection so authenticated and guest Customer Mobile clients receive provider references, confirmation timestamps, refund diagnostics and immutable payment/refund event timelines.
 - GAP-211 remains PARTIAL.
+
+
+## P604 delivered scope
+- Compare incoming provider dispute event time with the current last-applied provider event time.
+- Retain stale snapshots as provider events with an explicit ignored note.
+- Do not update dispute status, evidence deadline or last-provider-event timestamp for stale events.
+- Suppress chargeback journal enqueue, customer notifications, marketplace parent-dispute sync and seller-transfer recovery for stale snapshots.
+- GAP-139 remains PARTIAL pending provider integration and runtime acceptance.

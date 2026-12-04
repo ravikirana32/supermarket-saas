@@ -2,7 +2,7 @@ import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {queueCustomerOrderNotificationInTransaction} from "./service.js";
-import {mapProviderDisputeStatus,type ProviderDisputeSnapshotStatus} from "../billing/refund-dispute-sync-contract.js";
+import {mapProviderDisputeStatus,isStaleProviderDisputeSnapshot,type ProviderDisputeSnapshotStatus} from "../billing/refund-dispute-sync-contract.js";
 import {canTransitionRefundDispute,type RefundDisputeStatus} from "../billing/refund-recovery-contract.js";
 import {enqueueCommerceChargebackPostings,processCommerceChargebackPostingOutbox} from "../finance/chargeback-service.js";
 import {syncMarketplaceParentDispute} from "../marketplace/parent-dispute-service.js";
@@ -44,6 +44,16 @@ export async function syncCommerceOrderDisputeWebhook(tenantId:string,input:{
    if(dispute&&priorEvent[0].dispute_id===dispute.id&&priorEvent[0].payload_hash===input.payloadHash)
     return {replayed:true,disputeId:dispute.id,status:dispute.status,userId:payment.userId,orderId:payment.orderId};
    fail("ORDER_DISPUTE_EVENT_IDEMPOTENCY_CONFLICT");
+  }
+  if(dispute&&isStaleProviderDisputeSnapshot(dispute.last_provider_event_at,input.occurredAt)){
+   const staleEvent=await sequelize.query<any>(`INSERT INTO commerce.order_dispute_events
+    (tenant_id,dispute_id,provider_code,provider_event_id,event_type,provider_status,payload_hash,note,occurred_at)
+    VALUES(:tenantId,:disputeId,:providerCode,:eventId,'provider_snapshot',:providerStatus,:hash,:note,:occurredAt)
+    ON CONFLICT(tenant_id,provider_code,provider_event_id) DO NOTHING RETURNING id`,
+    {replacements:{tenantId,disputeId:dispute.id,providerCode:input.providerCode,eventId:input.providerEventId,
+     providerStatus:input.providerStatus,hash:input.payloadHash,note:"Stale provider snapshot ignored; a newer provider event is already applied",occurredAt:input.occurredAt},type:QueryTypes.SELECT,transaction:tx});
+   if(!staleEvent.length)fail("ORDER_DISPUTE_EVENT_IDEMPOTENCY_CONFLICT");
+   return {replayed:false,stale:true,disputeId:dispute.id,status:dispute.status,userId:payment.userId,orderId:payment.orderId};
   }
   if(!dispute){
    const inserted=await sequelize.query<any>(`INSERT INTO commerce.order_disputes
@@ -95,6 +105,7 @@ export async function syncCommerceOrderDisputeWebhook(tenantId:string,input:{
   }
   return {replayed:false,created,disputeId:dispute.id,status,userId:payment.userId,orderId:payment.orderId};
  });
+ if(result.stale)return result;
  if(result.disputeId&&result.userId&&result.orderId){const parentDispute=await syncMarketplaceParentDispute(result.userId,tenantId,result.orderId,result.disputeId,input.providerEventId,input.payloadHash);if(result.status==="lost"&&parentDispute.parentDisputeId)await recoverMarketplaceDisputeSellerTransfers(result.userId,parentDispute.parentDisputeId);}
  try{if(!result.replayed)await processCommerceChargebackPostingOutbox(tenantId,50);}catch{/* Durable chargeback postings remain pending for finance reconciliation. */}
  return result;

@@ -3012,3 +3012,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P603 implementation update — Customer exchange settlement evidence projection
 - Added shared authenticated/guest settlement status fields for provider references, confirmation times, refund dispatch errors/attempts and immutable payment/refund event histories.
 - GAP-211 remains PARTIAL. No runtime/device/provider acceptance or global gap-count/status promotion is claimed.
+
+
+## P604 implementation update — Provider dispute snapshot freshness
+- Out-of-order provider dispute snapshots are now retained as immutable events but ignored for state mutation and financial side effects. Prevents stale provider updates from triggering incorrect chargeback reserve/release/write-off or marketplace seller recovery.
+- GAP-139 remains PARTIAL; no gap count/status promotion is made. Provider webhook integration and runtime acceptance remain outstanding.
