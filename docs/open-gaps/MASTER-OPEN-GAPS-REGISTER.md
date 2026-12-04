@@ -2304,3 +2304,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P452 implementation update — Supplier invoice reverse charge
 - Added a supplier-document reverse-charge indicator per supplier invoice line, included in GST purchase export and grouped supplier input HSN/SAC summaries.
 - GAP-203 remains PARTIAL. This is data capture only; statutory RCM liability/journals, ITC eligibility, return preparation and official filing remain. No count/status promotion.
+
+## P453 implementation update — Reverse-charge applicability review
+- Added a tenant-scoped, independent finance review queue for supplier invoice lines marked reverse charge, requiring a different user from the invoice creator, recent MFA and a note; review evidence is immutable and append-only.
+- GAP-203 remains PARTIAL. This does not calculate or post statutory RCM tax/ITC; liability accounting, payment, return disclosure and official filing remain. No count/status promotion.
