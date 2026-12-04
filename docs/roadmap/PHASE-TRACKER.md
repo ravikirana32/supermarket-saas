@@ -2736,3 +2736,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Recomputes settlement gross from local gross and the immutable FX quote, compares child settlement totals with the parent PSP payment, verifies commission/recovery/reserve/transfer arithmetic, and compares expected versus actual seller transfer amounts and status.
 - Added balanced/pending/failed/reversed/variance/missing-FX states, fingerprinted updates, append-only events and a cross-tenant Superadmin exception report.
 - GAP-184 remains PARTIAL for PSP bank-settlement batch matching, provider operational monitoring and finance sign-off; local provider/database/build/browser acceptance remains owner-deferred.
+
+
+## P408 — Partial opening-stock cost coverage backfill
+- Opening stock cost seeding now supports partially costed stock and batch positions by calculating on-hand minus remaining cost-layer quantity under row lock.
+- Only the exact uncosted remainder can be seeded. Existing same-currency layers are preserved; mixed-currency, overallocated, currency-mismatched and fully costed positions are rejected for review.
+- Existing opening-cost document/journal evidence and P404 moving-average refresh triggers apply. GAP-206/GAP-217 remain PARTIAL for historical uncosted movement reconstruction and source-cost evidence.

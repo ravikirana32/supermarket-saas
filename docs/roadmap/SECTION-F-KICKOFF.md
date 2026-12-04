@@ -414,3 +414,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added marketplace FX settlement reconciliation across each child store and the parent PSP payment. It validates local-to-settlement conversion, parent payment total, commission/recovery/reserve arithmetic and actual seller transfer amount/status.
 - Reconciliation runs on payment capture, scheduled reconciliation and transfer webhooks; Superadmin exposes FX variance, allocation variance and transfer outcome.
 - GAP-184 remains PARTIAL for PSP bank settlement batch matching, provider operational monitoring and finance sign-off.
+
+
+## Section F — P408 implementation update — 2026-12-04
+- Extended opening-stock cost seeding to safely backfill the exact uncosted remainder in partially costed stock and batch positions, preserving existing same-currency layers.
+- Mixed-currency, overallocated, currency-mismatched and fully costed positions are blocked for finance review. Existing journal evidence and moving-average refresh remain active.
+- GAP-206/GAP-217 remain PARTIAL for historical uncosted movement reconstruction and governed legacy cost evidence.

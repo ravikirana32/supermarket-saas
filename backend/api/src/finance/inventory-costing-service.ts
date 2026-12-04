@@ -33,12 +33,17 @@ export async function seedOpeningStockCosts(tenantId:string,userId:string,input:
    const stock= line.layerType==="batch"
     ? await sequelize.query<any>("SELECT on_hand::text FROM inventory.batch_stock_balances WHERE tenant_id=:tenantId AND batch_id=:batchId AND warehouse_id=:warehouseId AND location_id=:locationId AND variant_id=:variantId FOR UPDATE",{replacements:{tenantId,...line},type:QueryTypes.SELECT,transaction:tx})
     : await sequelize.query<any>("SELECT on_hand::text FROM inventory.stock_balances WHERE tenant_id=:tenantId AND warehouse_id=:warehouseId AND location_id=:locationId AND variant_id=:variantId FOR UPDATE",{replacements:{tenantId,...line},type:QueryTypes.SELECT,transaction:tx});
-   if(!stock.length||milli(String(stock[0].on_hand))!==q)fail("OPENING_COST_QUANTITY_MUST_MATCH_ON_HAND",409);
+   if(!stock.length)fail("OPENING_COST_STOCK_POSITION_NOT_FOUND",409);
    if(line.layerType==="batch"&&!line.batchId)fail("OPENING_BATCH_ID_REQUIRED",400);
    const existing=line.layerType==="batch"
-    ? await sequelize.query<any>("SELECT count(*)::int count FROM inventory.batch_cost_layers WHERE tenant_id=:tenantId AND batch_id=:batchId AND warehouse_id=:warehouseId AND location_id=:locationId AND variant_id=:variantId",{replacements:{tenantId,...line},type:QueryTypes.SELECT,transaction:tx})
-    : await sequelize.query<any>("SELECT count(*)::int count FROM inventory.stock_cost_layers WHERE tenant_id=:tenantId AND warehouse_id=:warehouseId AND location_id=:locationId AND variant_id=:variantId AND remaining_quantity>0",{replacements:{tenantId,...line},type:QueryTypes.SELECT,transaction:tx});
-   if(Number(existing[0].count)>0)fail("OPENING_COST_LAYER_ALREADY_EXISTS",409);
+    ? await sequelize.query<any>("SELECT COALESCE(SUM(remaining_quantity),0)::text AS costed_quantity,COUNT(DISTINCT currency_code)::int AS currency_count,MIN(currency_code) AS currency_code FROM inventory.batch_cost_layers WHERE tenant_id=:tenantId AND batch_id=:batchId AND warehouse_id=:warehouseId AND location_id=:locationId AND variant_id=:variantId AND remaining_quantity>0",{replacements:{tenantId,...line},type:QueryTypes.SELECT,transaction:tx})
+    : await sequelize.query<any>("SELECT COALESCE(SUM(remaining_quantity),0)::text AS costed_quantity,COUNT(DISTINCT currency_code)::int AS currency_count,MIN(currency_code) AS currency_code FROM inventory.stock_cost_layers WHERE tenant_id=:tenantId AND warehouse_id=:warehouseId AND location_id=:locationId AND variant_id=:variantId AND remaining_quantity>0",{replacements:{tenantId,...line},type:QueryTypes.SELECT,transaction:tx});
+   const onHand=milli(String(stock[0].on_hand)),costed=milli(String(existing[0].costed_quantity??"0")),missing=onHand-costed;
+   if(costed>onHand)fail("OPENING_COST_EXISTING_LAYERS_EXCEED_ON_HAND",409);
+   if(Number(existing[0].currency_count)>1)fail("OPENING_COST_MIXED_CURRENCY_REQUIRES_REVIEW",409);
+   if(existing[0].currency_code&&String(existing[0].currency_code).trim()!==input.currencyCode)fail("OPENING_COST_EXISTING_LAYER_CURRENCY_MISMATCH",409);
+   if(missing<=0n)fail("OPENING_COST_POSITION_ALREADY_FULLY_COSTED",409);
+   if(q!==missing)fail("OPENING_COST_QUANTITY_MUST_MATCH_UNCOSTED_ON_HAND",409);
    const value=rounded(unit,q);total+=value;prepared.push({...line,value:value.toString()});
   }
   const doc=await sequelize.query<any>("INSERT INTO inventory.opening_cost_documents(tenant_id,document_reference,currency_code,total_value_minor,payload_hash,created_by) VALUES(:tenantId,:ref,:currency,:total,:hash,:userId) RETURNING id",{replacements:{tenantId,ref:input.documentReference,currency:input.currencyCode,total:total.toString(),hash:payloadHash,userId},type:QueryTypes.SELECT,transaction:tx});
