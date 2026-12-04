@@ -76,9 +76,12 @@ export async function createGstReturnSubmission(tenantId:string,userId:string,in
  const config=await withTenantTransaction(tenantId,async tx=>sequelize.query<any>("SELECT id FROM finance.gst_gsp_connector_configs WHERE tenant_id=:tenantId AND id=:id AND status='approved'",{replacements:{tenantId,id:input.connectorId},type:QueryTypes.SELECT,transaction:tx}));
  if(!config.length)throw fail("GST_GSP_APPROVED_CONNECTOR_REQUIRED",409);
  const packResult=await exportGstReturnPreparationPack(tenantId,userId,{from:input.from,to:input.to});
- const snapshot=JSON.parse(packResult.content),readiness=input.returnType==="GSTR-1"?snapshot.readiness?.gstr1:snapshot.readiness?.gstr3b;
+ const snapshot=JSON.parse(packResult.content);
+ delete snapshot.generatedAt;
+ const readiness=input.returnType==="GSTR-1"?snapshot.readiness?.gstr1:snapshot.readiness?.gstr3b;
  if(!readiness||readiness.blockers?.length)throw fail("GST_RETURN_SOURCE_READINESS_BLOCKED",409);
- const payload={schemaVersion:snapshot.schemaVersion,returnType:input.returnType,period:snapshot.period,readiness:snapshot.readiness,sourcePackSha256:packResult.sha256,sourcePack:snapshot};
+ const normalizedSourcePackSha256=createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
+ const payload={schemaVersion:snapshot.schemaVersion,returnType:input.returnType,period:snapshot.period,readiness:snapshot.readiness,sourcePackSha256:normalizedSourcePackSha256,sourcePack:snapshot};
  const payloadJson=JSON.stringify(payload),payloadSha=createHash("sha256").update(payloadJson).digest("hex");
  const fingerprint=createHash("sha256").update(JSON.stringify({connectorId:input.connectorId,returnType:input.returnType,from:input.from,to:input.to,payloadSha})).digest("hex");
  return withTenantTransaction(tenantId,async tx=>{
@@ -91,7 +94,7 @@ export async function createGstReturnSubmission(tenantId:string,userId:string,in
    RETURNING id,return_type AS "returnType",period_from AS "from",period_to AS "to",payload_sha256 AS "payloadSha256",status,transport_status AS "transportStatus",created_at AS "createdAt"`,
    {replacements:{tenantId,connectorId:input.connectorId,returnType:input.returnType,from:input.from,to:input.to,snapshot:payloadJson,payloadSha,key:input.idempotencyKey.trim(),fingerprint,userId},type:QueryTypes.SELECT,transaction:tx});
   await sequelize.query("INSERT INTO finance.gst_return_submission_events(tenant_id,submission_id,actor_user_id,event_type,metadata) VALUES(:tenantId,:id,:userId,'prepared',CAST(:metadata AS jsonb))",
-   {replacements:{tenantId,id:rows[0].id,userId,metadata:JSON.stringify({returnType:input.returnType,from:input.from,to:input.to,payloadSha256:payloadSha,sourcePackSha256:packResult.sha256,transportStatus:"disabled"})},transaction:tx});
+   {replacements:{tenantId,id:rows[0].id,userId,metadata:JSON.stringify({returnType:input.returnType,from:input.from,to:input.to,payloadSha256:payloadSha,sourcePackSha256:normalizedSourcePackSha256,transportStatus:"disabled"})},transaction:tx});
   return {...rows[0],replayed:false,transportEnabled:false};
  });
 }
