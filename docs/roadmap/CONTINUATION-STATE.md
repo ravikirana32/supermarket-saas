@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P555
-Latest known commit: P555 — see current main branch head
-Next product phase: P570
+Latest completed product phase at this checkpoint: P597
+Latest known commit: P597 — see current main branch head
+Next product phase: P598
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -916,3 +916,10 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added read-only exchange refund review audit visibility: review count, latest actor/time/note and prior dispatch attempts are returned by finance reconciliation and shown in Store Admin.
 - GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS/query plan, build/browser, finance and provider acceptance remain deferred.
 - Next phase: P598. Continue from current main without replaying earlier phases.
+
+
+## P598 checkpoint
+- Added tenant-scoped expiring reconciliation leases to refund-dispute evidence provider lookups. A row-locked claim prevents concurrent operator/worker lookups for the same submission; lease ownership is required for reconciliation outcome updates.
+- Leases are released after successful reconciliation and provider lookup failure, and expire after two minutes if a process exits unexpectedly. The stale queue excludes active leases.
+- GAP-102 remains PARTIAL. Contract authored, not executed; migration/RLS, multi-worker concurrency, provider sandbox, API/build/browser acceptance remain deferred.
+- Next phase: P599. Continue from current main without replaying earlier phases.

@@ -1208,3 +1208,11 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P597 implementation update — 2026-12-04
 - Store Admin now displays immutable exchange refund review event count, latest reviewer, timestamp, reason and prior dispatch-attempt count in the lifecycle reconciliation view.
 - GAP-211 remains PARTIAL.
+
+
+## P598 delivered scope
+- Tenant-scoped expiring lease for ambiguous refund-dispute evidence reconciliation.
+- Row-locked claim prevents concurrent provider status lookups for one submission.
+- Lease token required to apply reconciliation result; active lease excludes the submission from stale reconciliation queue.
+- Success/provider lookup failure release the lease; two-minute expiry recovers abandoned process claims.
+- GAP-102 remains PARTIAL pending provider sandbox and runtime acceptance.

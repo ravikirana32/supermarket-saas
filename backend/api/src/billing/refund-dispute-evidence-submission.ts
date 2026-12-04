@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { QueryTypes } from "sequelize";
 import { env } from "../config/env.js";
 import { sequelize } from "../db/index.js";
@@ -281,7 +281,7 @@ export async function reconcileRefundDisputeEvidenceSubmission(
   if (note.trim().length < 8) fail("DISPUTE_EVIDENCE_RECONCILIATION_NOTE_REQUIRED", 400);
   const record = await withTenantTransaction(tenantId, async tx => {
     const rows = await sequelize.query<any>(`SELECT s.id,s.status,s.provider_code,s.provider_dispute_id,
-      s.provider_submission_id,d.id AS dispute_id
+      s.provider_submission_id,s.reconciliation_lease_expires_at,d.id AS dispute_id
       FROM billing.refund_dispute_evidence_submissions s
       JOIN billing.refund_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
       WHERE s.tenant_id=:tenantId AND s.dispute_id=:disputeId AND s.id=:submissionId
@@ -290,16 +290,31 @@ export async function reconcileRefundDisputeEvidenceSubmission(
     if (!rows.length) fail("REFUND_DISPUTE_EVIDENCE_SUBMISSION_NOT_FOUND", 404);
     if (!["outcome_unknown", "submitting", "provider_processing"].includes(rows[0].status))
       fail("REFUND_DISPUTE_EVIDENCE_SUBMISSION_NOT_RECONCILABLE");
+    if (rows[0].reconciliation_lease_expires_at && new Date(rows[0].reconciliation_lease_expires_at).getTime() > Date.now())
+      fail("REFUND_DISPUTE_EVIDENCE_RECONCILIATION_ALREADY_LEASED");
+    const leaseToken = randomUUID();
+    const claimed = await sequelize.query<any>(`UPDATE billing.refund_dispute_evidence_submissions
+      SET reconciliation_lease_token=:leaseToken,reconciliation_lease_expires_at=now()+interval '2 minutes',updated_at=now()
+      WHERE tenant_id=:tenantId AND id=:submissionId
+        AND (reconciliation_lease_expires_at IS NULL OR reconciliation_lease_expires_at<=now())
+      RETURNING id`,{replacements:{tenantId,submissionId,leaseToken},type:QueryTypes.SELECT,transaction:tx});
+    if (!claimed.length) fail("REFUND_DISPUTE_EVIDENCE_RECONCILIATION_ALREADY_LEASED");
     await sequelize.query(`INSERT INTO billing.refund_dispute_evidence_submission_events
       (tenant_id,submission_id,actor_id,event_type,note,provider_submission_id)
       VALUES(:tenantId,:submissionId,:actor,'reconciliation_started',:note,:providerId)`,
       { replacements: { tenantId, submissionId, actor: actorId,
         note: note.trim(), providerId: rows[0].provider_submission_id }, transaction: tx });
-    return rows[0];
+    return { ...rows[0], reconciliation_lease_token: leaseToken };
   });
 
   const adapter = loadAdapters()[record.provider_code];
-  if (!adapter) fail("REFUND_DISPUTE_EVIDENCE_PROVIDER_ADAPTER_NOT_CONFIGURED", 503);
+  if (!adapter) {
+    await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE billing.refund_dispute_evidence_submissions
+      SET reconciliation_lease_token=NULL,reconciliation_lease_expires_at=NULL,updated_at=now()
+      WHERE tenant_id=:tenantId AND id=:submissionId AND reconciliation_lease_token=:leaseToken`,
+      {replacements:{tenantId,submissionId,leaseToken:record.reconciliation_lease_token},transaction:tx}));
+    fail("REFUND_DISPUTE_EVIDENCE_PROVIDER_ADAPTER_NOT_CONFIGURED", 503);
+  }
   if (!record.provider_submission_id) {
     await withTenantTransaction(tenantId, async tx => {
       await sequelize.query(`INSERT INTO billing.refund_dispute_evidence_submission_events
@@ -307,6 +322,9 @@ export async function reconcileRefundDisputeEvidenceSubmission(
         VALUES(:tenantId,:submissionId,:actor,'reconciliation_failed',:note)`,
         { replacements: { tenantId, submissionId, actor: actorId,
           note: "Provider submission reference is unavailable; reconciliation could not be performed" }, transaction: tx });
+      await sequelize.query(`UPDATE billing.refund_dispute_evidence_submissions SET reconciliation_lease_token=NULL,reconciliation_lease_expires_at=NULL,updated_at=now()
+        WHERE tenant_id=:tenantId AND id=:submissionId AND reconciliation_lease_token=:leaseToken`,
+        {replacements:{tenantId,submissionId,leaseToken:record.reconciliation_lease_token},transaction:tx});
     });
     fail("PROVIDER_SUBMISSION_REFERENCE_REQUIRED_FOR_RECONCILIATION");
   }
@@ -320,13 +338,17 @@ export async function reconcileRefundDisputeEvidenceSubmission(
     await withTenantTransaction(tenantId, async tx => {
       const stillReconcilable = await sequelize.query<any>(`SELECT id FROM billing.refund_dispute_evidence_submissions
         WHERE tenant_id=:tenantId AND dispute_id=:disputeId AND id=:submissionId
+          AND reconciliation_lease_token=:leaseToken
           AND status IN ('outcome_unknown','submitting','provider_processing') FOR UPDATE`,
-        { replacements: { tenantId, disputeId, submissionId }, type: QueryTypes.SELECT, transaction: tx });
+        { replacements: { tenantId, disputeId, submissionId, leaseToken:record.reconciliation_lease_token }, type: QueryTypes.SELECT, transaction: tx });
       if (stillReconcilable.length) await sequelize.query(`INSERT INTO billing.refund_dispute_evidence_submission_events
         (tenant_id,submission_id,actor_id,event_type,note,provider_submission_id)
         VALUES(:tenantId,:submissionId,:actor,'reconciliation_failed',:note,:providerId)`,
         { replacements: { tenantId, submissionId, actor: actorId,
           note: "Provider status lookup failed; submission state was not changed", providerId: record.provider_submission_id }, transaction: tx });
+      await sequelize.query(`UPDATE billing.refund_dispute_evidence_submissions SET reconciliation_lease_token=NULL,reconciliation_lease_expires_at=NULL,updated_at=now()
+        WHERE tenant_id=:tenantId AND id=:submissionId AND reconciliation_lease_token=:leaseToken`,
+        {replacements:{tenantId,submissionId,leaseToken:record.reconciliation_lease_token},transaction:tx});
     });
     throw error;
   }
@@ -334,8 +356,9 @@ export async function reconcileRefundDisputeEvidenceSubmission(
 
   return withTenantTransaction(tenantId, async tx => {
     const locked = await sequelize.query<any>(`SELECT id,status FROM billing.refund_dispute_evidence_submissions
-      WHERE tenant_id=:tenantId AND dispute_id=:disputeId AND id=:submissionId FOR UPDATE`,
-      { replacements: { tenantId, disputeId, submissionId }, type: QueryTypes.SELECT, transaction: tx });
+      WHERE tenant_id=:tenantId AND dispute_id=:disputeId AND id=:submissionId
+        AND reconciliation_lease_token=:leaseToken FOR UPDATE`,
+      { replacements: { tenantId, disputeId, submissionId, leaseToken:record.reconciliation_lease_token }, type: QueryTypes.SELECT, transaction: tx });
     if (!locked.length) fail("REFUND_DISPUTE_EVIDENCE_SUBMISSION_NOT_FOUND", 404);
     if (!["outcome_unknown", "submitting", "provider_processing"].includes(locked[0].status))
       fail("REFUND_DISPUTE_EVIDENCE_SUBMISSION_STATE_CHANGED", 409);
@@ -353,9 +376,9 @@ export async function reconcileRefundDisputeEvidenceSubmission(
       SET status=:status,submitted_at=CASE WHEN :status='submitted' THEN COALESCE(submitted_at,now()) ELSE submitted_at END,
         last_error=CASE WHEN :status='failed' THEN LEFT(COALESCE(:reason,'Provider reports rejected submission'),300)
           WHEN :status='outcome_unknown' THEN 'Provider does not currently recognize submission reference' ELSE NULL END,
-        updated_at=now()
-      WHERE tenant_id=:tenantId AND id=:submissionId`,
-      { replacements: { tenantId, submissionId, status: nextStatus, reason: providerReason }, transaction: tx });
+        reconciliation_lease_token=NULL,reconciliation_lease_expires_at=NULL,updated_at=now()
+      WHERE tenant_id=:tenantId AND id=:submissionId AND reconciliation_lease_token=:leaseToken`,
+      { replacements: { tenantId, submissionId, status: nextStatus, reason: providerReason, leaseToken:record.reconciliation_lease_token }, transaction: tx });
 
     await sequelize.query(`INSERT INTO billing.refund_dispute_evidence_submission_events
       (tenant_id,submission_id,actor_id,event_type,note,provider_submission_id)
@@ -393,6 +416,7 @@ export async function listStaleRefundDisputeEvidenceSubmissions(tenantId:string,
   WHERE s.tenant_id=:tenantId AND (:disputeId IS NULL OR s.dispute_id=:disputeId)
     AND s.status IN ('outcome_unknown','submitting','provider_processing')
     AND s.provider_submission_id IS NOT NULL
+    AND (s.reconciliation_lease_expires_at IS NULL OR s.reconciliation_lease_expires_at<=now())
     AND s.updated_at<=now()-interval '5 minutes'
   ORDER BY s.updated_at,s.id LIMIT :take`,
   {replacements:{tenantId,disputeId:disputeId??null,take},type:QueryTypes.SELECT,transaction:tx}));

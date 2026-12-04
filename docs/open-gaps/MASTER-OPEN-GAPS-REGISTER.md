@@ -2982,3 +2982,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P597 implementation update — Exchange refund review audit visibility
 - Added read-only tenant-correlated review-event summary to exchange reconciliation and Store Admin, preserving audit visibility for manual-review reopen actions and prior retry counts.
 - GAP-211 remains PARTIAL. No gap-count/status promotion is made.
+
+
+## P598 implementation update — Refund-dispute evidence reconciliation concurrency
+- Added durable tenant-scoped lease token and expiry for provider evidence reconciliation. Concurrent calls fail closed while a lease is active; lease ownership gates outcome application; stale reconciliation queue excludes active leases.
+- GAP-102 remains PARTIAL. No functional gap status/count is promoted based solely on source implementation; provider sandbox and runtime validation remain outstanding.

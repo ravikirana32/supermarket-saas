@@ -2368,3 +2368,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P597 — Exchange refund review audit visibility
 - Finance exchange lifecycle reconciliation now includes immutable refund review-event count, latest reviewer actor/time/note and the dispatch-attempt count before reopening. Store Admin displays this audit evidence beside refund retry and provider diagnostics.
 - The view is read-only and does not alter refund state. GAP-211 remains PARTIAL.
+
+
+## P598 — Refund-dispute evidence reconciliation leases
+- Added durable tenant-scoped expiring leases around provider status lookups for ambiguous evidence submissions. Row-locked claim and lease-token ownership prevent concurrent reconciliations from racing state transitions.
+- Successful and failed provider lookups release the lease; expired leases recover abandoned work. Stale reconciliation queue excludes active leases.
+- GAP-102 remains PARTIAL pending live provider acceptance and runtime validation.
