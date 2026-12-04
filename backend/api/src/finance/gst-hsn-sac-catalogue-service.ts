@@ -73,7 +73,7 @@ export async function getGstHsnSacCatalogueValidation(tenantId:string,input:{fro
      AND o.placed_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date) AND (:storeId IS NULL OR o.store_id=:storeId)
    ) sales
    LEFT JOIN LATERAL (SELECT c.id,c.uqc_code FROM finance.gst_hsn_sac_catalogue c
-    WHERE c.tenant_id=:tenantId AND c.classification_type='hsn' AND c.code=sales.hsn_sac_code AND c.status='approved'
+    WHERE c.tenant_id=:tenantId AND c.classification_type IN ('hsn','sac') AND c.code=sales.hsn_sac_code AND c.status='approved'
      AND c.effective_from<=sales.transaction_date AND (c.effective_to IS NULL OR c.effective_to>=sales.transaction_date)
     ORDER BY c.effective_from DESC LIMIT 1) c ON true
   ) checked GROUP BY source_type ORDER BY source_type`,
