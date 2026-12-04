@@ -2263,3 +2263,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P576 — Per-order exchange draft isolation
 - Customer Mobile stores exchange drafts under tenant/store/order/guest-mode scoped SecureStore keys, so drafts for separate orders do not overwrite each other. Matching legacy single-key drafts are migrated while preserving their idempotency key.
 - GAP-211 remains PARTIAL; Expo/device/multi-order recovery and guest/authenticated acceptance remain deferred.
+
+
+## P577 — Complete per-order exchange draft storage integration
+- Corrected the P576 UI source integration so exchange draft submit, restore and cleanup consistently use the same tenant/store/order/customer-mode scoped SecureStore key. Full draft is persisted before network submission; matching legacy single-key drafts migrate without changing their idempotency key.
+- P577 corrects incomplete source wiring in P576. GAP-211 remains PARTIAL; Expo/device/multi-order and authenticated/guest acceptance remain deferred.

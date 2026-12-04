@@ -1103,3 +1103,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P576 implementation update — 2026-12-04
 - Added per-order, tenant/store and guest/authenticated scoped exchange draft storage, preserving multiple in-progress order drafts. Existing matching legacy draft is migrated with its original idempotency key.
 - GAP-211 remains PARTIAL; device/API acceptance remains outstanding.
+
+
+## P577 implementation update — 2026-12-04
+- Completed P576 scoped storage integration in Customer Mobile. Submit, restore and cleanup now share the per-order key; draft content is persisted before network submission, and matching legacy drafts migrate with the original idempotency key.
+- GAP-211 remains PARTIAL; Expo/SecureStore/multi-order API acceptance remains outstanding.

@@ -3555,3 +3555,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P576 implementation update — 2026-12-04
 - Replaced the single shared exchange draft key with tenant/store/order/customer-mode scoped storage and added migration for the prior single-key draft format. Multiple order drafts can now be retained independently.
 - GAP-211 remains PARTIAL. Contract authored, not executed; Expo/device/multi-order recovery acceptance remains deferred.
+
+
+## Section F — P577 implementation update — 2026-12-04
+- Completed the per-order exchange draft storage wiring: submit, restore and cleanup all use the same tenant/store/order/guest-mode key. Matching legacy drafts migrate without changing the original idempotency key. Added explicit source contract coverage.
+- P577 corrects incomplete UI wiring in P576. GAP-211 remains PARTIAL; contract not executed and device acceptance remains deferred.

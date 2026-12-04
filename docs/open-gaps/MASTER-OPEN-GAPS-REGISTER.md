@@ -2877,3 +2877,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P576 implementation update — Per-order exchange draft isolation
 - Customer Mobile exchange drafts now use separate SecureStore keys scoped to tenant, store, order and customer mode; legacy single-key drafts migrate only when the saved context matches. This prevents cross-order draft replacement.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; mobile/device acceptance remains outstanding.
+
+
+## P577 implementation update — Complete per-order exchange draft storage integration
+- Submit, restore and cleanup now consistently use tenant/store/order/customer-mode scoped storage. Matching legacy drafts migrate while retaining the original idempotency key; full draft is persisted before network request.
+- P577 corrects incomplete UI source wiring in P576. GAP-211 remains PARTIAL; no gap-count/status promotion is made.

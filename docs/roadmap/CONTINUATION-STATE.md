@@ -790,3 +790,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Exchange drafts are stored independently by tenant, store, order and guest/authenticated mode. Submit, restore and cleanup use the scoped key; matching prior single-key drafts migrate without losing their idempotency key.
 - GAP-211 remains PARTIAL. Source contract authored but not executed; Expo/SecureStore/multi-order and guest/authenticated acceptance remain deferred.
 - Next phase: P577. Continue from current main without replaying earlier phases.
+
+
+## P577 checkpoint
+- Completed per-order exchange draft storage integration across submit, restore and cleanup, including migration of matching legacy drafts without losing the original idempotency key. P577 corrects incomplete source wiring in P576.
+- GAP-211 remains PARTIAL. Source contract authored but not executed; Expo/SecureStore/multi-order and guest/authenticated acceptance remain deferred.
+- Next phase: P578. Continue from current main without replaying earlier phases.
