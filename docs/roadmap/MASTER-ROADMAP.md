@@ -2374,3 +2374,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added durable tenant-scoped expiring leases around provider status lookups for ambiguous evidence submissions. Row-locked claim and lease-token ownership prevent concurrent reconciliations from racing state transitions.
 - Successful and failed provider lookups release the lease; expired leases recover abandoned work. Stale reconciliation queue excludes active leases.
 - GAP-102 remains PARTIAL pending live provider acceptance and runtime validation.
+
+
+## P599 — Bounded exchange refund review history
+- Exchange finance reconciliation now returns the latest ten immutable refund review events, including action, reviewer, timestamp, reason and prior dispatch-attempt count. Store Admin renders the bounded history alongside the latest review summary.
+- GAP-211 remains PARTIAL; history display is read-only.

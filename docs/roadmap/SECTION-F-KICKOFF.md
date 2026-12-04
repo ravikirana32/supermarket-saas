@@ -1216,3 +1216,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Lease token required to apply reconciliation result; active lease excludes the submission from stale reconciliation queue.
 - Success/provider lookup failure release the lease; two-minute expiry recovers abandoned process claims.
 - GAP-102 remains PARTIAL pending provider sandbox and runtime acceptance.
+
+
+## P599 implementation update — 2026-12-04
+- Store Admin now displays the latest ten immutable exchange refund review events with reviewer, timestamp, action, reason and prior dispatch-attempt count.
+- GAP-211 remains PARTIAL.

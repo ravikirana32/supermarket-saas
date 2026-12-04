@@ -923,3 +923,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Leases are released after successful reconciliation and provider lookup failure, and expire after two minutes if a process exits unexpectedly. The stale queue excludes active leases.
 - GAP-102 remains PARTIAL. Contract authored, not executed; migration/RLS, multi-worker concurrency, provider sandbox, API/build/browser acceptance remain deferred.
 - Next phase: P599. Continue from current main without replaying earlier phases.
+
+
+## P599 checkpoint
+- Added bounded latest-ten immutable exchange refund review event history to finance reconciliation and Store Admin, with action, reviewer, timestamp, note and prior dispatch attempts.
+- GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS/query-plan, TypeScript/build and browser acceptance remain deferred.
+- Next phase: P600. Continue from current main without replaying earlier phases.
