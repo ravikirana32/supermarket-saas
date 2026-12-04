@@ -7,6 +7,7 @@ import {canTransitionRefundDispute,type RefundDisputeStatus} from "../billing/re
 import {enqueueCommerceChargebackPostings,processCommerceChargebackPostingOutbox} from "../finance/chargeback-service.js";
 import {syncMarketplaceParentDispute} from "../marketplace/parent-dispute-service.js";
 import {recoverMarketplaceDisputeSellerTransfers} from "../marketplace/razorpay-route-service.js";
+import {evaluateCommerceDisputeEvidenceReadiness} from "./dispute-evidence-readiness.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode})};
 
@@ -119,7 +120,7 @@ export async function getStoreOrderDispute(tenantId:string,storeId:string,disput
    d.provider_dispute_id AS "providerDisputeId",d.provider_payment_reference AS "providerPaymentReference",
    d.amount_minor::text AS "amountMinor",d.currency_code AS "currencyCode",d.reason_code AS "reasonCode",
    d.status,d.evidence_due_at AS "evidenceDueAt",d.opened_at AS "openedAt",
-   o.order_number AS "orderNumber",o.status AS "orderStatus",o.payment_status AS "paymentStatus",
+   o.order_number AS "orderNumber",o.status AS "orderStatus",o.payment_status AS "paymentStatus",o.fulfilment_method AS "fulfilmentMethod",
    c.display_name AS "customerName",c.phone AS "customerPhone"
    FROM commerce.order_disputes d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
    JOIN commerce.customers c ON c.id=d.customer_id AND c.tenant_id=d.tenant_id
@@ -134,7 +135,8 @@ export async function getStoreOrderDispute(tenantId:string,storeId:string,disput
    note,occurred_at AS "occurredAt" FROM commerce.order_dispute_events
    WHERE tenant_id=:tenantId AND dispute_id=:id ORDER BY occurred_at,id`,
    {replacements:{tenantId,id:disputeId},type:QueryTypes.SELECT,transaction:tx});
-  return {dispute:rows[0],evidence,events};
+  const evidenceReadiness=evaluateCommerceDisputeEvidenceReadiness({reasonCode:rows[0].reasonCode,fulfilmentMethod:rows[0].fulfilmentMethod,evidenceTypes:evidence.map((item:any)=>String(item.evidenceType)),evidenceDueAt:rows[0].evidenceDueAt});
+  return {dispute:rows[0],evidence,events,evidenceReadiness};
  });
 }
 
@@ -171,17 +173,20 @@ export async function transitionOrderDispute(tenantId:string,storeId:string,acto
 }){
  if(input.note.trim().length<5)fail("DISPUTE_TRANSITION_NOTE_REQUIRED",400);
  return withTenantTransaction(tenantId,async tx=>{
-  const rows=await sequelize.query<any>(`SELECT id,status,order_id FROM commerce.order_disputes
-   WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:id FOR UPDATE`,
+  const rows=await sequelize.query<any>(`SELECT d.id,d.status,d.order_id,d.reason_code,d.evidence_due_at,o.fulfilment_method
+   FROM commerce.order_disputes d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+   WHERE d.tenant_id=:tenantId AND d.store_id=:storeId AND d.id=:id FOR UPDATE OF d,o`,
    {replacements:{tenantId,storeId,id:disputeId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)fail("ORDER_DISPUTE_NOT_FOUND",404);
   const current=rows[0].status as RefundDisputeStatus;
   if(!canTransitionRefundDispute(current,input.status))fail("INVALID_ORDER_DISPUTE_TRANSITION");
   if(input.status==="evidence_submitted"){
-   const evidence=await sequelize.query<any>(`SELECT count(*)::int AS count FROM commerce.order_dispute_evidence
-    WHERE tenant_id=:tenantId AND dispute_id=:id`,
+   const evidence=await sequelize.query<any>(`SELECT evidence_type AS "evidenceType" FROM commerce.order_dispute_evidence
+    WHERE tenant_id=:tenantId AND dispute_id=:id ORDER BY created_at,id`,
     {replacements:{tenantId,id:disputeId},type:QueryTypes.SELECT,transaction:tx});
-   if(Number(evidence[0].count)<1)fail("DISPUTE_EVIDENCE_REQUIRED");
+   const readiness=evaluateCommerceDisputeEvidenceReadiness({reasonCode:rows[0].reason_code,fulfilmentMethod:rows[0].fulfilment_method,evidenceTypes:evidence.map((item:any)=>String(item.evidenceType)),evidenceDueAt:rows[0].evidence_due_at});
+   if(readiness.deadlinePassed)fail("DISPUTE_EVIDENCE_DEADLINE_PASSED",409);
+   if(!readiness.ready)fail("DISPUTE_EVIDENCE_INCOMPLETE:"+readiness.missingEvidenceTypes.join(","),409);
   }
   await sequelize.query(`UPDATE commerce.order_disputes SET status=:status,updated_at=now()
    WHERE tenant_id=:tenantId AND id=:id`,

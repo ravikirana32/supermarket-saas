@@ -1978,3 +1978,7 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P518 — Guest partial-return selection
 - Added guest-session-scoped returnable-line lookup and optional line/quantity payload for guest return requests. Guest storefront now uses its session token to show partial return selection; legacy requests without scope retain the full-order default.
 - GAP-211 remains PARTIAL for complete guest return journey and delivery/marketplace lifecycle convergence.
+
+
+## P519 — Commerce chargeback evidence readiness gate
+- Added reason- and fulfilment-aware evidence requirements and deadline enforcement. Submission requires receipt and customer communication, plus delivery proof/product records when applicable; Superadmin shows missing evidence. GAP-139 remains PARTIAL pending provider submission and acceptance.

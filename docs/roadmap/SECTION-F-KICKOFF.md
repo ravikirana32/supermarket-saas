@@ -811,3 +811,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P518 implementation update — 2026-12-04
 - Guest checkout users can now view returnable lines scoped to their guest session/store and select specific quantities through the storefront. Older guest payloads remain full-order default.
 - GAP-211 remains PARTIAL for remaining return lifecycle convergence.
+
+
+## P519 implementation update — 2026-12-04
+- Commerce chargeback evidence submission now requires a complete reason/fulfilment-specific evidence set and an unexpired provider deadline. Superadmin exposes readiness and missing categories.
+- GAP-139 remains PARTIAL; provider submission integration and sandbox acceptance remain open.

@@ -3274,3 +3274,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P518 — Guest partial-return selection
 - Added guest returnable-line lookup, guest partial-return request schema and storefront selector using guest session token. GAP-211 remains PARTIAL.
+
+
+## P519 — Commerce chargeback evidence readiness gate
+- Added complete evidence requirements and deadline-aware transition gate for commerce chargebacks; Superadmin shows readiness and missing categories. GAP-139 remains PARTIAL.

@@ -2593,3 +2593,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P518 — guest partial-return selection
 - Guest sessions can retrieve remaining returnable lines scoped to their session identity and store, then submit exact partial line quantities. Guest storefront uses the guest token for selection; legacy payloads remain compatible with full-order default.
 - GAP-211 remains PARTIAL; no global gap-count/status promotion.
+
+
+## P519 implementation update — Commerce chargeback evidence readiness
+- Added required evidence set (receipt/customer communication; delivery proof for delivery orders; product records for product-related reasons), deadline enforcement and readiness UI. This is a local readiness gate, not external provider submission.
+- GAP-139 remains PARTIAL. No gap-count/status promotion is made.
