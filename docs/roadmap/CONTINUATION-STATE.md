@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P468
+Latest completed product phase at this checkpoint: P469
 Latest known commit: see current main branch head
-Next product phase: P469
+Next product phase: P470
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -201,3 +201,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Approved/pending/rejected adjustments feed GST component reconciliation and the GST preparation pack. GST summary labels output-minus-input as preliminary before statutory set-off/adjustments; legacy netTaxPayable field is compatibility-only.
 - GAP-203 remains PARTIAL. Contract authored, not executed; migration/rollback, PostgreSQL/RLS/concurrency, build/API/browser acceptance owner-deferred. This does not implement GSTN filing or legal tax calculations.
 - Next phase: P469 — continue GST reconciliation/return coverage and external provider readiness without claiming filing absent verified acceptance.
+
+
+## P469 checkpoint
+- Added a preliminary GSTR-3B ITC utilization preview using user-entered opening electronic credit ledger balances with evidence reference, approved non-RCM supplier ITC eligible lines converted using invoice FX snapshots, approved reversal deductions and tax-side classified GST adjustments.
+- Applies IGST credit to IGST first, then CGST/SGST in separately configurable permitted order; CGST and SGST credits each first offset their own liability before either offsets IGST; CGST credit offsets CGST then IGST; SGST offsets SGST then IGST; cess offsets cess only. No CGST-to-SGST cross-use. RCM liability is cash-only; RCM ITC is shown separately and excluded pending verified payment evidence.
+- GST adjustment records now carry input/output tax side; customer credit/debit notes map to output, supplier credit/debit notes to input. Contract authored, not executed; migration/rollback, PostgreSQL/RLS/FX/build/API/browser acceptance owner-deferred. GAP-203 remains PARTIAL; preview does not file/validate with GSTN.
+- Next phase: P470 — improve RCM ITC payment evidence matching and return readiness; do not claim filing absent authorized GSP/GSTN provider integration and verified acceptance.

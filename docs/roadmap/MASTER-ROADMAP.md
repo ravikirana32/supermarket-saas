@@ -1786,3 +1786,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P467 | GST reconciliation of posted ITC reversal journals | Source delivered - runtime pending | Reconcile posted ITC reversal journals separately from approved-unposted/pending requests in GST component reconciliation and the GST preparation pack, using correct period dates and functional-currency evidence |
 
 | P468 | GST return adjustment register | Source delivered - migration/runtime pending | Record evidence-backed functional-currency GST return adjustments with idempotent requests, independent MFA approval, tenant audit and integration into GST reconciliation/preparation pack |
+
+| P469 | GSTR-3B ITC utilization preview | Source delivered - migration/runtime pending | Preview component-wise ITC utilization from evidence-backed opening credit balances, approved eligible supplier ITC and reversals, with statutory IGST-first utilization, separately configurable cross-setoff order in both directions, and cash-only RCM and explicit limitations |

@@ -14,6 +14,7 @@ import {listSupplierInvoiceRcmReviewQueue,reviewSupplierInvoiceRcmLine,createSup
 import {listSupplierInvoiceItcReviewQueue,reviewSupplierInvoiceItcLine} from "./supplier-invoice-itc-review-service.js";
 import {createSupplierInvoiceItcReversalRequest,reviewSupplierInvoiceItcReversalRequest,listSupplierInvoiceItcReversalRequests,postSupplierInvoiceItcReversalJournal} from "./supplier-invoice-itc-reversal-service.js";
 import {createGstReturnAdjustment,listGstReturnAdjustments,reviewGstReturnAdjustment} from "./gst-return-adjustment-service.js";
+import {previewGstItcUtilization} from "./gst-itc-utilization-service.js";
 import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRequest,listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
 import {createSupplierTdsPaymentRequest,reviewSupplierTdsPaymentRequest,listSupplierTdsPaymentRequests,listOutstandingSupplierTdsLiabilityAccounts} from "./supplier-tds-payment-service.js";
@@ -381,7 +382,7 @@ financeRouter.get("/finance/gst-return-adjustments",requireTenantPermission("fin
 });
 financeRouter.post("/finance/gst-return-adjustments",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
  try{const p=z.object({adjustmentType:z.enum(["customer_credit_note","customer_debit_note","supplier_credit_note","supplier_debit_note","prior_period_correction","advance_adjustment","other"]),
-  direction:z.enum(["increase","decrease"]),adjustmentDate:z.string().date(),returnPeriod:z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
+  taxSide:z.enum(["output","input"]),direction:z.enum(["increase","decrease"]),adjustmentDate:z.string().date(),returnPeriod:z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
   originalReturnPeriod:z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/).nullable().optional(),
   taxableMinor:z.string().regex(/^[0-9]{1,14}$/),cgstMinor:z.string().regex(/^[0-9]{1,14}$/),sgstMinor:z.string().regex(/^[0-9]{1,14}$/),
   igstMinor:z.string().regex(/^[0-9]{1,14}$/),cessMinor:z.string().regex(/^[0-9]{1,14}$/),
@@ -396,6 +397,14 @@ financeRouter.post("/finance/gst-return-adjustments/:adjustmentId/review",requir
  try{const id=z.string().uuid().safeParse(req.params.adjustmentId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
   return res.json({data:await reviewGstReturnAdjustment(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
+
+financeRouter.post("/finance/gst-itc-utilization/preview",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date(),openingCreditLedger:z.object({igst:z.string().regex(/^[0-9]{1,14}$/),cgst:z.string().regex(/^[0-9]{1,14}$/),sgst:z.string().regex(/^[0-9]{1,14}$/),cess:z.string().regex(/^[0-9]{1,14}$/)}).strict(),
+  openingCreditEvidenceReference:z.string().trim().min(4).max(240),igstCreditCrossSetoffOrder:z.enum(["cgst_first","sgst_first"]).default("cgst_first"),igstLiabilityCrossSetoffOrder:z.enum(["cgst_first","sgst_first"]).default("cgst_first")}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await previewGstItcUtilization(req.tenant!.tenantId,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/reports/gst-component-reconciliation",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{

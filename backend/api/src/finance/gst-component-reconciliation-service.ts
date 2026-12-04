@@ -51,6 +51,7 @@ export async function getGstComponentReconciliation(tenantId:string,input:{from:
   pendingReversalMinor:purchaseHsn.groups.reduce((v:bigint,x:any)=>v+BigInt(x.pendingItcReversalMinor??"0"),0n).toString(),
   netEligibleTaxMinor:purchaseHsn.groups.reduce((v:bigint,x:any)=>v+BigInt(x.netEligibleItcMinor??"0"),0n).toString()};
  const approvedAdjustments=returnAdjustments.filter((x:any)=>x.status==="approved");
+ const outputAdjustments=approvedAdjustments.filter((x:any)=>x.taxSide==="output"),inputAdjustments=approvedAdjustments.filter((x:any)=>x.taxSide==="input");
  const increaseAdjustments=approvedAdjustments.filter((x:any)=>x.direction==="increase");
  const decreaseAdjustments=approvedAdjustments.filter((x:any)=>x.direction==="decrease");
  const returnAdjustmentSummary={currencyCode:approvedAdjustments[0]?.currencyCode??null,
@@ -60,6 +61,8 @@ export async function getGstComponentReconciliation(tenantId:string,input:{from:
   approvedIncreaseTaxableMinor:sum(increaseAdjustments,"taxableMinor"),approvedDecreaseTaxableMinor:sum(decreaseAdjustments,"taxableMinor"),
   approvedIncreaseTaxMinor:sum(increaseAdjustments,"taxMinor"),approvedDecreaseTaxMinor:sum(decreaseAdjustments,"taxMinor"),
   netApprovedTaxAdjustmentMinor:(BigInt(sum(increaseAdjustments,"taxMinor"))-BigInt(sum(decreaseAdjustments,"taxMinor"))).toString(),
+  approvedOutputTaxAdjustmentMinor:(BigInt(sum(outputAdjustments.filter((x:any)=>x.direction==="increase"),"taxMinor"))-BigInt(sum(outputAdjustments.filter((x:any)=>x.direction==="decrease"),"taxMinor"))).toString(),
+  approvedInputTaxAdjustmentMinor:(BigInt(sum(inputAdjustments.filter((x:any)=>x.direction==="increase"),"taxMinor"))-BigInt(sum(inputAdjustments.filter((x:any)=>x.direction==="decrease"),"taxMinor"))).toString(),
   items:returnAdjustments};
  const output=summary.outward,inputTax=summary.inward;
  const componentDifferenceBeforeEligibilityAndRcm={

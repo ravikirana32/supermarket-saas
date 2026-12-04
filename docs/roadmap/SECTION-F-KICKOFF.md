@@ -581,3 +581,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added maker-checker GST return adjustment register for customer/supplier credit/debit notes, prior-period corrections, advance adjustments and other supported adjustment categories. Amounts are tenant functional-currency minor units; service derives component tax and binds each record to a return period, source and evidence reference.
 - Approved/pending/rejected entries flow into GST reconciliation and preparation pack. GST summary now explicitly labels its output-minus-input value as preliminary before statutory set-off and return adjustments.
 - GAP-203 remains PARTIAL; no GSTN filing, statutory tax determination or final set-off is claimed. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
+
+## Section F — P469 implementation update — 2026-12-04
+- Added GSTR-3B ITC utilization preview with opening electronic credit ledger evidence, invoice-FX converted eligible supplier credits, approved reversal deductions and input/output adjustment classification. Both permitted cross-utilization directions have separately configurable CGST/SGST sequence; CGST and SGST cannot offset each other; cess remains same-head.
+- RCM tax liability is cash-only and RCM ITC is reported separately but excluded pending verified payment evidence. Preview reports cash requirement before cash-ledger balance and does not file a return.
+- GAP-203 remains PARTIAL for complete statutory adjustments, RCM ITC/payment verification, GSTN validation/authentication/filing. Local validation owner-deferred.

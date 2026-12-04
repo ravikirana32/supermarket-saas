@@ -2368,3 +2368,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P468 implementation update — GST return adjustment governance
 - Added an idempotent, evidence-backed, functional-currency GST return adjustment register with independent MFA approval/rejection, forced tenant RLS, immutable adjustment scope and append-only events. Adjustment entries feed GST component reconciliation and the preparation pack.
 - Explicitly classified output-minus-input summary as a preliminary difference before statutory ITC set-off/return adjustments; legacy field is retained only for compatibility. GAP-203 remains PARTIAL for statutory set-off, complete legal rules, GSTN validation and filing. No count/status promotion.
+
+## P469 implementation update — GSTR-3B ITC utilization preview
+- Added evidence-backed opening electronic credit ledger input and a preliminary component-wise utilization preview based on approved non-RCM supplier ITC, invoice FX snapshots, approved reversals and tax-side classified GST return adjustments. IGST-first ordering and both permitted cross-utilization sequences are configurable; no CGST-to-SGST cross-use is allowed; cess remains cess-only.
+- RCM liability is cash-only and RCM ITC is excluded until payment evidence is independently verified. Preview is not GSTN validated or filed. GAP-203 remains PARTIAL. No count/status promotion.
