@@ -2213,3 +2213,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P566 — Customer mobile exchange quote decisions
 - Customer Mobile now supports acceptance and decline of quoted exchange offers, displays quote expiry and refreshes the order/quote state. Authenticated/guest and marketplace child-order paths are supported.
 - GAP-211 remains PARTIAL pending full return/exchange workflow, provider/finance and device acceptance.
+
+
+## P567 — Customer mobile exchange quote request
+- Added a Customer Mobile exchange request builder for completed, paid orders with return-line/quantity selection, available replacement variant/quantity selection, reason and idempotent authenticated/guest quote submission.
+- GAP-211 remains PARTIAL pending inventory/provider/finance and full device acceptance.

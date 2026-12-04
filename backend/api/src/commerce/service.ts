@@ -1028,7 +1028,7 @@ export async function getCustomerOrder(tenantId:string,userId:string,orderId:str
    WHERE o.tenant_id=:tenantId AND o.id=:orderId AND c.user_id=:userId`,
    {replacements:{tenantId,orderId,userId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("ORDER_NOT_FOUND",404);
-  const lines=await sequelize.query<any>(`SELECT line_number,sku,product_name,quantity::text,unit_price_minor,
+  const lines=await sequelize.query<any>(`SELECT id,variant_id,line_number,sku,product_name,quantity::text,unit_price_minor,
    taxable_minor,tax_minor,total_minor FROM commerce.order_lines WHERE tenant_id=:tenantId AND order_id=:orderId ORDER BY line_number`,
    {replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
   const events=await sequelize.query<any>(`SELECT event_type,from_status,to_status,occurred_at

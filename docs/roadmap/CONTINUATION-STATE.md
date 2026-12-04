@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P555
 Latest known commit: P555 — see current main branch head
-Next product phase: P567
+Next product phase: P568
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -730,3 +730,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added Customer Mobile accept/decline controls for quoted exchange offers with expiry display and refreshed state, supporting authenticated/guest and marketplace child orders.
 - GAP-211 remains PARTIAL. Contract authored but not executed; TypeScript/build, authenticated/guest API, expiry/race and mobile device acceptance remain owner-deferred.
 - Next phase: P567. Continue from current main without replaying earlier phases.
+
+
+## P567 checkpoint
+- Added Customer Mobile exchange quote request builder for completed/paid orders with return-line/quantity and replacement variant/quantity selection, reason and idempotent authenticated/guest quote submission. Order details now expose line IDs/variant IDs and refresh to show the new quote.
+- GAP-211 remains PARTIAL. Contract authored but not executed; TypeScript/build, authenticated/guest API, inventory reservation concurrency and mobile device acceptance remain owner-deferred.
+- Next phase: P568. Continue from current main without replaying earlier phases.

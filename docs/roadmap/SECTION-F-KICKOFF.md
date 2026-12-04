@@ -1053,3 +1053,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P566 delivered scope
 - Customer Mobile now lets customers accept or decline quoted exchange offers before expiry, then refreshes the exchange state.
 - Existing server-side quote validation and reservation/settlement rules remain authoritative; client does not mutate quote state directly.
+
+
+## P567 delivered scope
+- Customer Mobile exchange quote request builder for completed/paid orders: return line and quantity, replacement variant and quantity, reason, idempotent submission.
+- Authenticated and guest API paths reuse existing server-side eligibility, line reservation and quote calculation rules.

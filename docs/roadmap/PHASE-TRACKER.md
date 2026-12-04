@@ -3505,3 +3505,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P566 implementation update — 2026-12-04
 - Added Customer Mobile Accept exchange / Decline actions for quoted exchange offers, quote expiry display and state refresh. Uses existing authenticated and guest quote decision APIs for regular and marketplace child orders.
 - GAP-211 remains PARTIAL. Contract authored, not executed; TypeScript/build, authenticated/guest API, expiry/race and mobile device acceptance remain owner-deferred.
+
+
+## Section F — P567 implementation update — 2026-12-04
+- Customer Mobile can now request exchange quotes on completed, paid orders by selecting return line/quantity and an available replacement variant/quantity, with a reason and idempotency key. Authenticated and guest paths are supported; order detail refreshes to show the quote.
+- GAP-211 remains PARTIAL. Contract authored, not executed; TypeScript/build, authenticated/guest API, quantity/reservation concurrency and mobile device acceptance remain owner-deferred.

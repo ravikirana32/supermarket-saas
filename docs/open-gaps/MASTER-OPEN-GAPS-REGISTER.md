@@ -2827,3 +2827,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P566 customer mobile exchange quote decisions
 - Customer Mobile now displays quote expiry and supports accept/decline for quoted exchange offers through existing authenticated/guest endpoints, refreshing quote state for regular and marketplace child orders.
 - GAP-211 remains PARTIAL pending local, provider, finance and mobile device acceptance; no global gap counts or status promotions are made.
+
+
+### P567 customer mobile exchange quote request
+- Customer Mobile now allows exchange quote requests on completed, paid orders with return-line/quantity selection, available replacement variant/quantity selection, reason and idempotent authenticated/guest submission. Existing server-side eligibility and reservation rules remain authoritative.
+- GAP-211 remains PARTIAL pending local, inventory/provider/finance and mobile acceptance; no global gap counts or status promotions are made.
