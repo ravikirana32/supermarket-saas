@@ -2118,3 +2118,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P547 — Guest exchange settlement and delivery proof
 - Extended guest-checkout-token exchange flows with Razorpay payment-session creation/reconciliation, delivery OTP/signature proof and private delivery-photo retrieval. All endpoints derive customer identity from the verified tenant/store-bound guest session.
 - GAP-211 remains PARTIAL pending full guest lifecycle acceptance and end-to-end reconciliation/finance/provider validation.
+
+
+## P548 — Guest exchange settlement visibility and route integrity
+- Added guest-session scoped exchange settlement status, including latest payment attempt/checkout URL and refund status/confirmation, correlated to tenant/store/order/quote and verified guest user. Corrected missing explicit storefront exchange quote service imports.
+- GAP-211 remains PARTIAL; guest end-to-end provider/SMS/storage and runtime/finance acceptance remain open.

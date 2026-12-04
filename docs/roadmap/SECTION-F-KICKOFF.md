@@ -955,3 +955,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P547 implementation update — 2026-12-04
 - Added guest exchange payment session and reconciliation, replacement delivery OTP/signature confirmation and private photo retrieval. Identity is resolved only from the verified guest checkout token.
 - GAP-211 remains PARTIAL; guest end-to-end provider/SMS/storage and runtime acceptance remain outstanding.
+
+
+## P548 implementation update — 2026-12-04
+- Added guest exchange settlement status view for payment attempt and refund progress, plus explicit imports for existing quote create/accept/cancel/list routes.
+- GAP-211 remains PARTIAL.

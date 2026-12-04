@@ -3410,3 +3410,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P547 — Guest exchange settlement and delivery proof
 - Added guest-session scoped exchange payment collection/reconciliation and replacement delivery OTP/signature/photo proof endpoints.
 - GAP-211 remains PARTIAL; provider/SMS/storage/browser acceptance remains open.
+
+
+## P548 — Guest exchange settlement visibility and route integrity
+- Added guest exchange settlement/payment/refund status visibility and corrected storefront exchange service imports.
+- GAP-211 remains PARTIAL; local runtime/build acceptance remains open.

@@ -14,6 +14,7 @@ import {upsertStorefront,getStorefrontSettings,setStorefrontStatus,getPublicStor
 import {requestGuestCheckoutChallenge,confirmGuestCheckoutChallenge,resolveGuestCheckoutSession,guestCheckout,listGuestOrders,getGuestOrder,cancelGuestOrder,revokeGuestCheckoutSession,claimGuestCheckoutAccount,createGuestCommercePaymentSession,getGuestCommercePaymentStatus} from "./guest-checkout-service.js";
 import {createOrderExchangeSettlementPaymentSession,reconcileOrderExchangeSettlementPayment} from "../commerce/exchange-settlement-payment-service.js";
 import {issueExchangeReplacementDeliveryProofOtp,submitExchangeReplacementDeliveryProof,getExchangeReplacementDeliveryProofPhoto} from "../commerce/exchange-replacement-fulfilment-service.js";
+import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes,getCustomerOrderExchangeSettlementStatus} from "../commerce/exchange-service.js";
 
 export const storefrontRouter=Router();
 const configSchema=z.object({
@@ -294,5 +295,12 @@ storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest
  const ctx=await guestContext(req),session=await guestSession(req,ctx);
  const photo=await getExchangeReplacementDeliveryProofPhoto(ctx.tenantId,session.userId,id.data);
  return res.type(photo.mimeType).set("cache-control","private, no-store").send(photo.bytes);
+ }catch(e){return next(e);}
+});
+
+storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/exchange-quotes/:quoteId/settlement-status",rateLimit({windowMs:60_000,max:30}),async(req,res,next)=>{
+ try{const id=z.object({orderId:z.string().uuid(),quoteId:z.string().uuid()}).safeParse(req.params);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ const ctx=await guestContext(req),session=await guestSession(req,ctx);
+ return res.json({data:await getCustomerOrderExchangeSettlementStatus(ctx.tenantId,session.userId,id.data.orderId,id.data.quoteId,session.storeId)});
  }catch(e){return next(e);}
 });

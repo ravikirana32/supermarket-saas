@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const routes=fs.readFileSync(new URL("../src/storefront/routes.ts",import.meta.url),"utf8");
+const exchange=fs.readFileSync(new URL("../src/commerce/exchange-service.ts",import.meta.url),"utf8");
+test("P548 storefront explicitly imports all guest exchange quote service functions",()=>{assert.match(routes,/import \{createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes,getCustomerOrderExchangeSettlementStatus\} from/);});
+test("P548 guest exchange settlement status is scoped to verified guest identity, order, quote and store",()=>{assert.match(routes,/guest\/orders\/:orderId\/exchange-quotes\/:quoteId\/settlement-status/);assert.match(routes,/getCustomerOrderExchangeSettlementStatus\(ctx\.tenantId,session\.userId,id\.data\.orderId,id\.data\.quoteId,session\.storeId\)/);assert.match(exchange,/c\.user_id=:userId/);});
+test("P548 settlement status returns latest payment attempt and refund status without exposing provider secrets",()=>{assert.match(exchange,/ORDER BY a\.attempt_number DESC/);assert.match(exchange,/r\.status AS "refundStatus"/);assert.match(exchange,/p\.checkout_url AS "checkoutUrl"/);assert.doesNotMatch(exchange,/api_token|key_secret/i);});

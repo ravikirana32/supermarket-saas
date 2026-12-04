@@ -253,3 +253,25 @@ export async function listCustomerOrderExchangeQuotes(tenantId:string,userId:str
   WHERE q.tenant_id=:tenantId AND q.order_id=:orderId AND c.user_id=:userId AND (:storeId IS NULL OR q.store_id=:storeId)
   ORDER BY q.created_at DESC LIMIT 20`,{replacements:{tenantId,userId,orderId,storeId:storeId??null},type:QueryTypes.SELECT,transaction:tx}));
 }
+
+export async function getCustomerOrderExchangeSettlementStatus(tenantId:string,userId:string,orderId:string,quoteId:string,storeId?:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT q.id AS "quoteId",q.status AS "quoteStatus",s.id AS "settlementId",
+   s.settlement_type AS "settlementType",s.amount_minor::text AS "amountMinor",s.currency_code AS "currencyCode",
+   s.status AS "settlementStatus",s.settled_at AS "settledAt",
+   p.id AS "paymentAttemptId",p.status AS "paymentAttemptStatus",p.checkout_url AS "checkoutUrl",p.expires_at AS "paymentExpiresAt",
+   r.id AS "refundId",r.status AS "refundStatus",r.amount_minor::text AS "refundAmountMinor",r.confirmed_at AS "refundConfirmedAt"
+   FROM commerce.order_exchange_quotes q
+   JOIN commerce.orders o ON o.id=q.order_id AND o.tenant_id=q.tenant_id
+   JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
+   JOIN commerce.order_exchange_settlements s ON s.quote_id=q.id AND s.tenant_id=q.tenant_id
+   LEFT JOIN LATERAL(SELECT a.id,a.status,a.checkout_url,a.expires_at FROM commerce.order_exchange_settlement_payment_attempts a
+    WHERE a.tenant_id=s.tenant_id AND a.settlement_id=s.id ORDER BY a.attempt_number DESC,a.id DESC LIMIT 1) p ON true
+   LEFT JOIN commerce.order_exchange_settlement_refunds r ON r.tenant_id=s.tenant_id AND r.settlement_id=s.id
+   WHERE q.tenant_id=:tenantId AND q.order_id=:orderId AND q.id=:quoteId AND c.user_id=:userId
+    AND (:storeId IS NULL OR q.store_id=:storeId)`,
+   {replacements:{tenantId,userId,orderId,quoteId,storeId:storeId??null},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("ORDER_EXCHANGE_SETTLEMENT_NOT_FOUND",404);
+  return rows[0];
+ });
+}
