@@ -3038,3 +3038,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P465 — Supplier invoice ITC reversal workflow
 - Added component-level ITC reversal requests with reason/evidence/note, per-component caps, pending/approved balance reservation and independent maker-checker approval. GST purchase summary reports approved/pending reversal and net eligible ITC; GST preparation pack includes reversal evidence.
 - Approval records the reversal only; accounting journal and statutory return adjustment remain P466/future. GAP-203 remains PARTIAL. Runtime/build/database/concurrency/API/browser acceptance remains owner-deferred.
+
+## P466 — Supplier invoice ITC reversal journal posting
+- Added atomic, idempotent journal posting for approved ITC reversal requests. Posting requires an approved invoice and a user distinct from the reversal requester/reviewer, invoice creator and original ITC/RCM reviewers.
+- Reversal amounts are converted using the invoice's stored FX snapshot. Non-RCM reversals credit the original input GST component or generic input GST account; RCM reversals recover the original offset-account mapping from the RCM journal evidence. Finance selects an active offset account; the balanced journal and immutable posting evidence are committed together.
+- Fixed P465 amount validation escaping so digit-only component amounts are accepted by both service and API validation. GAP-203 remains PARTIAL for statutory blocked-credit rules, GSTN return adjustment/filing and external validation. Contract authored, not executed; local migration/build/PostgreSQL/RLS/concurrency/FX/API/browser acceptance owner-deferred.

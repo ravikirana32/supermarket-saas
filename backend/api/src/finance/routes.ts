@@ -12,7 +12,7 @@ import {exportSupplierTdsRegister,getSupplierTdsFilingReadiness} from "./supplie
 import {previewGstHsnBackfill,createGstHsnBackfillRequest,reviewGstHsnBackfillRequest,listGstHsnBackfillRequests} from "./gst-hsn-backfill-service.js";
 import {listSupplierInvoiceRcmReviewQueue,reviewSupplierInvoiceRcmLine,createSupplierInvoiceRcmAssessment} from "./supplier-invoice-rcm-review-service.js";
 import {listSupplierInvoiceItcReviewQueue,reviewSupplierInvoiceItcLine} from "./supplier-invoice-itc-review-service.js";
-import {createSupplierInvoiceItcReversalRequest,reviewSupplierInvoiceItcReversalRequest,listSupplierInvoiceItcReversalRequests} from "./supplier-invoice-itc-reversal-service.js";
+import {createSupplierInvoiceItcReversalRequest,reviewSupplierInvoiceItcReversalRequest,listSupplierInvoiceItcReversalRequests,postSupplierInvoiceItcReversalJournal} from "./supplier-invoice-itc-reversal-service.js";
 import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRequest,listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
 import {createSupplierTdsPaymentRequest,reviewSupplierTdsPaymentRequest,listSupplierTdsPaymentRequests,listOutstandingSupplierTdsLiabilityAccounts} from "./supplier-tds-payment-service.js";
@@ -542,7 +542,7 @@ financeRouter.get("/finance/supplier-invoice-itc-reversal-requests",requireTenan
 });
 financeRouter.post("/finance/supplier-invoice-lines/:lineId/itc-reversal-requests",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
  try{const id=z.string().uuid().safeParse(req.params.lineId),p=z.object({reasonCode:z.enum(["blocked_credit","supplier_unpaid_180_days","goods_returned","supplier_credit_note","other"]),
-  cgstMinor:z.string().regex(/^\\d{1,14}$/),sgstMinor:z.string().regex(/^\\d{1,14}$/),igstMinor:z.string().regex(/^\\d{1,14}$/),cessMinor:z.string().regex(/^\\d{1,14}$/),
+  cgstMinor:z.string().regex(/^\d{1,14}$/),sgstMinor:z.string().regex(/^\d{1,14}$/),igstMinor:z.string().regex(/^\d{1,14}$/),cessMinor:z.string().regex(/^\d{1,14}$/),
   evidenceReference:z.string().trim().min(4).max(240),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
   return res.status(201).json({data:await createSupplierInvoiceItcReversalRequest(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
@@ -554,6 +554,13 @@ financeRouter.post("/finance/supplier-invoice-itc-reversal-requests/:requestId/r
   return res.json({data:await reviewSupplierInvoiceItcReversalRequest(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
  }catch(e){return next(e);}
 });
+financeRouter.post("/finance/supplier-invoice-itc-reversal-requests/:requestId/post",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.requestId),p=z.object({postingDate:z.string().date(),offsetAccountCode:z.string().trim().min(2).max(24),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.status(201).json({data:await postSupplierInvoiceItcReversalJournal(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
+
 financeRouter.get("/finance/supplier-tds-certificates",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
  try{return res.json({data:await listSupplierTdsCertificates(req.tenant!.tenantId)});}catch(e){return next(e);}
 });

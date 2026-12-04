@@ -2356,3 +2356,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P465 implementation update — ITC reversal workflow
 - Added evidence-backed component-level ITC reversal requests with pending/approved balance reservations, component caps and independent maker-checker approval; purchase summaries now report net eligible ITC and pending/approved reversals.
 - GAP-203 remains PARTIAL; accounting journal posting and statutory return adjustment/filing remain outstanding. No count/status promotion.
+
+## P466 implementation update — Supplier ITC reversal accounting
+- Added recent-MFA posting of approved ITC reversal requests into balanced journals, with invoice FX conversion, original GST component/RCM source-account resolution, independent poster separation and atomic unique posting/event evidence. Store Admin exposes journal status and reference.
+- Corrected the P465 reversal amount regex in both service and route validation so numeric component strings are accepted correctly. GAP-203 remains PARTIAL for statutory blocked-credit catalogue, GSTN return adjustments/filing and external validation. No gap-count/status promotion.

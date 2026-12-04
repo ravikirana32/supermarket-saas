@@ -567,3 +567,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P465 implementation update — 2026-12-04
 - Added component-level ITC reversal requests with evidence, reason, per-component cap, reserved pending/approved balance and independent approval. GST purchase summary and preparation pack include reversal totals and net eligible ITC.
 - Approval does not yet post a journal or statutory return adjustment; P466 continues accounting. GAP-203 remains PARTIAL. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
+
+## Section F — P466 implementation update — 2026-12-04
+- Added balanced, atomic journal posting for approved supplier invoice ITC reversal requests. Requires approved supplier invoice, approved reversal request and a distinct poster from requester, reversal reviewer, invoice creator and original ITC/RCM reviewers.
+- Uses invoice FX snapshot and the original input-tax source accounts; RCM reversals reuse account mappings from original RCM journal evidence. Finance supplies the offset account. Store Admin exposes posting and journal reference.
+- Corrected P465's double-escaped digit regex in reversal request validation. GAP-203 remains PARTIAL; statutory GST blocked-credit rules, return adjustment/filing and external acceptance remain. Local validation owner-deferred.

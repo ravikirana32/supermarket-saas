@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P465
+Latest completed product phase at this checkpoint: P466
 Latest known commit: 66e8ee43f863689913b1f034a2759dc7a2eac6b7
-Next product phase: P466
+Next product phase: P467
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -181,3 +181,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added component-level ITC reversal requests with reason/evidence/note, per-component eligible balance caps, pending/approved reservations and independent maker-checker approval. GST purchase summary reports approved/pending reversal and net eligible ITC; GST pack includes reversal evidence.
 - Approval records reversal only; accounting journal and statutory return adjustment remain P466/future. GAP-203 remains PARTIAL. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
 - Next phase: P466. Continue autonomously from current main.
+
+
+## P466 checkpoint
+- Added recent-MFA, tenant-scoped journal posting for approved ITC reversal requests. Posting requires invoice approval and a user distinct from requester, reversal reviewer, invoice creator and original ITC/RCM reviewers. It converts component amounts using invoice FX snapshot, credits original component accounts (or original RCM offset mappings) and debits a finance-selected active offset account.
+- Journal, unique posting record and append-only event commit in one transaction; exact retries return the existing posted journal and conflicting offset account is rejected. Store Admin exposes posting and journal reference.
+- Fixed P465's double-escaped digit-only amount validation in service and route. Contract authored, not executed; migration/rollback, PostgreSQL/RLS/concurrency, FX/accounting, build/API/browser acceptance owner-deferred. GAP-203 remains PARTIAL.
+- Next phase: P467 — continue statutory GST return adjustments and reconciliation evidence; do not claim GSTN filing without provider acceptance.
