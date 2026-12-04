@@ -1758,3 +1758,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P453 | Supplier invoice reverse-charge review lifecycle | Source delivered - migration/runtime pending | Add independent finance applicability review for supplier invoice RCM flags with MFA, maker separation, duplicate prevention and append-only evidence |
 
 | P454 | Supplier invoice RCM tax assessment evidence | Source delivered - migration/runtime pending | Capture independently reviewed RCM tax components, ITC treatment and calculation evidence after applicability review, without auto-posting journals or returns |
+
+| P455 | Supplier invoice RCM journal posting | Source delivered - migration/runtime pending | Post a balanced idempotent RCM accrual journal from independently reviewed assessment using configured liability/offset accounts and invoice FX snapshot |
