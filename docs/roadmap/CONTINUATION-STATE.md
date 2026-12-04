@@ -115,3 +115,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added per-line supplier RCM assessment after independent applicability review. Taxable base must match invoice line; CGST/SGST/IGST/cess must sum to total. Stores ITC treatment, calculation reference and note; invoice creator cannot assess. RLS and immutable events included; Store Admin exposes capture.
 - No journal or statutory return is posted. GAP-203 remains PARTIAL for verified rates, RCM liability/ITC journals, payment/settlement and filing. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
 - Next phase: P455. Continue autonomously from current main.
+
+
+## P455 checkpoint
+- Added idempotent RCM accrual journal posting after independent applicability review and assessment. Finance supplies component liability/offset account codes; account types are validated, invoice FX snapshot converts to functional currency, and a balanced journal plus append-only posting evidence commits transactionally. Posting actor differs from invoice creator/reviewer/assessor.
+- GAP-203 remains PARTIAL; this is internal accrual posting only, not GSTN remittance/filing or legal ITC/rate verification. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/FX/accounting/API/browser acceptance owner-deferred.
+- Next phase: P456. Continue autonomously from current main.
