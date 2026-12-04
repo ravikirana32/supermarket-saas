@@ -479,3 +479,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P443 implementation update — 2026-12-04
 - Added PAN holder type to the server-authoritative TDS preview and the audited withholding register, with masked PAN retained and no sensitive PAN material exported.
 - Added source contract coverage. GAP-204 remains PARTIAL for government issuer verification and official eTDS/FVU filing; local build, PostgreSQL/RLS and browser acceptance remain owner-deferred.
+
+## Section F — P444 implementation update — 2026-12-04
+- Added a bounded tenant-scoped TDS filing data-completeness preflight with finance permission and recent MFA, reporting missing TDS section, missing/unaccepted PAN profile, missing PAN holder classification and missing TDS journal evidence. Store Admin displays summary and exception rows without PAN disclosure.
+- Explicitly not statutory validation or filing. GAP-204 remains PARTIAL for government issuer verification and official eTDS/FVU submission. Local API/build/PostgreSQL/RLS/browser acceptance remains owner-deferred.
