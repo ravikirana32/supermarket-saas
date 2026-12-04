@@ -635,3 +635,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P480 implementation update — 2026-12-04
 - Audited GST preparation pack now compares component-level preliminary cash requirement against approved opening cash ledger evidence and includes opening tax-liability evidence references.
 - Missing evidence and cash shortfall are warnings only; no GST Portal verification, statutory cash payable determination or filing is claimed. GAP-203 remains PARTIAL; runtime/build/database/API/browser/tax acceptance owner-deferred.
+
+## Section F — P481 implementation update — 2026-12-04
+- Enforced customer/supplier credit/debit direction semantics and strictly earlier original return periods for prior-period corrections at service and database layers.
+- GST pack summarizes adjustment sides/directions/amounts and adds return-specific blockers for invalid prior-period references. GAP-203 remains PARTIAL; runtime/build/database/API/browser/tax acceptance owner-deferred.
