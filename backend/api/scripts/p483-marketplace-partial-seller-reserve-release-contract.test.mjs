@@ -10,8 +10,8 @@ test("P483 allows multiple idempotent partial release requests bounded by releas
  assert.match(service,/released_amount_minor/);
  assert.match(service,/pending_release_amount_minor/);
  assert.match(service,/MARKETPLACE_SELLER_RESERVE_RELEASE_AMOUNT_EXCEEDS_AVAILABLE/);
- assert.match(service,/MARKETPLACE_SELLER_RESERVE_RELEASE_IDEMPOTENCY_CONFLICT/);
- assert.match(migration,/DROP CONSTRAINT parent_payment_seller_reserve_releases_reserve_id_key/);
+ assert.match(service,/MARKETPLACE_SELLER_RESERVE_RELEASE_IDEMPOTENCY_CONFLICT/);\n assert.match(service,/MARKETPLACE_SELLER_RESERVE_RELEASE_ALREADY_PENDING/);
+ assert.match(migration,/DROP CONSTRAINT parent_payment_seller_reserve_releases_reserve_id_key/);\n const rollback=fs.readFileSync(new URL("../../../database/migrations/rollback/202612040065-marketplace-partial-seller-reserve-release.rollback.sql",import.meta.url),"utf8");\n assert.match(rollback,/CANNOT_ROLLBACK_PARTIAL_SELLER_RESERVE_RELEASES_EXIST/);
 });
 test("P483 finalization consumes only the requested portion and keeps the reserve held until fully released",()=>{
  assert.match(service,/finalizeMarketplaceSellerReserveReleasePortion/);
