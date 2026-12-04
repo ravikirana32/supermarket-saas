@@ -13,7 +13,7 @@ import {previewGstHsnBackfill,createGstHsnBackfillRequest,reviewGstHsnBackfillRe
 import {listSupplierInvoiceRcmReviewQueue,reviewSupplierInvoiceRcmLine,createSupplierInvoiceRcmAssessment} from "./supplier-invoice-rcm-review-service.js";
 import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRequest,listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
-import {createSupplierTdsPaymentRequest,reviewSupplierTdsPaymentRequest,listSupplierTdsPaymentRequests} from "./supplier-tds-payment-service.js";
+import {createSupplierTdsPaymentRequest,reviewSupplierTdsPaymentRequest,listSupplierTdsPaymentRequests,listOutstandingSupplierTdsLiabilityAccounts} from "./supplier-tds-payment-service.js";
 import {getGstComponentReconciliation} from "./gst-component-reconciliation-service.js";
 import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
 import {z} from "zod";
@@ -491,6 +491,9 @@ financeRouter.post("/finance/supplier-invoice-rcm-payment-requests/:requestId/re
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
   return res.json({data:await reviewSupplierInvoiceRcmPaymentRequest(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
  }catch(e){return next(e);}
+});
+financeRouter.get("/finance/supplier-tds-outstanding-liabilities",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await listOutstandingSupplierTdsLiabilityAccounts(req.tenant!.tenantId)});}catch(e){return next(e);}
 });
 financeRouter.get("/finance/supplier-tds-payment-requests",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
  try{return res.json({data:await listSupplierTdsPaymentRequests(req.tenant!.tenantId)});}catch(e){return next(e);}
