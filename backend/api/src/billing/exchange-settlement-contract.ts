@@ -18,23 +18,31 @@ export function deriveExchangeSettlementStatus(input: {
   refundStatuses: string[];
   refundRetryStatuses?: string[];
 }): ExchangeSettlementStatus {
-  if (input.settlementType === "even") return "settled";
+  const replacementTerminal = input.replacementBillStatus === "cancelled" || input.replacementBillStatus === "voided";
+  const replacementPosted = input.replacementBillStatus === "posted";
+  const refundConfirmed = input.refundStatuses.includes("confirmed");
+  const refundAmbiguous = input.refundStatuses.includes("outcome_unknown") ||
+    (input.refundRetryStatuses ?? []).some(status =>
+      status === "outcome_unknown" || status === "manual_review" || status === "provider_reference_conflict");
 
-  if (input.settlementType === "customer_due") {
-    if (input.openPaymentReconciliationCount > 0) return "reconciliation_required";
-    if (input.replacementBillStatus === "posted" &&
-        input.tenderStatuses.every(status => status === "confirmed")) return "settled";
-    if (input.replacementBillStatus === "cancelled" || input.replacementBillStatus === "voided") return "failed";
+  if (input.settlementType === "even") {
+    if (replacementPosted) return "settled";
+    if (replacementTerminal) return "failed";
     return "pending_payment";
   }
 
-  if (input.refundStatuses.some(status => status === "outcome_unknown") ||
-      (input.refundRetryStatuses ?? []).some(status => status === "outcome_unknown") ||
-      input.refundRetryStatuses?.some(status => status === "manual_review") ||
-      input.refundRetryStatuses?.some(status => status === "provider_reference_conflict")) {
-    return "reconciliation_required";
+  if (input.settlementType === "customer_due") {
+    if (input.openPaymentReconciliationCount > 0) return "reconciliation_required";
+    if (replacementTerminal) return "failed";
+    if (replacementPosted && input.tenderStatuses.length > 0 &&
+        input.tenderStatuses.every(status => status === "confirmed")) return "settled";
+    if (input.tenderStatuses.some(status => status === "failed" || status === "cancelled")) return "failed";
+    return "pending_payment";
   }
-  if (input.refundStatuses.some(status => status === "confirmed")) return "settled";
+
+  if (refundAmbiguous) return "reconciliation_required";
+  if (refundConfirmed) return replacementPosted ? "settled" : "reconciliation_required";
+  if (replacementTerminal) return "failed";
   if (input.refundStatuses.some(status => status === "failed" || status === "dispatch_failed") ||
       (input.refundRetryStatuses ?? []).some(status => status === "dispatch_failed")) return "failed";
   return "refund_pending";

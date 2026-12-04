@@ -22,6 +22,26 @@ describe("GR-07 exchange settlement recovery contracts", () => {
       tenderStatuses: [], openPaymentReconciliationCount: 0, refundStatuses: [] })).toBe("settled");
   });
 
+  it("does not settle an even exchange until the replacement bill is posted", () => {
+    const base = { settlementType: "even" as const, tenderStatuses: [], openPaymentReconciliationCount: 0, refundStatuses: [] };
+    expect(deriveExchangeSettlementStatus({ ...base, replacementBillStatus: "draft" })).toBe("pending_payment");
+    expect(deriveExchangeSettlementStatus({ ...base, replacementBillStatus: "posted" })).toBe("settled");
+    expect(deriveExchangeSettlementStatus({ ...base, replacementBillStatus: "cancelled" })).toBe("failed");
+  });
+
+  it("requires at least one confirmed tender for a customer-due exchange", () => {
+    const base = { settlementType: "customer_due" as const, replacementBillStatus: "posted", openPaymentReconciliationCount: 0, refundStatuses: [] };
+    expect(deriveExchangeSettlementStatus({ ...base, tenderStatuses: [] })).toBe("pending_payment");
+    expect(deriveExchangeSettlementStatus({ ...base, tenderStatuses: ["confirmed"] })).toBe("settled");
+    expect(deriveExchangeSettlementStatus({ ...base, tenderStatuses: ["failed"] })).toBe("failed");
+  });
+
+  it("flags a confirmed customer refund when the replacement bill is not posted", () => {
+    const base = { settlementType: "customer_refund" as const, tenderStatuses: [], openPaymentReconciliationCount: 0, refundStatuses: ["confirmed"] };
+    expect(deriveExchangeSettlementStatus({ ...base, replacementBillStatus: "draft" })).toBe("reconciliation_required");
+    expect(deriveExchangeSettlementStatus({ ...base, replacementBillStatus: "posted" })).toBe("settled");
+  });
+
   it("requires exactly one correctly linked exchange credit row", () => {
     const expected = { amountMinor: "900", currencyCode: "INR", exchangeId: "exchange-1" };
     expect(() => assertExchangeCreditLinkage([{ amount_minor: "900", currency_code: "INR", exchange_id: "exchange-1" }], expected)).not.toThrow();

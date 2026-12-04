@@ -2530,3 +2530,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P505 — identity-bound provider evidence retry
 - Added per-submission manual retry with exact evidence fingerprint/ID correlation, due-time enforcement, ten-attempt limit and recent-MFA/provider-submit permission controls. UI only offers retry for failed, due, non-dead-lettered records.
 - Ambiguous/in-progress submissions remain reconciliation-only. GAP-102 remains PARTIAL; no global gap-count/status promotion.
+
+
+### P506 — exchange settlement status convergence
+- Exchange settlement read model now requires posted replacement bills for even/refund settlement and at least one confirmed tender for customer-due settlement. A confirmed refund with an unposted replacement bill is reconciliation-required, not settled. Failed/ambiguous cases remain distinct.
+- GAP-211 remains PARTIAL for broader return/exchange financial workflows. No global gap-count/status promotion.

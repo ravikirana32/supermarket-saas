@@ -1913,3 +1913,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P505 — Evidence submission identity-bound manual retry
 - Added a dedicated retry endpoint for one failed evidence submission. The service requires the currently attached evidence set to resolve to the exact stored submission ID/fingerprint, preventing a row-level retry action from silently creating a new submission for changed evidence.
 - Retry is enabled in the UI only for failed submissions below ten attempts and after the persisted next-attempt time. Recent MFA and the existing provider evidence submit permission remain required; ambiguous/in-progress outcomes stay reconciliation-only. GAP-102 remains PARTIAL.
+
+
+## P506 — Exchange settlement status convergence
+- Tightened the exchange settlement read model so an even exchange is settled only when the replacement bill is posted; a customer-due exchange requires at least one confirmed tender; and a confirmed customer refund with an unposted replacement bill is flagged for reconciliation rather than reported settled.
+- Cancelled/voided replacement bills and failed tenders/refunds now produce explicit failed status, while ambiguous provider outcomes remain reconciliation-required. GAP-211 remains PARTIAL for broader exchange COGS/price-difference/disposal accounting and full return lifecycle convergence.

@@ -3217,3 +3217,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P505 — Evidence submission identity-bound manual retry
 - Added per-submission manual retry with exact evidence fingerprint/record identity guard and UI backoff/attempt-limit gating. Existing MFA and submit permission apply. GAP-102 remains PARTIAL.
+
+
+## P506 — Exchange settlement status convergence
+- Corrected derived exchange settlement states to require posted replacement bill and actual tender/refund completion; confirmed refunds against unposted replacement bills now require reconciliation. GAP-211 remains PARTIAL.

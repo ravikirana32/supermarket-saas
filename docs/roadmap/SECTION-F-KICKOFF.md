@@ -748,3 +748,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P505 implementation update — 2026-12-04
 - Added row-level retry for failed provider evidence submissions, bound to the exact stored submission ID and current evidence fingerprint. UI enables retry only after next_attempt_at and below the ten-attempt limit; API still enforces the due-time guard.
 - Ambiguous/in-progress states remain provider-reconciliation-only. GAP-102 remains PARTIAL.
+
+
+## P506 implementation update — 2026-12-04
+- Exchange receipt settlement state now reflects the complete replacement/refund lifecycle: even exchanges require a posted replacement bill; customer-due exchanges require one or more confirmed tenders; confirmed customer refunds require the replacement bill to be posted or are flagged for reconciliation.
+- GAP-211 remains PARTIAL for remaining COGS/disposal/price-difference and end-to-end return convergence.

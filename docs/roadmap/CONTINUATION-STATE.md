@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P505
-Latest known commit: P505 — see current main branch head
-Next product phase: P506
+Latest completed product phase at this checkpoint: P506
+Latest known commit: P506 — see current main branch head
+Next product phase: P507
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -415,3 +415,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P505 checkpoint
 - Added exact-record manual retry for failed evidence submissions. Retry requires the same current evidence fingerprint to resolve to the exact requested submission ID, and is gated by the backoff deadline and ten-attempt limit in both UI and service. Ambiguous outcomes are still reconciled, never resent blindly.
 - GAP-102 remains PARTIAL; provider certification and runtime acceptance remain outstanding.
+
+
+## P506 checkpoint
+- Corrected exchange settlement state derivation to prevent premature settled status for even exchanges without a posted replacement bill, customer-due exchanges without confirmed tenders, and confirmed refunds whose replacement bill is not posted. Failed/ambiguous states remain distinct.
+- GAP-211 remains PARTIAL for full COGS, disposal loss, price-difference settlement and lifecycle convergence.
