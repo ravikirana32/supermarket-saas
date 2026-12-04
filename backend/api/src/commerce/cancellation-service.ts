@@ -9,6 +9,7 @@ import {releaseOrderReservations,queueCustomerOrderNotificationInTransaction} fr
 import {parseRefundProviderAdapterConfig,dispatchProviderRefund} from "../billing/refund-provider-adapter.js";
 import {createProviderOperationExecutor} from "../platform/provider-operation-governance-p214.mjs";
 import {dispatchRazorpayRefund,reconcileRazorpayRefund} from "../billing/razorpay-refund-adapter.js";
+import {calculateCumulativeReturnValueMinor} from "./return-value-contract.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode})};
 const fingerprint=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -49,6 +50,13 @@ export async function createOrderCancellationRequest(tenantId:string,userId:stri
     if(returnQuantityMilli(line.quantity)>returnQuantityMilli(String(source.quantity)))fail("RETURN_REQUEST_QUANTITY_EXCEEDS_ORDERED",400);
     return {orderLineId:line.orderLineId,quantity:line.quantity};
    });
+   const openScope=await sequelize.query<any>(`SELECT s.order_line_id FROM commerce.order_return_requested_lines s
+    JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
+    WHERE s.tenant_id=:tenantId AND s.order_id=:orderId AND r.idempotency_key<>:key
+     AND r.request_type='return' AND r.status IN ('requested','approved','refund_pending','manual_refund_review')
+     AND s.order_line_id IN (:lineIds) LIMIT 1`,
+    {replacements:{tenantId,orderId,key:input.idempotencyKey,lineIds:requestedReturnLines.map(line=>line.orderLineId)},type:QueryTypes.SELECT,transaction:tx});
+   if(openScope.length)fail("RETURN_REQUEST_ALREADY_OPEN_FOR_LINE",409);
    const existingScope=await sequelize.query<any>(`SELECT s.order_line_id AS "orderLineId",COALESCE(sum(s.quantity),0)::text AS "reservedQuantity"
     FROM commerce.order_return_requested_lines s
     JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
@@ -270,8 +278,36 @@ export async function reviewOrderCancellationRequest(tenantId:string,storeId:str
   if(request.request_type==="return"&&request.order_status!=="completed")fail("RETURN_REQUEST_REQUIRES_COMPLETED_ORDER");
   let refund:any=null,requestStatus="approved";
   if(request.payment_status==="paid"){
-   const requestedRefund=BigInt(refundAmountMinor??String(request.total_minor)),orderTotal=BigInt(request.total_minor);
+   const orderTotal=BigInt(request.total_minor);
+   let calculatedReturnValue=orderTotal;
+   if(request.request_type==="return"){
+    const activeLines=await sequelize.query<any>(`SELECT 1 FROM commerce.order_return_requested_lines s
+     JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
+     WHERE s.tenant_id=:tenantId AND s.order_id=:orderId AND r.id<>:requestId AND r.request_type='return'
+      AND r.status IN ('requested','approved','refund_pending','manual_refund_review')
+      AND s.order_line_id IN (SELECT order_line_id FROM commerce.order_return_requested_lines WHERE tenant_id=:tenantId AND request_id=:requestId)
+     LIMIT 1`,{replacements:{tenantId,orderId:request.order_id,requestId},type:QueryTypes.SELECT,transaction:tx});
+    if(activeLines.length)fail("RETURN_REQUEST_ALREADY_OPEN_FOR_LINE",409);
+    const scope=await sequelize.query<any>(`SELECT s.order_line_id,s.quantity::text AS requested_quantity,
+     ol.quantity::text AS ordered_quantity,ol.total_minor::text AS line_total_minor,
+     COALESCE((SELECT sum(ps.quantity)::text FROM commerce.order_return_requested_lines ps
+      JOIN commerce.order_cancellation_requests pr ON pr.id=ps.request_id AND pr.tenant_id=ps.tenant_id
+      WHERE ps.tenant_id=s.tenant_id AND ps.order_id=s.order_id AND ps.order_line_id=s.order_line_id
+       AND pr.request_type='return' AND pr.id<>:requestId AND pr.status<>'rejected'),'0') AS previous_returned_quantity
+     FROM commerce.order_return_requested_lines s JOIN commerce.order_lines ol
+      ON ol.id=s.order_line_id AND ol.tenant_id=s.tenant_id
+     WHERE s.tenant_id=:tenantId AND s.request_id=:requestId ORDER BY ol.line_number`,
+     {replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
+    if(!scope.length)fail("RETURN_REQUEST_LINE_SCOPE_MISSING",409);
+    calculatedReturnValue=scope.reduce((sum:bigint,line:any)=>sum+BigInt(calculateCumulativeReturnValueMinor({
+     lineTotalMinor:String(line.line_total_minor),orderedQuantity:String(line.ordered_quantity),
+     previousReturnedQuantity:String(line.previous_returned_quantity),requestedQuantity:String(line.requested_quantity)
+    })),0n);
+    if(calculatedReturnValue<=0n)fail("RETURN_VALUE_ROUNDS_TO_ZERO",409);
+   }
+   const requestedRefund=refundAmountMinor?BigInt(refundAmountMinor):calculatedReturnValue;
    if(requestedRefund<=0n||requestedRefund>orderTotal)fail("ORDER_REFUND_AMOUNT_OUT_OF_RANGE",400);
+   if(request.request_type==="return"&&requestedRefund>calculatedReturnValue)fail("ORDER_REFUND_EXCEEDS_RETURN_LINE_VALUE",409);
    if(request.request_type==="cancellation"&&requestedRefund!==orderTotal)fail("CANCELLATION_REQUIRES_FULL_REFUND");
    const priorRefunds=await sequelize.query<any>(`SELECT
     (COALESCE((SELECT SUM(f.amount_minor) FROM commerce.order_refunds f WHERE f.tenant_id=:tenantId AND f.order_id=:orderId AND f.status IN ('pending_dispatch','submitted','outcome_unknown','manual_review','confirmed')),0)

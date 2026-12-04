@@ -1958,3 +1958,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added authenticated customer-owned returnable-line lookup and storefront partial-return line/quantity selection. API validates the exact requested scope and subtracts active/closed return reservations; only rejected requests release quantities.
 - Added migration backfill for legacy P512 return requests: completed inspections backfill final inspected quantities; requests without completion conservatively reserve all order lines. Guest storefront remains full-order default.
 - GAP-211 remains PARTIAL for line-value refund calculation and POD lifecycle integration.
+
+
+## P515 — Value-based partial return refund calculation
+- Paid return refund defaults are now calculated from original order-line total values and exact approved quantities, not full order total. A BigInt milli-quantity allocator applies cumulative rounding so partial returns sum exactly to original line value.
+- Open return requests on the same order line are blocked to avoid ambiguous cumulative allocation; prior non-rejected completed/closed scopes are included. Supervisor overrides may reduce but cannot exceed calculated line value. Store review shows expected/approved return value.
+- GAP-211 remains PARTIAL for POD correlation and complete return lifecycle convergence.

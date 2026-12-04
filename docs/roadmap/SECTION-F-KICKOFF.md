@@ -791,3 +791,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P514 implementation update — 2026-12-04
 - Authenticated storefront customers can now choose partial return lines/quantities using an order-line selector. The API returns remaining quantities and rejects requests beyond active return reservations. Legacy P512 returns are backfilled into immutable scope; guest storefront retains full-order default.
 - GAP-211 remains PARTIAL for line-value refund calculation and complete POD linkage.
+
+
+## P515 implementation update — 2026-12-04
+- Paid return approval now derives its default refund from the original line total and approved return quantity. Cumulative rounding preserves exact total across separate partial returns; concurrent open requests on a line are rejected. Supervisor override may reduce, not increase, calculated value.
+- GAP-211 remains PARTIAL for POD correlation and end-to-end return lifecycle.

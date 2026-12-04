@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P511
 Latest known commit: P511 — see current main branch head
-Next product phase: P515
+Next product phase: P516
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -460,3 +460,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P514 checkpoint
 - Added authenticated customer partial-return line selection, tenant-owned returnable-line lookup and reservation-aware remaining quantities. Closed returns continue consuming quantity; only rejected requests release it. Legacy P512 return scope is backfilled from completed inspection or conservatively full-order for uncompleted requests.
 - Contract authored, not executed. GAP-211 remains PARTIAL; guest partial selection, refund valuation and POD integration remain outstanding.
+
+
+## P515 checkpoint
+- Added exact value-based partial return refunds using original order-line totals and BigInt milli-quantity cumulative rounding. Open concurrent requests on the same line are blocked; previous completed scopes are included in value allocation. Store review shows expected refund value and overrides cannot exceed it.
+- Vitest/source contracts authored, not executed. GAP-211 remains PARTIAL; POD lifecycle convergence remains outstanding.

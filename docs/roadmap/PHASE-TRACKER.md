@@ -3257,3 +3257,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P514 — Customer partial-return selector and legacy scope backfill
 - Added customer partial-return selector and remaining-quantity API, retained full-order guest default, and backfilled legacy P512 requests into immutable return scope.
 - GAP-211 remains PARTIAL; refund amount valuation, guest partial selection and POD convergence remain open.
+
+
+## P515 — Value-based partial return refund calculation
+- Added exact BigInt cumulative line-value allocation for partial return refunds, blocked overlapping open requests on the same line, capped overrides at calculated value and exposed expected value to store reviewers.
+- GAP-211 remains PARTIAL; POD and full lifecycle integration remain open.
