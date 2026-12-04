@@ -15,7 +15,7 @@ import {listSupplierInvoiceItcReviewQueue,reviewSupplierInvoiceItcLine} from "./
 import {createSupplierInvoiceItcReversalRequest,reviewSupplierInvoiceItcReversalRequest,listSupplierInvoiceItcReversalRequests,postSupplierInvoiceItcReversalJournal} from "./supplier-invoice-itc-reversal-service.js";
 import {createGstReturnAdjustment,listGstReturnAdjustments,reviewGstReturnAdjustment} from "./gst-return-adjustment-service.js";
 import {createGstHsnSacCatalogueEntry,listGstHsnSacCatalogue,reviewGstHsnSacCatalogueEntry,getGstHsnSacCatalogueValidation,getGstPurchaseHsnSacCatalogueValidation} from "./gst-hsn-sac-catalogue-service.js";
-import {previewGstItcUtilization} from "./gst-itc-utilization-service.js";
+import {previewGstItcUtilization,createGstItcUtilizationPreviewRequest,listGstItcUtilizationPreviewRequests,reviewGstItcUtilizationPreviewRequest} from "./gst-itc-utilization-service.js";
 import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRequest,listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
 import {createGstGspConnector,listGstGspConnectors,reviewGstGspConnector,disableGstGspConnector,createGstReturnSubmission,listGstReturnSubmissions,reviewGstReturnSubmission,createGstReturnSubmissionReceipt,listGstReturnSubmissionReceipts,reviewGstReturnSubmissionReceipt} from "./gst-gsp-governance-service.js";
@@ -485,6 +485,25 @@ financeRouter.post("/finance/gst-return-adjustments/:adjustmentId/review",requir
  }catch(e){return next(e);}
 });
 
+financeRouter.get("/finance/gst-itc-utilization/requests",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date().optional(),to:z.string().date().optional(),status:z.enum(["pending_review","approved","rejected"]).optional()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listGstItcUtilizationPreviewRequests(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-itc-utilization/requests",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date(),openingCreditLedger:z.object({igst:z.string().regex(/^[0-9]{1,14}$/),cgst:z.string().regex(/^[0-9]{1,14}$/),sgst:z.string().regex(/^[0-9]{1,14}$/),cess:z.string().regex(/^[0-9]{1,14}$/)}).strict(),
+  openingCreditEvidenceReference:z.string().trim().min(4).max(240),igstCreditCrossSetoffOrder:z.enum(["cgst_first","sgst_first"]).default("cgst_first"),igstLiabilityCrossSetoffOrder:z.enum(["cgst_first","sgst_first"]).default("cgst_first"),idempotencyKey:z.string().trim().min(8).max(160)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createGstItcUtilizationPreviewRequest(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-itc-utilization/requests/:previewId/review",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.previewId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await reviewGstItcUtilizationPreviewRequest(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
 financeRouter.post("/finance/gst-itc-utilization/preview",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
  try{const p=z.object({from:z.string().date(),to:z.string().date(),openingCreditLedger:z.object({igst:z.string().regex(/^[0-9]{1,14}$/),cgst:z.string().regex(/^[0-9]{1,14}$/),sgst:z.string().regex(/^[0-9]{1,14}$/),cess:z.string().regex(/^[0-9]{1,14}$/)}).strict(),
   openingCreditEvidenceReference:z.string().trim().min(4).max(240),igstCreditCrossSetoffOrder:z.enum(["cgst_first","sgst_first"]).default("cgst_first"),igstLiabilityCrossSetoffOrder:z.enum(["cgst_first","sgst_first"]).default("cgst_first")}).strict().safeParse(req.body);
