@@ -133,3 +133,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Extended bank statement automatic/manual matching to approved RCM payment requests with tenant bank account, exact amount, bounded date, challan-reference and posted-journal checks. Store Admin manual matching supports the new source type.
 - GAP-203 remains PARTIAL; bank matching does not verify government challan/CIN or file returns. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
 - Next phase: P458. Continue autonomously from current main.
+
+
+## P458 checkpoint
+- Added a date-bounded JSON GST return preparation pack combining outward/inward GST HSN/SAC summaries, input-tax exceptions, classification coverage and RCM evidence. SHA-256 digest and immutable tenant export audit are recorded; Store Admin exposes recent-MFA download.
+- Review pack only, not statutory GSTR-1/3B, GSTN validated or submitted. GAP-203 remains PARTIAL. Contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser download acceptance owner-deferred.
+- Next phase: P459. Continue autonomously from current main.
