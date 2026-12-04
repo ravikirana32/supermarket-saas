@@ -1043,3 +1043,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P564 delivered scope
 - Customer Mobile exchange status now includes settlement amount/type/status, latest payment attempt and refund confirmation state, alongside carrier/tracking, replacement inventory and POD.
 - Authenticated route added; existing guest-token settlement-status route is preserved.
+
+
+## P565 delivered scope
+- Customer Mobile supports paying customer-due exchange differences and reconciling pending/unknown exchange payment outcomes for regular and marketplace child orders.
+- Existing provider session and reconciliation APIs are reused; checkout URL is HTTPS validated before launching.

@@ -2817,3 +2817,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P564 customer exchange settlement status visibility
 - Added authenticated settlement-status endpoint alongside guest route. Customer Mobile displays exchange settlement amount/type/status, latest payment attempt and refund state for regular and marketplace child orders, alongside fulfilment/POD status.
 - GAP-211 remains PARTIAL pending local validation, live payment/refund provider and finance acceptance; no global gap counts or status promotions are made.
+
+
+### P565 customer mobile exchange payment actions
+- Customer Mobile can initiate due exchange payment through authenticated/guest payment-session routes and reconcile pending/unknown outcomes through existing provider-read endpoints. Checkout URLs are HTTPS validated before opening.
+- GAP-211 remains PARTIAL pending provider sandbox, deep-link/return, finance and mobile acceptance; no global gap counts or status promotions are made.

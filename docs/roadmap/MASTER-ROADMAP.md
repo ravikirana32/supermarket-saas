@@ -2203,3 +2203,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P564 — Customer exchange settlement status visibility
 - Added authenticated customer exchange settlement-status route alongside the guest route. Customer Mobile displays exchange due/refund/even amount and status, latest payment attempt and refund confirmation state for regular and marketplace child orders.
 - GAP-211 remains PARTIAL pending live provider, finance and complete end-to-end acceptance.
+
+
+## P565 — Customer mobile exchange difference payment actions
+- Customer Mobile now starts customer-due exchange payments through existing authenticated/guest payment-session APIs with HTTPS checkout URL validation, and reconciles pending/unknown outcomes through existing provider-read APIs.
+- GAP-211 remains PARTIAL pending live Razorpay sandbox, deep-link/return and finance acceptance.
