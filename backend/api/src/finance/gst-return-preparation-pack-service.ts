@@ -22,7 +22,8 @@ export async function exportGstReturnPreparationPack(tenantId:string,userId:stri
   listSupplierInvoiceItcReversalRequests(tenantId)
  ]);
  const rcmItems=rcmQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);
- const itcItems=itcQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);\n const itcReversalItems=itcReversals.filter((x:any)=>String(x.createdAt).slice(0,10)>=input.from&&String(x.createdAt).slice(0,10)<=input.to);
+ const itcItems=itcQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);
+ const itcReversalItems=itcReversals.filter((x:any)=>String(x.createdAt).slice(0,10)>=input.from&&String(x.createdAt).slice(0,10)<=input.to);
  const rowCounts={outwardHsnRateGroups:outwardHsnRateSummary.groups.length,purchaseHsnGroups:purchaseHsnSummary.groups.length,
   inputTaxComponentExceptions:inputTaxExceptions.exceptionCount,rcmInvoiceLines:rcmItems.length,
   rcmAssessedLines:rcmItems.filter((x:any)=>Boolean(x.assessmentId)).length,rcmJournalPostedLines:rcmItems.filter((x:any)=>Boolean(x.journalEntryId)).length,itcReviewLines:itcItems.length,itcReviewedLines:itcItems.filter((x:any)=>Boolean(x.decision)).length,itcReversalRequests:itcReversalItems.length,approvedItcReversals:itcReversalItems.filter((x:any)=>x.status==="approved").length};
