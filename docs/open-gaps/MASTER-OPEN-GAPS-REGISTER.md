@@ -2400,3 +2400,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P476 implementation update — GST return HSN/SAC/UQC readiness
 - Integrated tenant-approved HSN/SAC/UQC match evidence into the audited GST preparation pack and GSTR-1 readiness blockers for unmapped code, missing UQC and UQC mismatch.
 - Tenant catalogue matches are not official code certification; statutory validation, provider/GSTN acceptance and filing remain outstanding. GAP-203 remains PARTIAL.
+
+## P477 implementation update — Supplier invoice UQC reconciliation
+- Supplier invoice lines now capture optional UQC; purchase HSN/SAC summary groups by UQC. Supplier invoice code/UQC values are matched by invoice date to approved tenant catalogue references and surfaced in the audited GST pack.
+- Supplier-provided values remain unverified; this is not official code/UQC certification or ITC determination. GAP-203 remains PARTIAL.
