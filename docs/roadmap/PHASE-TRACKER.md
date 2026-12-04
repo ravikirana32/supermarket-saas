@@ -3322,3 +3322,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P529 — Exchange return inspection location evidence
 - Added tenant-correlated warehouse/location/batch provenance to exchange inspection, with required destinations for new restock entries and destination-free disposal records. Legacy rows remain compatible.
 - GAP-211 remains PARTIAL; stock movement and disposal accounting are not yet delivered.
+
+
+## P530 — Exchange inspection source syntax correction
+- Fixed two literal escaped newline sequences in P529 inspection service source; restock/disposal location guards now occupy valid TypeScript lines. Build/tests remain unexecuted.

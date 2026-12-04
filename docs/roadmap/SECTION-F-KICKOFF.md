@@ -866,3 +866,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P529 implementation update — 2026-12-04
 - Store inspection captures warehouse/location/batch for restock disposition; destination is required for new restock writes and forbidden for disposal. Destination identity is part of idempotency and database tenant constraints.
 - Legacy records remain readable. Actual stock movement/COGS accounting remains open; GAP-211 remains PARTIAL.
+
+
+## P530 implementation update — 2026-12-04
+- Corrected malformed literal newline escape sequences in P529 inspection source. No new functional scope; the explicit destination rules remain intact. Build/test validation is deferred.

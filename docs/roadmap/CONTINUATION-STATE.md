@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P530
+Next product phase: P531
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -535,3 +535,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P529 checkpoint
 - Added exchange inspection warehouse/location/batch provenance and tenant ownership constraints, with legacy-row compatibility and destination-bound idempotency.
 - GAP-211 remains PARTIAL. Next work: actual exchange return restock movements and disposal/COGS accounting.
+
+
+## P530 checkpoint
+- Corrected two malformed literal newline sequences in the P529 exchange inspection service. This is a source-integrity correction, not a new functional capability. TypeScript build and regression execution remain deferred.
+- GAP-211 remains PARTIAL. Next work resumes exchange inventory movement and accounting.

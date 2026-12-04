@@ -42,7 +42,9 @@ export async function inspectOrderExchangeReturnLine(tenantId:string,storeId:str
  orderLineId:string;quantity:string;disposition:"restock"|"dispose";idempotencyKey:string;warehouseId?:string|null;locationId?:string|null;batchId?:string|null;note:string;
 }){
  const quantity=canon(input.quantity);
- if(!/^[A-Za-z0-9._:-]{12,120}$/.test(input.idempotencyKey)||input.note.trim().length<5)fail("EXCHANGE_INSPECTION_METADATA_REQUIRED",400);\n if(input.disposition==="restock"&&(!input.warehouseId||!input.locationId))fail("EXCHANGE_INSPECTION_RESTOCK_LOCATION_REQUIRED",400);\n if(input.disposition==="dispose"&&(input.warehouseId||input.locationId||input.batchId))fail("EXCHANGE_INSPECTION_DISPOSE_LOCATION_FORBIDDEN",400);
+ if(!/^[A-Za-z0-9._:-]{12,120}$/.test(input.idempotencyKey)||input.note.trim().length<5)fail("EXCHANGE_INSPECTION_METADATA_REQUIRED",400);
+ if(input.disposition==="restock"&&(!input.warehouseId||!input.locationId))fail("EXCHANGE_INSPECTION_RESTOCK_LOCATION_REQUIRED",400);
+ if(input.disposition==="dispose"&&(input.warehouseId||input.locationId||input.batchId))fail("EXCHANGE_INSPECTION_DISPOSE_LOCATION_FORBIDDEN",400);
  const fp=hash({quoteId,orderLineId:input.orderLineId,quantity,disposition:input.disposition,warehouseId:input.warehouseId??null,locationId:input.locationId??null,batchId:input.batchId??null,note:input.note.trim()});
  return withTenantTransaction(tenantId,async tx=>{
   const q=await sequelize.query<any>(`SELECT id,status FROM commerce.order_exchange_quotes WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:quoteId FOR UPDATE`,

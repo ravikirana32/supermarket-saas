@@ -2028,3 +2028,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P529 — Exchange return inspection location evidence
 - Exchange restock inspection now records explicit warehouse/location and optional batch provenance. New restock writes require a destination; disposal records cannot specify one. Idempotency includes destination fields and tenant-correlated foreign keys validate location ownership.
 - Legacy rows without destination remain readable. Actual inventory movements and disposal COGS posting remain subsequent work. GAP-211 remains PARTIAL.
+
+
+## P530 — Exchange inspection source syntax correction
+- Corrected two literal escaped newline sequences in P529's exchange inspection service so restock and disposal location guards are valid source statements. No behavior change intended; location-bound idempotency remains.
+- GAP-211 remains PARTIAL; build/test execution and inventory movement/COGS remain outstanding.
