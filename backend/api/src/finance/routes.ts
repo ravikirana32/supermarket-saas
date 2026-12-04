@@ -19,7 +19,7 @@ import {
  initializeFinance,getFinanceSettings,listAccounts,createAccount,createFiscalPeriod,listFiscalPeriods,closeFiscalPeriod,requestFiscalPeriodReopen,listFiscalPeriodReopenRequests,reviewFiscalPeriodReopenRequest,
  createManualJournal,updateDraftJournal,postJournal,postSalesSource,trialBalance,financialStatement,payMarketplaceCommission,
  createSupplierInvoice,paySupplierInvoice,listSupplierInvoices,reviewSupplierInvoice,createSettlement,listSettlements,reconcileSettlement,
- postInventoryValuation,postInventoryValuationFromBatchCosts,getFinanceJournal,listJournalEntries,createCommissionPolicy,accrueMarketplaceCommission,getGstSummary,getGstRateSummary,listMarketplaceCommissions
+ postInventoryValuation,postInventoryValuationFromBatchCosts,getFinanceJournal,listJournalEntries,createCommissionPolicy,accrueMarketplaceCommission,getGstSummary,getGstRateSummary,getGstInputTaxExceptions,listMarketplaceCommissions
 } from "./service.js";
 
 export const financeRouter=Router();
@@ -306,6 +306,13 @@ financeRouter.get("/finance/reports/gst-rate-summary",requireTenantPermission("f
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   if(p.data.to<p.data.from)return res.status(400).json({error:"INVALID_DATE_RANGE"});
   return res.json({data:await getGstRateSummary(req.tenant!.tenantId,{...p.data,storeId:p.data.storeId??null})});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/reports/gst-input-tax-exceptions",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  if(p.data.to<p.data.from)return res.status(400).json({error:"INVALID_DATE_RANGE"});
+  return res.json({data:await getGstInputTaxExceptions(req.tenant!.tenantId,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/reports/financial-summary",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
