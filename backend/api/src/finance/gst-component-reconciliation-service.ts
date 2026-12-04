@@ -1,0 +1,41 @@
+import {getGstSummary,getGstInputTaxExceptions,getGstPurchaseHsnSummary,getGstHsnClassificationCoverage} from "./service.js";
+import {listSupplierInvoiceRcmReviewQueue} from "./supplier-invoice-rcm-review-service.js";
+import {listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
+const fail=(code:string,statusCode=400)=>Object.assign(new Error(code),{statusCode});
+const sum=(items:any[],field:string)=>items.reduce((total,item)=>total+BigInt(item[field]??"0"),0n).toString();
+export async function getGstComponentReconciliation(tenantId:string,input:{from:string;to:string}){
+ if(input.to<input.from)throw fail("INVALID_DATE_RANGE",400);
+ const from=new Date(input.from+"T00:00:00Z").getTime(),to=new Date(input.to+"T00:00:00Z").getTime();
+ if(!Number.isFinite(from)||!Number.isFinite(to)||to-from>366*86400000)throw fail("GST_COMPONENT_RECONCILIATION_MAX_RANGE_366_DAYS",400);
+ const [summary,inputExceptions,purchaseHsn,hsnCoverage,rcmQueue,rcmPayments]=await Promise.all([
+  getGstSummary(tenantId,{from:input.from,to:input.to}),
+  getGstInputTaxExceptions(tenantId,{from:input.from,to:input.to}),
+  getGstPurchaseHsnSummary(tenantId,{from:input.from,to:input.to}),
+  getGstHsnClassificationCoverage(tenantId,{from:input.from,to:input.to}),
+  listSupplierInvoiceRcmReviewQueue(tenantId),
+  listSupplierInvoiceRcmPaymentRequests(tenantId)
+ ]);
+ const inPeriodRcm=rcmQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);
+ const assessed=inPeriodRcm.filter((x:any)=>Boolean(x.assessmentId));
+ const rcmComponents={cgstMinor:sum(assessed,"assessedCgstMinor"),sgstMinor:sum(assessed,"assessedSgstMinor"),
+  igstMinor:sum(assessed,"assessedIgstMinor"),cessMinor:sum(assessed,"assessedCessMinor"),totalTaxMinor:sum(assessed,"assessedTotalTaxMinor")};
+ const eligible=assessed.filter((x:any)=>x.itcTreatment==="eligible"),ineligible=assessed.filter((x:any)=>x.itcTreatment==="ineligible");
+ const periodPayments=rcmPayments.filter((x:any)=>x.status==="approved"&&String(x.paymentDate).slice(0,10)>=input.from&&String(x.paymentDate).slice(0,10)<=input.to);
+ const output=summary.outward,inputTax=summary.inward;
+ const componentDifferenceBeforeEligibilityAndRcm={
+  cgstMinor:(BigInt(output.cgstMinor)-BigInt(inputTax.cgstMinor)).toString(),
+  sgstMinor:(BigInt(output.sgstMinor)-BigInt(inputTax.sgstMinor)).toString(),
+  igstMinor:(BigInt(output.igstMinor)-BigInt(inputTax.igstMinor)).toString(),
+  cessMinor:(BigInt(output.cessMinor)-BigInt(inputTax.cessMinor)).toString()
+ };
+ return {from:input.from,to:input.to,classification:"preliminary_component_reconciliation_not_final_tax_payable_or_statutory_return",
+  outputTax:{cgstMinor:output.cgstMinor,sgstMinor:output.sgstMinor,igstMinor:output.igstMinor,cessMinor:output.cessMinor,totalTaxMinor:output.outputTaxMinor},
+  supplierInputTax:{cgstMinor:inputTax.cgstMinor,sgstMinor:inputTax.sgstMinor,igstMinor:inputTax.igstMinor,cessMinor:inputTax.cessMinor,totalTaxMinor:inputTax.inputTaxMinor},
+  componentDifferenceBeforeEligibilityAndRcm,
+  rcm:{flaggedLineCount:inPeriodRcm.length,assessedLineCount:assessed.length,unassessedApplicableLineCount:inPeriodRcm.filter((x:any)=>x.decision==="applicable"&&!x.assessmentId).length,
+   assessedComponents:rcmComponents,eligibleItcAssessedMinor:sum(eligible,"assessedTotalTaxMinor"),ineligibleItcAssessedMinor:sum(ineligible,"assessedTotalTaxMinor"),
+   approvedPaymentCount:periodPayments.length,approvedPaymentMinor:sum(periodPayments,"amountMinor")},
+  controls:{inputTaxComponentExceptionCount:inputExceptions.exceptionCount,unclassifiedPurchaseHsnGroups:purchaseHsn.groups.filter((x:any)=>x.hsnSacCode==null).length,
+   outwardHsnCoverage:hsnCoverage.groups},
+  limitations:["Does not decide legal ITC eligibility or statutory set-off order","RCM assessment amounts are finance-entered evidence, not government-verified rates","Approved RCM payments are bank-reconcilable internal records, not GSTN challan verification","Does not include all statutory credit/debit note, amendment, reverse-charge and other return adjustments","Not a GSTN-validated or filed return"]};
+}
