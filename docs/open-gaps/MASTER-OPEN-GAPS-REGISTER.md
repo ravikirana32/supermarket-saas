@@ -2268,3 +2268,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P443 implementation update — Supplier PAN holder classification
 - The authoritative withholding preview and tenant-scoped audited TDS register now include the PAN holder classification already derived during supplier PAN capture. PAN remains masked in exports; no plaintext or encrypted PAN material is exposed.
 - GAP-204 remains PARTIAL. Government issuer verification and official eTDS/FVU filing still require a real authorized provider and verified external acceptance. No gap-count/status promotion is made.
+
+## P444 implementation update — Supplier TDS filing data-readiness
+- Added a finance-MFA-protected tenant-scoped preflight and Store Admin summary for missing TDS section, supplier PAN profile/manual review, PAN holder classification and payment journal evidence. The bounded scan returns no PAN material and is explicitly not a statutory validation or filing service.
+- GAP-204 remains PARTIAL: government issuer verification, official eTDS/FVU file generation/validation/submission and statutory acceptance remain dependent on an authorized integration and external evidence. No count/status promotion.
