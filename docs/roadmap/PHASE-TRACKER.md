@@ -3525,3 +3525,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P570 implementation update — 2026-12-04
 - Customer Mobile exchange quote submission now uses a persisted draft-scoped idempotency key. Unchanged drafts reuse the key after network interruption; changed drafts get a new key. The key is cleared only after successful response for both authenticated and guest customers.
 - GAP-211 remains PARTIAL. Source contract authored but not executed; Expo build, device SecureStore and API acceptance remain deferred.
+
+
+## Section F — P571 implementation update — 2026-12-04
+- Persisted complete exchange draft and original idempotency key; Customer Mobile restores it on reopening the same order only for the same tenant/store and guest/authenticated mode. Successful submission clears the saved draft.
+- GAP-211 remains PARTIAL. Contract authored, not executed; Expo build and device recovery acceptance remain deferred.

@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const app=fs.readFileSync(new URL("../../../apps/customer-mobile/App.tsx",import.meta.url),"utf8");
+test("P571 stores the complete exchange draft with its idempotency key before network submission",()=>{assert.match(app,/draft:\{reason:exchangeRequestReason\.trim\(\),returnLines:exchangeRequestReturnLines,replacementLines:exchangeRequestReplacementLines\}/);assert.match(app,/await SecureStore\.setItemAsync\(K\.exchangeRequest/);});
+test("P571 restores a pending draft only for the matching tenant, store, order and guest/auth context",()=>{assert.match(app,/saved\?\.orderId===id/);assert.match(app,/saved\?\.tenant===tenant/);assert.match(app,/saved\?\.storeId\?\?null\)===\(store\?\.storeId\?\?null\)/);assert.match(app,/saved\?\.isGuest===isGuest/);});
+test("P571 restored drafts retain original idempotency key and notify customer",()=>{assert.match(app,/saved\?\.fingerprint===draftFingerprint/);assert.match(app,/pending exchange request draft was restored/);});

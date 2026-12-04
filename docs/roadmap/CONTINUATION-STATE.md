@@ -754,3 +754,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added durable Customer Mobile exchange quote idempotency. Key is persisted before submission, scoped to tenant/store/order/guest mode and the full multi-line draft, reused for unchanged drafts after ambiguous failures, and cleared only after successful response.
 - GAP-211 remains PARTIAL. Source contract authored but not executed; Expo build, device SecureStore/network-interruption and authenticated/guest API acceptance remain deferred.
 - Next phase: P571. Continue from current main without replaying earlier phases.
+
+
+## P571 checkpoint
+- Customer Mobile persists the full exchange draft with its idempotency key and restores it when reopening the matching order under the same tenant/store and guest/authenticated context. Safe retry retains the original key; success clears the draft.
+- GAP-211 remains PARTIAL. Source contract authored but not executed; Expo/device/app-kill/API acceptance remains deferred.
+- Next phase: P572. Continue from current main without replaying earlier phases.

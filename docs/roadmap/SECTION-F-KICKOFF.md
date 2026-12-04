@@ -1073,3 +1073,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P570 implementation update — 2026-12-04
 - Added durable Customer Mobile exchange quote idempotency: request key is persisted before submission, scoped to the entire draft and reused after ambiguous network failures. Key removal occurs only after successful server response. Authenticated and guest flows are both retained.
 - GAP-211 remains PARTIAL; local build/device/API acceptance is outstanding.
+
+
+## P571 implementation update — 2026-12-04
+- Extended durable exchange idempotency to persist the complete request draft (return/replacement lines, quantities and reason) and restore it when the matching order is reopened under the same tenant/store/customer mode. Original key remains available for safe retry.
+- GAP-211 remains PARTIAL; device/API acceptance remains outstanding.

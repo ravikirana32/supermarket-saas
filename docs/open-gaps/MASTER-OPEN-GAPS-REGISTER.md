@@ -2847,3 +2847,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P570 implementation update — Durable customer exchange quote idempotency
 - Customer Mobile persists the exchange quote key before network submission, scopes it to tenant/store/order/authenticated-or-guest context and complete return/replacement lines, reuses it for an unchanged draft after ambiguous failures, and clears it only after successful response.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; Expo/device/API acceptance remains outstanding.
+
+
+## P571 implementation update — Customer exchange draft recovery
+- Persisted complete exchange draft and idempotency key; restore is guarded by tenant/store/order and guest/authenticated context. This makes ambiguous exchange submissions recoverable after app termination without generating a second quote.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; device and API acceptance remain outstanding.

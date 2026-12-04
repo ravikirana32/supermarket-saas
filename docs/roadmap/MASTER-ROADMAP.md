@@ -2233,3 +2233,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P570 — Durable customer exchange quote idempotency
 - Customer Mobile persists the exchange request key before network submission and reuses it for retries of an unchanged draft after ambiguous failures. The fingerprint scopes tenant, store, order, guest/auth mode, reason and all return/replacement lines and quantities. The key is cleared only after a successful response.
 - GAP-211 remains PARTIAL; mobile build, SecureStore device, authenticated/guest API and network-interruption acceptance remain deferred.
+
+
+## P571 — Customer exchange draft recovery across app restarts
+- Customer Mobile now persists the complete multi-line exchange draft together with its idempotency key before submission and restores it only when tenant, store, order and guest/authenticated context match. A retry after app restart reuses the original key; successful submission clears the saved draft.
+- GAP-211 remains PARTIAL; device SecureStore, app-kill/network-interruption, Expo build and API acceptance remain deferred.
