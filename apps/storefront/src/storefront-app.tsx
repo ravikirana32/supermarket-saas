@@ -322,14 +322,33 @@ export function StorefrontApp(){
    setOrderDisputes(rows??[]);setSelectedDisputeOrder(orderId);
   }catch(e){setError("Dispute status is unavailable: "+String(e));}
  }
- async function requestOrderCancellation(orderId:string){
+ async function requestOrderCancellation(orderId:string,isReturn:boolean){
   const reason=window.prompt("Why are you requesting cancellation or return?");
   if(!reason||reason.trim().length<5)return;
   try{
-   const body={idempotencyKey:crypto.randomUUID().replace(/-/g,""),reason:reason.trim()};
+   let returnLines:undefined|Array<{orderLineId:string;quantity:string}>;
+   if(isReturn&&accessToken){
+    const available=await apiRequest("/commerce/orders/"+orderId+"/returnable-lines") as Array<{orderLineId:string;lineNumber:number;sku:string;productName:string;remainingQuantity:string}>;
+    const lines=available.filter(line=>Number(line.remainingQuantity)>0);
+    if(!lines.length)throw new Error("No returnable quantity remains for this order.");
+    const promptText=lines.map(line=>line.lineNumber+". "+line.productName+" ("+line.sku+") — remaining "+line.remainingQuantity).join("\n");
+    const defaultScope=lines.map(line=>line.lineNumber+"="+line.remainingQuantity).join(", ");
+    const selection=window.prompt("Enter return quantities as lineNumber=quantity, separated by commas. Leave out lines you are not returning.\\n"+promptText,defaultScope);
+    if(selection===null)return;
+    const entries=selection.split(",").map(value=>value.trim()).filter(Boolean);
+    if(!entries.length)throw new Error("Select at least one return line.");
+    returnLines=entries.map(entry=>{
+     const match=/^(\d+)\s*=\s*(\d+(?:\.\d{1,3})?)$/.exec(entry);
+     if(!match)throw new Error("Invalid return selection: "+entry);
+     const line=lines.find(item=>item.lineNumber===Number(match[1]));
+     if(!line)throw new Error("Unknown or unavailable return line: "+match[1]);
+     return {orderLineId:line.orderLineId,quantity:match[2]};
+    });
+   }
+   const body={idempotencyKey:crypto.randomUUID().replace(/-/g,""),reason:reason.trim(),...(returnLines?{returnLines}:{})};
    if(guestToken&&!accessToken)await guestApiRequest(guestPath("orders/"+orderId+"/cancellation-requests"),{method:"POST",body:JSON.stringify(body)});
    else await apiRequest("/commerce/orders/"+orderId+"/cancellation-requests",{method:"POST",body:JSON.stringify(body)});
-   setNotice("Cancellation/return request sent to the store for review. This storefront currently requests all order lines; supported clients can specify a partial line scope. A paid return refund is held until the requested quantities are inspected.");
+   setNotice(isReturn?"Return request sent with the selected line quantities. Refund remains held until inspection is complete.":"Cancellation request sent to the store for review. A refund is not confirmed until the store and payment provider complete it.");
    if(guestToken&&!accessToken)await loadGuestOrders(guestToken);else await loadOrders(accessToken);
   }catch(e){setError("Cancellation/return request failed: "+String(e));}
  }
@@ -428,7 +447,7 @@ export function StorefrontApp(){
   {(accessToken||guestToken)&&<section className="orders-section"><h2>{guestToken&&!accessToken?"Guest order history":"Your orders"}</h2>{orders.length?orders.map(order=><article className="order-card" key={order.id}>
     <div><strong>{order.orderNumber}</strong><small>{order.status} · {order.paymentStatus}</small></div><strong>{money(order.totalMinor,order.currencyCode||store.currencyCode)}</strong>{accessToken&&<button className="secondary" disabled={orderDetailBusy} onClick={()=>void loadOrderDetails(order.id)}>View tax breakdown</button>}
     {["awaiting_payment","confirmed"].includes(order.status)&&order.paymentStatus!=="paid"&&<button className="secondary" onClick={()=>cancelOrder(order.id)}>Cancel order</button>}
-    {order.paymentStatus==="paid"&&["confirmed","processing","ready_for_pickup","out_for_delivery","completed"].includes(order.status)&&<><button className="secondary" onClick={()=>requestOrderCancellation(order.id)}>Request cancellation / return</button><button className="secondary" onClick={()=>loadOrderDisputes(order.id)}>Payment dispute status</button></>}
+    {order.paymentStatus==="paid"&&["confirmed","processing","ready_for_pickup","out_for_delivery","completed"].includes(order.status)&&<><button className="secondary" onClick={()=>requestOrderCancellation(order.id,order.status==="completed")}>Request cancellation / return</button><button className="secondary" onClick={()=>loadOrderDisputes(order.id)}>Payment dispute status</button></>}
    </article>):<p className="empty">No orders yet.</p>}{selectedDisputeOrder&&<div className="notice"><strong>Disputes for order {selectedDisputeOrder}</strong>{orderDisputes.length?orderDisputes.map(d=><p key={d.id}>{d.providerCode} · {d.providerDisputeId} · {d.status} · {money(d.amountMinor,d.currencyCode)}{d.evidenceDueAt?" · Evidence due "+new Date(d.evidenceDueAt).toLocaleString():""}</p>):<p>No payment disputes reported.</p>}</div>}</section>}
   {selectedOrderDetail&&<section className="orders-section invoice-summary">
    <div className="section-head no-print"><div><h2>Order tax summary</h2><p>Store {selectedOrderDetail.order?.store_name} · Order {selectedOrderDetail.order?.order_number}</p></div><div className="actions"><button className="secondary" onClick={()=>window.print()}>Print tax summary</button><button className="secondary" onClick={()=>setSelectedOrderDetail(null)}>Close</button></div></div>

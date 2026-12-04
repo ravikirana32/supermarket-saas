@@ -2569,3 +2569,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P513 — exact per-line ecommerce return scope
 - Return requests persist immutable tenant-scoped requested order-line quantities. Store inspection can only process those lines and cannot exceed approved quantity; completion requires exact inspected quantity for every requested line and terminal restocked/disposed status.
 - Existing storefront without a partial-return selector defaults to the full order; API accepts explicit partial scope. GAP-211 remains PARTIAL; no global gap-count/status promotion.
+
+
+### P514 — customer partial-return selector and legacy scope backfill
+- Authenticated customers can specify exact return lines/quantities through storefront selection. Remaining quantities subtract active and closed return reservations; only rejected requests release quantity. Legacy P512 requests without P513 scope are backfilled from completed inspection or conservatively as full-order when not completed.
+- Guest partial selection, value-based refund allocation and POD lifecycle correlation remain open. GAP-211 remains PARTIAL; no global gap-count/status promotion.

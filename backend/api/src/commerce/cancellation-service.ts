@@ -53,7 +53,7 @@ export async function createOrderCancellationRequest(tenantId:string,userId:stri
     FROM commerce.order_return_requested_lines s
     JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
     WHERE s.tenant_id=:tenantId AND s.order_id=:orderId AND r.idempotency_key<>:key
-     AND r.request_type='return' AND r.status NOT IN ('rejected','closed')
+     AND r.request_type='return' AND r.status<>'rejected'
     GROUP BY s.order_line_id`,
     {replacements:{tenantId,orderId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
    const reservedByLine=new Map(existingScope.map((row:any)=>[String(row.orderLineId),String(row.reservedQuantity)]));
@@ -90,6 +90,25 @@ export async function createOrderCancellationRequest(tenantId:string,userId:stri
    {replacements:{tenantId,orderId,eventType:requestType==="return"?"return_requested":"cancellation_requested",status:order.status,userId,
     metadata:JSON.stringify({requestId:inserted[0].id,reason})},transaction:tx});
   return {...inserted[0],replayed:false};
+ });
+}
+
+export async function listCustomerReturnableLines(tenantId:string,userId:string,orderId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const orders=await sequelize.query<any>(`SELECT id FROM commerce.orders
+   WHERE tenant_id=:tenantId AND id=:orderId AND status='completed'
+    AND customer_id IN (SELECT id FROM commerce.customers WHERE tenant_id=:tenantId AND user_id=:userId)`,
+   {replacements:{tenantId,orderId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!orders.length)fail("RETURNABLE_ORDER_NOT_FOUND",404);
+  return sequelize.query<any>(`SELECT ol.id AS "orderLineId",ol.line_number AS "lineNumber",ol.sku,
+   ol.product_name AS "productName",ol.quantity::text AS "orderedQuantity",
+   GREATEST(ol.quantity-COALESCE((SELECT sum(s.quantity) FROM commerce.order_return_requested_lines s
+    JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
+    WHERE s.tenant_id=ol.tenant_id AND s.order_id=ol.order_id AND s.order_line_id=ol.id
+     AND r.request_type='return' AND r.status<>'rejected'),0),0)::text AS "remainingQuantity"
+   FROM commerce.order_lines ol WHERE ol.tenant_id=:tenantId AND ol.order_id=:orderId
+   ORDER BY ol.line_number,ol.id`,
+   {replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
  });
 }
 

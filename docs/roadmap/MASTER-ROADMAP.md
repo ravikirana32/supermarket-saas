@@ -1952,3 +1952,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Customer return requests now persist an immutable requested line scope and quantity. Existing storefront submissions without explicit line selection default to every order line at its full ordered quantity; supported API clients may submit a partial line scope.
 - Inspection can only be recorded for a requested line and cannot exceed its approved quantity. Return completion now requires exact inspected quantity for every requested line, with all inspection records in final restocked/disposed states. Store queue exposes the approved scope.
 - GAP-211 remains PARTIAL for amount valuation, exchange price-difference settlement and complete POD integration.
+
+
+## P514 — Customer partial-return selector and legacy scope backfill
+- Added authenticated customer-owned returnable-line lookup and storefront partial-return line/quantity selection. API validates the exact requested scope and subtracts active/closed return reservations; only rejected requests release quantities.
+- Added migration backfill for legacy P512 return requests: completed inspections backfill final inspected quantities; requests without completion conservatively reserve all order lines. Guest storefront remains full-order default.
+- GAP-211 remains PARTIAL for line-value refund calculation and POD lifecycle integration.

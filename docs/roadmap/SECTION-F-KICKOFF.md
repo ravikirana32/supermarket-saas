@@ -786,3 +786,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P513 implementation update — 2026-12-04
 - Return requests persist exact requested order-line quantities. The existing storefront defaults to full-order returns; supported clients may submit partial lines. Store inspection is limited to approved line scope and cannot exceed quantity. Completion requires exact quantity for every requested line.
 - Requested scope is immutable and tenant-RLS protected. GAP-211 remains PARTIAL.
+
+
+## P514 implementation update — 2026-12-04
+- Authenticated storefront customers can now choose partial return lines/quantities using an order-line selector. The API returns remaining quantities and rejects requests beyond active return reservations. Legacy P512 returns are backfilled into immutable scope; guest storefront retains full-order default.
+- GAP-211 remains PARTIAL for line-value refund calculation and complete POD linkage.

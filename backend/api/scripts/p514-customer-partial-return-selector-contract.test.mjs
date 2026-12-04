@@ -1,0 +1,10 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/commerce/cancellation-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../src/commerce/routes.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../../apps/storefront/src/storefront-app.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../database/migrations/202612040072-commerce-returnable-line-backfill.sql",import.meta.url),"utf8");
+const rollback=fs.readFileSync(new URL("../../../database/migrations/rollback/202612040072-commerce-returnable-line-backfill.rollback.sql",import.meta.url),"utf8");
+test("P514 returnable-line lookup is tenant/customer-owned and subtracts active return reservations",()=>{assert.match(service,/listCustomerReturnableLines/);assert.match(service,/status<>'rejected'/);assert.match(service,/remainingQuantity/);});
+test("P514 API exposes authenticated returnable line lookup",()=>{assert.match(routes,/commerce\/orders\/:orderId\/returnable-lines/);assert.match(routes,/listCustomerReturnableLines/);});
+test("P514 storefront supports partial line quantities and posts selected scope",()=>{assert.match(ui,/Enter return quantities as lineNumber=quantity/);assert.match(ui,/returnLines=entries\.map/);assert.match(ui,/returnLines\?\{returnLines\}/);});
+test("P514 backfills legacy return scope and rollback restores append-only protection",()=>{assert.match(migration,/legacy_backfill/);assert.match(migration,/order_return_inspection_completions/);assert.match(migration,/status<>'rejected'/);assert.match(rollback,/CREATE TRIGGER order_return_requested_lines_immutable/);});

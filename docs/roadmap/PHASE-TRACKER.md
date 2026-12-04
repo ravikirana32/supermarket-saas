@@ -3252,3 +3252,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P513 — Exact per-line ecommerce return scope
 - Added immutable tenant-scoped requested return line quantities, exact inspection quantity enforcement and completion checks requiring every requested line to be fully inspected. Store review UI displays the approved scope.
 - GAP-211 remains PARTIAL; refund amount valuation and end-to-end POD convergence remain open.
+
+
+## P514 — Customer partial-return selector and legacy scope backfill
+- Added customer partial-return selector and remaining-quantity API, retained full-order guest default, and backfilled legacy P512 requests into immutable return scope.
+- GAP-211 remains PARTIAL; refund amount valuation, guest partial selection and POD convergence remain open.

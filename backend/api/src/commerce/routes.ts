@@ -17,7 +17,7 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
  confirmOrderPayment,cancelOrder,listCustomerOrders,getCustomerOrder,listStoreOrders,transitionStoreOrder,
  listCustomerAddresses,saveCustomerAddress,setDefaultCustomerAddress,deleteCustomerAddress,
  getCustomerPreferences,updateCustomerPreferences,createCommercePaymentSession} from "./service.js";
-import {createOrderCancellationRequest,listCustomerCancellationRequests,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
+import {createOrderCancellationRequest,listCustomerCancellationRequests,listCustomerReturnableLines,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
 import {verifyRazorpayPaymentLinkCallback,verifyRazorpayPaymentLinkWebhook} from "./razorpay-payment-service.js";
 import {verifyRazorpayRefundWebhook} from "../billing/razorpay-refund-adapter.js";
@@ -286,6 +286,10 @@ commerceRouter.post("/commerce/orders/:orderId/cancellation-requests",requireTen
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await createOrderCancellationRequest(req.tenant!.tenantId,req.auth!.userId,req.params.orderId,p.data)});
  }catch(e){return next(e);}
+});
+commerceRouter.get("/commerce/orders/:orderId/returnable-lines",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{return res.json({data:await listCustomerReturnableLines(req.tenant!.tenantId,req.auth!.userId,req.params.orderId)});}
+ catch(e){return next(e);}
 });
 commerceRouter.get("/commerce/orders/:orderId/cancellation-requests",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
  try{return res.json({data:await listCustomerCancellationRequests(req.tenant!.tenantId,req.auth!.userId,req.params.orderId)});}
