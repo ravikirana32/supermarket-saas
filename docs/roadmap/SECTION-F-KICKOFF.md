@@ -403,3 +403,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added a tenant-scoped Finance Control Tower and prioritized next actions for supplier AP/approvals, settlement reconciliation, journals, bank statement matching, finance posting outbox and inventory valuation exceptions.
 - The Store Admin Accounting workspace now loads and displays the dashboard alongside trial-balance, financial statement and GST summaries, with detailed workflows remaining available below.
 - GAP-202 moved to RESOLVED in source; runtime and browser acceptance remain owner-deferred.
+
+
+## Section F — P406 implementation update — 2026-12-04
+- Corrected reserve-netting recovery state transitions: fully cleared seller-dispute shortfalls now move to resolved, while partially offset shortfalls remain seller_receivable.
+- Deterministic transfer rejection still releases only the temporary reserved amount and does not reduce the debt. GAP-182 remains PARTIAL for partial reserve release, finance journal mapping and external acceptance.

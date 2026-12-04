@@ -2723,3 +2723,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added a tenant-scoped overview API for the selected report window, aggregating supplier invoice exposure/overdue items, payment approvals, settlements, draft journals, unmatched bank lines, posting outbox pending/dead letters, inventory valuation coverage, trial balance and GST/financial summaries.
 - Store Admin Accounting workspace now presents a Finance Control Tower with prioritized next actions above the detailed workbenches. No automated posting or statutory filing is implied.
 - GAP-202 moved PARTIAL → RESOLVED in source; local API/build/RLS/accessibility/browser acceptance remains owner-deferred.
+
+
+## P406 — Seller receivable resolution after reserve netting
+- Fixed the P402 netting finalization so a recovery row moves to resolved only when the confirmed reserve offset reduces its remaining shortfall to zero.
+- Partial offsets preserve seller_receivable status and the residual amount. Deterministic provider rejection releases temporary reserved capacity without reducing the underlying debt.
+- Recovery event evidence now includes the remaining shortfall and resulting state. GAP-182 remains PARTIAL for partial reserve release, accounting journal mapping, provider sandbox and finance acceptance.
