@@ -676,3 +676,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P490 implementation update — 2026-12-04
 - Added a tenant-filterable exception disposition summary derived from immutable proposal and reviewer evidence, with Superadmin counts alongside the queue.
 - Monitoring does not alter exceptions or journals and does not treat escalation/accepted rationale as proof of accounting correction. GAP-182 remains PARTIAL.
+
+
+## P491 implementation update — 2026-12-04
+- Added account-level journal integrity diagnostics for reserve hold, release and legacy cash-clearing reclassification, validating expected account mapping and amounts rather than balance alone.
+- Read-only only; no journal repair/posting. GAP-182 remains PARTIAL.

@@ -1839,3 +1839,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P490 — Seller reserve exception disposition monitoring
 - Added a permission-gated, tenant-filterable disposition summary for reserve accounting exceptions. It reports unreviewed, pending review, rejected, escalated, accepted-with-rationale and corrected states derived from immutable exception/request/decision evidence.
 - Superadmin displays the disposition counts beside the detailed exception queue. This is monitoring only; it does not post accounting entries or treat an escalated/accepted rationale as an accounting correction. GAP-182 remains PARTIAL.
+
+
+## P491 — Seller reserve account-level journal integrity
+- Added a bounded, tenant-filterable read-only diagnostic that validates expected hold, confirmed release and historical clearing-reclassification debit/credit accounts and amounts, in addition to journal balance.
+- Superadmin exposes account-level diagnostics and issue codes for hold, release and reclassification mapping mismatches. This does not repair or post entries. GAP-182 remains PARTIAL.

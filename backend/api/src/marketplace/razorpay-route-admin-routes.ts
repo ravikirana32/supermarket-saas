@@ -407,3 +407,48 @@ marketplaceRouteAdminRouter.get("/platform/marketplace/seller-reserve-exception-
  {replacements:{tenant:p.data.tenantId??null},type:QueryTypes.SELECT,transaction:tx});});
  return res.json({data});}catch(e){return next(e);}
 });
+
+marketplaceRouteAdminRouter.get("/platform/marketplace/seller-reserve-journal-account-integrity",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
+ try{const p=z.object({tenantId:z.string().uuid().optional(),currencyCode:z.string().trim().length(3).default("INR"),limit:z.coerce.number().int().min(1).max(100).default(50)}).safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ const data=await sequelize.transaction(async tx=>{await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+ const rows=await sequelize.query<any>(`SELECT r.id AS "reserveId",r.tenant_id AS "tenantId",r.currency_code AS "currencyCode",r.reserve_amount_minor::text AS "reserveAmountMinor",
+ h.id AS "holdJournalId",COALESCE(h.payout_debit,0)::text AS "holdPayoutDebitMinor",COALESCE(h.reserve_credit,0)::text AS "holdReserveCreditMinor",
+ COALESCE(rel.mismatch_count,0)::int AS "releaseAccountMismatchCount",COALESCE(rc.mismatch_count,0)::int AS "reclassAccountMismatchCount",
+ ARRAY_REMOVE(ARRAY[CASE WHEN h.id IS NULL THEN 'HOLD_JOURNAL_MISSING' END,
+ CASE WHEN h.id IS NOT NULL AND (COALESCE(h.payout_debit,0)<>r.reserve_amount_minor OR COALESCE(h.reserve_credit,0)<>r.reserve_amount_minor OR COALESCE(h.other_lines,0)>0 OR h.debits<>h.credits) THEN 'HOLD_ACCOUNT_MAPPING_MISMATCH' END,
+ CASE WHEN COALESCE(rel.mismatch_count,0)>0 THEN 'RELEASE_ACCOUNT_MAPPING_MISMATCH' END,
+ CASE WHEN COALESCE(rc.mismatch_count,0)>0 THEN 'RECLASS_ACCOUNT_MAPPING_MISMATCH' END],NULL) AS "issueCodes"
+ FROM marketplace.parent_payment_seller_reserves r
+ LEFT JOIN LATERAL(SELECT j.id,COALESCE(sum(l.debit_minor) FILTER(WHERE l.account_code='2100-SELLER-PAYOUT-PAYABLE'),0) AS payout_debit,
+ COALESCE(sum(l.credit_minor) FILTER(WHERE l.account_code='2110-SELLER-RESERVE-PAYABLE'),0) AS reserve_credit,
+ COALESCE(sum(l.debit_minor),0) AS debits,COALESCE(sum(l.credit_minor),0) AS credits,
+ count(*) FILTER(WHERE l.account_code NOT IN ('2100-SELLER-PAYOUT-PAYABLE','2110-SELLER-RESERVE-PAYABLE')) AS other_lines
+ FROM platform.ledger_journals j LEFT JOIN platform.ledger_journal_lines l ON l.journal_id=j.id
+ WHERE j.source_type='marketplace_seller_reserve_hold' AND j.source_id=r.id AND j.tenant_id=r.tenant_id
+ GROUP BY j.id ORDER BY j.created_at DESC,j.id LIMIT 1) h ON true
+ LEFT JOIN LATERAL(SELECT count(*) FILTER(WHERE j.id IS NULL OR COALESCE(t.reserve_debit,0)<>x.reserve_amount_minor OR COALESCE(t.cash_credit,0)<>x.amount_minor OR COALESCE(t.recovery_credit,0)<>x.recovery_offset_minor OR COALESCE(t.other_lines,0)>0 OR COALESCE(t.debits,0)<>COALESCE(t.credits,0)) AS mismatch_count
+ FROM marketplace.parent_payment_seller_reserve_releases x
+ LEFT JOIN platform.ledger_journals j ON j.source_type='marketplace_seller_reserve_release' AND j.source_id=x.id AND j.tenant_id=x.tenant_id
+ LEFT JOIN LATERAL(SELECT COALESCE(sum(l.debit_minor) FILTER(WHERE l.account_code='2110-SELLER-RESERVE-PAYABLE'),0) AS reserve_debit,
+ COALESCE(sum(l.credit_minor) FILTER(WHERE l.account_code IN ('1010-PAYMENT-CLEARING','1020-MARKETPLACE-SELLER-CASH-CLEARING')),0) AS cash_credit,
+ COALESCE(sum(l.credit_minor) FILTER(WHERE l.account_code='1210-SELLER-DISPUTE-RECOVERY-RECEIVABLE'),0) AS recovery_credit,
+ COALESCE(sum(l.debit_minor),0) AS debits,COALESCE(sum(l.credit_minor),0) AS credits,
+ count(*) FILTER(WHERE l.account_code NOT IN ('2110-SELLER-RESERVE-PAYABLE','1010-PAYMENT-CLEARING','1020-MARKETPLACE-SELLER-CASH-CLEARING','1210-SELLER-DISPUTE-RECOVERY-RECEIVABLE')) AS other_lines
+ FROM platform.ledger_journal_lines l WHERE l.journal_id=j.id) t ON true
+ WHERE x.reserve_id=r.id AND x.tenant_id=r.tenant_id AND x.status='confirmed') rel ON true
+ LEFT JOIN LATERAL(SELECT count(*) FILTER(WHERE legacy.id IS NOT NULL AND (reclass.id IS NULL OR COALESCE(t.debit_legacy,0)<>x.amount_minor OR COALESCE(t.credit_cash,0)<>x.amount_minor OR COALESCE(t.debits,0)<>COALESCE(t.credits,0))) AS mismatch_count
+ FROM marketplace.parent_payment_seller_reserve_releases x
+ JOIN platform.ledger_journals original_j ON original_j.source_type='marketplace_seller_reserve_release' AND original_j.source_id=x.id AND original_j.tenant_id=x.tenant_id
+ JOIN platform.ledger_journal_lines legacy ON legacy.journal_id=original_j.id AND legacy.account_code='1010-PAYMENT-CLEARING' AND legacy.credit_minor=x.amount_minor
+ LEFT JOIN platform.ledger_journals reclass ON reclass.source_type='marketplace_seller_reserve_cash_clearing_reclass' AND reclass.source_id=x.id AND reclass.tenant_id=x.tenant_id
+ LEFT JOIN LATERAL(SELECT COALESCE(sum(l.debit_minor) FILTER(WHERE l.account_code='1010-PAYMENT-CLEARING'),0) AS debit_legacy,
+ COALESCE(sum(l.credit_minor) FILTER(WHERE l.account_code='1020-MARKETPLACE-SELLER-CASH-CLEARING'),0) AS credit_cash,
+ COALESCE(sum(l.debit_minor),0) AS debits,COALESCE(sum(l.credit_minor),0) AS credits FROM platform.ledger_journal_lines l WHERE l.journal_id=reclass.id) t ON true
+ WHERE x.reserve_id=r.id AND x.tenant_id=r.tenant_id AND x.status='confirmed' AND x.amount_minor>0) rc ON true
+ WHERE r.status IN ('held','released') AND r.currency_code=:currency AND (:tenant IS NULL OR r.tenant_id=:tenant)
+ AND (h.id IS NULL OR COALESCE(h.payout_debit,0)<>r.reserve_amount_minor OR COALESCE(h.reserve_credit,0)<>r.reserve_amount_minor OR COALESCE(h.other_lines,0)>0 OR h.debits<>h.credits OR COALESCE(rel.mismatch_count,0)>0 OR COALESCE(rc.mismatch_count,0)>0)
+ ORDER BY r.created_at DESC,r.id LIMIT :limit`,
+ {replacements:{tenant:p.data.tenantId??null,currency:p.data.currencyCode.toUpperCase(),limit:p.data.limit},type:QueryTypes.SELECT,transaction:tx});
+ return {items:rows,issueCount:rows.length,scope:{tenantId:p.data.tenantId??null,currencyCode:p.data.currencyCode.toUpperCase()},limit:p.data.limit};});
+ return res.json({data});}catch(e){return next(e);}
+});

@@ -2456,3 +2456,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P490 implementation update — Seller reserve exception disposition monitoring
 - Added bounded tenant-filterable status aggregation for unreviewed, pending review, rejected, escalated, accepted-with-rationale and corrected exceptions. Superadmin now shows the counts with the exception queue.
 - The summary is observational only; GAP-182 remains PARTIAL and no gap totals/statuses are promoted.
+
+
+## P491 implementation update — Seller reserve account-level journal integrity
+- Added tenant-filterable read-only checks for exact reserve hold debit/credit mapping, confirmed release reserve/cash/recovery account amounts, and required legacy 1010-to-1020 reclassification amounts. Superadmin exposes flagged reserves and issue codes.
+- GAP-182 remains PARTIAL. No automated repair, finance sign-off or provider certification is claimed; no gap-count/status promotion is made.
