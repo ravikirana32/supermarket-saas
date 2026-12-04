@@ -615,3 +615,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P475 implementation update — 2026-12-04
 - Added effective-dated tenant HSN/SAC/UQC reference catalogue with source provenance, independent MFA approval and non-overlapping approved periods.
 - Added POS/ecommerce sales snapshot validation for missing/unmapped code and UQC mismatches. The master is tenant-maintained and not official CBIC/GSTN certification. GAP-203 remains PARTIAL; runtime and source-data acceptance owner-deferred.
+
+## Section F — P476 implementation update — 2026-12-04
+- GST preparation pack now includes date-bounded P475 HSN/SAC/UQC catalogue validation. GSTR-1 readiness blocks unmapped codes, missing UQC mappings and UQC mismatches.
+- Pack digest covers the validation results and explicitly labels tenant-curated catalogue matches as non-official. GAP-203 remains PARTIAL; build/PostgreSQL/RLS/API/browser/tax acceptance owner-deferred.
