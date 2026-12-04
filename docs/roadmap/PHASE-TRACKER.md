@@ -3083,3 +3083,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added tenant-scoped, idempotent capture of provider response references, acknowledgement metadata, provider-reported status, response SHA-256 and evidence reference for approved-waiting-transport submissions.
 - Added independent MFA review/rejection, immutable evidence, forced RLS and append-only events. Reviewed receipts remain explicitly `recorded_unverified`; no provider/GSTN verification or filing is claimed.
 - Contract authored, not executed. Migration/build/PostgreSQL/RLS/API/browser/provider acceptance remains owner-deferred. GAP-203 remains PARTIAL.
+
+## P475 — Governed HSN/SAC and UQC reference catalogue
+- Added tenant-maintained effective-dated HSN/SAC/UQC catalogue with source provenance, independent MFA approval, overlap prevention, forced RLS and append-only audit.
+- Added date-bounded POS/ecommerce snapshot match report for missing/unmapped codes and UQC mapping/mismatch. This is not official CBIC/GSTN certification. GAP-203 remains PARTIAL; contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser acceptance owner-deferred.
