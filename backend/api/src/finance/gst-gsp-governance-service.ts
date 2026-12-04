@@ -110,6 +110,10 @@ export async function reviewGstReturnSubmission(tenantId:string,userId:string,id
   if(!rows.length)throw fail("GST_RETURN_SUBMISSION_NOT_FOUND",404);
   if(rows[0].requestedBy===userId)throw fail("GST_RETURN_SUBMISSION_MAKER_CANNOT_REVIEW",403);
   if(rows[0].status!=="pending_review")throw fail("GST_RETURN_SUBMISSION_NOT_PENDING",409);
+  if(input.decision==="approved_waiting_transport"){
+   const connector=await sequelize.query<any>("SELECT c.id FROM finance.gst_gsp_connector_configs c JOIN finance.gst_return_submissions s ON s.connector_id=c.id AND s.tenant_id=c.tenant_id WHERE s.tenant_id=:tenantId AND s.id=:id AND c.status='approved' FOR SHARE OF c",{replacements:{tenantId,id},type:QueryTypes.SELECT,transaction:tx});
+   if(!connector.length)throw fail("GST_GSP_APPROVED_CONNECTOR_REQUIRED",409);
+  }
   await sequelize.query("UPDATE finance.gst_return_submissions SET status=:decision,reviewed_by=:userId,reviewed_at=now(),review_note=:note,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
    {replacements:{tenantId,id,userId,decision:input.decision,note:input.note.trim()},transaction:tx});
   await sequelize.query("INSERT INTO finance.gst_return_submission_events(tenant_id,submission_id,actor_user_id,event_type,metadata) VALUES(:tenantId,:id,:userId,:event,CAST(:metadata AS jsonb))",
