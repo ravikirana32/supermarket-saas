@@ -14,6 +14,10 @@ test("P447 validates and persists optional tenant product HSN/SAC classification
  assert.match(catalogue,/hsn_sac_code/);
  assert.match(catalogueRoutes,/hsnSacCode: z\.string\(\)\.regex/);
  assert.match(catalogueRoutes,/hsn_sac_code/);
+ assert.match(catalogue,/updateProductHsnSacCode/);
+ assert.match(catalogueRoutes,/catalogueRouter\.patch\("\/catalogue\/products\/:productId\/hsn-sac",requireRecentMfa/);
+ assert.match(catalogueRoutes,/catalogue\.product\.hsn_sac_updated/);
+ assert.match(catalogueRoutes,/hsnSacCode:row\.hsnSacCode/);
 });
 test("P447 pricing quote carries the product classification into POS and ecommerce sales snapshots",()=>{
  assert.match(pricing,/p\.hsn_sac_code/);
