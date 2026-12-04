@@ -79,3 +79,8 @@ Execute the worker in a staging environment with PostgreSQL/RLS and provider tes
 - Store Admin Accounting loads GET /finance/commerce-exchange-reconciliation and GET /finance/commerce-exchange-accounting-orchestrations?limit=100.
 - Finance users with journal-manage permission and recent MFA can process up to ten due orchestrations or retry an individual dead-lettered quote after reviewing its discrepancy/error evidence.
 - Reconciliation is read-only; process/retry actions use the existing idempotent orchestration and journal-source controls. Obtain finance-owner approval and staging acceptance before production use.
+
+
+## Exchange fulfilment operational integrity diagnostics (P562)
+- GET /finance/commerce-exchange-reconciliation now includes carrier shipment status/provider reference/tracking, replacement fulfilment line issue counts, POD verification timestamp and issue codes for incomplete stock issue, missing tracking, carrier booking review, fulfilled-but-not-delivered and delivered-without-proof states.
+- The endpoint is read-only. Resolve source workflow issues through their authorized exchange operations; do not manually edit fulfilment, carrier or posted journal rows.

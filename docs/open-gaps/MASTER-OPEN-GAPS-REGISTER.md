@@ -2802,3 +2802,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P561 exchange finance reconciliation and orchestration workbench
 - Store Admin Accounting now surfaces exchange lifecycle discrepancy codes and orchestration attempt/next-retry/dead-letter metadata. Bounded process-due and dead-letter retry actions use existing finance journal-manage and recent-MFA routes. Dead-lettered orchestration is now a distinct reconciliation issue.
 - GAP-211 remains PARTIAL pending local finance/browser acceptance and end-to-end lifecycle closure. No global gap counts or status promotions are made.
+
+
+### P562 exchange fulfilment operational integrity diagnostics
+- Extended read-only exchange lifecycle reconciliation with replacement inventory issue completeness, carrier shipment status/provider reference/tracking, missing tracking flags, fulfilled-versus-delivered consistency and verified POD checks. Store Admin Accounting displays the added evidence.
+- GAP-211 remains PARTIAL. SQL plan, PostgreSQL/RLS, API/build, finance and browser acceptance remain owner-deferred; no global gap counts or status promotions are made.

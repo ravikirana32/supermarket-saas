@@ -1028,3 +1028,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Store Admin Accounting workspace displays exchange lifecycle reconciliation issue codes and orchestration state.
 - Finance users can process a bounded due batch or retry a dead-lettered quote through existing permission/MFA-protected APIs.
 - Dead-lettered orchestration is a distinct reconciliation issue, not conflated with ordinary failed attempts.
+
+
+## P562 delivered scope
+- Exchange finance reconciliation now includes operational fulfillment integrity: replacement inventory issue counts, carrier booking/tracking state and verified recipient proof.
+- Store Admin displays carrier, tracking, inventory and POD diagnostics. Reconciliation remains read-only; it does not alter fulfilment or accounting state.

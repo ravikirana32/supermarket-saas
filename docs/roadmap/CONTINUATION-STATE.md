@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P555
 Latest known commit: P555 — see current main branch head
-Next product phase: P562
+Next product phase: P563
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -700,3 +700,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added Store Admin Accounting visibility for exchange lifecycle discrepancies and orchestration state, bounded process-due execution, dead-letter metadata and manual retry through existing finance/MFA controls. Reconciliation distinguishes dead-lettered orchestration.
 - GAP-211 remains PARTIAL. Contract authored but not executed; TypeScript/build, API, PostgreSQL/RLS, finance workflow and browser acceptance remain owner-deferred.
 - Next phase: P562. Continue from current main without replaying earlier phases.
+
+
+## P562 checkpoint
+- Extended exchange lifecycle reconciliation to flag incomplete replacement stock issue, missing carrier tracking, carrier booking manual-review states, fulfilled-but-not-delivered mismatches and delivered-without-verified-proof. Output includes carrier/provider identity, tracking, line issue counts and proof timestamp; Store Admin displays the diagnostics.
+- GAP-211 remains PARTIAL. Contract authored but not executed; SQL plan, PostgreSQL/RLS, API, TypeScript/build, finance and browser acceptance remain owner-deferred.
+- Next phase: P563. Continue from current main without replaying earlier phases.

@@ -3480,3 +3480,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P561 implementation update — 2026-12-04
 - Added Store Admin Accounting visibility for exchange lifecycle discrepancies and orchestration attempts/errors/next retry/dead-letter state. Added process-due and dead-letter retry controls using existing finance permission and recent MFA gates.
 - GAP-211 remains PARTIAL. Contract authored, not executed; local build/API/PostgreSQL/RLS/finance/browser acceptance remains owner-deferred.
+
+
+## Section F — P562 implementation update — 2026-12-04
+- Extended exchange lifecycle reconciliation with carrier shipment identity/status, tracking, replacement fulfilment line issue counts and proof verification timestamp. Added flags for incomplete stock issue, missing tracking, carrier booking review, fulfilled-but-not-delivered and delivered-without-proof states.
+- Store Admin Accounting now shows these fields alongside issue codes. GAP-211 remains PARTIAL. Contract authored, not executed; SQL plan/PostgreSQL/RLS/API/build/finance/browser acceptance remains owner-deferred.

@@ -2188,3 +2188,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P561 — Exchange finance reconciliation and orchestration workbench
 - Store Admin Accounting now surfaces the tenant-scoped exchange lifecycle reconciliation and orchestration lists. It exposes bounded process-due and dead-letter retry controls through existing finance journal-manage/recent-MFA endpoints.
 - Diagnostics now distinguish dead-lettered accounting orchestration. GAP-211 remains PARTIAL pending finance acceptance and remaining end-to-end lifecycle closure.
+
+
+## P562 — Exchange fulfilment operational integrity reconciliation
+- Extended exchange lifecycle diagnostics to verify replacement inventory issue completion, carrier booking/tracking state, fulfilled-versus-delivered consistency and recipient proof. Store Admin displays the linked operational evidence.
+- GAP-211 remains PARTIAL pending end-to-end finance/provider acceptance and remaining return/exchange workflow gaps.

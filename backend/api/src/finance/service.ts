@@ -2262,7 +2262,11 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`WITH base AS (
  SELECT q.id AS quote_id,q.status AS quote_status,q.settlement_type,q.difference_minor,s.id AS settlement_id,
  s.status AS settlement_status,s.amount_minor,s.currency_code,s.sales_journal_entry_id,
- f.status AS fulfilment_status,f.id AS fulfilment_id,
+ f.status AS fulfilment_status,f.id AS fulfilment_id,f.carrier_code AS fulfilment_carrier_code,
+ f.tracking_code AS fulfilment_tracking_code,f.carrier_status AS fulfilment_carrier_status,
+ cs.status AS carrier_shipment_status,cs.provider_shipment_id,cs.tracking_code AS carrier_shipment_tracking_code,
+ COALESCE(ls.line_count,0)::int AS replacement_line_count,COALESCE(ls.issued_count,0)::int AS replacement_issued_count,
+ COALESCE(ls.failed_count,0)::int AS replacement_failed_count,dp.verified_at AS delivery_proof_verified_at,
  EXISTS(SELECT 1 FROM commerce.order_exchange_replacement_delivery_proofs p WHERE p.tenant_id=q.tenant_id AND p.fulfilment_id=f.id) AS has_delivery_proof,
  COALESCE(e.effect_count,0)::int AS effect_count,COALESCE(e.pending_accounting,0)::int AS pending_accounting,
  COALESCE(e.bad_cogs_journals,0)::int AS bad_cogs_journals,
@@ -2272,6 +2276,13 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  FROM commerce.order_exchange_quotes q
  JOIN commerce.order_exchange_settlements s ON s.tenant_id=q.tenant_id AND s.quote_id=q.id
  LEFT JOIN commerce.order_exchange_replacement_fulfilments f ON f.tenant_id=q.tenant_id AND f.quote_id=q.id
+ LEFT JOIN LATERAL(SELECT cs.status,cs.provider_shipment_id,cs.tracking_code FROM delivery.carrier_shipments cs
+  WHERE cs.tenant_id=q.tenant_id AND cs.exchange_fulfilment_id=f.id ORDER BY cs.created_at DESC,cs.id DESC LIMIT 1) cs ON true
+ LEFT JOIN LATERAL(SELECT count(*) AS line_count,count(*) FILTER(WHERE l.status='issued') AS issued_count,
+  count(*) FILTER(WHERE l.status='failed') AS failed_count FROM commerce.order_exchange_replacement_fulfilment_lines l
+  WHERE l.tenant_id=q.tenant_id AND l.fulfilment_id=f.id) ls ON true
+ LEFT JOIN LATERAL(SELECT max(p.verified_at) AS verified_at FROM commerce.order_exchange_replacement_delivery_proofs p
+  WHERE p.tenant_id=q.tenant_id AND p.fulfilment_id=f.id) dp ON true
  LEFT JOIN LATERAL(SELECT count(*) AS effect_count,count(*) FILTER(WHERE x.accounting_status<>'posted') AS pending_accounting,
  count(*) FILTER(WHERE x.journal_entry_id IS NOT NULL AND (j.id IS NULL OR j.status<>'posted' OR COALESCE(jl.debits,0)<>COALESCE(jl.credits,0))) AS bad_cogs_journals
  FROM commerce.order_exchange_inspection_inventory_effects x
@@ -2295,14 +2306,23 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  CASE WHEN bad_cogs_journals>0 THEN 'RETURN_COGS_JOURNAL_INVALID' END,
  CASE WHEN quote_status IN ('inspection_complete','fulfilled') AND settlement_status='settled' AND sales_journal_entry_id IS NULL THEN 'REPLACEMENT_SALE_JOURNAL_MISSING' END,
  CASE WHEN sales_journal_entry_id IS NOT NULL AND (sale_journal_status IS DISTINCT FROM 'posted' OR sale_debits<>sale_credits) THEN 'REPLACEMENT_SALE_JOURNAL_INVALID' END,
- CASE WHEN quote_status='fulfilled' AND (fulfilment_id IS NULL OR NOT has_delivery_proof) THEN 'FULFILMENT_DELIVERY_PROOF_MISSING' END,
+ CASE WHEN quote_status='fulfilled' AND (fulfilment_id IS NULL OR fulfilment_status<>'delivered') THEN 'FULFILMENT_DELIVERY_STATE_MISMATCH' END,
+ CASE WHEN fulfilment_status='delivered' AND (NOT has_delivery_proof OR delivery_proof_verified_at IS NULL) THEN 'FULFILMENT_DELIVERY_PROOF_MISSING' END,
+ CASE WHEN fulfilment_status IN ('inventory_issued','shipped','in_transit','awaiting_recipient_proof','delivered')
+  AND (replacement_line_count=0 OR replacement_issued_count<>replacement_line_count) THEN 'REPLACEMENT_INVENTORY_ISSUE_INCOMPLETE' END,
+ CASE WHEN fulfilment_status IN ('shipped','in_transit','awaiting_recipient_proof','delivered')
+  AND COALESCE(carrier_shipment_tracking_code,fulfilment_tracking_code,'')='' THEN 'REPLACEMENT_CARRIER_TRACKING_MISSING' END,
+ CASE WHEN carrier_shipment_status IN ('creating','outcome_unknown','failed','manual_review') THEN 'REPLACEMENT_CARRIER_BOOKING_REQUIRES_REVIEW' END,
  CASE WHEN orchestration_status='failed' THEN 'ACCOUNTING_ORCHESTRATION_FAILED' END,
  CASE WHEN orchestration_status='dead_lettered' THEN 'ACCOUNTING_ORCHESTRATION_DEAD_LETTERED' END
  ],NULL) AS issue_codes FROM base
  )
  SELECT quote_id AS "quoteId",quote_status AS "quoteStatus",settlement_type AS "settlementType",
  settlement_status AS "settlementStatus",amount_minor::text AS "settlementAmountMinor",difference_minor::text AS "differenceMinor",
- fulfilment_status AS "fulfilmentStatus",has_delivery_proof AS "hasDeliveryProof",
+ fulfilment_status AS "fulfilmentStatus",has_delivery_proof AS "hasDeliveryProof",delivery_proof_verified_at AS "deliveryProofVerifiedAt",
+ fulfilment_carrier_code AS "carrierCode",COALESCE(carrier_shipment_tracking_code,fulfilment_tracking_code) AS "trackingCode",
+ fulfilment_carrier_status AS "carrierStatus",carrier_shipment_status AS "carrierShipmentStatus",provider_shipment_id AS "providerShipmentId",
+ replacement_line_count AS "replacementLineCount",replacement_issued_count AS "replacementIssuedCount",replacement_failed_count AS "replacementFailedCount",
  effect_count AS "returnEffectCount",pending_accounting AS "pendingAccountingEffects",bad_cogs_journals AS "invalidCogsJournals",
  confirmed_payments AS "confirmedPaymentAttempts",confirmed_refunds AS "confirmedRefunds",
  sales_journal_entry_id AS "salesJournalEntryId",sale_journal_status AS "salesJournalStatus",
