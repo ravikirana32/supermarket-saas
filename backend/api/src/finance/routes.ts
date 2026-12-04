@@ -13,6 +13,7 @@ import {previewGstHsnBackfill,createGstHsnBackfillRequest,reviewGstHsnBackfillRe
 import {listSupplierInvoiceRcmReviewQueue,reviewSupplierInvoiceRcmLine,createSupplierInvoiceRcmAssessment} from "./supplier-invoice-rcm-review-service.js";
 import {listSupplierInvoiceItcReviewQueue,reviewSupplierInvoiceItcLine} from "./supplier-invoice-itc-review-service.js";
 import {createSupplierInvoiceItcReversalRequest,reviewSupplierInvoiceItcReversalRequest,listSupplierInvoiceItcReversalRequests,postSupplierInvoiceItcReversalJournal} from "./supplier-invoice-itc-reversal-service.js";
+import {createGstReturnAdjustment,listGstReturnAdjustments,reviewGstReturnAdjustment} from "./gst-return-adjustment-service.js";
 import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRequest,listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
 import {createSupplierTdsPaymentRequest,reviewSupplierTdsPaymentRequest,listSupplierTdsPaymentRequests,listOutstandingSupplierTdsLiabilityAccounts} from "./supplier-tds-payment-service.js";
@@ -369,6 +370,32 @@ financeRouter.get("/finance/reports/gst-return-preparation-pack",requireTenantPe
   res.setHeader("x-export-id",result.exportId);
   res.setHeader("x-export-row-count",String(result.rowCount));
   return res.status(200).send(result.content);
+ }catch(e){return next(e);}
+});
+
+financeRouter.get("/finance/gst-return-adjustments",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listGstReturnAdjustments(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-return-adjustments",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({adjustmentType:z.enum(["customer_credit_note","customer_debit_note","supplier_credit_note","supplier_debit_note","prior_period_correction","advance_adjustment","other"]),
+  direction:z.enum(["increase","decrease"]),adjustmentDate:z.string().date(),returnPeriod:z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
+  originalReturnPeriod:z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/).nullable().optional(),
+  taxableMinor:z.string().regex(/^[0-9]{1,14}$/),cgstMinor:z.string().regex(/^[0-9]{1,14}$/),sgstMinor:z.string().regex(/^[0-9]{1,14}$/),
+  igstMinor:z.string().regex(/^[0-9]{1,14}$/),cessMinor:z.string().regex(/^[0-9]{1,14}$/),
+  hsnSacCode:z.string().regex(/^[0-9]{4}([0-9]{2}([0-9]{2})?)?$/).nullable().optional(),
+  sourceReference:z.string().trim().min(2).max(180),evidenceReference:z.string().trim().min(4).max(240),
+  note:z.string().trim().min(5).max(500),idempotencyKey:z.string().trim().min(12).max(160)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createGstReturnAdjustment(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-return-adjustments/:adjustmentId/review",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.adjustmentId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.json({data:await reviewGstReturnAdjustment(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/reports/gst-component-reconciliation",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{

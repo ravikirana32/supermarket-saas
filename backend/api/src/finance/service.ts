@@ -1666,11 +1666,12 @@ export async function getGstSummary(tenantId:string,input:{from:string;to:string
   const outputTax=(BigInt(cgst)+BigInt(sgst)+BigInt(igst)+BigInt(cess)).toString();
   const inputTax=add(i.inputTaxMinor,si.tax),inputTaxable=add(i.taxableMinor,si.taxable);
   const unclassified=(BigInt(inputTax)-BigInt(i.cgstMinor)-BigInt(i.sgstMinor)-BigInt(i.igstMinor)-BigInt(i.cessMinor)).toString();
-  return {from:input.from,to:input.to,outward:{taxableMinor:outwardTaxable,cgstMinor:cgst,sgstMinor:sgst,
+  const preliminaryDifference=(BigInt(outputTax)-BigInt(inputTax)).toString();
+  return {from:input.from,to:input.to,classification:"preliminary_difference_before_statutory_setoff_and_return_adjustments_not_final_tax_payable",preliminaryDifferenceBeforeSetoffMinor:preliminaryDifference,limitations:["Does not apply statutory ITC set-off order","Does not include approved manual return adjustments unless separately reconciled","Not a GSTN-validated or filed return"],outward:{taxableMinor:outwardTaxable,cgstMinor:cgst,sgstMinor:sgst,
     igstMinor:igst,cessMinor:cess,outputTaxMinor:outputTax},
    inward:{taxableMinor:inputTaxable,cgstMinor:i.cgstMinor,sgstMinor:i.sgstMinor,igstMinor:i.igstMinor,
     cessMinor:i.cessMinor,inputTaxMinor:inputTax,unclassifiedTaxMinor:unclassified},
-   netTaxPayableMinor:(BigInt(outputTax)-BigInt(inputTax)).toString()};
+   netTaxPayableMinor:preliminaryDifference};
  });
 }
 

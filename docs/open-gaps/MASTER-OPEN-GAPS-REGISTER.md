@@ -2364,3 +2364,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P467 implementation update — GST ITC reversal accounting reconciliation
 - GST component reconciliation and the GST return preparation pack now distinguish posted ITC reversal journals from approved-but-unposted, pending and rejected requests. Posted totals are in tenant functional currency, grouped by offset account, with journal evidence. Period assignment is posting-date based for posted journals and invoice-date based for unposted requests.
 - GAP-203 remains PARTIAL for statutory ITC set-off order, legal eligibility, complete return adjustments/amendments and GSTN validation/filing. No gap-count/status promotion.
+
+## P468 implementation update — GST return adjustment governance
+- Added an idempotent, evidence-backed, functional-currency GST return adjustment register with independent MFA approval/rejection, forced tenant RLS, immutable adjustment scope and append-only events. Adjustment entries feed GST component reconciliation and the preparation pack.
+- Explicitly classified output-minus-input summary as a preliminary difference before statutory ITC set-off/return adjustments; legacy field is retained only for compatibility. GAP-203 remains PARTIAL for statutory set-off, complete legal rules, GSTN validation and filing. No count/status promotion.

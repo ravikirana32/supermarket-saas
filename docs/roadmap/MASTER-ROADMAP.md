@@ -1784,3 +1784,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P466 | Supplier invoice ITC reversal journal posting | Source delivered - migration/runtime pending | Post approved ITC reversals as balanced, idempotent journals using invoice FX snapshots and original input-tax component/RCM offset accounts, with independent MFA posting and immutable evidence |
 
 | P467 | GST reconciliation of posted ITC reversal journals | Source delivered - runtime pending | Reconcile posted ITC reversal journals separately from approved-unposted/pending requests in GST component reconciliation and the GST preparation pack, using correct period dates and functional-currency evidence |
+
+| P468 | GST return adjustment register | Source delivered - migration/runtime pending | Record evidence-backed functional-currency GST return adjustments with idempotent requests, independent MFA approval, tenant audit and integration into GST reconciliation/preparation pack |

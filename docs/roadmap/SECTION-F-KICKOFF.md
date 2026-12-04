@@ -576,3 +576,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P467 implementation update — 2026-12-04
 - Extended GST component reconciliation and GST preparation pack with posted ITC reversal journal totals, journal references, offset-account grouping, and separate approved-but-unposted/pending/rejected counts. Posted reversals use posting date; unposted requests use invoice date.
 - Store Admin clarifies that internal reversal journal posting does not establish statutory set-off or final tax payable. GAP-203 remains PARTIAL for statutory set-off, full GST adjustments/amendments, GSTN validation and filing. Local build/API/PostgreSQL/RLS/FX/browser acceptance owner-deferred.
+
+## Section F — P468 implementation update — 2026-12-04
+- Added maker-checker GST return adjustment register for customer/supplier credit/debit notes, prior-period corrections, advance adjustments and other supported adjustment categories. Amounts are tenant functional-currency minor units; service derives component tax and binds each record to a return period, source and evidence reference.
+- Approved/pending/rejected entries flow into GST reconciliation and preparation pack. GST summary now explicitly labels its output-minus-input value as preliminary before statutory set-off and return adjustments.
+- GAP-203 remains PARTIAL; no GSTN filing, statutory tax determination or final set-off is claimed. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.

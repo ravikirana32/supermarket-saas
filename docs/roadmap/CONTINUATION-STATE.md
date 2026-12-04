@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P467
+Latest completed product phase at this checkpoint: P468
 Latest known commit: see current main branch head
-Next product phase: P468
+Next product phase: P469
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -194,3 +194,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Extended GST component reconciliation and GST preparation pack with posted ITC reversal journal totals, offset-account grouping, journal references, and distinct approved-unposted/pending/rejected counts. Posted requests use posting date for period assignment; unposted requests use invoice date. Supplier reversal listing exposes invoice date and journal metadata.
 - Internal accounting evidence only; not statutory ITC set-off, final tax payable or GSTN filing. Contract authored, not executed; TypeScript/build/API/PostgreSQL/RLS/FX/browser acceptance owner-deferred. GAP-203 remains PARTIAL.
 - Next phase: P468 — continue statutory GST return adjustment/reconciliation functionality and external integration readiness without claiming filing absent verified provider acceptance.
+
+
+## P468 checkpoint
+- Added functional-currency GST return adjustment register for customer/supplier credit/debit notes, prior-period corrections, advances and other supported adjustment categories. Records carry return period, optional original period, taxable base, tax components, HSN/SAC, source/evidence, idempotency fingerprint and independent MFA review. Tenant RLS, immutable scope, guarded transitions and append-only events included.
+- Approved/pending/rejected adjustments feed GST component reconciliation and the GST preparation pack. GST summary labels output-minus-input as preliminary before statutory set-off/adjustments; legacy netTaxPayable field is compatibility-only.
+- GAP-203 remains PARTIAL. Contract authored, not executed; migration/rollback, PostgreSQL/RLS/concurrency, build/API/browser acceptance owner-deferred. This does not implement GSTN filing or legal tax calculations.
+- Next phase: P469 — continue GST reconciliation/return coverage and external provider readiness without claiming filing absent verified acceptance.

@@ -2,20 +2,22 @@ import {getGstSummary,getGstInputTaxExceptions,getGstPurchaseHsnSummary,getGstHs
 import {listSupplierInvoiceRcmReviewQueue} from "./supplier-invoice-rcm-review-service.js";
 import {listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {listSupplierInvoiceItcReversalRequests} from "./supplier-invoice-itc-reversal-service.js";
+import {listGstReturnAdjustments} from "./gst-return-adjustment-service.js";
 const fail=(code:string,statusCode=400)=>Object.assign(new Error(code),{statusCode});
 const sum=(items:any[],field:string)=>items.reduce((total,item)=>total+BigInt(item[field]??"0"),0n).toString();
 export async function getGstComponentReconciliation(tenantId:string,input:{from:string;to:string}){
  if(input.to<input.from)throw fail("INVALID_DATE_RANGE",400);
  const from=new Date(input.from+"T00:00:00Z").getTime(),to=new Date(input.to+"T00:00:00Z").getTime();
  if(!Number.isFinite(from)||!Number.isFinite(to)||to-from>366*86400000)throw fail("GST_COMPONENT_RECONCILIATION_MAX_RANGE_366_DAYS",400);
- const [summary,inputExceptions,purchaseHsn,hsnCoverage,rcmQueue,rcmPayments,itcReversals]=await Promise.all([
+ const [summary,inputExceptions,purchaseHsn,hsnCoverage,rcmQueue,rcmPayments,itcReversals,returnAdjustments]=await Promise.all([
   getGstSummary(tenantId,{from:input.from,to:input.to}),
   getGstInputTaxExceptions(tenantId,{from:input.from,to:input.to}),
   getGstPurchaseHsnSummary(tenantId,{from:input.from,to:input.to}),
   getGstHsnClassificationCoverage(tenantId,{from:input.from,to:input.to}),
   listSupplierInvoiceRcmReviewQueue(tenantId),
   listSupplierInvoiceRcmPaymentRequests(tenantId),
-  listSupplierInvoiceItcReversalRequests(tenantId)
+  listSupplierInvoiceItcReversalRequests(tenantId),
+  listGstReturnAdjustments(tenantId,{from:input.from,to:input.to})
  ]);
  const inPeriodRcm=rcmQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);
  const assessed=inPeriodRcm.filter((x:any)=>Boolean(x.assessmentId));
@@ -48,6 +50,17 @@ export async function getGstComponentReconciliation(tenantId:string,input:{from:
   approvedReversalMinor:purchaseHsn.groups.reduce((v:bigint,x:any)=>v+BigInt(x.approvedItcReversalMinor??"0"),0n).toString(),
   pendingReversalMinor:purchaseHsn.groups.reduce((v:bigint,x:any)=>v+BigInt(x.pendingItcReversalMinor??"0"),0n).toString(),
   netEligibleTaxMinor:purchaseHsn.groups.reduce((v:bigint,x:any)=>v+BigInt(x.netEligibleItcMinor??"0"),0n).toString()};
+ const approvedAdjustments=returnAdjustments.filter((x:any)=>x.status==="approved");
+ const increaseAdjustments=approvedAdjustments.filter((x:any)=>x.direction==="increase");
+ const decreaseAdjustments=approvedAdjustments.filter((x:any)=>x.direction==="decrease");
+ const returnAdjustmentSummary={currencyCode:approvedAdjustments[0]?.currencyCode??null,
+  totalCount:returnAdjustments.length,approvedCount:approvedAdjustments.length,
+  pendingCount:returnAdjustments.filter((x:any)=>x.status==="pending").length,
+  rejectedCount:returnAdjustments.filter((x:any)=>x.status==="rejected").length,
+  approvedIncreaseTaxableMinor:sum(increaseAdjustments,"taxableMinor"),approvedDecreaseTaxableMinor:sum(decreaseAdjustments,"taxableMinor"),
+  approvedIncreaseTaxMinor:sum(increaseAdjustments,"taxMinor"),approvedDecreaseTaxMinor:sum(decreaseAdjustments,"taxMinor"),
+  netApprovedTaxAdjustmentMinor:(BigInt(sum(increaseAdjustments,"taxMinor"))-BigInt(sum(decreaseAdjustments,"taxMinor"))).toString(),
+  items:returnAdjustments};
  const output=summary.outward,inputTax=summary.inward;
  const componentDifferenceBeforeEligibilityAndRcm={
   cgstMinor:(BigInt(output.cgstMinor)-BigInt(inputTax.cgstMinor)).toString(),
@@ -60,6 +73,7 @@ export async function getGstComponentReconciliation(tenantId:string,input:{from:
   supplierInputTax:{cgstMinor:inputTax.cgstMinor,sgstMinor:inputTax.sgstMinor,igstMinor:inputTax.igstMinor,cessMinor:inputTax.cessMinor,totalTaxMinor:inputTax.inputTaxMinor,itcTreatmentSummary},
   componentDifferenceBeforeEligibilityAndRcm,
   itcReversalAccounting,
+  returnAdjustments:returnAdjustmentSummary,
   rcm:{flaggedLineCount:inPeriodRcm.length,assessedLineCount:assessed.length,unassessedApplicableLineCount:inPeriodRcm.filter((x:any)=>x.decision==="applicable"&&!x.assessmentId).length,
    assessedComponents:rcmComponents,eligibleItcAssessedMinor:sum(eligible,"assessedTotalTaxMinor"),ineligibleItcAssessedMinor:sum(ineligible,"assessedTotalTaxMinor"),
    approvedPaymentCount:periodPayments.length,approvedPaymentMinor:sum(periodPayments,"amountMinor")},
