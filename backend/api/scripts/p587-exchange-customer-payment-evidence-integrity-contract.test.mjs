@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/finance/service.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../../apps/store-admin/src/main.tsx",import.meta.url),"utf8");
+test("P587 exchange customer payment reconciliation validates confirmed amount, currency, provider identity and immutable event evidence",()=>{assert.match(service,/payment_evidence_issue_count/);assert.match(service,/order_exchange_settlement_payment_events ev/);assert.match(service,/a\.amount_minor<>s\.amount_minor/);assert.match(service,/a\.provider_reference IS NULL/);assert.match(service,/s\.provider_reference IS DISTINCT FROM a\.provider_reference/);assert.match(service,/a\.payload_hash IS NULL/);});
+test("P587 lifecycle reconciliation flags missing or inconsistent provider payment evidence and amount",()=>{assert.match(service,/CUSTOMER_PAYMENT_PROVIDER_EVIDENCE_INCOMPLETE/);assert.match(service,/CUSTOMER_PAYMENT_AMOUNT_MISMATCH/);assert.match(service,/payment_confirmed_at AS "paymentConfirmedAt"/);});
+test("P587 Store Admin exposes confirmed payment reference, link, amount and evidence issues",()=>{assert.match(ui,/row\.paymentProviderReference/);assert.match(ui,/row\.paymentLinkId/);assert.match(ui,/row\.paymentEvidenceIssueCount/);});

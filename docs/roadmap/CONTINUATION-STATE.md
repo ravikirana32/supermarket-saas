@@ -850,3 +850,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Exchange refund reconciliation now checks exact settlement amount, provider refund reference, confirmed timestamp, immutable confirmation event and original payment identity. Store Admin exposes refund evidence and attempt/error diagnostics. Diagnostic is read-only; finance remediation remains separately MFA-gated.
 - GAP-211 remains PARTIAL. Contract authored but not executed; PostgreSQL/RLS/build/finance/Razorpay/browser acceptance remains deferred.
 - Next phase: P587. Continue from current main without replaying earlier phases.
+
+
+## P587 checkpoint
+- Added customer-due exchange payment evidence checks for exact amount/currency, provider reference, payment-link identity, payload hash and immutable payment-confirmed event. Store Admin shows the provider evidence fields and issues.
+- GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS/query plan, build, finance and Razorpay sandbox acceptance remain deferred.
+- Next phase: P588. Continue from current main without replaying earlier phases.

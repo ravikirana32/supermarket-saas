@@ -3605,3 +3605,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P586 implementation update — 2026-12-04
 - Added refund evidence integrity checks to exchange lifecycle reconciliation: amount, provider reference, confirmation time, immutable event and original payment identity. Store Admin displays refund evidence and dispatch diagnostics; the diagnostic itself is read-only.
 - GAP-211 remains PARTIAL. Contract authored, not executed; DB/API/build/finance/Razorpay/browser acceptance remains deferred.
+
+
+## P587 — Exchange customer payment evidence integrity
+- Added customer-due payment evidence validation alongside refund evidence: exact amount/currency, provider reference, payment link, payload hash and immutable confirmation event; exposed details in Store Admin.
+- GAP-211 remains PARTIAL; source contract authored, not executed.

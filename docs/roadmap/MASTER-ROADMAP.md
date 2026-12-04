@@ -2313,3 +2313,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P586 — Exchange settlement refund evidence integrity
 - Exchange reconciliation now validates confirmed refund amount, provider reference, confirmation timestamp, immutable provider confirmation event and original Razorpay payment identity. Store Admin shows refund state, confirmed amount, evidence issue count, attempts and last provider error. Diagnostics remain read-only; P585 is the explicit remediation action.
 - GAP-211 remains PARTIAL; PostgreSQL/RLS/build/finance/provider/browser acceptance remains deferred.
+
+
+## P587 — Exchange customer payment evidence integrity
+- Exchange lifecycle reconciliation now checks confirmed customer-due payment attempts for exact settlement amount/currency, provider reference and payment-link identity, payload hash, settlement reference consistency and matching immutable payment-confirmed event. It flags missing or inconsistent provider evidence and payment amount mismatch.
+- Store Admin displays confirmed payment amount, provider reference, payment link, confirmation timestamp and evidence issue count alongside exchange settlement diagnostics. Read-only diagnostics; no payment dispatch/reconciliation is triggered by the view. GAP-211 remains PARTIAL.

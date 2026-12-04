@@ -2270,7 +2270,7 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  EXISTS(SELECT 1 FROM commerce.order_exchange_replacement_delivery_proofs p WHERE p.tenant_id=q.tenant_id AND p.fulfilment_id=f.id) AS has_delivery_proof,
  COALESCE(e.effect_count,0)::int AS effect_count,COALESCE(e.pending_accounting,0)::int AS pending_accounting,
  COALESCE(e.bad_cogs_journals,0)::int AS bad_cogs_journals,
- COALESCE(pa.confirmed_count,0)::int AS confirmed_payments,COALESCE(rf.confirmed_count,0)::int AS confirmed_refunds,COALESCE(rf.confirmed_amount,'0') AS confirmed_refund_amount,COALESCE(rf.evidence_issue_count,0)::int AS refund_evidence_issue_count,rf.refund_status,rf.provider_refund_reference,COALESCE(rf.dispatch_attempts,0)::int AS refund_dispatch_attempts,rf.last_error AS refund_last_error,
+ COALESCE(pa.confirmed_count,0)::int AS confirmed_payments,COALESCE(pa.confirmed_amount,'0') AS confirmed_payment_amount,COALESCE(pa.evidence_issue_count,0)::int AS payment_evidence_issue_count,pa.provider_reference AS payment_provider_reference,pa.payment_link_id,pa.confirmed_at AS payment_confirmed_at,COALESCE(rf.confirmed_count,0)::int AS confirmed_refunds,COALESCE(rf.confirmed_amount,'0') AS confirmed_refund_amount,COALESCE(rf.evidence_issue_count,0)::int AS refund_evidence_issue_count,rf.refund_status,rf.provider_refund_reference,COALESCE(rf.dispatch_attempts,0)::int AS refund_dispatch_attempts,rf.last_error AS refund_last_error,
  sj.status AS sale_journal_status,COALESCE(sjl.debits,0)::text AS sale_debits,COALESCE(sjl.credits,0)::text AS sale_credits,
  o.status AS orchestration_status,o.last_error AS orchestration_error
  FROM commerce.order_exchange_quotes q
@@ -2289,7 +2289,18 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  LEFT JOIN finance.journal_entries j ON j.tenant_id=x.tenant_id AND j.id=x.journal_entry_id
  LEFT JOIN LATERAL(SELECT sum(l.debit_minor) AS debits,sum(l.credit_minor) AS credits FROM finance.journal_lines l WHERE l.tenant_id=j.tenant_id AND l.journal_entry_id=j.id) jl ON true
  WHERE x.tenant_id=q.tenant_id AND x.inspection_line_id IN (SELECT il.id FROM commerce.order_exchange_inspection_lines il WHERE il.tenant_id=q.tenant_id AND il.quote_id=q.id)) e ON true
- LEFT JOIN LATERAL(SELECT count(*) FILTER(WHERE a.status='confirmed') AS confirmed_count FROM commerce.order_exchange_settlement_payment_attempts a WHERE a.tenant_id=q.tenant_id AND a.settlement_id=s.id) pa ON true
+ LEFT JOIN LATERAL(SELECT count(*) FILTER(WHERE a.status='confirmed') AS confirmed_count,
+ COALESCE(sum(a.amount_minor) FILTER(WHERE a.status='confirmed'),0)::text AS confirmed_amount,
+ count(*) FILTER(WHERE a.status='confirmed' AND (a.provider_reference IS NULL OR a.payload_hash IS NULL OR a.provider_session_id IS NULL OR
+  a.amount_minor<>s.amount_minor OR upper(a.currency_code)<>upper(s.currency_code) OR
+  s.provider_reference IS DISTINCT FROM a.provider_reference OR
+  NOT EXISTS(SELECT 1 FROM commerce.order_exchange_settlement_payment_events ev
+   WHERE ev.tenant_id=a.tenant_id AND ev.settlement_id=a.settlement_id AND ev.event_type='payment_confirmed'
+    AND ev.provider_reference=a.provider_reference AND ev.payload_hash=a.payload_hash))) AS evidence_issue_count,
+ max(a.provider_reference) FILTER(WHERE a.status='confirmed') AS provider_reference,
+ max(a.provider_session_id) FILTER(WHERE a.status='confirmed') AS payment_link_id,
+ max(a.updated_at) FILTER(WHERE a.status='confirmed') AS confirmed_at
+ FROM commerce.order_exchange_settlement_payment_attempts a WHERE a.tenant_id=q.tenant_id AND a.settlement_id=s.id) pa ON true
  LEFT JOIN LATERAL(SELECT count(*) FILTER(WHERE x.status='confirmed') AS confirmed_count,
  COALESCE(sum(x.amount_minor) FILTER(WHERE x.status='confirmed'),0)::text AS confirmed_amount,
  count(*) FILTER(WHERE x.status='confirmed' AND (x.provider_refund_reference IS NULL OR x.confirmed_at IS NULL OR
@@ -2309,6 +2320,8 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  CASE WHEN amount_minor<>abs(difference_minor) THEN 'SETTLEMENT_AMOUNT_MISMATCH' END,
  CASE WHEN settlement_type='even' AND (settlement_status<>'settled' OR amount_minor<>0) THEN 'EVEN_SETTLEMENT_INVALID' END,
  CASE WHEN settlement_type='customer_due' AND settlement_status='settled' AND confirmed_payments=0 THEN 'CUSTOMER_DUE_MISSING_CONFIRMED_PAYMENT' END,
+ CASE WHEN confirmed_payments>0 AND payment_evidence_issue_count>0 THEN 'CUSTOMER_PAYMENT_PROVIDER_EVIDENCE_INCOMPLETE' END,
+ CASE WHEN settlement_type='customer_due' AND settlement_status='settled' AND confirmed_payment_amount<>amount_minor::text THEN 'CUSTOMER_PAYMENT_AMOUNT_MISMATCH' END,
  CASE WHEN settlement_type='customer_refund' AND settlement_status='settled' AND confirmed_refunds=0 THEN 'CUSTOMER_REFUND_MISSING_CONFIRMED_REFUND' END,
  CASE WHEN settlement_type='customer_refund' AND settlement_status='settled' AND confirmed_refund_amount<>amount_minor::text THEN 'CUSTOMER_REFUND_AMOUNT_MISMATCH' END,
  CASE WHEN confirmed_refunds>0 AND refund_evidence_issue_count>0 THEN 'CUSTOMER_REFUND_PROVIDER_EVIDENCE_INCOMPLETE' END,
@@ -2335,7 +2348,7 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  fulfilment_carrier_status AS "carrierStatus",carrier_shipment_status AS "carrierShipmentStatus",provider_shipment_id AS "providerShipmentId",
  replacement_line_count AS "replacementLineCount",replacement_issued_count AS "replacementIssuedCount",replacement_failed_count AS "replacementFailedCount",
  effect_count AS "returnEffectCount",pending_accounting AS "pendingAccountingEffects",bad_cogs_journals AS "invalidCogsJournals",
- confirmed_payments AS "confirmedPaymentAttempts",confirmed_refunds AS "confirmedRefunds",confirmed_refund_amount AS "confirmedRefundAmountMinor",refund_evidence_issue_count AS "refundEvidenceIssueCount",refund_status AS "refundStatus",provider_refund_reference AS "providerRefundReference",refund_dispatch_attempts AS "refundDispatchAttempts",refund_last_error AS "refundLastError",
+ confirmed_payments AS "confirmedPaymentAttempts",confirmed_payment_amount AS "confirmedPaymentAmountMinor",payment_evidence_issue_count AS "paymentEvidenceIssueCount",payment_provider_reference AS "paymentProviderReference",payment_link_id AS "paymentLinkId",payment_confirmed_at AS "paymentConfirmedAt",confirmed_refunds AS "confirmedRefunds",confirmed_refund_amount AS "confirmedRefundAmountMinor",refund_evidence_issue_count AS "refundEvidenceIssueCount",refund_status AS "refundStatus",provider_refund_reference AS "providerRefundReference",refund_dispatch_attempts AS "refundDispatchAttempts",refund_last_error AS "refundLastError",
  sales_journal_entry_id AS "salesJournalEntryId",sale_journal_status AS "salesJournalStatus",
  orchestration_status AS "orchestrationStatus",orchestration_error AS "orchestrationError",issue_codes AS "issueCodes"
  FROM flagged WHERE cardinality(issue_codes)>0 ORDER BY quote_id LIMIT :limit`,

@@ -1153,3 +1153,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P586 implementation update — 2026-12-04
 - Exchange finance workbench now validates provider refund evidence and exposes status, confirmed amount, provider reference, event integrity, attempt count and last error. Remediation remains an explicit finance/MFA action from P585.
 - GAP-211 remains PARTIAL; local DB/API/finance/provider acceptance remains outstanding.
+
+
+## P587 implementation update — 2026-12-04
+- Exchange lifecycle reconciliation now detects incomplete or inconsistent confirmed payment evidence and customer-due amount mismatch. Store Admin displays payment link/reference, confirmed amount/time and evidence issue count.
+- Diagnostics are read-only; GAP-211 remains PARTIAL.
