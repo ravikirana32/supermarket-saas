@@ -91,3 +91,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Extended outward GST HSN/SAC summary with sale quantity and catalogue unit code, grouped by source, HSN/SAC, unit and tax-rate components.
 - Management preparation only; not certified statutory UQC/HSN output. GAP-203 remains PARTIAL. Contract authored, not executed; local build/API/PostgreSQL/RLS/browser acceptance owner-deferred.
 - Next phase: P451. Continue autonomously from current main.
+
+
+## P451 checkpoint
+- Added optional validated HSN/SAC on supplier invoice lines, Store Admin entry, GST purchase register export and date-bounded input purchase HSN summary with tax components/unclassified differences.
+- Supplier-provided codes require verification; historical invoices remain unclassified. GAP-203 remains PARTIAL. Contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser acceptance owner-deferred.
+- Next phase: P452. Continue autonomously from current main.
