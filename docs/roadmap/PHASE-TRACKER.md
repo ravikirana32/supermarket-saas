@@ -2827,3 +2827,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Prevents overlapping partial windows and full-day/partial conflicts under a store-row lock.
 - Manual and recurring slot generation, available-slot listing and checkout quote validation now exclude slots overlapping a blackout window using the store timezone.
 - GAP-197 remains PARTIAL for special-hours overrides, recurring exception templates and external holiday-provider feeds. Local migration/RLS, DST/timezone, concurrency, API/build and browser acceptance remain owner-deferred.
+
+
+## P423 — Partial-day blackout timezone/import hardening
+- Bound recurring slot blackout calculations to the timezone carried by each generated weekly window.
+- Bulk full-day holiday imports now reject dates that contain partial-day windows, preserving full-day/partial mutual exclusion.
+- Added source regression contracts. DST/PostgreSQL, migration/RLS, concurrency and API validation remain owner-deferred.
