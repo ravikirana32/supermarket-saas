@@ -21,7 +21,7 @@ import {
  initializeFinance,getFinanceSettings,listAccounts,createAccount,createFiscalPeriod,listFiscalPeriods,closeFiscalPeriod,requestFiscalPeriodReopen,listFiscalPeriodReopenRequests,reviewFiscalPeriodReopenRequest,
  createManualJournal,updateDraftJournal,postJournal,postSalesSource,trialBalance,financialStatement,payMarketplaceCommission,
  createSupplierInvoice,paySupplierInvoice,listSupplierInvoices,reviewSupplierInvoice,createSettlement,listSettlements,reconcileSettlement,
- postInventoryValuation,postInventoryValuationFromBatchCosts,getFinanceJournal,listJournalEntries,createCommissionPolicy,accrueMarketplaceCommission,getGstSummary,getGstRateSummary,getGstInputTaxExceptions,getGstHsnClassificationCoverage,getGstPurchaseHsnSummary,listMarketplaceCommissions
+ postInventoryValuation,postInventoryValuationFromBatchCosts,getFinanceJournal,listJournalEntries,createCommissionPolicy,accrueMarketplaceCommission,getGstSummary,getGstRateSummary,getGstInputTaxExceptions,getGstHsnClassificationCoverage,getGstPurchaseHsnSummary,postSupplierInvoiceRcmAssessmentJournal,listMarketplaceCommissions
 } from "./service.js";
 
 export const financeRouter=Router();
@@ -443,6 +443,13 @@ financeRouter.post("/finance/supplier-invoice-lines/:lineId/rcm-assessment",requ
  }).strict().safeParse(req.body);
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
   return res.status(201).json({data:await createSupplierInvoiceRcmAssessment(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-invoice-lines/:lineId/rcm-journal",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.lineId),account=z.object({liabilityAccountCode:z.string().trim().min(2).max(24),offsetAccountCode:z.string().trim().min(2).max(24)}).strict();
+  const p=z.object({accounts:z.object({cgst:account,sgst:account,igst:account,cess:account}).strict()}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.status(201).json({data:await postSupplierInvoiceRcmAssessmentJournal(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/supplier-tds-certificates",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
