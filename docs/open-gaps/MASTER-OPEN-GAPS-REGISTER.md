@@ -2408,3 +2408,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P478 implementation update — GST ITC utilization preview governance
 - Added durable, idempotent and independently reviewed GSTR-3B ITC utilization preview snapshots with immutable payload digest and audited GST pack inclusion for approved previews.
 - Opening ledger remains user-entered and the calculation is preliminary; it is not GSTN-validated statutory set-off or filing. GAP-203 remains PARTIAL.
+
+## P479 implementation update — GSTR-3B opening ledger evidence
+- Added independently reviewed tenant opening electronic cash ledger and tax liability evidence with source references and audited GST pack inclusion. Missing opening evidence is surfaced as a warning.
+- Values are manually transcribed and not synchronized or verified with GST Portal. GAP-203 remains PARTIAL.
