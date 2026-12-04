@@ -201,6 +201,9 @@ export async function createDeliverySlots(tenantId:string,storeId:string,input:{
      AND NOT EXISTS(SELECT 1 FROM delivery.slot_blackout_dates b JOIN store.stores s ON s.id=b.store_id AND s.tenant_id=b.tenant_id
       WHERE b.tenant_id=:tenantId AND b.store_id=:storeId AND b.blackout_date=(:from AT TIME ZONE s.timezone)::date
        AND (b.starts_at IS NULL OR ((:from AT TIME ZONE s.timezone)::time<b.ends_at AND (:to AT TIME ZONE s.timezone)::time>b.starts_at)))
+     AND NOT EXISTS(SELECT 1 FROM delivery.slot_special_hours sh JOIN store.stores s ON s.id=sh.store_id AND s.tenant_id=sh.tenant_id
+      WHERE sh.tenant_id=:tenantId AND sh.store_id=:storeId AND sh.special_date=(:from AT TIME ZONE s.timezone)::date
+       AND (sh.is_closed OR (:from AT TIME ZONE s.timezone)::time<sh.opens_at OR (:to AT TIME ZONE s.timezone)::time>sh.closes_at))
     ON CONFLICT(tenant_id,store_id,starts_at) DO NOTHING RETURNING id,starts_at AS "startsAt",ends_at AS "endsAt",capacity,reserved_count AS "reservedCount"`,
     {replacements:{tenantId,storeId,from:from.toISOString(),to:to.toISOString(),capacity,cutoff:Number(profiles[0].slot_cutoff_minutes??0)},type:QueryTypes.SELECT,transaction:tx});
    if(inserted[0])rows.push(inserted[0]);
@@ -237,6 +240,9 @@ export async function listAvailableDeliverySlots(tenantId:string,storeId:string,
    AND NOT EXISTS(SELECT 1 FROM delivery.slot_blackout_dates b JOIN store.stores s ON s.id=b.store_id AND s.tenant_id=b.tenant_id
     WHERE b.tenant_id=ds.tenant_id AND b.store_id=ds.store_id AND b.blackout_date=(ds.starts_at AT TIME ZONE s.timezone)::date
      AND (b.starts_at IS NULL OR ((ds.starts_at AT TIME ZONE s.timezone)::time<b.ends_at AND (ds.ends_at AT TIME ZONE s.timezone)::time>b.starts_at)))
+   AND NOT EXISTS(SELECT 1 FROM delivery.slot_special_hours sh JOIN store.stores ss ON ss.id=sh.store_id AND ss.tenant_id=sh.tenant_id
+    WHERE sh.tenant_id=ds.tenant_id AND sh.store_id=ds.store_id AND sh.special_date=(ds.starts_at AT TIME ZONE ss.timezone)::date
+     AND (sh.is_closed OR (ds.starts_at AT TIME ZONE ss.timezone)::time<sh.opens_at OR (ds.ends_at AT TIME ZONE ss.timezone)::time>sh.closes_at))
    ORDER BY ds.starts_at LIMIT 100`,
   {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}));
 }
@@ -258,7 +264,10 @@ export async function quoteDelivery(tenantId:string,storeId:string,address:Addre
     AND ds.store_id=:storeId AND ds.id=:slotId AND ds.status='open' AND ds.starts_at>now() AND ds.reserved_count<ds.capacity
     AND NOT EXISTS(SELECT 1 FROM delivery.slot_blackout_dates b JOIN store.stores s ON s.id=b.store_id AND s.tenant_id=b.tenant_id
      WHERE b.tenant_id=ds.tenant_id AND b.store_id=ds.store_id AND b.blackout_date=(ds.starts_at AT TIME ZONE s.timezone)::date
-      AND (b.starts_at IS NULL OR ((ds.starts_at AT TIME ZONE s.timezone)::time<b.ends_at AND (ds.ends_at AT TIME ZONE s.timezone)::time>b.starts_at)))`,
+      AND (b.starts_at IS NULL OR ((ds.starts_at AT TIME ZONE s.timezone)::time<b.ends_at AND (ds.ends_at AT TIME ZONE s.timezone)::time>b.starts_at)))
+     AND NOT EXISTS(SELECT 1 FROM delivery.slot_special_hours sh JOIN store.stores ss ON ss.id=sh.store_id AND ss.tenant_id=sh.tenant_id
+      WHERE sh.tenant_id=ds.tenant_id AND sh.store_id=ds.store_id AND sh.special_date=(ds.starts_at AT TIME ZONE ss.timezone)::date
+       AND (sh.is_closed OR (ds.starts_at AT TIME ZONE ss.timezone)::time<sh.opens_at OR (ds.ends_at AT TIME ZONE ss.timezone)::time>sh.closes_at)))`,
     {replacements:{tenantId,storeId,slotId},type:QueryTypes.SELECT,transaction:tx});
    if(!slots.length)throw fail("DELIVERY_SLOT_UNAVAILABLE",409);
    slotWindow={startsAt:slots[0].starts_at,endsAt:slots[0].ends_at};
@@ -863,7 +872,16 @@ export async function generateRecurringDeliverySlots(tenantId:string,storeId:str
   if(!cfg.length)throw fail("DELIVERY_PROFILE_NOT_ENABLED",409);
   if(!Array.isArray(cfg[0].schedule)||!cfg[0].schedule.length)throw fail("DELIVERY_WEEKLY_SCHEDULE_NOT_CONFIGURED",409);
   if(end-start>Number(cfg[0].generation_days)*86400000)throw fail("DELIVERY_SLOT_GENERATION_EXCEEDS_CONFIGURED_HORIZON",400);
-  const rows=await sequelize.query<any>(\`WITH cfg AS(SELECT p.weekly_slot_schedule schedule,p.slot_duration_minutes duration,p.default_slot_capacity capacity,p.slot_cutoff_minutes cutoff,s.timezone FROM delivery.store_delivery_profiles p JOIN store.stores s ON s.id=p.store_id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=:tenantId AND p.store_id=:storeId),days AS(SELECT d::date day FROM generate_series(CAST(:fromDate AS date),CAST(:toDate AS date),interval '1 day') d),windows AS(SELECT ((d.day+(w->>'opensAt')::time) AT TIME ZONE cfg.timezone) opens_at,((d.day+(w->>'closesAt')::time) AT TIME ZONE cfg.timezone) closes_at,d.day,cfg.duration,cfg.capacity,cfg.cutoff,cfg.timezone FROM days d CROSS JOIN cfg CROSS JOIN LATERAL jsonb_array_elements(cfg.schedule) w WHERE (w->>'enabled')::boolean=true AND (w->>'weekday')::int=EXTRACT(DOW FROM d.day)::int),candidates AS(SELECT gs starts_at,gs+make_interval(mins=>w.duration) ends_at,w.capacity,w.day FROM windows w CROSS JOIN LATERAL generate_series(w.opens_at,w.closes_at-make_interval(mins=>w.duration),make_interval(mins=>w.duration)) gs WHERE gs>now()+make_interval(mins=>w.cutoff) AND NOT EXISTS(SELECT 1 FROM delivery.slot_blackout_dates b WHERE b.tenant_id=:tenantId AND b.store_id=:storeId AND b.blackout_date=w.day
+  const rows=await sequelize.query<any>(\`WITH cfg AS(SELECT p.weekly_slot_schedule schedule,p.slot_duration_minutes duration,p.default_slot_capacity capacity,p.slot_cutoff_minutes cutoff,s.timezone FROM delivery.store_delivery_profiles p JOIN store.stores s ON s.id=p.store_id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=:tenantId AND p.store_id=:storeId),days AS(SELECT d::date day FROM generate_series(CAST(:fromDate AS date),CAST(:toDate AS date),interval '1 day') d),windows AS(
+   SELECT ((d.day+(w->>'opensAt')::time) AT TIME ZONE cfg.timezone) opens_at,((d.day+(w->>'closesAt')::time) AT TIME ZONE cfg.timezone) closes_at,d.day,cfg.duration,cfg.capacity,cfg.cutoff,cfg.timezone
+   FROM days d CROSS JOIN cfg CROSS JOIN LATERAL jsonb_array_elements(cfg.schedule) w
+   WHERE (w->>'enabled')::boolean=true AND (w->>'weekday')::int=EXTRACT(DOW FROM d.day)::int
+    AND NOT EXISTS(SELECT 1 FROM delivery.slot_special_hours sh WHERE sh.tenant_id=:tenantId AND sh.store_id=:storeId AND sh.special_date=d.day)
+   UNION ALL
+   SELECT ((d.day+sh.opens_at) AT TIME ZONE cfg.timezone),((d.day+sh.closes_at) AT TIME ZONE cfg.timezone),d.day,cfg.duration,COALESCE(sh.capacity_override,cfg.capacity),cfg.cutoff,cfg.timezone
+   FROM days d CROSS JOIN cfg JOIN delivery.slot_special_hours sh ON sh.tenant_id=:tenantId AND sh.store_id=:storeId AND sh.special_date=d.day
+   WHERE sh.is_closed=false
+  ),candidates AS(SELECT gs starts_at,gs+make_interval(mins=>w.duration) ends_at,w.capacity,w.day FROM windows w CROSS JOIN LATERAL generate_series(w.opens_at,w.closes_at-make_interval(mins=>w.duration),make_interval(mins=>w.duration)) gs WHERE gs>now()+make_interval(mins=>w.cutoff) AND NOT EXISTS(SELECT 1 FROM delivery.slot_blackout_dates b WHERE b.tenant_id=:tenantId AND b.store_id=:storeId AND b.blackout_date=w.day
     AND (b.starts_at IS NULL OR ((gs AT TIME ZONE w.timezone)::time<b.ends_at AND ((gs+make_interval(mins=>w.duration)) AT TIME ZONE w.timezone)::time>b.starts_at)))) INSERT INTO delivery.delivery_slots(tenant_id,store_id,starts_at,ends_at,capacity) SELECT :tenantId,:storeId,c.starts_at,c.ends_at,c.capacity FROM candidates c ON CONFLICT(tenant_id,store_id,starts_at) DO NOTHING RETURNING id,starts_at AS "startsAt",ends_at AS "endsAt",capacity,reserved_count AS "reservedCount"\`,
    {replacements:{tenantId,storeId,fromDate,toDate},type:QueryTypes.SELECT,transaction:tx});
   return {generatedCount:rows.length,slots:rows,timezone:cfg[0].timezone,fromDate,toDate};
@@ -933,6 +951,37 @@ export async function deleteDeliveryBlackoutDate(tenantId:string,storeId:string,
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(\`DELETE FROM delivery.slot_blackout_dates WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:id RETURNING id\`,{replacements:{tenantId,storeId,id},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("DELIVERY_BLACKOUT_DATE_NOT_FOUND",404);
+  return {id:rows[0].id,deleted:true};
+ });
+}
+
+export async function listDeliverySpecialHours(tenantId:string,storeId:string,fromDate:string,toDate:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,special_date AS "specialDate",is_closed AS "isClosed",opens_at::text AS "opensAtLocal",closes_at::text AS "closesAtLocal",capacity_override AS "capacityOverride",reason
+  FROM delivery.slot_special_hours WHERE tenant_id=:tenantId AND store_id=:storeId AND special_date BETWEEN :fromDate AND :toDate
+  ORDER BY special_date`,{replacements:{tenantId,storeId,fromDate,toDate},type:QueryTypes.SELECT,transaction:tx}));
+}
+export async function upsertDeliverySpecialHours(tenantId:string,storeId:string,actorUserId:string,input:{specialDate:string;isClosed:boolean;opensAtLocal?:string|null;closesAtLocal?:string|null;capacityOverride?:number|null;reason?:string|null}){
+ const opens=input.opensAtLocal??null,closes=input.closesAtLocal??null;
+ if(input.isClosed?(opens!==null||closes!==null):(opens===null||closes===null||closes<=opens))throw fail("DELIVERY_SPECIAL_HOURS_WINDOW_INVALID",400);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(input.specialDate)||!Number.isFinite(Date.parse(input.specialDate+"T00:00:00Z")))throw fail("DELIVERY_SPECIAL_HOURS_DATE_INVALID",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const store=await sequelize.query<any>("SELECT id FROM store.stores WHERE tenant_id=:tenantId AND id=:storeId AND status='active' FOR UPDATE",
+   {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!store.length)throw fail("ACTIVE_STORE_NOT_FOUND",404);
+  const rows=await sequelize.query<any>(`INSERT INTO delivery.slot_special_hours(tenant_id,store_id,special_date,is_closed,opens_at,closes_at,capacity_override,reason,created_by)
+   VALUES(:tenantId,:storeId,:date,:closed,:opens,:closes,:capacity,:reason,:actor)
+   ON CONFLICT(tenant_id,store_id,special_date) DO UPDATE SET is_closed=EXCLUDED.is_closed,opens_at=EXCLUDED.opens_at,
+    closes_at=EXCLUDED.closes_at,capacity_override=EXCLUDED.capacity_override,reason=EXCLUDED.reason,updated_at=now()
+   RETURNING id,special_date AS "specialDate",is_closed AS "isClosed",opens_at::text AS "opensAtLocal",closes_at::text AS "closesAtLocal",capacity_override AS "capacityOverride",reason`,
+   {replacements:{tenantId,storeId,date:input.specialDate,closed:input.isClosed,opens,closes,capacity:input.capacityOverride??null,reason:input.reason?.trim()||null,actor:actorUserId},type:QueryTypes.SELECT,transaction:tx});
+  return rows[0];
+ });
+}
+export async function deleteDeliverySpecialHours(tenantId:string,storeId:string,id:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`DELETE FROM delivery.slot_special_hours WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:id RETURNING id`,
+   {replacements:{tenantId,storeId,id},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("DELIVERY_SPECIAL_HOURS_NOT_FOUND",404);
   return {id:rows[0].id,deleted:true};
  });
 }

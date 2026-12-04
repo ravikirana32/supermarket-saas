@@ -2833,3 +2833,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Bound recurring slot blackout calculations to the timezone carried by each generated weekly window.
 - Bulk full-day holiday imports now reject dates that contain partial-day windows, preserving full-day/partial mutual exclusion.
 - Added source regression contracts. DST/PostgreSQL, migration/RLS, concurrency and API validation remain owner-deferred.
+
+
+## P424 — Date-specific delivery special-hours overrides
+- Added tenant/store-scoped special-hours dates that replace the weekly schedule for a specific date: a closed day or a custom open/close window with optional capacity override.
+- Recurring generation uses the special window instead of the weekly template; a closed override suppresses all recurring slots for that date.
+- Manual slot generation, availability listing and checkout quote validation enforce special-hour boundaries in the store timezone.
+- GAP-197 remains PARTIAL for recurring exception templates and external holiday-provider feeds. Local migration/RLS, DST, concurrency, API/build and browser acceptance remain owner-deferred.

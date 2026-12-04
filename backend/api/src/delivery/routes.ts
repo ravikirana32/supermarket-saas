@@ -9,7 +9,7 @@ import {requireTenantPermission} from "../tenancy/authorization.js";
 import {createCarrierShipment,reconcileCarrierShipment,refreshCarrierTracking,getCarrierLabel,normalizeCarrierWebhook,applyCarrierDeliveryWebhook} from "./carrier-adapter.js";
 import {createDriverInvitation,listDriverInvitations,revokeDriverInvitation,acceptDriverInvitation,listStoreDriverProfiles} from "./driver-onboarding-service.js";
 import {createDriverShiftTemplate,listDriverShiftTemplates,setDriverShiftTemplateStatus,generateDriverShiftAvailability} from "./driver-shift-template-service.js";
-import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,generateRecurringDeliverySlots,listDeliveryBlackoutDates,createDeliveryBlackoutDate,importDeliveryBlackoutDates,deleteDeliveryBlackoutDate,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
+import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,generateRecurringDeliverySlots,listDeliveryBlackoutDates,createDeliveryBlackoutDate,importDeliveryBlackoutDates,deleteDeliveryBlackoutDate,listDeliverySpecialHours,upsertDeliverySpecialHours,deleteDeliverySpecialHours,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
  listAvailableDeliverySlots,quoteDelivery,listStoreDeliveries,assignDeliveryDriver,transitionDelivery,listDriverAvailability,createDriverAvailability,setDriverAvailabilityStatus,
  getCustomerDelivery,getCustomerDeliveryEvidence,createCustomerDeliveryDispute,listStoreDeliveryDisputes,reviewStoreDeliveryDispute,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot,recordDriverLocation,issueDeliveryProofOtp,submitDeliveryProof,getCustomerDeliveryProofPhoto,getDeliveryLabelData,applyExternalCarrierNativeStatus} from "./service.js";
 
@@ -110,6 +110,19 @@ deliveryRouter.patch("/stores/:storeId/delivery/zones/:zoneId/enabled",resolveSt
  return res.json({data:await setServiceZoneEnabled(req.tenant!.tenantId,req.store!.id,req.params.zoneId,p.data.enabled)});}catch(e){return next(e);}
 });
 
+deliveryRouter.get("/stores/:storeId/delivery/special-hours",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const p=z.object({fromDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),toDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/)}).strict().safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});if(p.data.toDate<p.data.fromDate)return res.status(400).json({error:"INVALID_SPECIAL_HOURS_RANGE"});return res.json({data:await listDeliverySpecialHours(req.tenant!.tenantId,req.store!.id,p.data.fromDate,p.data.toDate)});}catch(e){return next(e);}
+});
+deliveryRouter.post("/stores/:storeId/delivery/special-hours",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({specialDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),isClosed:z.boolean(),opensAtLocal:z.string().regex(/^([01]\\d|2[0-3]):[0-5]\\d$/).nullable().optional(),closesAtLocal:z.string().regex(/^([01]\\d|2[0-3]):[0-5]\\d$/).nullable().optional(),capacityOverride:z.number().int().min(1).max(1000).nullable().optional(),reason:z.string().trim().max(240).nullable().optional()}).strict().superRefine((v,ctx)=>{if(v.isClosed){if(v.opensAtLocal||v.closesAtLocal)ctx.addIssue({code:z.ZodIssueCode.custom,path:["opensAtLocal"],message:"Closed days must not include hours"});}else if(!v.opensAtLocal||!v.closesAtLocal||v.closesAtLocal<=v.opensAtLocal)ctx.addIssue({code:z.ZodIssueCode.custom,path:["closesAtLocal"],message:"Open special hours require a valid start and end"});}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await upsertDeliverySpecialHours(req.tenant!.tenantId,req.store!.id,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+deliveryRouter.delete("/stores/:storeId/delivery/special-hours/:specialHoursId",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.specialHoursId);if(!id.success)return res.status(400).json({error:"INVALID_SPECIAL_HOURS_ID"});return res.json({data:await deleteDeliverySpecialHours(req.tenant!.tenantId,req.store!.id,id.data)});}catch(e){return next(e);}
+});
 deliveryRouter.post("/stores/:storeId/delivery/slots/generate-recurring",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{const p=z.object({fromDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),toDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)}).strict().safeParse(req.body);
  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
