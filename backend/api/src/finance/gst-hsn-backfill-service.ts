@@ -73,24 +73,20 @@ export async function reviewGstHsnBackfillRequest(tenantId:string,userId:string,
   if(items.length!==Number(request.candidateCount))throw fail("GST_HSN_BACKFILL_ITEM_COUNT_MISMATCH",409);
   let updated=0;
   if(input.decision==="approved"){
-   const pos=await sequelize.query<any>(`UPDATE billing.bill_lines bl SET hsn_sac_code=i.proposed_code,hsn_sac_source='catalogue_backfill_reviewed'
-    FROM finance.gst_hsn_backfill_items i JOIN catalogue.product_variants v ON v.id=i.product_id AND v.tenant_id=i.tenant_id
-    WHERE false`,{replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
-   void pos;
    const posRows=await sequelize.query<any>(`UPDATE billing.bill_lines bl SET hsn_sac_code=i.proposed_code,hsn_sac_source='catalogue_backfill_reviewed'
     FROM finance.gst_hsn_backfill_items i
     JOIN catalogue.product_variants v ON v.tenant_id=i.tenant_id AND v.product_id=i.product_id
     JOIN catalogue.products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id AND p.hsn_sac_code=i.proposed_code
     WHERE i.tenant_id=:tenantId AND i.request_id=:requestId AND i.source_type='pos'
      AND bl.tenant_id=:tenantId AND bl.id=i.line_id AND bl.variant_id=v.id AND bl.hsn_sac_code IS NULL
-    RETURNING bl.id`,{replacements:{tenantId,requestId},type:QueryTypes.UPDATE,transaction:tx});
+    RETURNING bl.id`,{replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
    const commerceRows=await sequelize.query<any>(`UPDATE commerce.order_lines ol SET hsn_sac_code=i.proposed_code,hsn_sac_source='catalogue_backfill_reviewed'
     FROM finance.gst_hsn_backfill_items i
     JOIN catalogue.product_variants v ON v.tenant_id=i.tenant_id AND v.product_id=i.product_id
     JOIN catalogue.products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id AND p.hsn_sac_code=i.proposed_code
     WHERE i.tenant_id=:tenantId AND i.request_id=:requestId AND i.source_type='ecommerce'
      AND ol.tenant_id=:tenantId AND ol.id=i.line_id AND ol.variant_id=v.id AND ol.hsn_sac_code IS NULL
-    RETURNING ol.id`,{replacements:{tenantId,requestId},type:QueryTypes.UPDATE,transaction:tx});
+    RETURNING ol.id`,{replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
    updated=posRows.length+commerceRows.length;
    if(updated!==items.length)throw fail("GST_HSN_BACKFILL_SOURCE_CHANGED_REVIEW_REQUIRED",409);
   }
