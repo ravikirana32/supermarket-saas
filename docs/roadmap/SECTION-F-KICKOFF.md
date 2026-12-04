@@ -611,3 +611,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added idempotent, tenant-scoped capture of provider-reported response status, acknowledgement metadata, response digest and evidence reference for approved-waiting-transport GST submissions.
 - Independent MFA review records `recorded_unverified`; raw response is not stored and no GSTN/provider status is treated as authoritative. GAP-203 remains PARTIAL for real provider transport, signature verification, authoritative acknowledgement and statutory filing.
 - Contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser/provider sandbox acceptance remains owner-deferred.
+
+## Section F — P475 implementation update — 2026-12-04
+- Added effective-dated tenant HSN/SAC/UQC reference catalogue with source provenance, independent MFA approval and non-overlapping approved periods.
+- Added POS/ecommerce sales snapshot validation for missing/unmapped code and UQC mismatches. The master is tenant-maintained and not official CBIC/GSTN certification. GAP-203 remains PARTIAL; runtime and source-data acceptance owner-deferred.
