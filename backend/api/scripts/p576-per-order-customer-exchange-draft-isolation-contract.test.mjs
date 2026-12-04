@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const app=fs.readFileSync(new URL("../../../apps/customer-mobile/App.tsx",import.meta.url),"utf8");
+test("P576 scopes persisted exchange drafts to tenant, store, order and guest/customer context",()=>{assert.match(app,/exchangeRequestStorageKey=\(orderId:string,isGuest:boolean\)/);assert.match(app,/K\.exchangeRequest\.\$\{encodeURIComponent\(tenant\)\}/);assert.match(app,/\$\{orderId\}\.\$\{isGuest\?"guest":"customer"\}/);});
+test("P576 uses the scoped key for submit, restore and cleanup",()=>{assert.match(app,/getItemAsync\(requestStorageKey\)/);assert.match(app,/setItemAsync\(requestStorageKey,JSON\.stringify/);assert.match(app,/deleteItemAsync\(requestStorageKey\)/);});
+test("P576 migrates the previous single-key draft format without losing its original key",()=>{assert.match(app,/legacyKey=Boolean\(raw\)/);assert.match(app,/if\(legacyKey&&saved\?\.fingerprint===draftFingerprint\)/);assert.match(app,/deleteItemAsync\(K\.exchangeRequest\)/);});

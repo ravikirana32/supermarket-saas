@@ -2872,3 +2872,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P575 implementation update — Customer-readable exchange returned-item identity
 - Added product name/SKU/line number to returned-line quote history through tenant-correlated joins and displayed readable item names in Customer Mobile. Internal line IDs remain fallback identifiers only.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; DB/API/mobile acceptance remains outstanding.
+
+
+## P576 implementation update — Per-order exchange draft isolation
+- Customer Mobile exchange drafts now use separate SecureStore keys scoped to tenant, store, order and customer mode; legacy single-key drafts migrate only when the saved context matches. This prevents cross-order draft replacement.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; mobile/device acceptance remains outstanding.

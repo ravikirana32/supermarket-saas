@@ -784,3 +784,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Enriched exchange quote returned-line history with tenant-correlated product name, SKU and order line number; Customer Mobile displays readable product identity with UUID fallback.
 - GAP-211 remains PARTIAL. Contract authored but not executed; PostgreSQL/RLS/API/Expo/device acceptance remains deferred.
 - Next phase: P576. Continue from current main without replaying earlier phases.
+
+
+## P576 checkpoint
+- Exchange drafts are stored independently by tenant, store, order and guest/authenticated mode. Submit, restore and cleanup use the scoped key; matching prior single-key drafts migrate without losing their idempotency key.
+- GAP-211 remains PARTIAL. Source contract authored but not executed; Expo/SecureStore/multi-order and guest/authenticated acceptance remain deferred.
+- Next phase: P577. Continue from current main without replaying earlier phases.

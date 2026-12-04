@@ -1098,3 +1098,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P575 implementation update — 2026-12-04
 - Customer exchange quote history now returns tenant-correlated product identity and stable line ordering for returned items. Customer Mobile displays product name/SKU rather than only internal order-line IDs.
 - GAP-211 remains PARTIAL; local DB/API/mobile acceptance remains outstanding.
+
+
+## P576 implementation update — 2026-12-04
+- Added per-order, tenant/store and guest/authenticated scoped exchange draft storage, preserving multiple in-progress order drafts. Existing matching legacy draft is migrated with its original idempotency key.
+- GAP-211 remains PARTIAL; device/API acceptance remains outstanding.

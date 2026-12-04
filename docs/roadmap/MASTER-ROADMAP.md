@@ -2258,3 +2258,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P575 — Customer-readable exchange returned-item identity
 - Exchange quote listing now includes original order line product name, SKU and line number through tenant-correlated joins, with deterministic line ordering. Customer Mobile displays product name/SKU rather than exposing only internal line UUIDs.
 - GAP-211 remains PARTIAL; PostgreSQL/RLS/API and mobile acceptance remain deferred.
+
+
+## P576 — Per-order exchange draft isolation
+- Customer Mobile stores exchange drafts under tenant/store/order/guest-mode scoped SecureStore keys, so drafts for separate orders do not overwrite each other. Matching legacy single-key drafts are migrated while preserving their idempotency key.
+- GAP-211 remains PARTIAL; Expo/device/multi-order recovery and guest/authenticated acceptance remain deferred.

@@ -3550,3 +3550,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P575 implementation update — 2026-12-04
 - Enriched exchange quote returned-line records with original product name, SKU and line number; Customer Mobile now displays readable product identity with UUID fallback.
 - GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/API/Expo/device acceptance remains deferred.
+
+
+## Section F — P576 implementation update — 2026-12-04
+- Replaced the single shared exchange draft key with tenant/store/order/customer-mode scoped storage and added migration for the prior single-key draft format. Multiple order drafts can now be retained independently.
+- GAP-211 remains PARTIAL. Contract authored, not executed; Expo/device/multi-order recovery acceptance remains deferred.
