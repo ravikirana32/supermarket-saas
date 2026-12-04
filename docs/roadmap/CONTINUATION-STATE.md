@@ -175,3 +175,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added supplier invoice ITC review queue with evidence-backed eligible/ineligible/blocked decisions, invoice-creator separation, recent MFA, forced RLS and append-only events. Reverse-charge ITC eligible requires applicable RCM review and eligible RCM assessment. Purchase HSN summary and GST pack include ITC classification.
 - Internal review only, not legal ITC certification or GSTN filing. GAP-203 remains PARTIAL for statutory blocked-credit rules, reversals/adjustments and external acceptance. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
 - Next phase: P465. Continue autonomously from current main.
+
+
+## P465 checkpoint
+- Added component-level ITC reversal requests with reason/evidence/note, per-component eligible balance caps, pending/approved reservations and independent maker-checker approval. GST purchase summary reports approved/pending reversal and net eligible ITC; GST pack includes reversal evidence.
+- Approval records reversal only; accounting journal and statutory return adjustment remain P466/future. GAP-203 remains PARTIAL. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
+- Next phase: P466. Continue autonomously from current main.
