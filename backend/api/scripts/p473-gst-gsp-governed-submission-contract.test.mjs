@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 const service=fs.readFileSync(new URL("../src/finance/gst-gsp-governance-service.ts",import.meta.url),"utf8");
 const routes=fs.readFileSync(new URL("../src/finance/routes.ts",import.meta.url),"utf8");
-const migration=fs.readFileSync(new URL("../../../../database/migrations/202612040057-gst-gsp-governed-submission.sql",import.meta.url),"utf8");
-const ui=fs.readFileSync(new URL("../../../../apps/store-admin/src/main.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../database/migrations/202612040057-gst-gsp-governed-submission.sql",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../../apps/store-admin/src/main.tsx",import.meta.url),"utf8");
 test("P473 encrypts GSP credentials with tenant/config-bound AES-GCM and never returns secret fields",()=>{
  assert.match(service,/createCipheriv\("aes-256-gcm"/);
  assert.match(service,/GST_GSP_CREDENTIAL_ENCRYPTION_KEY_NOT_CONFIGURED/);
