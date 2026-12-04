@@ -3166,3 +3166,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P494 — Exact correction journal account validation
 - Corrected disposition approval now checks the confirmed source release and exact 1010-to-1020 reclassification amounts/accounts, including zero unexpected account balances.
 - GAP-182 remains PARTIAL; source contract extended, not executed.
+
+
+## P495 — Commerce chargeback posting retry governance
+- Added bounded exponential retry/backoff, dead-letter state after ten failures, governed manual retry and Superadmin posting queue controls for commerce chargeback ledger postings.
+- GAP-139 remains PARTIAL; provider chargeback automation and runtime acceptance remain open.

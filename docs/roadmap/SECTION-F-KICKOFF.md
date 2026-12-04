@@ -696,3 +696,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P494 implementation update — 2026-12-04
 - Corrected reserve exception approval now requires the source release to remain confirmed and the reclassification journal to debit legacy 1010 and credit dedicated 1020 for the exact release amount, with no unexpected account balances.
 - GAP-182 remains PARTIAL.
+
+
+## P495 implementation update — 2026-12-04
+- Chargeback ledger posting outbox now schedules bounded exponential retries, dead-letters after ten failed attempts and supports MFA/finance-permission manual retry. Superadmin dispute workspace displays queue health and retry controls.
+- GAP-139 remains PARTIAL for provider chargeback automation, provider sandbox and runtime acceptance.

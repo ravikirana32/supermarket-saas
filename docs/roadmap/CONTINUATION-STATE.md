@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P494
-Latest known commit: P494 — see current main branch head
-Next product phase: P495
+Latest completed product phase at this checkpoint: P495
+Latest known commit: P495 — see current main branch head
+Next product phase: P496
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -360,3 +360,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P494 checkpoint
 - Corrected disposition approval now revalidates the confirmed release and exact account-level 1010 debit / 1020 credit mapping for the release amount, rejecting unexpected account balances.
 - GAP-182 remains PARTIAL; local database/finance acceptance remains outstanding.
+
+
+## P495 checkpoint
+- Added chargeback posting outbox retry scheduling/backoff, dead-lettering after ten failures and an MFA/finance-permission manual retry route. Superadmin dispute workspace exposes posting attempts, next retry and errors.
+- GAP-139 remains PARTIAL; provider chargeback automation, sandbox and runtime acceptance remain outstanding.

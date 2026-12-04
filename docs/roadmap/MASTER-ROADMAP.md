@@ -1859,3 +1859,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P494 — Exact correction journal account validation at approval
 - Tightened corrected-disposition approval to require a still-confirmed release and exact 1010 debit / 1020 marketplace cash-clearing credit for the release amount, with no unexpected debit/credit account balances.
 - Revalidates account composition and balance at approval time. GAP-182 remains PARTIAL; local PostgreSQL/finance acceptance remains owner-deferred.
+
+
+## P495 — Commerce chargeback posting retry governance
+- Added durable next-attempt scheduling, bounded exponential backoff, ten-attempt dead-lettering and MFA/finance-permission protected manual retry for chargeback ledger posting outbox items.
+- Superadmin dispute workspace now shows chargeback posting state, attempts, next attempt and last error, with manual retry for dead-lettered items. GAP-139 remains PARTIAL pending provider chargeback automation, finance/provider acceptance and runtime validation.

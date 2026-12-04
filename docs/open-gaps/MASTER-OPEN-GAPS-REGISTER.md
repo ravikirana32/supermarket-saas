@@ -2476,3 +2476,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P494 implementation update — Exact seller reserve correction journal approval
 - Approval now rechecks that the source release is confirmed and that the referenced reclassification journal has the exact 1010 debit and 1020 credit for the release amount, with no unexpected account balances.
 - GAP-182 remains PARTIAL. No finance sign-off or local runtime acceptance is claimed.
+
+
+## P495 implementation update — Commerce chargeback retry governance
+- Added next-attempt scheduling, bounded exponential backoff, dead-letter after ten failed posting attempts, guarded manual retry and Superadmin posting queue visibility. This governs internal ledger posting retries only; it does not automate external provider chargeback actions.
+- GAP-139 remains PARTIAL. No gap-count/status promotion is made.
