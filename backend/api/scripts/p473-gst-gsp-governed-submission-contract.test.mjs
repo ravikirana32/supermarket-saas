@@ -22,14 +22,14 @@ test("P473 connector setup requires HTTPS and independent MFA maker-checker appr
 test("P473 return snapshot is readiness-gated, tenant-scoped, idempotent and immutable",()=>{
  assert.match(service,/GST_RETURN_SOURCE_READINESS_BLOCKED/);
  assert.match(service,/GST_GSP_APPROVED_CONNECTOR_REQUIRED/);
- assert.match(service,/request_fingerprint/);
+ assert.match(service,/delete snapshot\.generatedAt/);\n assert.match(service,/normalizedSourcePackSha256/);\n assert.match(service,/request_fingerprint/);
  assert.match(service,/payload_sha256/);
  assert.match(migration,/gst_return_submission_transition_guard/);
  assert.match(migration,/GST_RETURN_SUBMISSION_SCOPE_IMMUTABLE/);
 });
 test("P473 requires an independent reviewer and keeps outbound transport disabled",()=>{
  assert.match(service,/GST_RETURN_SUBMISSION_MAKER_CANNOT_REVIEW/);
- assert.match(service,/approved_waiting_transport/);
+ assert.match(service,/approved_waiting_transport/);\n assert.match(service,/FOR SHARE OF c/);
  assert.match(service,/transportEnabled:false/);
  assert.match(migration,/transport_status='disabled'/);
  assert.match(routes,/gst-return-submissions.*requireTenantPermission\("finance\.journal\.manage"\),requireRecentMfa/);
