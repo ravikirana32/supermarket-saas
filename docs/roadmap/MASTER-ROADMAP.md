@@ -1798,3 +1798,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P473 | Governed GST GSP connector and return submission lifecycle | Source delivered - runtime/provider acceptance pending | Encrypted tenant GSP configuration, MFA maker-checker governance, source-readiness-gated GSTR-1/GSTR-3B snapshots, immutable SHA-256/idempotency and review queue; outbound transport deliberately disabled |
 
 | P474 | GST provider response receipt evidence lifecycle | Source delivered - external verification pending | Capture idempotent provider receipt metadata and response digest against approved submission; independent review records manual-unverified evidence without changing filing status |
+
+| P475 | Governed HSN/SAC and UQC reference catalogue | Source delivered - data/runtime acceptance pending | Tenant-maintained effective-dated source-referenced HSN/SAC/UQC master, independent approval, overlap prevention and POS/ecommerce catalogue-match reporting; not official code certification |
