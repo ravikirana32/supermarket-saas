@@ -5,20 +5,20 @@ CREATE TABLE finance.gst_gsp_connector_configs(
  api_version VARCHAR(40),client_id_masked VARCHAR(120) NOT NULL,
  credentials_ciphertext BYTEA NOT NULL,credentials_iv BYTEA NOT NULL CHECK(octet_length(credentials_iv)=12),
  credentials_auth_tag BYTEA NOT NULL CHECK(octet_length(credentials_auth_tag)=16),
- status VARCHAR(16) NOT NULL DEFAULT 'pending_review' CHECK(status IN ('pending_review','approved','disabled')),
+ status VARCHAR(16) NOT NULL DEFAULT 'pending_review' CHECK(status IN ('pending_review','approved','rejected','disabled')),
  created_by UUID NOT NULL REFERENCES identity.users(id) ON DELETE RESTRICT,
  reviewed_by UUID REFERENCES identity.users(id) ON DELETE RESTRICT,reviewed_at TIMESTAMPTZ,review_note VARCHAR(500),
  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
  UNIQUE(id,tenant_id),
  CHECK((status='pending_review' AND reviewed_by IS NULL AND reviewed_at IS NULL) OR
-       (status IN ('approved','disabled') AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)),
+       (status IN ('approved','rejected','disabled') AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)),
  CHECK(review_note IS NULL OR length(trim(review_note))>=5)
 );
 CREATE UNIQUE INDEX gst_gsp_one_approved_connector_per_tenant ON finance.gst_gsp_connector_configs(tenant_id) WHERE status='approved';
 CREATE TABLE finance.gst_gsp_connector_events(
  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id UUID NOT NULL,connector_id UUID NOT NULL,
  actor_user_id UUID NOT NULL REFERENCES identity.users(id) ON DELETE RESTRICT,
- event_type VARCHAR(20) NOT NULL CHECK(event_type IN ('created','approved','disabled')),
+ event_type VARCHAR(20) NOT NULL CHECK(event_type IN ('created','approved','rejected','disabled')),
  metadata JSONB NOT NULL DEFAULT '{}'::jsonb CHECK(jsonb_typeof(metadata)='object'),created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
  FOREIGN KEY(connector_id,tenant_id) REFERENCES finance.gst_gsp_connector_configs(id,tenant_id) ON DELETE RESTRICT
 );
@@ -63,7 +63,8 @@ BEGIN
  IF ROW(NEW.tenant_id,NEW.provider_code,NEW.display_name,NEW.base_url,NEW.api_version,NEW.client_id_masked,NEW.credentials_ciphertext,NEW.credentials_iv,NEW.credentials_auth_tag,NEW.created_by,NEW.created_at)
   IS DISTINCT FROM ROW(OLD.tenant_id,OLD.provider_code,OLD.display_name,OLD.base_url,OLD.api_version,OLD.client_id_masked,OLD.credentials_ciphertext,OLD.credentials_iv,OLD.credentials_auth_tag,OLD.created_by,OLD.created_at)
  THEN RAISE EXCEPTION 'GST_GSP_CONNECTOR_SCOPE_IMMUTABLE'; END IF;
- IF OLD.status<>'pending_review' OR NEW.status NOT IN ('approved','disabled') OR NEW.reviewed_by IS NULL OR NEW.reviewed_at IS NULL OR NEW.reviewed_by=OLD.created_by
+ IF NEW.reviewed_by IS NULL OR NEW.reviewed_at IS NULL OR NEW.reviewed_by=OLD.created_by THEN RAISE EXCEPTION 'GST_GSP_CONNECTOR_INVALID_REVIEWER'; END IF;
+ IF NOT ((OLD.status='pending_review' AND NEW.status IN ('approved','rejected')) OR (OLD.status='approved' AND NEW.status='disabled'))
  THEN RAISE EXCEPTION 'GST_GSP_CONNECTOR_INVALID_TRANSITION'; END IF;
  RETURN NEW;
 END $$;
