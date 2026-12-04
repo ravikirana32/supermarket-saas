@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P533
+Next product phase: P534
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -550,3 +550,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P532 checkpoint
 - Added finance/MFA-protected exchange return COGS accounting for restock and disposal effects, based on original ecommerce inventory issue cost with cumulative allocation and earlier-effect chronology guard.
 - GAP-211 remains PARTIAL. Next work: harden settlement collection/refund execution and replacement order fulfilment.
+
+
+## P533 checkpoint
+- Added authenticated Razorpay collection for exchange customer-due settlements, including durable attempts, signed return/webhook confirmation and exact identity/amount/currency checks. Unknown attempts require reconciliation before retry.
+- GAP-211 remains PARTIAL. Next work: provider payment-link reconciliation, exchange refund execution and replacement fulfilment.

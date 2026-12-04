@@ -880,3 +880,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P532 implementation update — 2026-12-04
 - Finance can post completed exchange inspection accounting after the exchange difference is settled. Restocked units debit inventory 1200; disposed units debit shrinkage 5400; both reverse original COGS 5000 with cumulative cost allocation and chronology controls.
 - GAP-211 remains PARTIAL; provider collection/refund and replacement fulfilment remain open.
+
+
+## P533 implementation update — 2026-12-04
+- Authenticated customers can start Razorpay payment-link collection for positive exchange price differences. Signed return/webhook confirmation validates the exact quote, settlement, payment link, amount and currency; ambiguous provider outcomes are not blindly retried.
+- Guest collection, exchange refunds and replacement fulfilment remain open. GAP-211 remains PARTIAL.

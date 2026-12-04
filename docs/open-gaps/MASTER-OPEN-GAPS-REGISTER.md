@@ -2662,3 +2662,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P532 implementation update — Exchange return COGS and disposal journals
 - Added finance-controlled accounting for exchange restock/disposal effects: inventory asset 1200 for restock, shrinkage 5400 for disposal, and COGS credit 5000 at original ecommerce issue cost. Cumulative allocation and same-order/variant chronology controls are included.
 - GAP-211 remains PARTIAL. Provider payment/refund execution and replacement fulfilment remain outstanding; no runtime/finance acceptance or global gap-count promotion is claimed.
+
+
+## P533 implementation update — Exchange customer-due payment collection
+- Added authenticated Razorpay payment-link collection for customer-due exchange settlements. Signed callbacks/webhooks are correlated to exact quote/settlement/payment-link identity and amount/currency, with append-only event idempotency. Unknown attempts are held for reconciliation.
+- Guest collection, customer refund execution and replacement fulfilment remain open. GAP-211 remains PARTIAL; no provider sandbox or runtime acceptance is claimed.

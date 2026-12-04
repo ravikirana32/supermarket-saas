@@ -2043,3 +2043,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P532 — Ecommerce exchange return COGS and disposal accounting
 - Added finance/MFA-gated accounting for completed exchange inspection effects. Restocked exchange returns debit inventory asset 1200; disposed returns debit inventory shrinkage 5400; both credit original COGS 5000 using original ecommerce inventory issue cost and cumulative allocation across prior confirmed returns/exchanges.
 - Same-order/variant chronology guard and per-inspection-line journal identity prevent duplicate or out-of-order cost recognition. GAP-211 remains PARTIAL; customer due/refund provider execution and replacement fulfilment remain open.
+
+
+## P533 — Razorpay collection for exchange customer-due settlements
+- Added authenticated customer payment-link creation for exchange `customer_due` intents. Signed Razorpay payment-link return/webhook events confirm only when settlement, quote, provider link, amount and currency match. Durable attempt and append-only event evidence enforce idempotency; unknown/requesting outcomes cannot be blindly retried.
+- Guest payment, customer refund execution and replacement fulfilment remain open. GAP-211 remains PARTIAL.

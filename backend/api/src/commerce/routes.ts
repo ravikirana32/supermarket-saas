@@ -20,6 +20,7 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
  getCustomerPreferences,updateCustomerPreferences,createCommercePaymentSession} from "./service.js";
 import {createOrderCancellationRequest,listCustomerCancellationRequests,listCustomerReturnableLines,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
+import {createOrderExchangeSettlementPaymentSession,confirmOrderExchangeSettlementPayment} from "./exchange-settlement-payment-service.js";
 import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes} from "./exchange-service.js";
 import {reserveOrderExchangeReplacementStock,listOrderExchangeReplacementReservations,recoverOrderExchangeReplacementStockReservation,compensateOrderExchangeReplacementStockReservation} from "./exchange-replacement-reservation-service.js";
 import {processOrderExchangeInspectionInventoryEffects} from "./exchange-inspection-service.js";
@@ -102,7 +103,10 @@ commerceRouter.get("/commerce/razorpay/payment-link/return",rateLimit({windowMs:
    paymentId:p.data.razorpay_payment_id,referenceId:p.data.razorpay_payment_link_reference_id,
    status:p.data.razorpay_payment_link_status,signature:p.data.razorpay_signature,
    keyId:env.RAZORPAY_KEY_ID,keySecret:env.RAZORPAY_KEY_SECRET,returnOrigin:new URL(env.RAZORPAY_PAYMENT_RETURN_URL).origin});
-  const result=await confirmOrderPayment(verified.tenantId,{paymentId:verified.paymentId,providerCode:"razorpay",
+  const exchangeResult=await confirmOrderExchangeSettlementPayment(verified.tenantId,{settlementId:verified.paymentId,quoteId:verified.orderId,
+   paymentLinkId:verified.paymentLinkId,providerReference:verified.providerReference,amountMinor:verified.amountMinor,currencyCode:verified.currencyCode,
+   providerEventId:"razorpay-exchange-return:"+verified.paymentLinkId+":"+verified.providerReference,payloadHash:verified.payloadHash});
+  const result=exchangeResult??await confirmOrderPayment(verified.tenantId,{paymentId:verified.paymentId,providerCode:"razorpay",
    providerEventId:"razorpay-payment-link-return:"+verified.paymentLinkId+":"+verified.providerReference,
    providerReference:verified.providerReference,amountMinor:verified.amountMinor,currencyCode:verified.currencyCode,
    payloadHash:verified.payloadHash,success:true,providerSessionId:verified.paymentLinkId});
@@ -120,7 +124,10 @@ commerceRouter.post("/commerce/razorpay/payment-links/webhook",rateLimit({window
    keySecret:env.RAZORPAY_KEY_SECRET,webhookSecret:env.RAZORPAY_PAYMENT_LINK_WEBHOOK_SECRET,
    returnOrigin:new URL(env.RAZORPAY_PAYMENT_RETURN_URL).origin});
   if(verified.ignored)return res.json({data:verified});
-  const result=await confirmOrderPayment(verified.tenantId,{paymentId:verified.paymentId,providerCode:"razorpay",
+  const exchangeResult=await confirmOrderExchangeSettlementPayment(verified.tenantId,{settlementId:verified.paymentId,quoteId:verified.orderId,
+   paymentLinkId:verified.paymentLinkId,providerReference:verified.providerReference,amountMinor:verified.amountMinor,currencyCode:verified.currencyCode,
+   providerEventId:verified.eventId,payloadHash:verified.payloadHash});
+  const result=exchangeResult??await confirmOrderPayment(verified.tenantId,{paymentId:verified.paymentId,providerCode:"razorpay",
    providerEventId:verified.eventId,providerReference:verified.providerReference,amountMinor:verified.amountMinor,
    currencyCode:verified.currencyCode,payloadHash:verified.payloadHash,success:true,providerSessionId:verified.paymentLinkId});
   return res.json({data:{...result,event:verified.event}});
@@ -523,5 +530,13 @@ commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/process-
  try{const p=z.object({limit:z.coerce.number().int().min(1).max(100).default(50)}).strict().safeParse(req.body??{});
  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
  return res.json({data:await processOrderExchangeInspectionInventoryEffects(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.quoteId,p.data.limit)});
+ }catch(e){return next(e);}
+});
+
+commerceRouter.post("/commerce/orders/:orderId/exchange-quotes/:quoteId/payment-session",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{const id=z.object({orderId:z.string().uuid(),quoteId:z.string().uuid()}).safeParse(req.params);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ if(!env.RAZORPAY_KEY_ID||!env.RAZORPAY_KEY_SECRET||!env.RAZORPAY_PAYMENT_RETURN_URL||!env.RAZORPAY_PAYMENT_CALLBACK_URL)return res.status(503).json({error:"RAZORPAY_STANDARD_CHECKOUT_NOT_CONFIGURED"});
+ const data=await createOrderExchangeSettlementPaymentSession(req.tenant!.tenantId,req.auth!.userId,id.data.quoteId,id.data.orderId,{keyId:env.RAZORPAY_KEY_ID,keySecret:env.RAZORPAY_KEY_SECRET,returnUrl:env.RAZORPAY_PAYMENT_RETURN_URL,callbackUrl:env.RAZORPAY_PAYMENT_CALLBACK_URL});
+ return res.status(201).json({data});
  }catch(e){return next(e);}
 });
