@@ -157,3 +157,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Extended bank statement automatic/manual matching to approved supplier TDS challan payment requests with tenant bank account, exact amount, bounded date, challan reference and posted journal checks. Store Admin manual matching supports TDS source type.
 - GAP-204 remains PARTIAL; bank matching is not Income Tax Department challan/CIN verification or eTDS/FVU filing. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
 - Next phase: P462. Continue autonomously from current main.
+
+
+## P462 checkpoint
+- Added a date-bounded audited supplier TDS compliance JSON pack combining withholding register CSV, masked domestic PAN/foreign TIN profiles, rules, lower/nil certificates/document review status and challan payment requests. Includes embedded register and pack SHA-256 plus immutable tenant audit; Store Admin download requires recent MFA.
+- Not Form 24Q/26Q or official eTDS/FVU; government issuer/challan verification and filing remain outstanding. GAP-204 remains PARTIAL. Contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser acceptance owner-deferred.
+- Next phase: P463. Continue autonomously from current main.
