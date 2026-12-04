@@ -2481,3 +2481,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P495 implementation update — Commerce chargeback retry governance
 - Added next-attempt scheduling, bounded exponential backoff, dead-letter after ten failed posting attempts, guarded manual retry and Superadmin posting queue visibility. This governs internal ledger posting retries only; it does not automate external provider chargeback actions.
 - GAP-139 remains PARTIAL. No gap-count/status promotion is made.
+
+
+### P496 — aged provider evidence submission reconciliation queue
+- Added a bounded selected-dispute queue for provider evidence submissions stuck in submitting/outcome_unknown/provider_processing for at least five minutes and with a provider submission reference. An operator can reconcile up to 25 records per request using the existing provider status lookup and identity checks; each result is isolated and recorded in append-only history.
+- The batch endpoint requires recent MFA and the existing reconciliation permission. It does not resend evidence or mutate financial records. GAP-102 remains PARTIAL pending provider-specific certification and runtime acceptance. No global gap-count/status promotion.

@@ -1864,3 +1864,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P495 — Commerce chargeback posting retry governance
 - Added durable next-attempt scheduling, bounded exponential backoff, ten-attempt dead-lettering and MFA/finance-permission protected manual retry for chargeback ledger posting outbox items.
 - Superadmin dispute workspace now shows chargeback posting state, attempts, next attempt and last error, with manual retry for dead-lettered items. GAP-139 remains PARTIAL pending provider chargeback automation, finance/provider acceptance and runtime validation.
+
+
+## P496 — Aged provider evidence submission reconciliation queue
+- Added a bounded tenant/dispute-scoped queue for evidence submissions left in submitting, outcome_unknown or provider_processing for at least five minutes and with a known provider submission reference. Operators can reconcile up to 25 in a batch; each item uses the existing provider identity-checked status lookup and append-only event history.
+- Batch action requires recent MFA and the existing evidence-submission reconciliation permission. Per-item failures are returned independently; no blind resend or financial mutation occurs. GAP-102 remains PARTIAL pending provider-specific certification and runtime acceptance.

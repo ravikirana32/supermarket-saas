@@ -701,3 +701,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P495 implementation update — 2026-12-04
 - Chargeback ledger posting outbox now schedules bounded exponential retries, dead-letters after ten failed attempts and supports MFA/finance-permission manual retry. Superadmin dispute workspace displays queue health and retry controls.
 - GAP-139 remains PARTIAL for provider chargeback automation, provider sandbox and runtime acceptance.
+
+
+## P496 implementation update — 2026-12-04
+- Added an operator batch action to reconcile aged provider evidence submissions for the selected dispute. Only records older than five minutes, in ambiguous/in-progress states and with a provider submission ID are eligible; up to 25 may be processed, with independent per-record results.
+- Recent MFA and existing reconciliation permission are required. No automatic resend or financial mutation. GAP-102 remains PARTIAL.

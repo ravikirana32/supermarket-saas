@@ -32,6 +32,7 @@ export default function RefundDisputesPanel({ request, setError, setNotice }: Pr
   const [evidenceNote, setEvidenceNote] = useState("");
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [submissionNote, setSubmissionNote] = useState("");
+  const [staleBatchNote,setStaleBatchNote]=useState("");
   const [reconcileNotes, setReconcileNotes] = useState<Record<string, string>>({});
   const [ackNotes, setAckNotes] = useState<Record<string, string>>({});
 
@@ -259,6 +260,8 @@ export default function RefundDisputesPanel({ request, setError, setNotice }: Pr
       <p>Submitting evidence contacts the configured provider. Processing or ambiguous outcomes must be reconciled; do not blindly resubmit.</p>
       <label>Submission note<textarea rows={2} value={submissionNote} onChange={event => setSubmissionNote(event.target.value)} /></label>
       <button disabled={busy || !canSubmitDisputeEvidence(String(selected.status), files.length, submissionNote)} onClick={() => run("submit evidence to provider", `/billing/refund-disputes/${encodeURIComponent(String(selected.id))}/evidence/submit`, { note: submissionNote.trim() })}>Submit current evidence set</button>
+      <label>Batch reconciliation note<textarea rows={2} value={staleBatchNote} onChange={event=>setStaleBatchNote(event.target.value)} placeholder="Explain why aged provider submissions are being reconciled" /></label>
+      <button className="secondary" disabled={busy||staleBatchNote.trim().length<8} onClick={()=>run("reconcile aged provider evidence submissions",`/billing/refund-disputes/${encodeURIComponent(String(selected.id))}/evidence/submissions/reconcile-stale`,{note:staleBatchNote.trim(),limit:10})}>Reconcile aged submissions (up to 10)</button>
       <div className="table-wrap"><table><thead><tr><th>Submission</th><th>Status</th><th>Provider reference</th><th>Attempts</th><th>Last error</th><th>Action</th></tr></thead><tbody>
         {submissions.map(submission => <tr key={String(submission.id)}><td><code>{text(submission.id)}</code><br/><small>{localDateTime(String(submission.created_at ?? ""))}</small></td><td>{text(submission.status)}</td><td>{text(submission.provider_submission_id)}</td><td>{text(submission.attempt_count)}</td><td>{text(submission.last_error)}</td><td><div className="actions"><button className="secondary" disabled={busy} onClick={() => {
           const id = String(submission.id);

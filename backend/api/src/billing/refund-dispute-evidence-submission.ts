@@ -376,3 +376,21 @@ export async function reconcileRefundDisputeEvidenceSubmission(
       providerStatus, replayed: false };
   });
 }
+
+
+/** Return only aged provider-ambiguous submissions that have a provider reference.
+ * A five-minute quiet period avoids racing an in-flight synchronous provider request.
+ */
+export async function listStaleRefundDisputeEvidenceSubmissions(tenantId:string,disputeId:string,limit=25){
+ const take=Number.isInteger(limit)?Math.max(1,Math.min(25,limit)):25;
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
+  SELECT id,dispute_id AS "disputeId",status,provider_submission_id AS "providerSubmissionId",
+    updated_at AS "updatedAt"
+  FROM billing.refund_dispute_evidence_submissions
+  WHERE tenant_id=:tenantId AND dispute_id=:disputeId
+    AND status IN ('outcome_unknown','submitting','provider_processing')
+    AND provider_submission_id IS NOT NULL
+    AND updated_at<=now()-interval '5 minutes'
+  ORDER BY updated_at,id LIMIT :take`,
+  {replacements:{tenantId,disputeId,take},type:QueryTypes.SELECT,transaction:tx}));
+}

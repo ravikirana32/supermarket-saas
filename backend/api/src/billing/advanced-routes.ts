@@ -14,7 +14,7 @@ import { parseProviderSettlementStatement } from "./provider-settlement-adapters
 import { uploadRefundDisputeEvidence, listRefundDisputeEvidenceFiles } from "./refund-dispute-evidence-storage.js";
 import {getRefundDisputeEvidenceRetention,updateRefundDisputeEvidenceRetentionPolicy,setRefundDisputeEvidenceLegalHold,processRefundDisputeEvidenceRetention} from "./refund-dispute-evidence-retention-service.js";
 import { issueCustomerCreditNote, listCustomerCreditNotes } from "./customer-credit-service.js";
-import { submitRefundDisputeEvidence, listRefundDisputeEvidenceSubmissions, listRefundDisputeEvidenceSubmissionEvents, reconcileRefundDisputeEvidenceSubmission, getRefundDisputeEvidenceDownloadUrl } from "./refund-dispute-evidence-submission.js";
+import { submitRefundDisputeEvidence, listRefundDisputeEvidenceSubmissions, listRefundDisputeEvidenceSubmissionEvents, reconcileRefundDisputeEvidenceSubmission, listStaleRefundDisputeEvidenceSubmissions, getRefundDisputeEvidenceDownloadUrl } from "./refund-dispute-evidence-submission.js";
 import { scheduleRefundRetry,listRefundRetryJobs,listRefundRetryJobEvents,requeueRefundRetryJob,reconcileRefundRetryJob,createRefundDispute,transitionRefundDispute,listRefundDisputes,syncRefundDisputeProviderSnapshot,appendRefundDisputeEvidence,listRefundDisputeEvents,generateRefundDisputeDeadlineAlerts,listRefundDisputeDeadlineAlerts,acknowledgeRefundDisputeDeadlineAlert } from "./refund-recovery-service.js";
 export const billingAdvancedRouter=Router();
 billingAdvancedRouter.use((req,res,next)=>{
@@ -389,6 +389,21 @@ billingAdvancedRouter.post("/billing/refund-disputes/:disputeId/evidence/submit"
  }catch(e){return next(e);}
 });
 
+billingAdvancedRouter.post("/billing/refund-disputes/:disputeId/evidence/submissions/reconcile-stale",requireRecentMfa,
+ requireTenantPermission("billing.refund.dispute.evidence.submission.reconcile"),async(req,res,next)=>{
+ try{
+  const disputeId=z.string().uuid().safeParse(req.params.disputeId);
+  const p=z.object({note:z.string().trim().min(8).max(500),limit:z.number().int().min(1).max(25).default(10)}).strict().safeParse(req.body);
+  if(!disputeId.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  const due=await listStaleRefundDisputeEvidenceSubmissions(req.tenant!.tenantId,disputeId.data,p.data.limit);
+  const items=[];
+  for(const submission of due){
+   try{const result=await reconcileRefundDisputeEvidenceSubmission(req.tenant!.tenantId,req.auth!.userId,disputeId.data,submission.id,p.data.note);items.push({submissionId:submission.id,result});}
+   catch(error){items.push({submissionId:submission.id,error:error instanceof Error?error.message:"RECONCILIATION_FAILED"});}
+  }
+  return res.json({data:{selected:due.length,completed:items.filter(x=>x.result).length,failed:items.filter(x=>x.error).length,items}});
+ }catch(e){return next(e);}
+});
 billingAdvancedRouter.post("/billing/refund-disputes/:disputeId/evidence/submissions/:submissionId/reconcile",requireRecentMfa,
  requireTenantPermission("billing.refund.dispute.evidence.submission.reconcile"),async(req,res,next)=>{
  try{
