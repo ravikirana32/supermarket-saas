@@ -1918,10 +1918,18 @@ export async function getGstPurchaseHsnSummary(tenantId:string,input:{from:strin
    COALESCE(SUM(l.taxable_minor),0)::text AS "taxableMinor",COALESCE(SUM(l.tax_minor),0)::text AS "taxMinor",
    COALESCE(SUM(l.cgst_minor),0)::text AS "cgstMinor",COALESCE(SUM(l.sgst_minor),0)::text AS "sgstMinor",
    COALESCE(SUM(l.igst_minor),0)::text AS "igstMinor",COALESCE(SUM(l.cess_minor),0)::text AS "cessMinor",
-   COALESCE(SUM(l.tax_minor-l.cgst_minor-l.sgst_minor-l.igst_minor-l.cess_minor),0)::text AS "unclassifiedTaxMinor"
+   COALESCE(SUM(l.tax_minor-l.cgst_minor-l.sgst_minor-l.igst_minor-l.cess_minor),0)::text AS "unclassifiedTaxMinor",
+   COALESCE(SUM(COALESCE(rev.approved_minor,0)),0)::text AS "approvedItcReversalMinor",
+   COALESCE(SUM(COALESCE(rev.pending_minor,0)),0)::text AS "pendingItcReversalMinor",
+   COALESCE(SUM(CASE WHEN r.decision='eligible' THEN l.tax_minor-COALESCE(rev.approved_minor,0) ELSE 0 END),0)::text AS "netEligibleItcMinor"
    FROM finance.supplier_invoice_lines l
    JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id
    LEFT JOIN finance.supplier_invoice_itc_reviews r ON r.tenant_id=l.tenant_id AND r.invoice_line_id=l.id
+   LEFT JOIN (SELECT tenant_id,invoice_line_id,
+    SUM(total_minor) FILTER(WHERE status='approved') AS approved_minor,
+    SUM(total_minor) FILTER(WHERE status='pending') AS pending_minor
+    FROM finance.supplier_invoice_itc_reversal_requests GROUP BY tenant_id,invoice_line_id) rev
+    ON rev.tenant_id=l.tenant_id AND rev.invoice_line_id=l.id
    WHERE l.tenant_id=:tenantId AND i.status IN ('posted','partially_paid','paid')
     AND i.invoice_date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
    GROUP BY l.hsn_sac_code,l.reverse_charge,r.decision ORDER BY l.hsn_sac_code NULLS FIRST,l.reverse_charge,r.decision LIMIT 5001`,
