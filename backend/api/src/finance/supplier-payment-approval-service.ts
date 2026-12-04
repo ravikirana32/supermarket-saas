@@ -14,6 +14,7 @@ export async function createSupplierPaymentApprovalRequest(tenantId:string,userI
   const inv=await sequelize.query<any>(`SELECT id,supplier_id AS "supplierId",status,approval_status AS "approvalStatus" FROM finance.supplier_invoices WHERE tenant_id=:tenantId AND id=:id FOR UPDATE`,{replacements:{tenantId,id:payload.invoiceId},type:QueryTypes.SELECT,transaction:tx});
   if(!inv.length||!["posted","partially_paid"].includes(inv[0].status))throw fail("POSTED_SUPPLIER_INVOICE_NOT_FOUND",404);
   if(inv[0].approvalStatus!=="approved")throw fail("SUPPLIER_INVOICE_APPROVAL_REQUIRED");
+  payload.tdsBaseMinor="0";payload.tdsSection=undefined;payload.tdsRateBasisPoints=0;payload.tdsAccountCode=undefined;payload.tdsCertificateNumber=undefined;payload.tdsCertificateId=undefined;payload.tdsRuleSnapshot=undefined;
   if(payload.tdsRuleId){
    await sequelize.query(`SELECT id FROM procurement.suppliers WHERE tenant_id=:tenantId AND id=:supplierId FOR UPDATE`,{replacements:{tenantId,supplierId:inv[0].supplierId},type:QueryTypes.SELECT,transaction:tx});
    const rules=await sequelize.query<any>(`SELECT r.id,r.section_code AS "sectionCode",r.rate_basis_points AS "rateBasisPoints",r.rate_without_pan_basis_points AS "rateWithoutPanBasisPoints",r.pan_policy AS "panPolicy",r.threshold_minor::text AS "thresholdMinor",r.liability_account_id AS "liabilityAccountId",a.code AS "liabilityAccountCode"
@@ -21,7 +22,7 @@ export async function createSupplierPaymentApprovalRequest(tenantId:string,userI
     WHERE r.tenant_id=:tenantId AND r.id=:ruleId AND r.enabled=true AND r.effective_from<=:date AND (r.effective_to IS NULL OR r.effective_to>=:date) FOR SHARE`,
     {replacements:{tenantId,ruleId:payload.tdsRuleId,date:payload.paymentDate},type:QueryTypes.SELECT,transaction:tx});
    if(!rules.length)throw fail("SUPPLIER_TDS_RULE_NOT_ACTIVE_FOR_PAYMENT_DATE",400);
-   const panRows=await sequelize.query<any>(\`SELECT status,pan_masked AS "panMasked",legal_entity_type AS "legalEntityType" FROM procurement.supplier_tax_profiles WHERE tenant_id=:tenantId AND supplier_id=:supplierId FOR SHARE\`,{replacements:{tenantId,supplierId:inv[0].supplierId},type:QueryTypes.SELECT,transaction:tx});
+   const panRows=await sequelize.query<any>(`SELECT status,pan_masked AS "panMasked",legal_entity_type AS "legalEntityType" FROM procurement.supplier_tax_profiles WHERE tenant_id=:tenantId AND supplier_id=:supplierId FOR SHARE`,{replacements:{tenantId,supplierId:inv[0].supplierId},type:QueryTypes.SELECT,transaction:tx});
    const panProfile=panRows[0]??null,panAccepted=panProfile?.status==="accepted",panPolicy=rules[0].panPolicy??"optional";
    if(panPolicy==="require_finance_accepted_pan"&&!panAccepted)throw fail("SUPPLIER_PAN_PROFILE_REQUIRED",409);
    const noPanRate=rules[0].rateWithoutPanBasisPoints===null?null:BigInt(rules[0].rateWithoutPanBasisPoints);

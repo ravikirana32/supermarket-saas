@@ -34,7 +34,7 @@ export async function previewSupplierTds(tenantId:string,input:{sectionCode:stri
    FROM finance.supplier_tds_rules WHERE tenant_id=:tenantId AND section_code=:section AND enabled=true AND effective_from<=:date AND (effective_to IS NULL OR effective_to>=:date) ORDER BY effective_from DESC LIMIT 2`,
    {replacements:{tenantId,section,date:input.paymentDate},type:QueryTypes.SELECT,transaction:tx});
   if(!rules.length)throw fail("SUPPLIER_TDS_RULE_NOT_FOUND_FOR_DATE",404);if(rules.length>1)throw fail("SUPPLIER_TDS_RULE_AMBIGUOUS");
-  const panRows=await sequelize.query<any>(\`SELECT status,pan_masked AS "panMasked",legal_entity_type AS "legalEntityType" FROM procurement.supplier_tax_profiles WHERE tenant_id=:tenantId AND supplier_id=:supplierId\`,{replacements:{tenantId,supplierId:input.supplierId},type:QueryTypes.SELECT,transaction:tx});
+  const panRows=await sequelize.query<any>(`SELECT status,pan_masked AS "panMasked",legal_entity_type AS "legalEntityType" FROM procurement.supplier_tax_profiles WHERE tenant_id=:tenantId AND supplier_id=:supplierId`,{replacements:{tenantId,supplierId:input.supplierId},type:QueryTypes.SELECT,transaction:tx});
   const panProfile=panRows[0]??null,panAccepted=panProfile?.status==="accepted",panPolicy=rules[0].panPolicy??"optional";
   if(panPolicy==="require_finance_accepted_pan"&&!panAccepted)throw fail("SUPPLIER_PAN_PROFILE_REQUIRED",409);
   let selectedRate=BigInt(rules[0].rateBasisPoints);

@@ -306,3 +306,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Store Admin TDS rule workbench now exposes PAN policy and no-PAN rate configuration with statutory-use guidance.
 - Added a date-bounded supplier TDS CSV download control with SHA-256 audit feedback, using the finance endpoint's existing permission/MFA controls.
 - GAP-204 remains PARTIAL for government issuer verification, secure evidence storage, foreign supplier tax identity and official eTDS/FVU filing.
+
+
+## Section F — P390 implementation update — 2026-12-04
+- Hardened P388 PAN-aware TDS policy: corrected finance SQL template syntax and made supplier withholding entirely server-calculated, clearing client-supplied tax/certificate values before policy evaluation.
+- Added focused source regression contracts. GAP-204 remains PARTIAL for government verification, secure documents, foreign tax identity and official filing.

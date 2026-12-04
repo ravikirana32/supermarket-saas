@@ -2616,3 +2616,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Updated the Store Admin supplier TDS rule workbench defaults/help to expose the backward-compatible PAN policy and optional no-PAN basis-point rate.
 - Added date-bounded TDS withholding CSV download from the audited finance endpoint, with SHA-256 digest feedback and finance MFA inherited from the authenticated session.
 - GAP-204 remains PARTIAL for government issuer verification, secure evidence storage, foreign supplier tax identity and official eTDS/FVU filing. Local browser/build acceptance remains owner-deferred.
+
+
+## P390 — Supplier TDS PAN-policy regression hardening
+- Corrected P388 PAN-profile SQL template delimiters in the finance governance and payment approval services.
+- Payment approval now resets client-supplied TDS amount/rate/account/certificate/snapshot fields before server-side rule evaluation; the selected tenant rule and finance-reviewed PAN profile determine withholding.
+- No rule means zero TDS; a selected rule uses P388's PAN policy and certificate gates. Added focused source regression contracts.
+- GAP-204 remains PARTIAL for issuer verification, document storage, foreign supplier tax identity, official eTDS/FVU filing and three-way exception resolution. Local validation remains owner-deferred.
