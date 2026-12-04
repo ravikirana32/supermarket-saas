@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P483
+Latest completed product phase at this checkpoint: P485
 Latest known commit: see current main branch head
-Next product phase: P484
+Next product phase: P486
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -41,8 +41,8 @@ Next product phase: P484
 6. If a new chat is needed, tell the user to continue with: "Continue Supermarket SaaS from the current main branch using docs/roadmap/CONTINUATION-STATE.md. Preserve all execution rules and continue Section F autonomously."
 
 ## Current checkpoint
-P483 — Partial marketplace seller reserve releases.
-Implementation and documentation commits are recorded in the P442 phase history. Latest source checkpoint: see the current main branch head.
+P485 — Marketplace seller reserve account mapping alignment.
+P484 exposes reserve journal references and accounting exception count; P485 aligns live cash journal postings with the established platform payment-clearing account. Latest source checkpoint: see the current main branch head.
 
 
 ## P443 checkpoint
