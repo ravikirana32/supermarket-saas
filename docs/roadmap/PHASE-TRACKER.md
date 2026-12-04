@@ -3022,3 +3022,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P461 — Supplier TDS bank reconciliation
 - Extended automatic/manual bank statement matching to approved supplier TDS challan payment requests, validating tenant bank account, exact amount, date, challan reference, approved status and posted journal.
 - GAP-204 remains PARTIAL; bank statement reconciliation is not Income Tax Department challan/CIN verification or eTDS/FVU filing. Migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
+
+## P462 — Supplier TDS compliance preparation pack
+- Added a date-bounded audited JSON pack combining withholding register, masked domestic PAN/foreign TIN profiles, TDS rules, lower/nil certificates, certificate document review status and challan payment requests. Includes embedded register digest, pack SHA-256 and immutable tenant export audit; Store Admin download requires recent MFA.
+- Pack is not Form 24Q/26Q or official eTDS/FVU; government issuer/challan verification and filing remain outstanding. GAP-204 remains PARTIAL. Migration/build/PostgreSQL/RLS/API/browser acceptance remains owner-deferred.
