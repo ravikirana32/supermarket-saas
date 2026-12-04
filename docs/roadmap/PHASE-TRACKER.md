@@ -2786,3 +2786,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Driver invitation creation now queues an idempotent email notification to the invitee's active tenant-member email in the same transaction as the invitation record.
 - Payload includes store/invitee identity, single-use invitation token, expiry and authenticated acceptance endpoint instructions. No email is queued when the member has no email address.
 - GAP-192 remains PARTIAL for SMS delivery, DST/device acceptance and operational mobile validation. Email provider delivery and runtime acceptance remain owner-deferred.
+
+
+## P416 — Fiscal period reconciliation close gates
+- Fiscal period close now checks for unmatched bank statement lines, unreconciled PSP settlement batches, open cash shifts, cash movements without a GL match, pending safe-custody drops and unmatched cash deposits in the period.
+- Returns structured blocker codes and counts with HTTP 409 instead of closing over unresolved cash/settlement work. Existing annual retained-earnings closing journal behavior is preserved.
+- GAP-210 remains PARTIAL for controlled fiscal-period reopen workflow and runtime finance acceptance. PostgreSQL/RLS, close-race, migration/build and API acceptance remain owner-deferred.

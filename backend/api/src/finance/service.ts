@@ -167,6 +167,22 @@ export async function closeFiscalPeriod(tenantId:string,userId:string,periodId:s
   if(!periods.length||periods[0].status!=="open")throw fail("OPEN_FISCAL_PERIOD_NOT_FOUND",404);
   const p=periods[0],drafts=await sequelize.query<any>(`SELECT COUNT(*)::integer count FROM finance.journal_entries WHERE tenant_id=:tenantId AND status='draft' AND entry_date BETWEEN :start::date AND :end::date`,{replacements:{tenantId,start:p.starts_on,end:p.ends_on},type:QueryTypes.SELECT,transaction:tx});
   if(Number(drafts[0].count)>0)throw fail("FISCAL_PERIOD_HAS_DRAFT_JOURNALS",409);
+  const reconciliation=await sequelize.query<any>(`SELECT
+   (SELECT count(*)::int FROM finance.bank_statement_lines l WHERE l.tenant_id=:tenantId AND l.status='unmatched' AND l.transaction_date BETWEEN :start::date AND :end::date) AS bank_unmatched,
+   (SELECT count(*)::int FROM finance.settlement_batches b WHERE b.tenant_id=:tenantId AND b.settlement_date BETWEEN :start::date AND :end::date AND b.status<>'reconciled') AS psp_unreconciled,
+   (SELECT count(*)::int FROM cash.shifts s WHERE s.tenant_id=:tenantId AND s.status='open' AND s.opened_at::date<=:end::date AND COALESCE(s.closed_at,now())::date>=:start::date) AS open_cash_shifts,
+   (SELECT count(*)::int FROM cash.movements m WHERE m.tenant_id=:tenantId AND m.created_at::date BETWEEN :start::date AND :end::date
+     AND NOT EXISTS(SELECT 1 FROM cash.movement_gl_matches g WHERE g.tenant_id=m.tenant_id AND g.movement_id=m.id)) AS unmatched_cash_movements,
+   (SELECT count(*)::int FROM cash.safe_custody_drops d WHERE d.tenant_id=:tenantId AND d.status='pending' AND d.created_at::date BETWEEN :start::date AND :end::date) AS pending_safe_drops,
+   (SELECT count(*)::int FROM cash.bank_deposits d WHERE d.tenant_id=:tenantId AND d.status='recorded' AND d.created_at::date BETWEEN :start::date AND :end::date) AS unmatched_cash_deposits`,
+   {replacements:{tenantId,start:p.starts_on,end:p.ends_on},type:QueryTypes.SELECT,transaction:tx});
+  const blockers=[{code:"BANK_STATEMENT_LINES_UNMATCHED",count:Number(reconciliation[0].bank_unmatched)},
+   {code:"PSP_SETTLEMENT_BATCHES_UNRECONCILED",count:Number(reconciliation[0].psp_unreconciled)},
+   {code:"CASH_SHIFTS_STILL_OPEN",count:Number(reconciliation[0].open_cash_shifts)},
+   {code:"CASH_MOVEMENTS_NOT_MATCHED_TO_GL",count:Number(reconciliation[0].unmatched_cash_movements)},
+   {code:"SAFE_CUSTODY_DROPS_PENDING",count:Number(reconciliation[0].pending_safe_drops)},
+   {code:"CASH_BANK_DEPOSITS_NOT_MATCHED",count:Number(reconciliation[0].unmatched_cash_deposits)}].filter(x=>x.count>0);
+  if(blockers.length)throw Object.assign(new Error("FISCAL_PERIOD_RECONCILIATION_REQUIRED"),{statusCode:409,details:blockers});
   const settings=await sequelize.query<any>("SELECT functional_currency_code,fiscal_year_start_month FROM finance.tenant_settings WHERE tenant_id=:tenantId",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
   const start=new Date(String(p.starts_on).slice(0,10)+"T00:00:00Z"),expected=new Date(start);expected.setUTCFullYear(expected.getUTCFullYear()+1);expected.setUTCDate(expected.getUTCDate()-1);
   const annual=start.getUTCDate()===1&&start.getUTCMonth()+1===Number(settings[0]?.fiscal_year_start_month)&&expected.toISOString().slice(0,10)===String(p.ends_on).slice(0,10);
