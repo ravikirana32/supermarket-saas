@@ -1869,3 +1869,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P496 — Aged provider evidence submission reconciliation queue
 - Added a bounded tenant/dispute-scoped queue for evidence submissions left in submitting, outcome_unknown or provider_processing for at least five minutes and with a known provider submission reference. Operators can reconcile up to 25 in a batch; each item uses the existing provider identity-checked status lookup and append-only event history.
 - Batch action requires recent MFA and the existing evidence-submission reconciliation permission. Per-item failures are returned independently; no blind resend or financial mutation occurs. GAP-102 remains PARTIAL pending provider-specific certification and runtime acceptance.
+
+
+## P497 — Superadmin chargeback posting execution control
+- Exposed the existing bounded finance chargeback posting reconciliation worker directly in the Superadmin dispute workspace. Operators with finance journal-management permission and recent MFA can process up to 100 due outbox entries and see examined/posted/blocked/failed totals, then refresh the queue.
+- This executes internal accounting postings only; it does not call an external PSP chargeback API. GAP-139 remains PARTIAL for provider-native dispute automation and runtime/provider acceptance.

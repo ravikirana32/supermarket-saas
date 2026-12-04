@@ -706,3 +706,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P496 implementation update — 2026-12-04
 - Added an operator batch action to reconcile aged provider evidence submissions for the selected dispute. Only records older than five minutes, in ambiguous/in-progress states and with a provider submission ID are eligible; up to 25 may be processed, with independent per-record results.
 - Recent MFA and existing reconciliation permission are required. No automatic resend or financial mutation. GAP-102 remains PARTIAL.
+
+
+## P497 implementation update — 2026-12-04
+- Superadmin chargeback posting queue now exposes a due-posting execution control (up to 100) backed by the existing finance journal-management + recent-MFA endpoint, with examined/posted/blocked/failed totals and queue refresh.
+- GAP-139 remains PARTIAL because external provider chargeback automation and runtime/provider acceptance are not supplied by internal ledger posting.

@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P496
-Latest known commit: P496 — see current main branch head
-Next product phase: P497
+Latest completed product phase at this checkpoint: P497
+Latest known commit: P497 — see current main branch head
+Next product phase: P498
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -370,3 +370,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P496 checkpoint
 - Added aged provider evidence submission discovery and batch status reconciliation for the selected dispute, bounded to 25 records and gated by recent MFA plus existing reconciliation permission. It reuses provider identity checks and append-only history; per-record failures do not abort the batch.
 - GAP-102 remains PARTIAL; provider-native certification and runtime acceptance remain outstanding. Next: continue Section F functional gaps from the live register.
+
+
+## P497 checkpoint
+- Added Superadmin execution of the existing bounded finance chargeback posting reconciliation worker, showing examined/posted/blocked/failed totals and refreshing the posting queue. Existing finance permission and recent-MFA route controls remain authoritative.
+- GAP-139 remains PARTIAL; provider-native dispute automation and external acceptance remain outstanding.

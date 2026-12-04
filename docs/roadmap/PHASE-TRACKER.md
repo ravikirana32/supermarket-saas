@@ -3176,3 +3176,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P496 — Aged provider evidence submission reconciliation queue
 - Added bounded aged-submission discovery and MFA/permission-gated batch reconciliation (maximum 25) for provider-ambiguous evidence submissions. Existing provider lookup, identity validation and append-only audit events are reused.
 - GAP-102 remains PARTIAL; provider-specific certification and runtime acceptance remain outstanding.
+
+
+## P497 — Superadmin chargeback posting execution control
+- Added an operator control to run the existing bounded, MFA-protected chargeback posting reconciliation endpoint from Superadmin and display the per-run outcome totals.
+- GAP-139 remains PARTIAL; this is internal ledger posting, not external provider chargeback automation.

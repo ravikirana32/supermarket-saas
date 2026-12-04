@@ -2486,3 +2486,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P496 — aged provider evidence submission reconciliation queue
 - Added a bounded selected-dispute queue for provider evidence submissions stuck in submitting/outcome_unknown/provider_processing for at least five minutes and with a provider submission reference. An operator can reconcile up to 25 records per request using the existing provider status lookup and identity checks; each result is isolated and recorded in append-only history.
 - The batch endpoint requires recent MFA and the existing reconciliation permission. It does not resend evidence or mutate financial records. GAP-102 remains PARTIAL pending provider-specific certification and runtime acceptance. No global gap-count/status promotion.
+
+
+### P497 — Superadmin chargeback posting execution control
+- Added a Superadmin action to process up to 100 due internal chargeback ledger postings using the existing MFA-protected finance endpoint, with outcome totals and refreshed queue state.
+- This does not invoke external provider chargeback APIs. GAP-139 remains PARTIAL; no gap-count/status promotion.
