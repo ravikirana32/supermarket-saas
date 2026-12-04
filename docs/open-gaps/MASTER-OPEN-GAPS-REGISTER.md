@@ -2276,3 +2276,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P445 implementation update — Outward GST rate-wise summary
 - Added tenant-scoped rate-component aggregation for POS and completed paid/refunded ecommerce outward lines, exposed in Store Admin with line count, taxable value and CGST/SGST/IGST/cess totals.
 - GAP-203 remains PARTIAL: HSN/SAC statutory classification, full return adjustments/reconciliation, reverse charge and official GSTR filing remain. No count/status promotion; local runtime validation remains owner-deferred.
+
+## P446 implementation update — Supplier input GST component exceptions
+- Added a tenant-scoped date-bounded review of supplier invoice lines where input tax does not reconcile to CGST/SGST/IGST/cess components, surfaced in Store Admin with supplier/invoice context.
+- GAP-203 remains PARTIAL for HSN/SAC classification, statutory ITC and return adjustments/reconciliation, reverse charge and official filing. No count/status promotion.
