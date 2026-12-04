@@ -683,7 +683,7 @@ export async function applyMarketplaceSellerReserveHoldsInTransaction(tx:any,use
   if(grossMinor!==sellerTransferMinor+reserveMinor+commissionMinor+recoveryOffsetMinor)fail("MARKETPLACE_SELLER_PAYOUT_ACCRUAL_ALLOCATION_MISMATCH",409);
   const sellerEntitlement=(sellerTransferMinor+reserveMinor).toString(),currencyCode=String(rows[0].currency_code??"INR");
   await postMarketplaceSellerReserveJournalInTransaction(tx,{sourceType:"marketplace_seller_payout_accrual",sourceId:rows[0].id,tenantId:rows[0].tenant_id,currencyCode,memo:"Marketplace seller payout entitlement accrual",actorUserId:userId,
-   lines:[{accountCode:"1020-MARKETPLACE-SELLER-CASH-CLEARING",debitMinor:sellerEntitlement,creditMinor:"0"},{accountCode:"2100-SELLER-PAYOUT-PAYABLE",debitMinor:"0",creditMinor:sellerEntitlement}]});
+   lines:[{accountCode:"1010-PAYMENT-CLEARING",debitMinor:sellerEntitlement,creditMinor:"0"},{accountCode:"2100-SELLER-PAYOUT-PAYABLE",debitMinor:"0",creditMinor:sellerEntitlement}]});
   await postMarketplaceSellerReserveJournalInTransaction(tx,{sourceType:"marketplace_seller_reserve_hold",sourceId:rows[0].id,tenantId:rows[0].tenant_id,currencyCode,memo:"Marketplace seller reserve liability reclassification",actorUserId:userId,
    lines:[{accountCode:"2100-SELLER-PAYOUT-PAYABLE",debitMinor:amount,creditMinor:"0"},{accountCode:"2110-SELLER-RESERVE-PAYABLE",debitMinor:"0",creditMinor:amount}]});
  }
@@ -745,7 +745,7 @@ async function finalizeMarketplaceSellerReserveReleasePortion(tx:any,request:any
  const transferMinor=BigInt(String(request.amount_minor??"0")),recoveryMinor=BigInt(String(request.recovery_offset_minor??"0"));
  if(BigInt(amount)!==transferMinor+recoveryMinor)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_ACCOUNTING_AMOUNT_MISMATCH",409);
  const journalLines:Array<{accountCode:string;debitMinor:string;creditMinor:string}>=[{accountCode:"2110-SELLER-RESERVE-PAYABLE",debitMinor:amount,creditMinor:"0"}];
- if(transferMinor>0n)journalLines.push({accountCode:"1020-MARKETPLACE-SELLER-CASH-CLEARING",debitMinor:"0",creditMinor:transferMinor.toString()});
+ if(transferMinor>0n)journalLines.push({accountCode:"1010-PAYMENT-CLEARING",debitMinor:"0",creditMinor:transferMinor.toString()});
  if(recoveryMinor>0n)journalLines.push({accountCode:"1210-SELLER-DISPUTE-RECOVERY-RECEIVABLE",debitMinor:"0",creditMinor:recoveryMinor.toString()});
  await postMarketplaceSellerReserveJournalInTransaction(tx,{sourceType:"marketplace_seller_reserve_release",sourceId:request.id,tenantId:request.tenant_id,currencyCode:String(request.currency_code??"INR"),memo:"Marketplace seller reserve portion settlement",actorUserId,
   lines:journalLines});
