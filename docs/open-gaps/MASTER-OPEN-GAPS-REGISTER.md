@@ -2300,3 +2300,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P451 implementation update — Supplier invoice HSN/SAC
 - Added optional supplier invoice line HSN/SAC capture, GST purchase register inclusion and a tenant/date-scoped supplier input HSN summary with tax components and unclassified tax differences.
 - GAP-203 remains PARTIAL for supplier-code verification, historical backfill, ITC eligibility, statutory adjustments/reverse charge and official filing. No count/status promotion.
+
+## P452 implementation update — Supplier invoice reverse charge
+- Added a supplier-document reverse-charge indicator per supplier invoice line, included in GST purchase export and grouped supplier input HSN/SAC summaries.
+- GAP-203 remains PARTIAL. This is data capture only; statutory RCM liability/journals, ITC eligibility, return preparation and official filing remain. No count/status promotion.
