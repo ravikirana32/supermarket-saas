@@ -1048,3 +1048,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P565 delivered scope
 - Customer Mobile supports paying customer-due exchange differences and reconciling pending/unknown exchange payment outcomes for regular and marketplace child orders.
 - Existing provider session and reconciliation APIs are reused; checkout URL is HTTPS validated before launching.
+
+
+## P566 delivered scope
+- Customer Mobile now lets customers accept or decline quoted exchange offers before expiry, then refreshes the exchange state.
+- Existing server-side quote validation and reservation/settlement rules remain authoritative; client does not mutate quote state directly.

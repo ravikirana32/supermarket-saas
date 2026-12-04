@@ -2208,3 +2208,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P565 — Customer mobile exchange difference payment actions
 - Customer Mobile now starts customer-due exchange payments through existing authenticated/guest payment-session APIs with HTTPS checkout URL validation, and reconciles pending/unknown outcomes through existing provider-read APIs.
 - GAP-211 remains PARTIAL pending live Razorpay sandbox, deep-link/return and finance acceptance.
+
+
+## P566 — Customer mobile exchange quote decisions
+- Customer Mobile now supports acceptance and decline of quoted exchange offers, displays quote expiry and refreshes the order/quote state. Authenticated/guest and marketplace child-order paths are supported.
+- GAP-211 remains PARTIAL pending full return/exchange workflow, provider/finance and device acceptance.

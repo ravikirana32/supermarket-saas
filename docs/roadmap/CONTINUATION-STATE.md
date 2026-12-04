@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P555
 Latest known commit: P555 — see current main branch head
-Next product phase: P566
+Next product phase: P567
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -724,3 +724,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added Customer Mobile Pay exchange difference action for payment_due and Check exchange payment for pending/unknown states, for authenticated and guest orders and marketplace child orders. Checkout URL is HTTPS validated before opening; reconciliation reuses provider-read APIs.
 - GAP-211 remains PARTIAL. Contract authored but not executed; TypeScript/build, Razorpay sandbox, deep-link/return, API and mobile device acceptance remain owner-deferred.
 - Next phase: P566. Continue from current main without replaying earlier phases.
+
+
+## P566 checkpoint
+- Added Customer Mobile accept/decline controls for quoted exchange offers with expiry display and refreshed state, supporting authenticated/guest and marketplace child orders.
+- GAP-211 remains PARTIAL. Contract authored but not executed; TypeScript/build, authenticated/guest API, expiry/race and mobile device acceptance remain owner-deferred.
+- Next phase: P567. Continue from current main without replaying earlier phases.

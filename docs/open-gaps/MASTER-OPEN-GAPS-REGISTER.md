@@ -2822,3 +2822,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P565 customer mobile exchange payment actions
 - Customer Mobile can initiate due exchange payment through authenticated/guest payment-session routes and reconcile pending/unknown outcomes through existing provider-read endpoints. Checkout URLs are HTTPS validated before opening.
 - GAP-211 remains PARTIAL pending provider sandbox, deep-link/return, finance and mobile acceptance; no global gap counts or status promotions are made.
+
+
+### P566 customer mobile exchange quote decisions
+- Customer Mobile now displays quote expiry and supports accept/decline for quoted exchange offers through existing authenticated/guest endpoints, refreshing quote state for regular and marketplace child orders.
+- GAP-211 remains PARTIAL pending local, provider, finance and mobile device acceptance; no global gap counts or status promotions are made.

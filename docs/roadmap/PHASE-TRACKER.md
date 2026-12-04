@@ -3500,3 +3500,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P565 implementation update — 2026-12-04
 - Added Customer Mobile Pay exchange difference action for payment_due and Check exchange payment action for pending/unknown states. Both authenticated and guest paths reuse existing provider session/reconciliation APIs; checkout URL is HTTPS validated before opening.
 - GAP-211 remains PARTIAL. Contract authored, not executed; TypeScript/build, Razorpay sandbox, deep-link/return and mobile device acceptance remain owner-deferred.
+
+
+## Section F — P566 implementation update — 2026-12-04
+- Added Customer Mobile Accept exchange / Decline actions for quoted exchange offers, quote expiry display and state refresh. Uses existing authenticated and guest quote decision APIs for regular and marketplace child orders.
+- GAP-211 remains PARTIAL. Contract authored, not executed; TypeScript/build, authenticated/guest API, expiry/race and mobile device acceptance remain owner-deferred.
