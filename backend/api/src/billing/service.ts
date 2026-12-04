@@ -418,7 +418,7 @@ export async function createCheckout(tenantId:string,actorUserId:string,input:Ch
    const q=line.quote,res=line.result;
    await sequelize.query(
     `INSERT INTO billing.bill_lines(tenant_id,bill_id,line_number,variant_id,sku,product_name,quantity,mrp_minor,
-     unit_price_minor,is_tax_inclusive,discount_minor,taxable_minor,cgst_bps,sgst_bps,igst_bps,cess_bps,
+     unit_price_minor,is_tax_inclusive,discount_minor,hsn_sac_code,taxable_minor,cgst_bps,sgst_bps,igst_bps,cess_bps,
      cgst_minor,sgst_minor,igst_minor,cess_minor,tax_minor,total_minor)
      VALUES(:tenantId,:billId,:line,:variantId,:sku,:name,:quantity,:mrp,:unit,:inclusive,:discount,:taxable,
       :cgstBps,:sgstBps,:igstBps,:cessBps,:cgst,:sgst,:igst,:cess,:tax,:total)`,
