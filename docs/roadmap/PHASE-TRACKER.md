@@ -3326,3 +3326,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P530 — Exchange inspection source syntax correction
 - Fixed two literal escaped newline sequences in P529 inspection service source; restock/disposal location guards now occupy valid TypeScript lines. Build/tests remain unexecuted.
+
+
+## P531 — Exchange return restock inventory effects
+- Added durable inspection inventory effects and a bounded MFA-protected processor for restock receipts. Inventory movement identity is retained; failed effects are retryable and disposal remains a separate finance effect.
+- GAP-211 remains PARTIAL; disposal COGS, customer settlement and replacement fulfilment remain open.

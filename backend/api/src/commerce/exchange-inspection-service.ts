@@ -2,6 +2,7 @@ import {createHash} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
+import {receiveStock} from "../inventory/service.js";
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
 const qtyPattern=/^\d{1,12}(\.\d{1,3})?$/;
 const milli=(v:string)=>{if(!qtyPattern.test(v))fail("EXCHANGE_INSPECTION_QUANTITY_INVALID",400);const [w,f=""]=v.split(".");return BigInt(w)*1000n+BigInt((f+"000").slice(0,3));};
@@ -91,6 +92,10 @@ export async function completeOrderExchangeInspection(tenantId:string,storeId:st
   for(const line of requested){const actual=inspected.find((x:any)=>x.orderLineId===line.orderLineId);if(!actual||milli(String(actual.quantity))!==milli(String(line.quantity)))fail("EXCHANGE_INSPECTION_QUANTITY_INCOMPLETE",409);}
   const snapshot={quoteId,requested,inspected,note:note.trim(),completedBy:actorId};
   const attestationHash=hash(snapshot);
+  await sequelize.query(`INSERT INTO commerce.order_exchange_inspection_inventory_effects(tenant_id,inspection_line_id,effect_type,status)
+   SELECT tenant_id,id,CASE WHEN disposition='restock' THEN 'restock_receipt' ELSE 'disposal_accounting' END,'pending'
+   FROM commerce.order_exchange_inspection_lines WHERE tenant_id=:tenantId AND quote_id=:quoteId
+   ON CONFLICT(tenant_id,inspection_line_id) DO NOTHING`,{replacements:{tenantId,quoteId},transaction:tx});
   await sequelize.query(`INSERT INTO commerce.order_exchange_inspection_completions(tenant_id,quote_id,note,attestation_hash,completed_by)
    VALUES(:tenantId,:quoteId,:note,:hash,:actor)`,{replacements:{tenantId,quoteId,note:note.trim(),hash:attestationHash,actor:actorId},transaction:tx});
   await sequelize.query("UPDATE commerce.order_exchange_quotes SET status='inspection_complete',updated_at=now() WHERE tenant_id=:tenantId AND id=:quoteId",
@@ -100,4 +105,49 @@ export async function completeOrderExchangeInspection(tenantId:string,storeId:st
    {replacements:{tenantId,quoteId,actor:actorId,metadata:JSON.stringify({attestationHash})},transaction:tx});
   return {quoteId,status:"inspection_complete",attestationHash,replayed:false};
  });
+}
+
+export async function processOrderExchangeInspectionInventoryEffects(tenantId:string,storeId:string,actorId:string,quoteId:string,limit=50){
+ const batch=await withTenantTransaction(tenantId,async tx=>{
+  const quote=await sequelize.query<any>("SELECT id,status FROM commerce.order_exchange_quotes WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:quoteId FOR UPDATE",
+   {replacements:{tenantId,storeId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!quote.length)fail("ORDER_EXCHANGE_QUOTE_NOT_FOUND",404);
+  if(quote[0].status!=="inspection_complete")fail("EXCHANGE_INSPECTION_NOT_COMPLETE",409);
+  const rows=await sequelize.query<any>(`SELECT e.id,e.inspection_line_id AS "inspectionLineId",l.order_line_id AS "orderLineId",
+   ol.variant_id AS "variantId",l.quantity::text AS quantity,l.warehouse_id AS "warehouseId",l.location_id AS "locationId",
+   l.batch_id AS "batchId",l.note,e.status
+   FROM commerce.order_exchange_inspection_inventory_effects e
+   JOIN commerce.order_exchange_inspection_lines l ON l.id=e.inspection_line_id AND l.tenant_id=e.tenant_id
+   JOIN commerce.order_lines ol ON ol.id=l.order_line_id AND ol.tenant_id=l.tenant_id
+   WHERE e.tenant_id=:tenantId AND l.quote_id=:quoteId AND e.effect_type='restock_receipt'
+    AND e.status IN ('pending','failed') ORDER BY e.created_at,e.id LIMIT :limit FOR UPDATE OF e SKIP LOCKED`,
+   {replacements:{tenantId,quoteId,limit:Math.min(Math.max(limit,1),100)},type:QueryTypes.SELECT,transaction:tx});
+  for(const row of rows)await sequelize.query("UPDATE commerce.order_exchange_inspection_inventory_effects SET status='processing',attempts=attempts+1,last_attempt_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id:row.id},transaction:tx});
+  return rows;
+ });
+ const outcomes:any[]=[];
+ for(const row of batch){
+  if(!row.warehouseId||!row.locationId){await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_inspection_inventory_effects SET status='manual_review',last_error='LEGACY_RESTOCK_DESTINATION_MISSING',updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+    {replacements:{tenantId,id:row.id},transaction:tx}));outcomes.push({id:row.id,status:"manual_review"});continue;}
+  try{
+   const movement=await receiveStock(tenantId,{warehouseId:row.warehouseId,locationId:row.locationId,variantId:row.variantId,batchId:row.batchId??null,
+    quantity:row.quantity,idempotencyKey:"exchange-return-restock:"+row.inspectionLineId,referenceType:"commerce_exchange_return",
+    referenceId:row.inspectionLineId,notes:"Exchange return restock: "+String(row.note).slice(0,300),actorUserId:actorId,reasonCode:"CUSTOMER_RETURN"});
+   await withTenantTransaction(tenantId,async tx=>{
+    await sequelize.query("UPDATE commerce.order_exchange_inspection_inventory_effects SET status='posted',stock_movement_id=:movement,last_error=NULL,posted_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+     {replacements:{tenantId,id:row.id,movement:movement.id},transaction:tx});
+    await sequelize.query(`INSERT INTO commerce.order_exchange_quote_events(tenant_id,quote_id,event_type,actor_user_id,metadata)
+     VALUES(:tenantId,:quoteId,'replacement_return_restocked',:actor,CAST(:metadata AS jsonb))`,
+     {replacements:{tenantId,quoteId,actor:actorId,metadata:JSON.stringify({inspectionLineId:row.inspectionLineId,stockMovementId:movement.id})},transaction:tx});
+   });
+   outcomes.push({id:row.id,status:"posted",stockMovementId:movement.id});
+  }catch(error:any){
+   const code=String(error?.message??"EXCHANGE_RESTOCK_FAILED").slice(0,180);
+   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_inspection_inventory_effects SET status='failed',last_error=:error,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+    {replacements:{tenantId,id:row.id,error:code},transaction:tx}));
+   outcomes.push({id:row.id,status:"failed",error:code});
+  }
+ }
+ return {quoteId,processed:outcomes.length,posted:outcomes.filter(x=>x.status==="posted").length,failed:outcomes.filter(x=>x.status==="failed").length,manualReview:outcomes.filter(x=>x.status==="manual_review").length,items:outcomes};
 }

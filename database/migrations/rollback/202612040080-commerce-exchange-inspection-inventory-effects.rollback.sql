@@ -1,0 +1,4 @@
+BEGIN;
+DROP TABLE commerce.order_exchange_inspection_inventory_effects;
+ALTER TABLE commerce.order_exchange_inspection_lines DROP CONSTRAINT order_exchange_inspection_lines_id_tenant_unique;
+COMMIT;

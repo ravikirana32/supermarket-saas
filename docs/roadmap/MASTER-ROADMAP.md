@@ -2033,3 +2033,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P530 — Exchange inspection source syntax correction
 - Corrected two literal escaped newline sequences in P529's exchange inspection service so restock and disposal location guards are valid source statements. No behavior change intended; location-bound idempotency remains.
 - GAP-211 remains PARTIAL; build/test execution and inventory movement/COGS remain outstanding.
+
+
+## P531 — Exchange return restock inventory effects
+- Exchange inspection completion now creates durable per-line inventory effects. A bounded MFA-protected store processor posts restock receipts through the inventory service using exact warehouse/location/batch and stable inspection-line idempotency; failed effects remain retryable and legacy missing-destination lines require manual review.
+- Disposal effects remain separate for finance posting and are not received into saleable stock. GAP-211 remains PARTIAL.

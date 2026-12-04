@@ -22,6 +22,7 @@ import {createOrderCancellationRequest,listCustomerCancellationRequests,listCust
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
 import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes} from "./exchange-service.js";
 import {reserveOrderExchangeReplacementStock,listOrderExchangeReplacementReservations,recoverOrderExchangeReplacementStockReservation,compensateOrderExchangeReplacementStockReservation} from "./exchange-replacement-reservation-service.js";
+import {processOrderExchangeInspectionInventoryEffects} from "./exchange-inspection-service.js";
 import {listStoreOrderExchangeQuotes,listStoreOrderExchangeInspectionLines,inspectOrderExchangeReturnLine,completeOrderExchangeInspection} from "./exchange-inspection-service.js";
 import {verifyRazorpayPaymentLinkCallback,verifyRazorpayPaymentLinkWebhook} from "./razorpay-payment-service.js";
 import {verifyRazorpayRefundWebhook} from "../billing/razorpay-refund-adapter.js";
@@ -516,4 +517,11 @@ commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/recover-
 
 commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/compensate-replacement-reservations",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
  try{return res.json({data:await compensateOrderExchangeReplacementStockReservation(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.quoteId)});}catch(e){return next(e);}
+});
+
+commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/process-return-inventory",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({limit:z.coerce.number().int().min(1).max(100).default(50)}).strict().safeParse(req.body??{});
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.json({data:await processOrderExchangeInspectionInventoryEffects(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.quoteId,p.data.limit)});
+ }catch(e){return next(e);}
 });

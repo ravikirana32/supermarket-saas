@@ -2652,3 +2652,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P530 implementation update — Exchange inspection source correction
 - Corrected two literal escaped newline sequences in P529 service source so the restock/disposal location checks are syntactically valid. No runtime/build validation claimed; GAP-211 remains PARTIAL.
+
+
+## P531 implementation update — Exchange restock inventory posting
+- Exchange inspection completion now emits durable per-line inventory effect records. Restock receipts are posted using inventory service with stable idempotency and destination evidence; failures remain retryable and legacy missing-destination rows require manual review. Disposal remains a separate finance effect.
+- GAP-211 remains PARTIAL. No runtime validation or global gap-count/status promotion is claimed.

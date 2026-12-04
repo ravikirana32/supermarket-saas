@@ -870,3 +870,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 ## P530 implementation update — 2026-12-04
 - Corrected malformed literal newline escape sequences in P529 inspection source. No new functional scope; the explicit destination rules remain intact. Build/test validation is deferred.
+
+
+## P531 implementation update — 2026-12-04
+- Completing exchange inspection creates durable restock/disposal effect records. Store staff can process restock receipts through inventory with exact destination/batch and idempotent line identity; legacy missing destinations are flagged for manual review.
+- Disposal is not treated as saleable stock and remains pending finance accounting. GAP-211 remains PARTIAL.
