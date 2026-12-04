@@ -2416,3 +2416,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P480 implementation update — GSTR-3B source-to-return reconciliation
 - Audited GST pack now includes component-level preliminary cash requirement versus approved opening cash ledger, shortfall/excess and opening tax-liability evidence references.
 - Opening balances remain manually transcribed and unverified; no statutory tax payable or GSTN set-off is claimed. GAP-203 remains PARTIAL.
+
+## P481 implementation update — GST return adjustment integrity
+- Enforced correct credit/debit adjustment direction and prior-period chronology in API service and PostgreSQL trigger. GST pack now reconciles output/input adjustment counts/amounts and flags invalid prior-period references.
+- This is internal integrity hardening, not statutory tax eligibility or GSTN filing. GAP-203 remains PARTIAL.
