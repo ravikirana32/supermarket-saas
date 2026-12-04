@@ -132,3 +132,32 @@ export async function recoverOrderExchangeReplacementStockReservation(tenantId:s
   throw error;
  }
 }
+
+/** Explicitly unwind a batch whose automatic compensation could not finish. */
+export async function compensateOrderExchangeReplacementStockReservation(tenantId:string,storeId:string,actorId:string,quoteId:string){
+ const request=await withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT h.id,h.status FROM commerce.order_exchange_replacement_reservation_requests h
+   JOIN commerce.order_exchange_quotes q ON q.id=h.quote_id AND q.tenant_id=h.tenant_id
+   WHERE h.tenant_id=:tenantId AND q.store_id=:storeId AND q.id=:quoteId FOR UPDATE OF h`,
+   {replacements:{tenantId,storeId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("EXCHANGE_REPLACEMENT_RESERVATION_REQUEST_NOT_FOUND",404);
+  if(rows[0].status!=="compensation_required")fail("EXCHANGE_REPLACEMENT_COMPENSATION_NOT_REQUIRED",409);
+  return rows[0].id as string;
+ });
+ const active=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id FROM inventory.stock_reservations
+  WHERE tenant_id=:tenantId AND reference_type='commerce_exchange' AND reference_id=:quoteId AND status='active' ORDER BY created_at DESC`,
+  {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx}));
+ const failures:string[]=[];
+ for(const item of active){try{
+  await releaseReservation(tenantId,{reservationId:item.id,idempotencyKey:"exchange-replacement-release:"+item.id,actorUserId:actorId});
+  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_replacement_reservations SET status='released' WHERE tenant_id=:tenantId AND stock_reservation_id=:id",
+   {replacements:{tenantId,id:item.id},transaction:tx}));
+ }catch(error:any){failures.push(String(error?.message??"RELEASE_FAILED").slice(0,120));}}
+ const remaining=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT count(*)::int AS count FROM inventory.stock_reservations
+  WHERE tenant_id=:tenantId AND reference_type='commerce_exchange' AND reference_id=:quoteId AND status='active'`,
+  {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx}));
+ const complete=Number(remaining[0]?.count??0)===0&&failures.length===0;
+ await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_replacement_reservation_requests SET status=:status,last_error=:error,completed_at=CASE WHEN :complete THEN now() ELSE completed_at END WHERE tenant_id=:tenantId AND id=:id AND status='compensation_required'",
+  {replacements:{tenantId,id:request,status:complete?"failed":"compensation_required",error:complete?"COMPENSATED_BY_OPERATOR":failures.join("; ").slice(0,200)||"ACTIVE_RESERVATIONS_REMAIN",complete},transaction:tx}));
+ return {requestId:request,status:complete?"compensated":"compensation_required",releasedCount:active.length-failures.length,remainingCount:Number(remaining[0]?.count??0),failures};
+}

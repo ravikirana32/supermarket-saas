@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P528
+Next product phase: P529
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -525,3 +525,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P527 checkpoint
 - Added stale exchange replacement reservation recovery with a five-minute guard, inspection/settlement revalidation, stable inventory reservation discovery, missing-link repair and compensating release of partial holds.
 - GAP-211 remains PARTIAL. Next work: exchange return inventory/COGS accounting and customer due/refund settlement execution.
+
+
+## P528 checkpoint
+- Added explicit compensation recovery for exchange replacement reservation batches, including discovery of unlinked active inventory holds and idempotent release retries. Exception state is cleared only after no active holds remain.
+- GAP-211 remains PARTIAL. Next work: return inventory/COGS accounting and customer due/refund settlement execution.

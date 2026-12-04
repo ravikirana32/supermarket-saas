@@ -856,3 +856,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P527 implementation update — 2026-12-04
 - Store staff can recover exchange replacement reservation batches left processing for at least five minutes. The workflow rechecks settled/inspected state, reconnects already-created inventory reservations and compensates partial holds if the batch cannot complete.
 - Compensation failures are surfaced as `compensation_required`. GAP-211 remains PARTIAL.
+
+
+## P528 implementation update — 2026-12-04
+- Store operators can retry compensation for exchange replacement reservation batches marked `compensation_required`. The service discovers all quote-linked active holds, retries idempotent release and retains the exception until none remain.
+- GAP-211 remains PARTIAL.

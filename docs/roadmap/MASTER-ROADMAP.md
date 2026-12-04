@@ -2018,3 +2018,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P527 — Interrupted exchange reservation batch recovery
 - Added a five-minute stale-processing recovery endpoint for exchange replacement stock batches. Recovery rechecks inspection/settlement gates, reuses stable inventory reservation identities, repairs missing exchange links and compensates partial active holds when safe completion is impossible.
 - Failed compensation is recorded as `compensation_required`; manual intervention remains visible. GAP-211 remains PARTIAL.
+
+
+## P528 — Exchange replacement reservation compensation recovery
+- Added an MFA-protected operator recovery action for `compensation_required` exchange stock batches. It discovers all active quote-linked inventory reservations, retries idempotent releases and only clears the exception after no active holds remain.
+- GAP-211 remains PARTIAL; exchange payment/refund collection and replacement fulfilment/COGS convergence remain open.

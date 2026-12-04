@@ -21,7 +21,7 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
 import {createOrderCancellationRequest,listCustomerCancellationRequests,listCustomerReturnableLines,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
 import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes} from "./exchange-service.js";
-import {reserveOrderExchangeReplacementStock,listOrderExchangeReplacementReservations,recoverOrderExchangeReplacementStockReservation} from "./exchange-replacement-reservation-service.js";
+import {reserveOrderExchangeReplacementStock,listOrderExchangeReplacementReservations,recoverOrderExchangeReplacementStockReservation,compensateOrderExchangeReplacementStockReservation} from "./exchange-replacement-reservation-service.js";
 import {listStoreOrderExchangeQuotes,listStoreOrderExchangeInspectionLines,inspectOrderExchangeReturnLine,completeOrderExchangeInspection} from "./exchange-inspection-service.js";
 import {verifyRazorpayPaymentLinkCallback,verifyRazorpayPaymentLinkWebhook} from "./razorpay-payment-service.js";
 import {verifyRazorpayRefundWebhook} from "../billing/razorpay-refund-adapter.js";
@@ -512,4 +512,8 @@ commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/reserve-
 
 commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/recover-replacement-reservations",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
  try{return res.json({data:await recoverOrderExchangeReplacementStockReservation(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.quoteId)});}catch(e){return next(e);}
+});
+
+commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/compensate-replacement-reservations",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{return res.json({data:await compensateOrderExchangeReplacementStockReservation(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.quoteId)});}catch(e){return next(e);}
 });

@@ -3312,3 +3312,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P527 — Interrupted exchange reservation batch recovery
 - Added MFA-protected stale-batch recovery for exchange replacement inventory reservations, including identity-based stock reservation discovery and compensation handling.
 - GAP-211 remains PARTIAL; local interruption/concurrency acceptance remains outstanding.
+
+
+## P528 — Exchange replacement reservation compensation recovery
+- Added explicit compensation retry for exchange replacement inventory batches with unresolved partial stock holds. The action is store-scoped, MFA-protected and retains exception state until all active reservations are released.
+- GAP-211 remains PARTIAL.
