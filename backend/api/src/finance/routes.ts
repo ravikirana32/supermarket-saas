@@ -17,6 +17,7 @@ import {createGstReturnAdjustment,listGstReturnAdjustments,reviewGstReturnAdjust
 import {previewGstItcUtilization} from "./gst-itc-utilization-service.js";
 import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRequest,listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
+import {createGstGspConnector,listGstGspConnectors,reviewGstGspConnector,disableGstGspConnector,createGstReturnSubmission,listGstReturnSubmissions,reviewGstReturnSubmission} from "./gst-gsp-governance-service.js";
 import {createSupplierTdsPaymentRequest,reviewSupplierTdsPaymentRequest,listSupplierTdsPaymentRequests,listOutstandingSupplierTdsLiabilityAccounts} from "./supplier-tds-payment-service.js";
 import {getGstComponentReconciliation} from "./gst-component-reconciliation-service.js";
 import {exportSupplierTdsCompliancePack} from "./supplier-tds-compliance-pack-service.js";
@@ -374,6 +375,42 @@ financeRouter.get("/finance/reports/gst-return-preparation-pack",requireTenantPe
  }catch(e){return next(e);}
 });
 
+financeRouter.get("/finance/gsp-connectors",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await listGstGspConnectors(req.tenant!.tenantId),transportEnabled:false});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/gsp-connectors",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({providerCode:z.string().trim().min(2).max(40).regex(/^[a-z][a-z0-9_-]+$/),displayName:z.string().trim().min(3).max(120),baseUrl:z.string().url().max(500),apiVersion:z.string().trim().max(40).nullable().optional(),clientId:z.string().min(3).max(240),clientSecret:z.string().min(12).max(1000)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createGstGspConnector(req.tenant!.tenantId,req.auth!.userId,p.data),transportEnabled:false});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gsp-connectors/:connectorId/review",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.connectorId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await reviewGstGspConnector(req.tenant!.tenantId,req.auth!.userId,id.data,p.data),transportEnabled:false});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gsp-connectors/:connectorId/disable",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.connectorId),p=z.object({note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await disableGstGspConnector(req.tenant!.tenantId,req.auth!.userId,id.data,p.data.note),transportEnabled:false});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/gst-return-submissions",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await listGstReturnSubmissions(req.tenant!.tenantId),transportEnabled:false});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-return-submissions",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({connectorId:z.string().uuid(),returnType:z.enum(["GSTR-1","GSTR-3B"]),from:z.string().date(),to:z.string().date(),idempotencyKey:z.string().trim().min(8).max(160)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createGstReturnSubmission(req.tenant!.tenantId,req.auth!.userId,p.data),transportEnabled:false});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-return-submissions/:submissionId/review",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.submissionId),p=z.object({decision:z.enum(["approved_waiting_transport","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await reviewGstReturnSubmission(req.tenant!.tenantId,req.auth!.userId,id.data,p.data),transportEnabled:false});
+ }catch(e){return next(e);}
+});
 financeRouter.get("/finance/gst-return-adjustments",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
  try{const p=z.object({from:z.string().date(),to:z.string().date()}).strict().safeParse(req.query);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
