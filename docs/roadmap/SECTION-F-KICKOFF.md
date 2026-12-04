@@ -531,3 +531,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P456 implementation update — 2026-12-04
 - Added maker-checker RCM payment requests with challan/payment references, liability allocations, bank account validation, outstanding balance revalidation and transactional liability-clearing/bank-credit journal posting; Store Admin exposes the workflow.
 - Records an external payment already made and does not initiate a bank transfer or verify GSTN challans. GAP-203 remains PARTIAL for government verification, statutory return disclosure/filing and tax-owner acceptance. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
+
+## Section F — P457 implementation update — 2026-12-04
+- Extended automatic and manual bank statement reconciliation to approved RCM payment requests, validating account, amount, date, approval and posted journal; challan reference supports external-reference matching.
+- GAP-203 remains PARTIAL. Bank statement matching is not government challan/CIN verification or statutory filing. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
