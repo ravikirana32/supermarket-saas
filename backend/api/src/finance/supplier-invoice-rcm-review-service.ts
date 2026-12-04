@@ -12,6 +12,7 @@ export async function listSupplierInvoiceRcmReviewQueue(tenantId:string){
   JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id
   JOIN procurement.suppliers s ON s.id=i.supplier_id AND s.tenant_id=i.tenant_id
   LEFT JOIN finance.supplier_invoice_rcm_reviews r ON r.tenant_id=l.tenant_id AND r.invoice_line_id=l.id
+  LEFT JOIN finance.supplier_invoice_rcm_assessments a ON a.tenant_id=l.tenant_id AND a.invoice_line_id=l.id
   WHERE l.tenant_id=:tenantId AND l.reverse_charge=true
   ORDER BY i.invoice_date DESC,i.invoice_number,l.line_number LIMIT 500`,
   {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
