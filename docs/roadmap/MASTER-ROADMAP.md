@@ -1756,3 +1756,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P452 | Supplier invoice reverse-charge classification | Source delivered - migration/runtime pending | Capture supplier-document reverse-charge indicator per invoice line and expose it in GST purchase exports and HSN summaries without assuming statutory RCM treatment |
 
 | P453 | Supplier invoice reverse-charge review lifecycle | Source delivered - migration/runtime pending | Add independent finance applicability review for supplier invoice RCM flags with MFA, maker separation, duplicate prevention and append-only evidence |
+
+| P454 | Supplier invoice RCM tax assessment evidence | Source delivered - migration/runtime pending | Capture independently reviewed RCM tax components, ITC treatment and calculation evidence after applicability review, without auto-posting journals or returns |
