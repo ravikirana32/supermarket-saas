@@ -1914,7 +1914,7 @@ export async function getGstHsnClassificationCoverage(tenantId:string,input:{fro
 export async function getGstPurchaseHsnSummary(tenantId:string,input:{from:string;to:string}){
  if(input.to<input.from)throw fail("INVALID_DATE_RANGE",400);
  return withTenantTransaction(tenantId,async tx=>{
-  const rows=await sequelize.query<any>(`SELECT l.hsn_sac_code AS "hsnSacCode",COUNT(*)::int AS "lineCount",
+  const rows=await sequelize.query<any>(`SELECT l.hsn_sac_code AS "hsnSacCode",l.reverse_charge AS "reverseCharge",COUNT(*)::int AS "lineCount",
    COALESCE(SUM(l.taxable_minor),0)::text AS "taxableMinor",COALESCE(SUM(l.tax_minor),0)::text AS "taxMinor",
    COALESCE(SUM(l.cgst_minor),0)::text AS "cgstMinor",COALESCE(SUM(l.sgst_minor),0)::text AS "sgstMinor",
    COALESCE(SUM(l.igst_minor),0)::text AS "igstMinor",COALESCE(SUM(l.cess_minor),0)::text AS "cessMinor",
@@ -1923,7 +1923,7 @@ export async function getGstPurchaseHsnSummary(tenantId:string,input:{from:strin
    JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id
    WHERE l.tenant_id=:tenantId AND i.status IN ('posted','partially_paid','paid')
     AND i.invoice_date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
-   GROUP BY l.hsn_sac_code ORDER BY l.hsn_sac_code NULLS FIRST LIMIT 5001`,
+   GROUP BY l.hsn_sac_code,l.reverse_charge ORDER BY l.hsn_sac_code NULLS FIRST,l.reverse_charge LIMIT 5001`,
    {replacements:{tenantId,fromDate:input.from,toDate:input.to},type:QueryTypes.SELECT,transaction:tx});
   if(rows.length>5000)throw fail("GST_PURCHASE_HSN_SUMMARY_LIMIT_EXCEEDED",413);
   return {from:input.from,to:input.to,groups:rows,classification:"supplier_invoice_input_hsn_management_summary_only_not_itc_eligibility_or_statutory_return"};
