@@ -10,6 +10,7 @@ import {createSupplierTdsCertificate,verifySupplierTdsCertificate,revokeSupplier
 import {createSupplierTdsRule,listSupplierTdsRules,previewSupplierTds} from "./supplier-tds-governance-service.js";
 import {exportSupplierTdsRegister,getSupplierTdsFilingReadiness} from "./supplier-tds-register-service.js";
 import {previewGstHsnBackfill,createGstHsnBackfillRequest,reviewGstHsnBackfillRequest,listGstHsnBackfillRequests} from "./gst-hsn-backfill-service.js";
+import {listSupplierInvoiceRcmReviewQueue,reviewSupplierInvoiceRcmLine} from "./supplier-invoice-rcm-review-service.js";
 import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
 import {z} from "zod";
 import {createAccountingExport,listAccountingExportRuns} from "./accounting-export-service.js";
@@ -423,6 +424,15 @@ financeRouter.post("/finance/supplier-invoices/:invoiceId/payments",requireTenan
   tdsCertificateNumber:z.string().max(100).optional(),tdsRuleId:z.string().uuid().optional()}).strict().safeParse(req.body);
   if(!invoiceId.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
   return res.status(202).json({data:await createSupplierPaymentApprovalRequest(req.tenant!.tenantId,req.auth!.userId,{...p.data,invoiceId:invoiceId.data})});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/supplier-invoice-rcm-review-queue",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listSupplierInvoiceRcmReviewQueue(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-invoice-lines/:lineId/rcm-review",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.lineId),p=z.object({decision:z.enum(["applicable","not_applicable"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.json({data:await reviewSupplierInvoiceRcmLine(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/supplier-tds-certificates",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
