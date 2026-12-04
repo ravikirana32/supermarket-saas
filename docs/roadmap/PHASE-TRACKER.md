@@ -3711,3 +3711,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P608 implementation update — 2026-12-04
 - Chargeback posting outbox now uses durable processing leases to prevent concurrent workers from processing the same item and to recover abandoned claims after two minutes. Due-time is rechecked under row lock; retries retain exponential backoff and dead-lettering.
 - Contract authored, not executed. GAP-139 remains PARTIAL pending PostgreSQL/RLS, multi-worker and finance/provider acceptance.
+
+
+## Section F — P609 implementation update — 2026-12-04
+- Corrected chargeback worker attempt accounting: terminal entries waiting for the reserve journal no longer consume a posting attempt when deferred. The worker releases its lease and schedules a short retry.
+- Regression contract authored, not executed. GAP-139 remains PARTIAL.

@@ -1279,3 +1279,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Clear lease on success/failure; recover expired processing claims after worker crash.
 - Preserve exponential retry schedule and ten-attempt dead-lettering.
 - GAP-139 remains PARTIAL pending local runtime and provider acceptance.
+
+
+## P609 delivered scope
+- When a terminal chargeback posting is blocked because its reserve journal is not yet posted, release the lease and defer 30 seconds.
+- Reverse the claim-only attempt increment for this dependency-blocked outcome.
+- Preserve attempt budget for actual posting failures and abandoned processing claims.
+- GAP-139 remains PARTIAL pending local concurrency and finance/provider acceptance.

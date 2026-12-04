@@ -2424,3 +2424,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added durable processing status and expiring lease token to the chargeback ledger posting outbox. Workers atomically claim due pending or expired processing rows and recheck due/lease state under lock.
 - Successful posting clears the lease. Failed posting clears the lease and preserves capped exponential backoff and ten-attempt dead-lettering. Expired claims recover after worker crashes.
 - GAP-139 remains PARTIAL pending finance/provider/runtime acceptance.
+
+
+## P609 — Chargeback retry budget accuracy
+- Reserve-prerequisite-blocked terminal chargeback postings now defer with a short schedule and release the worker lease without consuming the journal posting retry budget.
+- Ten-attempt dead-letter policy now reflects actual failed/abandoned posting attempts rather than temporary dependency ordering.
+- GAP-139 remains PARTIAL pending finance/provider/runtime acceptance.

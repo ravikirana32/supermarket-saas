@@ -57,7 +57,7 @@ export async function processCommerceChargebackPostingOutbox(tenantId:string,lim
      const prior=await sequelize.query<any>("SELECT status FROM finance.chargeback_posting_outbox WHERE tenant_id=:tenantId AND dispute_id=:disputeId AND event_type='reserve'",
       {replacements:{tenantId,disputeId:row.dispute_id},type:QueryTypes.SELECT,transaction:tx});
      if(!prior.length||prior[0].status!=="posted"){
-      await sequelize.query(`UPDATE finance.chargeback_posting_outbox SET status='pending',next_attempt_at=now()+interval '30 seconds',
+      await sequelize.query(`UPDATE finance.chargeback_posting_outbox SET status='pending',attempts=GREATEST(0,attempts-1),next_attempt_at=now()+interval '30 seconds',
        lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND lease_token=:token`,
        {replacements:{tenantId,id:item.id,token:claim},transaction:tx});return "blocked";
      }

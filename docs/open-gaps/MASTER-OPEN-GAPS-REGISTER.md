@@ -3032,3 +3032,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P608 implementation update — Chargeback posting worker concurrency
 - Added expiring leases and processing state to chargeback posting outbox worker claims. Prevents overlapping workers from racing retries, enforces retry due times under row lock and recovers abandoned claims after expiry.
 - GAP-139 remains PARTIAL. No gap count/status promotion is made; PostgreSQL/RLS, multi-worker and finance/provider acceptance remain outstanding.
+
+
+## P609 implementation update — Chargeback retry attempt accounting
+- Dependency-blocked terminal chargeback entries no longer burn retry attempts while waiting for the reserve journal. The lease is released and a short retry scheduled.
+- GAP-139 remains PARTIAL. No gap count/status promotion is made; runtime and finance/provider acceptance remain outstanding.

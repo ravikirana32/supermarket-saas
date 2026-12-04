@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P608
-Latest known commit: P608 — see current main branch head
-Next product phase: P609
+Latest completed product phase at this checkpoint: P609
+Latest known commit: P609 — see current main branch head
+Next product phase: P610
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -986,3 +986,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Chargeback ledger posting outbox now uses durable processing claims and two-minute worker leases. Due-time and lease expiry are rechecked under row lock; expired claims can be recovered after worker crashes. Success clears the lease; failures clear the lease and preserve capped backoff/dead-letter policy.
 - GAP-139 remains PARTIAL. Contract authored, not executed; migration/RLS, concurrent workers, finance, build and provider acceptance remain deferred.
 - Next phase: P609. Continue from current main without replaying earlier phases.
+
+
+## P609 checkpoint
+- Chargeback outbox dependency-blocked terminal postings now release their worker lease and defer for 30 seconds without consuming a posting attempt. The retry budget remains reserved for actual journal-posting failures or abandoned worker claims.
+- GAP-139 remains PARTIAL. Contract authored, not executed; PostgreSQL, concurrent worker, finance and provider acceptance remain deferred.
+- Next phase: P610. Continue from current main without replaying earlier phases.
