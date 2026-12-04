@@ -2865,3 +2865,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Required a VCALENDAR envelope and capped unfolded ICS input at 50,000 lines.
 - Added actual ISO date validation and strict two-year feed range bounds, prototype-key rejection and normalized hostname/IP/local-network checks.
 - Sanitized imported event summary control characters and added parser regression contracts. Provider DNS/network and runtime acceptance remain owner-deferred.
+
+
+## P429 — Section F GAP-197 functional closeout
+- Updated GAP-197 from PARTIAL to RESOLVED after P422 partial-day blackout windows, P424 special-hours overrides, P425 annual recurring holiday templates and P427 configured HTTPS ICS holiday-feed import completed the remaining functional scheduling scope.
+- Provider configuration and all local runtime/DST/PostgreSQL/browser acceptance remain owner-deferred; RESOLVED denotes source functionality, not runtime certification.
