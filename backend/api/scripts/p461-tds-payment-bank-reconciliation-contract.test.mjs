@@ -9,7 +9,7 @@ test("P461 automatic bank matching discovers approved TDS challan payments by ac
  assert.match(service,/finance\.supplier_tds_payment_requests/);
  assert.match(service,/r\.status='approved' AND r\.journal_entry_id IS NOT NULL/);
  assert.match(service,/ba\.id=:account AND r\.amount_minor=:amount/);
- assert.match(service,/source_reference,'supplier_tds_payment'/);
+ assert.match(service,/r.challan_reference,'supplier_tds_payment'/);
 });
 test("P461 manual matching revalidates approved TDS payment and posted journal",()=>{
  assert.match(service,/sourceType==="supplier_invoice_rcm_payment"/);
