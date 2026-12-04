@@ -236,3 +236,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - External transport is intentionally disabled. No GSP/GSTN request, acknowledgement, challan/CIN verification or statutory filing is claimed. GAP-203 remains PARTIAL.
 - Contract authored but not executed. Migration/rollback, TypeScript/build, PostgreSQL/RLS/concurrency, API/browser and provider sandbox acceptance remain owner-deferred.
 - Next phase: P474. Continue from current main without replaying history.
+
+
+## P474 checkpoint
+- Added idempotent tenant-scoped manual GST provider receipt evidence capture linked to approved-waiting-transport submissions, including acknowledgement metadata, provider-reported status, response SHA-256 and evidence reference.
+- Independent MFA review records `recorded_unverified`; no raw response, callback verification, authoritative GSTN acknowledgement or filing status is claimed. GAP-203 remains PARTIAL.
+- Contract authored but not executed. Migration/rollback, TypeScript/build, PostgreSQL/RLS/concurrency, API/browser and provider acceptance remain owner-deferred.
+- Next phase: P475. Continue from current main without replaying history.
