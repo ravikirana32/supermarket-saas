@@ -3376,3 +3376,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P540 — Exchange replacement sale finance journal
 - Added replacement-sale accounting for ecommerce exchanges with 2300 exchange credit application, 1020 collection/refund difference, 4000 revenue and 2110–2140 output GST, guarded by quote totals and balanced journal validation.
 - GAP-211 remains PARTIAL; automated posting orchestration remains open.
+
+
+## P541 — Exchange accounting orchestration and recovery
+- Added recoverable ordered orchestration for exchange return COGS/disposal and replacement-sale journals, including persisted step checkpoints, stale processing lease recovery, finance/MFA-protected execution and status listing.
+- GAP-211 remains PARTIAL; guest exchange paths and runtime/finance acceptance remain open.

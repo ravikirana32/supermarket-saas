@@ -1,4 +1,4 @@
-import {getFinancePostingOutboxSummary,reconcileFinancePostingSources,retryFinancePostingOutboxItem,postExchangeReplacementSaleJournal,postExchangeInspectionReturnAccounting} from "./service.js";
+import {getFinancePostingOutboxSummary,reconcileFinancePostingSources,retryFinancePostingOutboxItem,postExchangeReplacementSaleJournal,postExchangeInspectionReturnAccounting,postExchangeAccountingBundle,listExchangeAccountingOrchestrations} from "./service.js";
 import {createFinanceExchangeRate,listFinanceExchangeRates,previewFinanceFxConversion,importFinanceBankStatement,listFinanceBankStatements,listFinanceBankStatementLines,getFinanceBankReconciliationAgeing,autoMatchFinanceBankStatement,manuallyMatchFinanceBankStatementLine} from "./bank-reconciliation-service.js";
 import {seedOpeningStockCosts,createLandedCost,listCostAdjustments,matchSupplierInvoiceLineToPurchaseOrder,listSupplierInvoiceCostVariances,applySupplierInvoiceCostVariance,matchSupplierInvoiceLineToGrn,listSupplierInvoiceGrnMatches,listSupplierInvoiceMatchExceptions,resolveSupplierInvoiceMatchException,listMovingAverageCosts} from "./inventory-costing-service.js";
 import {createJournalReversalRequest,reviewJournalReversalRequest,listJournalReversalRequests} from "./journal-reversal-service.js";
@@ -924,4 +924,13 @@ financeRouter.post("/finance/commerce-exchange-quotes/:quoteId/post-replacement-
  try{const id=z.string().uuid().safeParse(req.params.quoteId);if(!id.success)return res.status(400).json({error:"INVALID_EXCHANGE_QUOTE_ID"});
  return res.json({data:await postExchangeReplacementSaleJournal(req.tenant!.tenantId,req.auth!.userId,id.data)});
  }catch(e){return next(e);}
+});
+
+financeRouter.post("/finance/commerce-exchange-quotes/:quoteId/post-accounting-bundle",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.quoteId);if(!id.success)return res.status(400).json({error:"INVALID_EXCHANGE_QUOTE_ID"});
+ return res.json({data:await postExchangeAccountingBundle(req.tenant!.tenantId,req.auth!.userId,id.data)});}catch(e){return next(e);}
+});
+financeRouter.get("/finance/commerce-exchange-accounting-orchestrations",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({limit:z.coerce.number().int().min(1).max(100).default(50)}).safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ return res.json({data:await listExchangeAccountingOrchestrations(req.tenant!.tenantId,p.data.limit)});}catch(e){return next(e);}
 });

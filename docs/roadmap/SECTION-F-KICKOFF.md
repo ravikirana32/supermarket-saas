@@ -920,3 +920,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P540 implementation update — 2026-12-04
 - Finance can post the replacement-sale journal after inspection and settlement. Returned value is applied against exchange credit payable, price difference is posted to clearing, and replacement revenue/GST comes from quote-line tax snapshots.
 - Journal posting is idempotent and MFA/finance-permission gated. Automatic orchestration remains open; GAP-211 remains PARTIAL.
+
+
+## P541 implementation update — 2026-12-04
+- Added durable orchestration of exchange return COGS/disposal before replacement-sale finance journal, with resumable checkpoints, bounded processing lease and finance/MFA execution. Delivered exchanges can now complete the return COGS accounting step.
+- GAP-211 remains PARTIAL; guest exchange lifecycle and runtime/finance acceptance remain outstanding.

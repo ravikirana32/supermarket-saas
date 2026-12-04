@@ -2083,3 +2083,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P540 — Exchange replacement sale finance journal
 - Added a finance/MFA-controlled idempotent journal for the replacement-sale side of ecommerce exchanges. It applies returned value against exchange credit payable 2300, records customer due/refund through clearing 1020, and credits replacement revenue 4000 plus GST components 2110–2140 from quote tax snapshots.
 - Validates settled exchange, inspection completion, direction and balanced totals. Automatic orchestration remains open. GAP-211 remains PARTIAL.
+
+
+## P541 — Exchange accounting orchestration and recovery
+- Added a durable per-quote orchestrator that posts exchange return COGS/disposal journals first, persists the checkpoint, then posts the replacement-sale journal. Failed runs can resume without duplicating completed source journals; a tenant/quote unique key, advisory lock and 15-minute lease guard concurrent execution.
+- Added finance/MFA-protected execution and tenant-scoped status listing. Fulfilled exchange quotes are eligible for COGS posting. GAP-211 remains PARTIAL pending guest exchange flows and full operational reconciliation/acceptance.

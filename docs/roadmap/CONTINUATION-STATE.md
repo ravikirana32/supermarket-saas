@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P541
+Next product phase: P542
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -590,3 +590,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P540 checkpoint
 - Added idempotent replacement-sale finance journal for exchange quotes with exact exchange credit, price difference, replacement revenue and GST composition.
 - GAP-211 remains PARTIAL. Next work: automatically orchestrate COGS and replacement-sale journals and reconcile all settlement effects.
+
+
+## P541 checkpoint
+- Added durable ordered orchestration for exchange return COGS/disposal followed by replacement-sale journal, persisted recovery checkpoints, 15-minute processing lease, finance/MFA execution and status listing. COGS posting now accepts fulfilled exchanges.
+- GAP-211 remains PARTIAL. Next work: guest exchange lifecycle support, settlement/POD reconciliation and cross-ledger completeness diagnostics.
