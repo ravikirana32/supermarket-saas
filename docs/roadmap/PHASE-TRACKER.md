@@ -2888,3 +2888,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P432 — Driver shift reminder tenant FK correction
 - Added the composite `(id, tenant_id)` unique key to availability windows before the P431 reminder-job foreign key is created.
 - Updated rollback to drop the reminder table first and then remove the additional unique constraint. Added a migration-order contract; PostgreSQL execution remains owner-deferred.
+
+
+## P433 — Section F GAP-191 functional closeout
+- Updated GAP-191 from PARTIAL to RESOLVED after P430 shift exceptions and P431 automated shift reminders completed the remaining source-level driver scheduling and notification capabilities.
+- Runtime/provider/mobile operational acceptance remains owner-deferred; RESOLVED denotes source functionality, not production certification.
