@@ -2774,3 +2774,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - A journal and movement can each be matched only once. Evidence is append-only and tenant RLS protected.
 - Added per-shift reconciliation view with movement-level journal references and matched/unmatched signed totals.
 - GAP-216 remains PARTIAL for automated bank feeds and direct POS tender/refund-to-GL matching. Local migration/RLS, concurrency, API/build and browser acceptance remain owner-deferred.
+
+
+## P414 — Cash GL matching query hardening
+- Split posted journal header locking from cash-on-hand line aggregation in P413 matching, avoiding a PostgreSQL `FOR SHARE` clause on a grouped aggregate query.
+- Preserved exact line count, amount, direction, currency and date checks. Added a focused regression contract; not executed.
+- Runtime PostgreSQL, concurrency and API validation remain owner-deferred.

@@ -180,14 +180,16 @@ export async function matchCashMovementToJournal(tenantId:string,userId:string,m
    FROM cash.movement_gl_matches WHERE tenant_id=:tenantId AND movement_id=:movementId`,
    {replacements:{tenantId,movementId},type:QueryTypes.SELECT,transaction:tx});
   if(prior.length){if(prior[0].journalEntryId===input.journalEntryId)return {...prior[0],replayed:true};fail("CASH_MOVEMENT_ALREADY_MATCHED",409);}
-  const journal=await sequelize.query<any>(`SELECT j.id,j.journal_number AS "journalNumber",j.status,j.entry_date::text AS "entryDate",j.currency_code AS "currencyCode",
-   count(l.id)::int AS "cashLineCount",COALESCE(sum(l.debit_minor),0)::text AS "cashDebitMinor",COALESCE(sum(l.credit_minor),0)::text AS "cashCreditMinor"
-   FROM finance.journal_entries j JOIN finance.journal_lines l ON l.journal_entry_id=j.id AND l.tenant_id=j.tenant_id
-   JOIN finance.accounts a ON a.id=l.account_id AND a.tenant_id=l.tenant_id AND a.code='1000'
-   WHERE j.tenant_id=:tenantId AND j.id=:journalEntryId GROUP BY j.id FOR SHARE OF j`,
+  const journalRows=await sequelize.query<any>(`SELECT id,journal_number AS "journalNumber",status,entry_date::text AS "entryDate",currency_code AS "currencyCode"
+   FROM finance.journal_entries WHERE tenant_id=:tenantId AND id=:journalEntryId FOR SHARE`,
    {replacements:{tenantId,journalEntryId:input.journalEntryId},type:QueryTypes.SELECT,transaction:tx});
-  if(!journal.length||journal[0].status!=="posted")fail("POSTED_CASH_GL_JOURNAL_REQUIRED",409);
-  const j=journal[0];
+  if(!journalRows.length||journalRows[0].status!=="posted")fail("POSTED_CASH_GL_JOURNAL_REQUIRED",409);
+  const cashLines=await sequelize.query<any>(`SELECT count(l.id)::int AS "cashLineCount",
+   COALESCE(sum(l.debit_minor),0)::text AS "cashDebitMinor",COALESCE(sum(l.credit_minor),0)::text AS "cashCreditMinor"
+   FROM finance.journal_lines l JOIN finance.accounts a ON a.id=l.account_id AND a.tenant_id=l.tenant_id AND a.code='1000'
+   WHERE l.tenant_id=:tenantId AND l.journal_entry_id=:journalEntryId`,
+   {replacements:{tenantId,journalEntryId:input.journalEntryId},type:QueryTypes.SELECT,transaction:tx});
+  const j={...journalRows[0],...cashLines[0]};
   if(String(j.currencyCode).trim()!==String(movement.currency_code).trim())fail("CASH_GL_MATCH_CURRENCY_MISMATCH",409);
   if(Number(j.cashLineCount)!==1)fail("CASH_GL_JOURNAL_MUST_HAVE_ONE_CASH_ON_HAND_LINE",409);
   const signed=BigInt(movement.signed_amount_minor),debit=BigInt(j.cashDebitMinor),credit=BigInt(j.cashCreditMinor);
