@@ -58,7 +58,7 @@ financeRouter.post("/finance/bank-statements/:statementId/auto-match",requireTen
  try{return res.json({data:await autoMatchFinanceBankStatement(req.tenant!.tenantId,req.auth!.userId,req.params.statementId)});}catch(e){return next(e);}
 });
 financeRouter.post("/finance/bank-statement-lines/:lineId/match",requireTenantPermission("finance.bank.manage"),requireRecentMfa,async(req,res,next)=>{
- try{const p=z.object({sourceType:z.enum(["settlement_batch","supplier_payment","supplier_invoice_rcm_payment"]),sourceId:z.string().uuid()}).strict().safeParse(req.body);
+ try{const p=z.object({sourceType:z.enum(["settlement_batch","supplier_payment","supplier_invoice_rcm_payment","supplier_tds_payment"]),sourceId:z.string().uuid()}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await manuallyMatchFinanceBankStatementLine(req.tenant!.tenantId,req.auth!.userId,req.params.lineId,p.data)});
  }catch(e){return next(e);}
