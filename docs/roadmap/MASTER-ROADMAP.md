@@ -1735,3 +1735,4 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 | P441 | Supplier invoice exception re-review lifecycle | Source delivered - runtime pending | Enables independent subsequent finance review after reject/dispute/credit-note-required outcomes; accepted remains terminal |
 \n| P442 | Supplier invoice exception audit history visibility | Source delivered - runtime pending | Tenant-scoped exception queue includes bounded immutable review history; Store Admin exposes event actor, decision, note and timestamp |\n
+| P443 | Supplier PAN holder classification in TDS reporting | Source delivered - runtime pending | Expose PAN holder type in authoritative withholding preview and audited tenant-scoped TDS register while retaining masked PAN handling |
