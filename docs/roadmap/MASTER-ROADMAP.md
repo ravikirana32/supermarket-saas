@@ -1995,3 +1995,7 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P522 — Ecommerce exchange quote and price-difference model
 - Added immutable tenant-scoped exchange quote snapshots and normalized return/replacement lines. Return value is based on original line total and cumulative quantity rounding; replacement value is based on the existing ecommerce price/tax engine and store GST jurisdiction.
 - Quotes capture even/customer-due/customer-refund settlement, expire after 15 minutes, and reserve return quantities under shared advisory locks with normal returns. P523+ will implement collection/refund, inspection, replacement stock reservation and fulfilment. GAP-211 remains PARTIAL.
+
+
+## P523 — Ecommerce exchange quote acceptance and customer journey
+- Added customer and guest quote listing, acceptance and cancellation, quote expiry persistence, and storefront return/replacement selection with price-difference review. Fixed cumulative milli-unit return quantity arithmetic. GAP-211 remains PARTIAL pending payment/refund and replacement fulfilment.

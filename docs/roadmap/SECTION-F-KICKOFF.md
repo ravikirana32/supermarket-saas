@@ -831,3 +831,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P522 implementation update — 2026-12-04
 - Added exchange quotes for return-line quantities against replacement variants. Quote engine snapshots original return value, replacement ecommerce price/tax, GST jurisdiction and customer due/refund difference. Quotes expire after 15 minutes and reserve return lines against concurrent return/exchange requests.
 - GAP-211 remains PARTIAL; payment settlement, replacement inventory and fulfilment remain open.
+
+
+## P523 implementation update — 2026-12-04
+- Customers and guest sessions can list, accept and cancel exchange quotes; storefront now selects return/replacement lines and reviews the price difference. Acceptance checks paid/completed order and quote expiry.
+- GAP-211 remains PARTIAL; payment/refund collection, inspection and replacement fulfilment remain open.

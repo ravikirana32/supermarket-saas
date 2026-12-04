@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P521
-Latest known commit: P521 — see current main branch head
-Next product phase: P523
+Latest completed product phase at this checkpoint: P523
+Latest known commit: P523 — see current main branch head
+Next product phase: P524
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -500,3 +500,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P522 checkpoint
 - Added ecommerce exchange quote API and immutable tenant-scoped quote/line/event records. Return value uses cumulative original line allocation; replacement value uses ecommerce price/tax quote. Signed difference is classified as even, customer due or customer refund. Quotes expire after 15 minutes and share advisory locks with returns.
 - Migration/rollback and source contract authored, not executed. GAP-211 remains PARTIAL; settlement and replacement fulfilment are next.
+
+
+## P523 checkpoint
+- Added customer/guest exchange quote list, accept and cancel; quote expiry persistence; storefront line selection and price-difference review. Fixed cumulative return/exchange milli-unit arithmetic.
+- GAP-211 remains PARTIAL. Next phase: exchange inspection, inventory reservation and replacement settlement execution.

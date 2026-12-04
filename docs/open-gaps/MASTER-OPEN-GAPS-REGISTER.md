@@ -2613,3 +2613,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P522 — ecommerce exchange quote and price-difference model
 - Added immutable tenant-RLS exchange quote snapshots with exact return/replacement lines and price/tax evidence, plus signed customer due/refund/even difference. Quotes use 15-minute expiry, idempotency and shared return/exchange reservation locks.
 - Payment collection/refund, replacement inventory reservation and order fulfilment remain open. GAP-211 remains PARTIAL; no global gap-count/status promotion.
+
+
+## P523 implementation update — Ecommerce exchange quote customer journey
+- Added authenticated and guest exchange quote list/accept/cancel, expiry persistence and storefront return/replacement selection and price-difference review. Fixed cumulative quantity arithmetic in P522 quote calculation.
+- GAP-211 remains PARTIAL for payment/refund settlement, inspection, stock reservation and replacement fulfilment. No gap-count/status promotion is made.

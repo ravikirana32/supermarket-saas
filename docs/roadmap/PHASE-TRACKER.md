@@ -3290,3 +3290,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P522 — Ecommerce exchange quote and price-difference model
 - Added ecommerce exchange quote API, price/tax snapshots, signed settlement difference, idempotency/expiry and shared return-line reservations. GAP-211 remains PARTIAL; collection/refund and replacement fulfilment remain open.
+
+
+## P523 — Ecommerce exchange quote acceptance and customer journey
+- Added authenticated/guest exchange quote acceptance and cancellation plus storefront quote and price-difference review. GAP-211 remains PARTIAL.

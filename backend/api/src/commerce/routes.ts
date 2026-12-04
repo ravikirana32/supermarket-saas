@@ -20,7 +20,7 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
  getCustomerPreferences,updateCustomerPreferences,createCommercePaymentSession} from "./service.js";
 import {createOrderCancellationRequest,listCustomerCancellationRequests,listCustomerReturnableLines,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
-import {createOrderExchangeQuote} from "./exchange-service.js";
+import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes} from "./exchange-service.js";
 import {verifyRazorpayPaymentLinkCallback,verifyRazorpayPaymentLinkWebhook} from "./razorpay-payment-service.js";
 import {verifyRazorpayRefundWebhook} from "../billing/razorpay-refund-adapter.js";
 
@@ -290,6 +290,16 @@ commerceRouter.post("/commerce/orders/:orderId/exchange-quotes",requireTenantPer
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await createOrderExchangeQuote(req.tenant!.tenantId,req.auth!.userId,req.params.orderId,p.data)});
  }catch(e){return next(e);}
+});
+commerceRouter.get("/commerce/orders/:orderId/exchange-quotes",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{return res.json({data:await listCustomerOrderExchangeQuotes(req.tenant!.tenantId,req.auth!.userId,req.params.orderId)});}catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/orders/:orderId/exchange-quotes/:quoteId/accept",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{return res.json({data:await acceptOrderExchangeQuote(req.tenant!.tenantId,req.auth!.userId,req.params.orderId,req.params.quoteId)});}catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/orders/:orderId/exchange-quotes/:quoteId/cancel",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{const p=z.object({note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ return res.json({data:await cancelOrderExchangeQuote(req.tenant!.tenantId,req.auth!.userId,req.params.orderId,req.params.quoteId,p.data.note)});}catch(e){return next(e);}
 });
 commerceRouter.post("/commerce/orders/:orderId/cancellation-requests",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
  try{

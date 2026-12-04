@@ -10,11 +10,12 @@ const quantityPattern=/^\d{1,12}(\.\d{1,3})?$/;
 const quantityMilli=(value:string)=>{if(!quantityPattern.test(value))fail("EXCHANGE_QUANTITY_INVALID",400);const [whole,fraction=""]=value.split(".");return BigInt(whole)*1000n+BigInt((fraction+"000").slice(0,3));};
 const canonicalQuantity=(value:string)=>{const milli=quantityMilli(value);if(milli<=0n)fail("EXCHANGE_QUANTITY_INVALID",400);const whole=milli/1000n,fraction=(milli%1000n).toString().padStart(3,"0").replace(/0+$/,"");return fraction?whole.toString()+"."+fraction:whole.toString();};
 const hash=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const quantityFromMilli=(value:bigint)=>{const whole=value/1000n,fraction=(value%1000n).toString().padStart(3,"0").replace(/0+$/,"");return fraction?whole.toString()+"."+fraction:whole.toString();};
 
 export async function createOrderExchangeQuote(tenantId:string,userId:string,orderId:string,input:{
  idempotencyKey:string;reason:string;returnLines:Array<{orderLineId:string;quantity:string}>;
  replacementLines:Array<{variantId:string;quantity:string}>;
-}){
+},storeId?:string){
  if(input.reason.trim().length<5||input.idempotencyKey.trim().length<12)fail("EXCHANGE_QUOTE_INPUT_INVALID",400);
  if(!input.returnLines.length||input.returnLines.length>100||!input.replacementLines.length||input.replacementLines.length>100)fail("EXCHANGE_QUOTE_LINES_REQUIRED",400);
  const returnLines=input.returnLines.map(x=>({orderLineId:x.orderLineId,quantity:canonicalQuantity(x.quantity)})).sort((a,b)=>a.orderLineId.localeCompare(b.orderLineId));
@@ -24,8 +25,8 @@ export async function createOrderExchangeQuote(tenantId:string,userId:string,ord
  const orderRows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT o.id,o.store_id AS "storeId",o.customer_id AS "customerId",o.status,o.payment_status AS "paymentStatus",
   o.currency_code AS "currencyCode",o.address_snapshot,o.fulfilment_method AS "fulfilmentMethod"
   FROM commerce.orders o JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
-  WHERE o.tenant_id=:tenantId AND o.id=:orderId AND c.user_id=:userId`,
-  {replacements:{tenantId,orderId,userId},type:QueryTypes.SELECT,transaction:tx}));
+  WHERE o.tenant_id=:tenantId AND o.id=:orderId AND c.user_id=:userId AND (:storeId IS NULL OR o.store_id=:storeId)`,
+  {replacements:{tenantId,orderId,userId,storeId:storeId??null},type:QueryTypes.SELECT,transaction:tx}));
  if(!orderRows.length)fail("EXCHANGE_ORDER_NOT_FOUND",404);
  const order=orderRows[0];
  if(order.status!=="completed"||order.paymentStatus!=="paid")fail("EXCHANGE_REQUIRES_COMPLETED_PAID_ORDER",409);
@@ -62,9 +63,9 @@ export async function createOrderExchangeQuote(tenantId:string,userId:string,ord
  if(originalLines.length!==returnLines.length)fail("EXCHANGE_RETURN_LINE_NOT_IN_ORDER",400);
  const returnValueLines=returnLines.map(line=>{
   const original=originalLines.find((x:any)=>x.id===line.orderLineId);
-  const previous=(BigInt(quantityMilli(String(original.previousReturnedQuantity))+quantityMilli(String(original.previousExchangeQuantity)))).toString();
+  const previousMilli=quantityMilli(String(original.previousReturnedQuantity))+quantityMilli(String(original.previousExchangeQuantity));
   const returnValue=calculateCumulativeReturnValueMinor({lineTotalMinor:String(original.lineTotalMinor),orderedQuantity:String(original.orderedQuantity),
-   previousReturnedQuantity:(BigInt(previous)/1000n).toString()+"."+((BigInt(previous)%1000n).toString().padStart(3,"0")),
+   previousReturnedQuantity:quantityFromMilli(previousMilli),
    requestedQuantity:line.quantity});
   if(BigInt(previous)+quantityMilli(line.quantity)>quantityMilli(String(original.orderedQuantity)))fail("EXCHANGE_RETURN_QUANTITY_EXCEEDS_REMAINING",409);
   return {...line,sku:original.sku,productName:original.productName,orderedQuantity:original.orderedQuantity,
@@ -86,8 +87,7 @@ export async function createOrderExchangeQuote(tenantId:string,userId:string,ord
   if(quote.currency_code!==order.currencyCode)fail("EXCHANGE_CURRENCY_MISMATCH",409);
   replacementQuotes.push({variantId:line.variantId,quantity:line.quantity,sku:quote.sku,productName:quote.product_name,
    unitPriceMinor:String(quote.selling_price_minor),taxableMinor:String(quote.taxable_minor),taxMinor:String(quote.tax_minor),
-   totalMinor:String(quote.total_minor),currencyCode:quote.currency_code,taxSnapshot:{taxCode:quote.tax_code??null,
-    taxCode:quote.tax_code??null,cgstBps:quote.cgst_bps,sgstBps:quote.sgst_bps,igstBps:quote.igst_bps,cessBps:quote.cess_bps,
+   totalMinor:String(quote.total_minor),currencyCode:quote.currency_code,taxSnapshot:{taxCode:quote.tax_code??null,cgstBps:quote.cgst_bps,sgstBps:quote.sgst_bps,igstBps:quote.igst_bps,cessBps:quote.cess_bps,
     cgstMinor:quote.cgst_minor,sgstMinor:quote.sgst_minor,igstMinor:quote.igst_minor,cessMinor:quote.cess_minor}});
  }
  const returnedValue=returnValueLines.reduce((sum,line)=>sum+BigInt(line.returnedValueMinor),0n);
@@ -158,4 +158,62 @@ export async function createOrderExchangeQuote(tenantId:string,userId:string,ord
    {replacements:{tenantId,quoteId:quote.id,actor:userId,metadata:JSON.stringify({settlementType,differenceMinor:difference.toString(),expiresAt})},transaction:tx});
   return {...quote,quoteSnapshot:snapshot,replayed:false};
  });
+}
+
+export async function acceptOrderExchangeQuote(tenantId:string,userId:string,orderId:string,quoteId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT q.id,q.status,q.expires_at AS "expiresAt",o.status AS "orderStatus",o.payment_status AS "paymentStatus"
+   FROM commerce.order_exchange_quotes q JOIN commerce.orders o ON o.id=q.order_id AND o.tenant_id=q.tenant_id
+   JOIN commerce.customers c ON c.id=q.customer_id AND c.tenant_id=q.tenant_id
+   WHERE q.tenant_id=:tenantId AND q.order_id=:orderId AND q.id=:quoteId AND c.user_id=:userId FOR UPDATE OF q,o`,
+   {replacements:{tenantId,orderId,quoteId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("EXCHANGE_QUOTE_NOT_FOUND",404);
+  const q=rows[0];
+  if(q.status==="accepted")return {id:q.id,status:q.status,replayed:true};
+  if(q.status!=="quoted")fail("EXCHANGE_QUOTE_NOT_ACCEPTABLE",409);
+  if(new Date(q.expiresAt).getTime()<=Date.now()){
+   await sequelize.query("UPDATE commerce.order_exchange_quotes SET status='expired',updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+    {replacements:{tenantId,id:quoteId},transaction:tx});
+   await sequelize.query(`INSERT INTO commerce.order_exchange_quote_events(tenant_id,quote_id,event_type,metadata)
+    VALUES(:tenantId,:id,'expired','{}'::jsonb)`,{replacements:{tenantId,id:quoteId},transaction:tx});
+   return {id:q.id,status:"expired",replayed:false};
+  }
+  if(q.orderStatus!=="completed"||q.paymentStatus!=="paid")fail("EXCHANGE_ORDER_NO_LONGER_ELIGIBLE",409);
+  await sequelize.query("UPDATE commerce.order_exchange_quotes SET status='accepted',accepted_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id:quoteId},transaction:tx});
+  await sequelize.query(`INSERT INTO commerce.order_exchange_quote_events(tenant_id,quote_id,event_type,actor_user_id,metadata)
+   VALUES(:tenantId,:id,'accepted',:actor,'{}'::jsonb)`,{replacements:{tenantId,id:quoteId,actor:userId},transaction:tx});
+  return {id:q.id,status:"accepted",replayed:false};
+ });
+}
+export async function cancelOrderExchangeQuote(tenantId:string,userId:string,orderId:string,quoteId:string,note:string){
+ if(note.trim().length<5)fail("EXCHANGE_QUOTE_CANCELLATION_NOTE_REQUIRED",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT q.id,q.status FROM commerce.order_exchange_quotes q
+   JOIN commerce.customers c ON c.id=q.customer_id AND c.tenant_id=q.tenant_id
+   WHERE q.tenant_id=:tenantId AND q.order_id=:orderId AND q.id=:quoteId AND c.user_id=:userId FOR UPDATE OF q`,
+   {replacements:{tenantId,orderId,quoteId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("EXCHANGE_QUOTE_NOT_FOUND",404);
+  if(rows[0].status==="cancelled")return {id:quoteId,status:"cancelled",replayed:true};
+  if(!["quoted","accepted"].includes(String(rows[0].status)))fail("EXCHANGE_QUOTE_NOT_CANCELLABLE",409);
+  await sequelize.query("UPDATE commerce.order_exchange_quotes SET status='cancelled',updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id:quoteId},transaction:tx});
+  await sequelize.query(`INSERT INTO commerce.order_exchange_quote_events(tenant_id,quote_id,event_type,actor_user_id,metadata)
+   VALUES(:tenantId,:id,'cancelled',:actor,CAST(:metadata AS jsonb))`,
+   {replacements:{tenantId,id:quoteId,actor:userId,metadata:JSON.stringify({note:note.trim()})},transaction:tx});
+  return {id:quoteId,status:"cancelled",replayed:false};
+ });
+}
+export async function listCustomerOrderExchangeQuotes(tenantId:string,userId:string,orderId:string,storeId?:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT q.id,q.status,q.currency_code AS "currencyCode",
+  q.returned_value_minor::text AS "returnedValueMinor",q.replacement_value_minor::text AS "replacementValueMinor",
+  q.difference_minor::text AS "differenceMinor",q.settlement_type AS "settlementType",q.expires_at AS "expiresAt",
+  q.accepted_at AS "acceptedAt",q.created_at AS "createdAt",q.quote_snapshot->>'reason' AS reason,
+  (SELECT COALESCE(jsonb_agg(jsonb_build_object('orderLineId',l.order_line_id,'quantity',l.quantity::text,'returnedValueMinor',l.returned_value_minor::text)),'[]'::jsonb)
+   FROM commerce.order_exchange_quote_return_lines l WHERE l.tenant_id=q.tenant_id AND l.quote_id=q.id) AS "returnLines",
+  (SELECT COALESCE(jsonb_agg(jsonb_build_object('variantId',l.variant_id,'quantity',l.quantity::text,'sku',l.sku,'productName',l.product_name,'totalMinor',l.total_minor::text)),'[]'::jsonb)
+   FROM commerce.order_exchange_quote_replacement_lines l WHERE l.tenant_id=q.tenant_id AND l.quote_id=q.id) AS "replacementLines"
+  FROM commerce.order_exchange_quotes q JOIN commerce.customers c ON c.id=q.customer_id AND c.tenant_id=q.tenant_id
+  WHERE q.tenant_id=:tenantId AND q.order_id=:orderId AND c.user_id=:userId AND (:storeId IS NULL OR q.store_id=:storeId)
+  ORDER BY q.created_at DESC LIMIT 20`,{replacements:{tenantId,userId,orderId,storeId:storeId??null},type:QueryTypes.SELECT,transaction:tx}));
 }

@@ -181,6 +181,24 @@ storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest
   return res.json({data:await listCustomerOrderDisputes(ctx.tenantId,session.userId,id.data,session.storeId)});
  }catch(e){return next(e);}
 });
+storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/exchange-quotes",rateLimit({windowMs:60_000,max:30}),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.orderId);if(!id.success)return res.status(400).json({error:"INVALID_ORDER_ID"});const ctx=await guestContext(req);const session=await guestSession(req,ctx);return res.json({data:await listCustomerOrderExchangeQuotes(ctx.tenantId,session.userId,id.data,session.storeId)});}catch(e){return next(e);}
+});
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/exchange-quotes",rateLimit({windowMs:60_000,max:10}),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.orderId);if(!id.success)return res.status(400).json({error:"INVALID_ORDER_ID"});
+ const p=z.object({idempotencyKey:z.string().min(12).max(120),reason:z.string().trim().min(5).max(500),
+ returnLines:z.array(z.object({orderLineId:z.string().uuid(),quantity:z.string().regex(/^\\d{1,12}(\\.\\d{1,3})?$/)})).min(1).max(100),
+ replacementLines:z.array(z.object({variantId:z.string().uuid(),quantity:z.string().regex(/^\\d{1,12}(\\.\\d{1,3})?$/)})).min(1).max(100)}).strict().safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});const ctx=await guestContext(req);const session=await guestSession(req,ctx);
+ return res.status(201).json({data:await createOrderExchangeQuote(ctx.tenantId,session.userId,id.data,p.data,session.storeId)});
+ }catch(e){return next(e);}
+});
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/exchange-quotes/:quoteId/accept",rateLimit({windowMs:60_000,max:10}),async(req,res,next)=>{
+ try{const ctx=await guestContext(req);const session=await guestSession(req,ctx);return res.json({data:await acceptOrderExchangeQuote(ctx.tenantId,session.userId,req.params.orderId,req.params.quoteId)});}catch(e){return next(e);}
+});
+storefrontRouter.post("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/exchange-quotes/:quoteId/cancel",rateLimit({windowMs:60_000,max:10}),async(req,res,next)=>{
+ try{const p=z.object({note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});const ctx=await guestContext(req);const session=await guestSession(req,ctx);return res.json({data:await cancelOrderExchangeQuote(ctx.tenantId,session.userId,req.params.orderId,req.params.quoteId,p.data.note)});}catch(e){return next(e);}
+});
 storefrontRouter.get("/public/storefront/:tenantSlug/:storeSlug/:storeCode/guest/orders/:orderId/returnable-lines",
  rateLimit({windowMs:60_000,max:30}),async(req,res,next)=>{
  try{
