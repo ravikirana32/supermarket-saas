@@ -9,7 +9,7 @@ import {requireTenantPermission} from "../tenancy/authorization.js";
 import {createCarrierShipment,reconcileCarrierShipment,refreshCarrierTracking,getCarrierLabel,normalizeCarrierWebhook,applyCarrierDeliveryWebhook} from "./carrier-adapter.js";
 import {createDriverInvitation,listDriverInvitations,revokeDriverInvitation,acceptDriverInvitation,listStoreDriverProfiles} from "./driver-onboarding-service.js";
 import {createDriverShiftTemplate,listDriverShiftTemplates,setDriverShiftTemplateStatus,generateDriverShiftAvailability} from "./driver-shift-template-service.js";
-import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,generateRecurringDeliverySlots,listDeliveryBlackoutDates,createDeliveryBlackoutDate,importDeliveryBlackoutDates,deleteDeliveryBlackoutDate,listDeliverySpecialHours,upsertDeliverySpecialHours,deleteDeliverySpecialHours,listDeliveryRecurringHolidayTemplates,upsertDeliveryRecurringHolidayTemplate,deleteDeliveryRecurringHolidayTemplate,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
+import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,generateRecurringDeliverySlots,listDeliveryBlackoutDates,createDeliveryBlackoutDate,importDeliveryBlackoutDates,importDeliveryHolidayFeed,deleteDeliveryBlackoutDate,listDeliverySpecialHours,upsertDeliverySpecialHours,deleteDeliverySpecialHours,listDeliveryRecurringHolidayTemplates,upsertDeliveryRecurringHolidayTemplate,deleteDeliveryRecurringHolidayTemplate,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
  listAvailableDeliverySlots,quoteDelivery,listStoreDeliveries,assignDeliveryDriver,transitionDelivery,listDriverAvailability,createDriverAvailability,setDriverAvailabilityStatus,
  getCustomerDelivery,getCustomerDeliveryEvidence,createCustomerDeliveryDispute,listStoreDeliveryDisputes,reviewStoreDeliveryDispute,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot,recordDriverLocation,issueDeliveryProofOtp,submitDeliveryProof,getCustomerDeliveryProofPhoto,getDeliveryLabelData,applyExternalCarrierNativeStatus} from "./service.js";
 
@@ -150,6 +150,13 @@ deliveryRouter.post("/stores/:storeId/delivery/blackout-dates",resolveStoreConte
  try{const p=z.object({blackoutDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),startsAtLocal:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),endsAtLocal:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),reason:z.string().trim().max(240).nullable().optional()}).strict().superRefine((v,ctx)=>{if((v.startsAtLocal??null)!==(v.endsAtLocal??null))ctx.addIssue({code:z.ZodIssueCode.custom,path:["endsAtLocal"],message:"Both partial-day closure times are required"});if(v.startsAtLocal&&v.endsAtLocal&&v.endsAtLocal<=v.startsAtLocal)ctx.addIssue({code:z.ZodIssueCode.custom,path:["endsAtLocal"],message:"Closure end must be after start"});}).safeParse(req.body);
  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
  return res.status(201).json({data:await createDeliveryBlackoutDate(req.tenant!.tenantId,req.store!.id,req.auth!.userId,p.data)});}catch(e){return next(e);}
+});
+deliveryRouter.post("/stores/:storeId/delivery/blackout-dates/import-feed",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({providerCode:z.string().trim().regex(/^[A-Za-z0-9_-]{2,60}$/),fromDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),toDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await importDeliveryHolidayFeed(req.tenant!.tenantId,req.store!.id,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
 });
 deliveryRouter.post("/stores/:storeId/delivery/blackout-dates/import",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{

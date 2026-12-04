@@ -3,6 +3,7 @@ import {validateCarrierWebhookInput} from "./carrier-webhook-contract.js";
 import {requiresRecipientProofForDeliveryCompletion} from "./delivery-completion-policy.js";
 import {assessDeliveryOtpIssuePolicy,canMarkDeliveryOtpChallengeSent} from "./otp-issue-policy.js";
 import {QueryTypes} from "sequelize";
+import {isIP} from "node:net";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {calculateTaxMinor} from "../finance/calculations.js";
@@ -981,6 +982,58 @@ export async function importDeliveryBlackoutDates(tenantId:string,storeId:string
   }
   return {createdCount:created,updatedCount:updated,importedCount:imported.length,dates:imported};
  });
+}
+
+
+function decodeHolidayIcsText(value:string){return value.replace(/\\\\n/gi," ").replace(/\\\\,/g,",").replace(/\\\\;/g,";").replace(/\\\\\\\\/g,"\\\\").trim().slice(0,240);}
+function icsDate(value:string){const m=value.match(/^(\\d{4})(\\d{2})(\\d{2})$/);if(!m)return null;const iso=`${m[1]}-${m[2]}-${m[3]}`,d=new Date(iso+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===iso?iso:null;}
+export function parseHolidayIcs(content:string,fromDate:string,toDate:string){
+ const unfolded=content.replace(/\\r?\\n[ \\t]/g,""),lines=unfolded.split(/\\r?\\n/),dates=new Map<string,string>();
+ let event:any=null,skippedTimedEventCount=0,parsedEventCount=0;
+ for(const line of lines){
+  if(line==="BEGIN:VEVENT"){event={};continue;}
+  if(line==="END:VEVENT"&&event){
+   parsedEventCount++;
+   const start=event.dtstart?icsDate(event.dtstart):null,end=event.dtend?icsDate(event.dtend):null;
+   if(!start){skippedTimedEventCount++;event=null;continue;}
+   const endExclusive=end??new Date(Date.parse(start+"T00:00:00Z")+86400000).toISOString().slice(0,10);
+   let cursor=Date.parse(start+"T00:00:00Z"),stop=Date.parse(endExclusive+"T00:00:00Z");
+   if(!Number.isFinite(stop)||stop<=cursor||stop-cursor>366*86400000)throw fail("DELIVERY_HOLIDAY_FEED_EVENT_RANGE_INVALID",422);
+   const reason=decodeHolidayIcsText(event.summary??"Imported public holiday");
+   for(;cursor<stop;cursor+=86400000){const date=new Date(cursor).toISOString().slice(0,10);if(date>=fromDate&&date<=toDate)dates.set(date,dates.has(date)?(dates.get(date)+"; "+reason).slice(0,240):reason);}
+   event=null;continue;
+  }
+  if(!event)continue;
+  const colon=line.indexOf(":");if(colon<0)continue;
+  const key=line.slice(0,colon).split(";")[0].toUpperCase(),value=line.slice(colon+1);
+  if(key==="DTSTART"||key==="DTEND"){if(/^\\d{8}$/.test(value))event[key.toLowerCase()]=value;else event[key.toLowerCase()]=null;}
+  else if(key==="SUMMARY")event.summary=value;
+ }
+ return {entries:[...dates.entries()].map(([blackoutDate,reason])=>({blackoutDate,reason})),parsedEventCount,skippedTimedEventCount};
+}
+async function readHolidayFeedBounded(response:Response,maxBytes=1048576){
+ const reader=response.body?.getReader();if(!reader)return "";
+ const chunks:Uint8Array[]=[];let total=0;
+ try{while(true){const part=await reader.read();if(part.done)break;total+=part.value.byteLength;if(total>maxBytes){await reader.cancel();throw fail("DELIVERY_HOLIDAY_FEED_TOO_LARGE",413);}chunks.push(part.value);}}
+ finally{reader.releaseLock();}
+ const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+ return new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+}
+export async function importDeliveryHolidayFeed(tenantId:string,storeId:string,actorUserId:string,input:{providerCode:string;fromDate:string;toDate:string}){
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.fromDate)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.toDate)||input.toDate<input.fromDate||Date.parse(input.toDate+"T00:00:00Z")-Date.parse(input.fromDate+"T00:00:00Z")>730*86400000)throw fail("DELIVERY_HOLIDAY_FEED_RANGE_INVALID",400);
+ let providers:any={};try{providers=JSON.parse(process.env.DELIVERY_HOLIDAY_FEEDS_JSON??"{}");}catch{throw fail("DELIVERY_HOLIDAY_FEED_CONFIGURATION_INVALID",503);}
+ const config=providers[input.providerCode];
+ if(!config||typeof config.url!=="string")throw fail("DELIVERY_HOLIDAY_FEED_PROVIDER_NOT_CONFIGURED",404);
+ let url:URL;try{url=new URL(config.url);}catch{throw fail("DELIVERY_HOLIDAY_FEED_URL_INVALID",503);}
+ if(url.protocol!=="https:"||url.username||url.password||url.port&&url.port!=="443"||isIP(url.hostname)||url.hostname==="localhost"||url.hostname.endsWith(".localhost")||url.hostname.endsWith(".local"))throw fail("DELIVERY_HOLIDAY_FEED_URL_MUST_BE_PUBLIC_HTTPS",503);
+ let response:Response;try{response=await fetch(url,{method:"GET",headers:{accept:"text/calendar,text/plain;q=0.9"},redirect:"error",signal:AbortSignal.timeout(10000)});}catch{throw fail("DELIVERY_HOLIDAY_FEED_PROVIDER_UNAVAILABLE",502);}
+ if(!response.ok)throw fail("DELIVERY_HOLIDAY_FEED_PROVIDER_FAILED",502);
+ const contentType=(response.headers.get("content-type")??"").toLowerCase();if(contentType&&!contentType.includes("text/calendar")&&!contentType.includes("text/plain")&&!contentType.includes("application/octet-stream"))throw fail("DELIVERY_HOLIDAY_FEED_CONTENT_TYPE_INVALID",502);
+ const content=await readHolidayFeedBounded(response),parsed=parseHolidayIcs(content,input.fromDate,input.toDate);
+ if(!parsed.entries.length)return {providerCode:input.providerCode,createdCount:0,updatedCount:0,importedCount:0,parsedEventCount:parsed.parsedEventCount,skippedTimedEventCount:parsed.skippedTimedEventCount};
+ if(parsed.entries.length>500)throw fail("DELIVERY_HOLIDAY_FEED_IMPORT_LIMIT_EXCEEDED",413);
+ const result=await importDeliveryBlackoutDates(tenantId,storeId,actorUserId,parsed.entries);
+ return {providerCode:input.providerCode,...result,parsedEventCount:parsed.parsedEventCount,skippedTimedEventCount:parsed.skippedTimedEventCount};
 }
 
 export async function deleteDeliveryBlackoutDate(tenantId:string,storeId:string,id:string){

@@ -2852,3 +2852,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added an explicit store row to manual slot creation and recurring holiday matching.
 - Available-slot and checkout queries now join the store row and use the outer timezone alias for recurring holiday rules, avoiding a sibling-subquery alias reference.
 - Added a focused regression contract; PostgreSQL/DST, build and browser acceptance remain owner-deferred.
+
+
+## P427 — External ICS holiday-provider feed import
+- Added a configured-provider ICS import API for store blackout dates. Providers are selected by code from `DELIVERY_HOLIDAY_FEEDS_JSON`; callers cannot submit arbitrary URLs.
+- Fetch requires HTTPS, rejects IP literals/local hosts/credentials/nonstandard ports and redirects, applies a 10-second timeout and a 1 MiB response cap.
+- Parses unfolded all-day VEVENT entries, supports multi-day exclusive DTEND semantics, filters a maximum two-year date range, deduplicates dates and reuses the existing idempotent full-day import path.
+- GAP-197 now has source coverage for external feed imports; provider configuration/operations and local network, DST, migration/RLS, API/build and browser acceptance remain owner-deferred.
