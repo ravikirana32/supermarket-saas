@@ -91,17 +91,17 @@ export async function createGstReturnSubmission(tenantId:string,userId:string,in
   if(!activeConnector.length)throw fail("GST_GSP_APPROVED_CONNECTOR_REQUIRED",409);
   const periodReview=await sequelize.query<any>("SELECT id FROM finance.gst_return_period_reviews WHERE tenant_id=:tenantId AND return_type=:returnType AND period_from=:from AND period_to=:to AND source_pack_sha256=:sourceSha AND status='approved' FOR SHARE",{replacements:{tenantId,returnType:input.returnType,from:input.from,to:input.to,sourceSha:normalizedSourcePackSha256},type:QueryTypes.SELECT,transaction:tx});
   if(!periodReview.length)throw fail("GST_RETURN_PERIOD_REVIEW_APPROVAL_REQUIRED",409);
-  const rows=await sequelize.query<any>(`INSERT INTO finance.gst_return_submissions(tenant_id,connector_id,return_type,period_from,period_to,payload_snapshot,payload_sha256,idempotency_key,request_fingerprint,requested_by)
-   VALUES(:tenantId,:connectorId,:returnType,:from,:to,CAST(:snapshot AS jsonb),:payloadSha,:key,:fingerprint,:userId)
-   RETURNING id,return_type AS "returnType",period_from AS "from",period_to AS "to",payload_sha256 AS "payloadSha256",status,transport_status AS "transportStatus",created_at AS "createdAt"`,
-   {replacements:{tenantId,connectorId:input.connectorId,returnType:input.returnType,from:input.from,to:input.to,snapshot:payloadJson,payloadSha,key:input.idempotencyKey.trim(),fingerprint,userId},type:QueryTypes.SELECT,transaction:tx});
+  const rows=await sequelize.query<any>(`INSERT INTO finance.gst_return_submissions(tenant_id,connector_id,period_review_id,return_type,period_from,period_to,payload_snapshot,payload_sha256,idempotency_key,request_fingerprint,requested_by)
+   VALUES(:tenantId,:connectorId,:periodReviewId,:returnType,:from,:to,CAST(:snapshot AS jsonb),:payloadSha,:key,:fingerprint,:userId)
+   RETURNING id,period_review_id AS "periodReviewId",return_type AS "returnType",period_from AS "from",period_to AS "to",payload_sha256 AS "payloadSha256",status,transport_status AS "transportStatus",created_at AS "createdAt"`,
+   {replacements:{tenantId,connectorId:input.connectorId,periodReviewId:periodReview[0].id,returnType:input.returnType,from:input.from,to:input.to,snapshot:payloadJson,payloadSha,key:input.idempotencyKey.trim(),fingerprint,userId},type:QueryTypes.SELECT,transaction:tx});
   await sequelize.query("INSERT INTO finance.gst_return_submission_events(tenant_id,submission_id,actor_user_id,event_type,metadata) VALUES(:tenantId,:id,:userId,'prepared',CAST(:metadata AS jsonb))",
-   {replacements:{tenantId,id:rows[0].id,userId,metadata:JSON.stringify({returnType:input.returnType,from:input.from,to:input.to,payloadSha256:payloadSha,sourcePackSha256:normalizedSourcePackSha256,transportStatus:"disabled"})},transaction:tx});
+   {replacements:{tenantId,id:rows[0].id,userId,metadata:JSON.stringify({returnType:input.returnType,from:input.from,to:input.to,payloadSha256:payloadSha,sourcePackSha256:normalizedSourcePackSha256,periodReviewId:periodReview[0].id,transportStatus:"disabled"})},transaction:tx});
   return {...rows[0],replayed:false,transportEnabled:false};
  });
 }
 export async function listGstReturnSubmissions(tenantId:string){
- return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT s.id,s.return_type AS "returnType",s.period_from AS "from",s.period_to AS "to",s.payload_sha256 AS "payloadSha256",s.status,s.transport_status AS "transportStatus",s.requested_by AS "requestedBy",s.reviewed_by AS "reviewedBy",s.reviewed_at AS "reviewedAt",s.review_note AS "reviewNote",s.created_at AS "createdAt",c.display_name AS "connectorName",c.provider_code AS "providerCode"
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT s.id,s.period_review_id AS "periodReviewId",s.return_type AS "returnType",s.period_from AS "from",s.period_to AS "to",s.payload_sha256 AS "payloadSha256",s.status,s.transport_status AS "transportStatus",s.requested_by AS "requestedBy",s.reviewed_by AS "reviewedBy",s.reviewed_at AS "reviewedAt",s.review_note AS "reviewNote",s.created_at AS "createdAt",c.display_name AS "connectorName",c.provider_code AS "providerCode"
  FROM finance.gst_return_submissions s JOIN finance.gst_gsp_connector_configs c ON c.id=s.connector_id AND c.tenant_id=s.tenant_id
  WHERE s.tenant_id=:tenantId ORDER BY s.created_at DESC LIMIT 100`,{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
 }
