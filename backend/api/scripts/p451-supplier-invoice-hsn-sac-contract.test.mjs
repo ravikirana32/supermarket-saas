@@ -21,7 +21,7 @@ test("P451 purchase summary endpoint and Store Admin report are available",()=>{
  assert.match(routes,/finance\/reports\/gst-purchase-hsn-summary/);
  assert.match(ui,/Load supplier purchase HSN\/SAC summary/);
  assert.match(ui,/gstPurchaseHsnSummary/);
- assert.match(ui,/hsnSacCode:""/);
+ assert.match(ui,/hsnSacCode:null/);
 });
 test("P451 supplier invoice HSN/SAC column is nullable and format constrained",()=>{
  assert.match(migration,/ALTER TABLE finance\.supplier_invoice_lines ADD COLUMN hsn_sac_code/);
