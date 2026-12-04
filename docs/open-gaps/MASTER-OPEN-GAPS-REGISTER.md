@@ -2682,3 +2682,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P536 implementation update — Exchange replacement fulfilment
 - Added store-controlled replacement fulfilment creation and inventory issue after inspection, settlement and complete stock reservation. Exact delivery/line snapshots and stable per-line idempotency support safe retry after interruption.
 - Carrier booking, tracking and POD remain open. GAP-211 remains PARTIAL; no runtime acceptance or global gap-count promotion is claimed.
+
+
+## P537 implementation update — Exchange replacement carrier tracking
+- Added store-controlled carrier/tracking assignment and connected carrier webhook events to exchange replacement fulfilments. Events are idempotent and immutable; carrier-delivered status cannot bypass recipient proof.
+- Carrier booking and proof-of-delivery remain outstanding. GAP-211 remains PARTIAL; no runtime validation or global gap-count promotion is claimed.

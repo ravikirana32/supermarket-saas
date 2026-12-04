@@ -3356,3 +3356,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P536 — Exchange replacement fulfilment and inventory issue
 - Added store-scoped replacement fulfilment creation, address/line snapshots and idempotent stock issue from reserved replacement inventory. Interrupted dispatches can resume safely.
 - GAP-211 remains PARTIAL; carrier and POD integration remain open.
+
+
+## P537 — Exchange replacement carrier tracking
+- Added tenant-unique carrier tracking assignment and webhook status updates for exchange replacement fulfilments, preserving the recipient-proof gate before delivery completion.
+- GAP-211 remains PARTIAL; carrier booking and POD remain open.

@@ -2063,3 +2063,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P536 — Exchange replacement fulfilment and inventory issue
 - Added durable replacement fulfilment records after inspection, settlement and complete stock reservation. The fulfilment snapshots the original shipping address and exact replacement lines, then issues stock through inventory with stable per-line idempotency and interrupted-dispatch recovery.
 - Carrier booking, tracking and proof of delivery remain open. GAP-211 remains PARTIAL.
+
+
+## P537 — Exchange replacement carrier tracking
+- Added carrier/tracking assignment for inventory-issued exchange replacement fulfilments and integrated the existing carrier webhook processor with exchange tracking. Carrier events are payload-hash idempotent and append-only; delivered updates stop at `awaiting_recipient_proof`.
+- Carrier booking and recipient proof remain open. GAP-211 remains PARTIAL.

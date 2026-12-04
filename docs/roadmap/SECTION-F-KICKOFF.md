@@ -900,3 +900,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P536 implementation update — 2026-12-04
 - Store staff can create and dispatch replacement fulfilment after exchange settlement and replacement stock reservation. The workflow snapshots delivery address and lines, issues stock idempotently and exposes per-line failures for retry.
 - Carrier booking/tracking/POD remain open; GAP-211 remains PARTIAL.
+
+
+## P537 implementation update — 2026-12-04
+- Store staff can assign carrier/tracking details to an inventory-issued exchange replacement. Existing carrier webhooks now update exchange shipment state; a delivered carrier event only sets `awaiting_recipient_proof`.
+- Carrier booking and proof-of-delivery remain open. GAP-211 remains PARTIAL.

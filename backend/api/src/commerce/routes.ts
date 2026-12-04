@@ -21,7 +21,7 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
 import {createOrderCancellationRequest,listCustomerCancellationRequests,listCustomerReturnableLines,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
 import {createOrderExchangeSettlementPaymentSession,confirmOrderExchangeSettlementPayment,reconcileOrderExchangeSettlementPayment,dispatchOrderExchangeSettlementRefund,confirmOrderExchangeSettlementRefund} from "./exchange-settlement-payment-service.js";
-import {createOrderExchangeReplacementFulfilment,dispatchOrderExchangeReplacementFulfilment,getOrderExchangeReplacementFulfilment} from "./exchange-replacement-fulfilment-service.js";
+import {createOrderExchangeReplacementFulfilment,dispatchOrderExchangeReplacementFulfilment,getOrderExchangeReplacementFulfilment,assignOrderExchangeReplacementTracking} from "./exchange-replacement-fulfilment-service.js";
 import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes} from "./exchange-service.js";
 import {reserveOrderExchangeReplacementStock,listOrderExchangeReplacementReservations,recoverOrderExchangeReplacementStockReservation,compensateOrderExchangeReplacementStockReservation} from "./exchange-replacement-reservation-service.js";
 import {processOrderExchangeInspectionInventoryEffects} from "./exchange-inspection-service.js";
@@ -567,4 +567,11 @@ commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/create-r
 });
 commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/dispatch-replacement-fulfilment",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
  try{return res.status(202).json({data:await dispatchOrderExchangeReplacementFulfilment(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.quoteId)});}catch(e){return next(e);}
+});
+
+commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/assign-replacement-tracking",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({carrierCode:z.string().trim().min(2).max(40),trackingCode:z.string().trim().min(4).max(120),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.json({data:await assignOrderExchangeReplacementTracking(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.quoteId,p.data)});
+ }catch(e){return next(e);}
 });

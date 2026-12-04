@@ -98,3 +98,21 @@ export async function getOrderExchangeReplacementFulfilment(tenantId:string,stor
   return {...rows[0],lines};
  });
 }
+
+export async function assignOrderExchangeReplacementTracking(tenantId:string,storeId:string,actorId:string,quoteId:string,input:{carrierCode:string;trackingCode:string;note:string}){
+ const carrierCode=input.carrierCode.trim().toLowerCase(),trackingCode=input.trackingCode.trim();
+ if(!/^[a-z0-9][a-z0-9_-]{1,39}$/.test(carrierCode)||trackingCode.length<4||trackingCode.length>120||input.note.trim().length<5)fail("EXCHANGE_TRACKING_METADATA_INVALID",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>("SELECT id,status,carrier_code AS \"carrierCode\",tracking_code AS \"trackingCode\" FROM commerce.order_exchange_replacement_fulfilments WHERE tenant_id=:tenantId AND store_id=:storeId AND quote_id=:quoteId FOR UPDATE",
+   {replacements:{tenantId,storeId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("EXCHANGE_REPLACEMENT_FULFILMENT_NOT_FOUND",404);
+  if(rows[0].status!=="inventory_issued"&&rows[0].status!=="shipped")fail("EXCHANGE_REPLACEMENT_NOT_READY_FOR_CARRIER",409);
+  if(rows[0].trackingCode&&rows[0].trackingCode!==trackingCode)fail("EXCHANGE_TRACKING_ALREADY_ASSIGNED",409);
+  await sequelize.query("UPDATE commerce.order_exchange_replacement_fulfilments SET carrier_code=:carrier,tracking_code=:tracking,status='shipped',dispatched_at=COALESCE(dispatched_at,now()),updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id:rows[0].id,carrier:carrierCode,tracking:trackingCode},transaction:tx});
+  await sequelize.query(`INSERT INTO commerce.order_exchange_replacement_fulfilment_events(tenant_id,fulfilment_id,event_type,from_status,to_status,carrier_code,tracking_code,note)
+   VALUES(:tenantId,:id,'tracking_assigned',:from,'shipped',:carrier,:tracking,:note)`,
+   {replacements:{tenantId,id:rows[0].id,from:rows[0].status,carrier:carrierCode,tracking:trackingCode,note:input.note.trim()},transaction:tx});
+  return {fulfilmentId:rows[0].id,status:"shipped",carrierCode,trackingCode};
+ });
+}

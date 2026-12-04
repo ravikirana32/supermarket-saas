@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P537
+Next product phase: P538
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -570,3 +570,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P536 checkpoint
 - Added durable replacement fulfilment and idempotent inventory issue after settlement and stock reservation, with address/line snapshots and interrupted-dispatch recovery.
 - GAP-211 remains PARTIAL. Next work: carrier/POD integration and guest exchange settlement flows.
+
+
+## P537 checkpoint
+- Added carrier tracking assignment and carrier webhook handling for exchange replacement fulfilments, with immutable event evidence and a mandatory recipient-proof intermediate state.
+- GAP-211 remains PARTIAL. Next work: proof-of-delivery and guest exchange payment/refund support.
