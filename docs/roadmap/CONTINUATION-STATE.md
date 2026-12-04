@@ -292,3 +292,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - GST pack now summarizes output/input adjustment direction and amounts and blocks invalid prior-period references in the corresponding readiness classification. GAP-203 remains PARTIAL.
 - Contract authored but not executed. Migration/rollback, build, PostgreSQL/RLS/concurrency, API/browser and tax-advisor acceptance remain owner-deferred.
 - Next phase: P482. Continue from current main without replaying history.
+
+
+## P482 checkpoint
+- Added exact-period GSTR-1/GSTR-3B source readiness sign-off with blocker gating, exact warning acknowledgements, immutable normalized source pack, SHA-256, idempotency and independent MFA review.
+- Reviewer revalidates the digest; GST submission preparation requires and stores the exact approved period review ID. Transport remains disabled; GAP-203 remains PARTIAL.
+- Contract authored but not executed. Migration/rollback, build, PostgreSQL/RLS/concurrency, API/browser and tax-advisor acceptance remain owner-deferred.
+- Next phase: P483. Continue from current main without replaying history.
