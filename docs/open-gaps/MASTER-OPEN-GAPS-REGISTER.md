@@ -2544,3 +2544,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P508 — P507 disposal accounting source payload correction
 - Restored the verified P507 finance service and regression contract source blobs into the Git tree. This corrects the P507 file bodies that contained literal SHA text and makes the intended disposal-loss source implementation present.
 - GAP-211 remains PARTIAL; tests/runtime/finance acceptance remain deferred. No global gap-count/status promotion.
+
+
+### P509 — return COGS chronology and cumulative allocation safety
+- Added an earlier-unconfirmed-return guard and corrected cumulative prior quantity/cost calculation across restocked and disposed return lines. This prevents later refunds from posting cost ahead of an earlier processed return and prevents rounded-zero lines from disappearing from quantity allocation.
+- GAP-211 remains PARTIAL; no global gap-count/status promotion.

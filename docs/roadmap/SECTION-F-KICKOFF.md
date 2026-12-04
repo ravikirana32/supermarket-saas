@@ -762,3 +762,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 ## P508 implementation update — 2026-12-04
 - Restored the full P507 finance service and disposal-loss regression contract source payloads from verified original blobs. The earlier P507 tree entries contained SHA strings rather than source text; this phase corrects the actual tree entries.
+
+
+## P509 implementation update — 2026-12-04
+- Return COGS/disposal cost allocation now blocks later return posting while an earlier processed return on the same order/variant remains unconfirmed, and counts earlier confirmed quantities regardless of whether rounding required a journal. Prior cost includes both inventory-restock and disposal-loss journals.
+- GAP-211 remains PARTIAL for exchange price-difference and complete lifecycle convergence.

@@ -3229,3 +3229,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P508 — P507 source payload correction
 - Restored verified full P507 finance service and regression contract source blobs; supersedes the initial P507 tree entries that contained literal blob IDs.
+
+
+## P509 — Return COGS chronology and cumulative allocation safety
+- Added chronology guard for earlier unconfirmed return refunds and cumulative quantity allocation that includes earlier confirmed return lines even when a rounded journal delta was zero. Prior cost includes restock and disposal journals.
+- GAP-211 remains PARTIAL.

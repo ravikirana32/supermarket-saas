@@ -624,7 +624,7 @@ export async function postRefundJournalInTransaction(tx:any,tenantId:string,user
 
 async function postCommerceReturnCogsReversalInTransaction(tx:any,tenantId:string,userId:string|null,refundId:string){
  const returns=await sequelize.query<any>(`SELECT rl.id,rl.order_id AS "orderId",rl.variant_id AS "variantId",rl.quantity::text AS quantity,rl.disposition,
-  o.store_id AS "storeId",o.currency_code AS "currencyCode",rl.processed_at::date AS "entryDate"
+  o.store_id AS "storeId",o.currency_code AS "currencyCode",rl.processed_at AS "processedAt",rl.processed_at::date AS "entryDate"
   FROM commerce.order_return_lines rl
   JOIN commerce.order_cancellation_requests r ON r.id=rl.request_id AND r.tenant_id=rl.tenant_id
   JOIN commerce.orders o ON o.id=rl.order_id AND o.tenant_id=rl.tenant_id
@@ -638,6 +638,15 @@ async function postCommerceReturnCogsReversalInTransaction(tx:any,tenantId:strin
    WHERE tenant_id=:tenantId AND source_type=:sourceType AND source_id=:sourceId`,
    {replacements:{tenantId,sourceType:line.disposition==='restock'?'commerce_return_cogs':'commerce_return_disposal_loss',sourceId:line.id},type:QueryTypes.SELECT,transaction:tx});
   if(priorEntry.length){if(priorEntry[0].status!=="posted")throw fail("COMMERCE_RETURN_COGS_JOURNAL_REQUIRES_REVIEW",409);continue;}
+  const earlierUnconfirmed=await sequelize.query<any>(`SELECT rl.id FROM commerce.order_return_lines rl
+   JOIN commerce.order_cancellation_requests rr ON rr.id=rl.request_id AND rr.tenant_id=rl.tenant_id
+   LEFT JOIN commerce.order_refunds f ON f.id=rr.refund_id AND f.tenant_id=rr.tenant_id
+   WHERE rl.tenant_id=:tenantId AND rl.order_id=:orderId AND rl.variant_id=:variantId
+    AND rl.status IN ('restocked','disposed')
+    AND (rl.processed_at<:processedAt OR (rl.processed_at=:processedAt AND rl.id<:lineId))
+    AND (f.id IS NULL OR f.status<>'confirmed') LIMIT 1`,
+   {replacements:{tenantId,orderId:line.orderId,variantId:line.variantId,processedAt:line.processedAt,lineId:line.id},type:QueryTypes.SELECT,transaction:tx});
+  if(earlierUnconfirmed.length)throw fail("COMMERCE_RETURN_COGS_EARLIER_REFUND_PENDING_REQUIRES_REVIEW",409);
   const issue=await getInventoryIssueCostInTransaction(tx,tenantId,"ecommerce_order",line.orderId,
    String(line.currencyCode).trim(),String(line.entryDate).slice(0,10),line.variantId);
   if(!issue.movementCount||BigInt(issue.issuedMilli)<=0n)throw fail("COMMERCE_RETURN_ORIGINAL_STOCK_ISSUE_NOT_FOUND",409);
@@ -645,14 +654,21 @@ async function postCommerceReturnCogsReversalInTransaction(tx:any,tenantId:strin
   const returnMilli=BigInt(whole)*1000n+BigInt((frac+"000").slice(0,3));
   if(returnMilli<=0n||returnMilli>BigInt(issue.issuedMilli))throw fail("COMMERCE_RETURN_COGS_QUANTITY_EXCEEDS_ISSUED_STOCK",409);
   const prior=await sequelize.query<any>(`SELECT ROUND(COALESCE(SUM(rl.quantity),0)*1000)::bigint::text AS prior_milli,
-   COALESCE(SUM(jl.credit_minor),0)::text AS prior_cost
+   COALESCE((SELECT SUM(jl.credit_minor) FROM commerce.order_return_lines prior_rl
+    JOIN commerce.order_cancellation_requests prior_rr ON prior_rr.id=prior_rl.request_id AND prior_rr.tenant_id=prior_rl.tenant_id
+    JOIN finance.journal_entries j ON j.tenant_id=prior_rl.tenant_id AND j.source_type IN ('commerce_return_cogs','commerce_return_disposal_loss') AND j.source_id=prior_rl.id::text AND j.status='posted'
+    JOIN finance.journal_lines jl ON jl.journal_entry_id=j.id AND jl.tenant_id=j.tenant_id
+    JOIN finance.accounts a ON a.id=jl.account_id AND a.tenant_id=jl.tenant_id AND a.code='5000'
+    WHERE prior_rl.tenant_id=:tenantId AND prior_rl.order_id=:orderId AND prior_rl.variant_id=:variantId
+      AND prior_rl.status IN ('restocked','disposed')
+      AND (prior_rl.processed_at<:processedAt OR (prior_rl.processed_at=:processedAt AND prior_rl.id<:lineId))),0)::text AS prior_cost
    FROM commerce.order_return_lines rl
    JOIN commerce.order_cancellation_requests rr ON rr.id=rl.request_id AND rr.tenant_id=rl.tenant_id
-   JOIN finance.journal_entries j ON j.tenant_id=rl.tenant_id AND j.source_type IN ('commerce_return_cogs','commerce_return_disposal_loss') AND j.source_id=rl.id::text AND j.status='posted'
-   JOIN finance.journal_lines jl ON jl.journal_entry_id=j.id AND jl.tenant_id=j.tenant_id
-   JOIN finance.accounts a ON a.id=jl.account_id AND a.tenant_id=jl.tenant_id AND a.code='5000'
-   WHERE rl.tenant_id=:tenantId AND rl.order_id=:orderId AND rl.variant_id=:variantId AND rl.status IN ('restocked','disposed')`,
-   {replacements:{tenantId,orderId:line.orderId,variantId:line.variantId},type:QueryTypes.SELECT,transaction:tx});
+   JOIN commerce.order_refunds rf ON rf.id=rr.refund_id AND rf.tenant_id=rr.tenant_id AND rf.status='confirmed'
+   WHERE rl.tenant_id=:tenantId AND rl.order_id=:orderId AND rl.variant_id=:variantId
+    AND rl.status IN ('restocked','disposed')
+    AND (rl.processed_at<:processedAt OR (rl.processed_at=:processedAt AND rl.id<:lineId))`,
+   {replacements:{tenantId,orderId:line.orderId,variantId:line.variantId,processedAt:line.processedAt,lineId:line.id},type:QueryTypes.SELECT,transaction:tx});
   const priorQty=BigInt(prior[0]?.prior_milli??"0");
   const cumulativeQty=priorQty+returnMilli;if(cumulativeQty>BigInt(issue.issuedMilli))throw fail("COMMERCE_RETURN_COGS_CUMULATIVE_QUANTITY_EXCEEDED",409);
   const targetCost=(BigInt(issue.costMinor)*cumulativeQty+BigInt(issue.issuedMilli)/2n)/BigInt(issue.issuedMilli);

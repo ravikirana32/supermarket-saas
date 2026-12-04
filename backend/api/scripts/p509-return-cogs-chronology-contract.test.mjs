@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/finance/service.ts",import.meta.url),"utf8");
+test("P509 blocks later return cost posting while an earlier processed return is not refund-confirmed",()=>{assert.match(service,/COMMERCE_RETURN_COGS_EARLIER_REFUND_PENDING_REQUIRES_REVIEW/);assert.match(service,/f\.status<>'confirmed'/);});
+test("P509 cumulative return quantity includes earlier confirmed returns even when rounded journal delta was zero",()=>{assert.match(service,/JOIN commerce\.order_refunds rf ON rf\.id=rr\.refund_id AND rf\.tenant_id=rr\.tenant_id AND rf\.status='confirmed'/);assert.match(service,/prior_rl\.processed_at<:processedAt/);assert.match(service,/SUM\(rl\.quantity\)/);});
+test("P509 cumulative prior cost includes both restock and disposal journal credits",()=>{assert.match(service,/source_type IN \('commerce_return_cogs','commerce_return_disposal_loss'\)/);assert.match(service,/a\.code='5000'/);});

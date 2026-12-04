@@ -1927,3 +1927,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 ## P508 — P507 disposal accounting source payload correction
 - Repointed the P507 finance service and regression contract to their verified original source blobs. P507's first tree entries had stored SHA text instead of source content; this correction restores the intended disposal-loss implementation and contract without changing their logic.
+
+
+## P509 — Return COGS chronology and cumulative allocation safety
+- Hardened return cost allocation across restock and disposal classifications. Earlier processed return lines without a confirmed refund now block later return-cost posting for the same order/variant, avoiding out-of-order over-allocation. Cumulative quantity now includes earlier confirmed returns even when rounding produced no separate journal, while cumulative prior cost reads both restock and disposal COGS credits.
+- GAP-211 remains PARTIAL for exchange replacement/price-difference settlement and full return/POD lifecycle convergence.

@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P508
-Latest known commit: P508 — see current main branch head
-Next product phase: P509
+Latest completed product phase at this checkpoint: P509
+Latest known commit: P509 — see current main branch head
+Next product phase: P510
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -430,3 +430,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P508 checkpoint
 - Corrected P507 finance service and regression contract Git tree entries to point at verified original source blobs. This supersedes the initial P507 commit's file bodies, which were literal blob IDs. The intended P507 disposal accounting logic is now present as source text.
 - P507 contract remains authored, not executed. GAP-211 remains PARTIAL; local finance/database/build acceptance remains deferred.
+
+
+## P509 checkpoint
+- Hardened cumulative return cost allocation chronology: later return cost posting is blocked while an earlier processed return for the same order/variant has no confirmed refund; prior quantity includes earlier confirmed returns even if a zero-rounded delta produced no journal; prior cost includes both restock and disposal journals.
+- GAP-211 remains PARTIAL for exchange replacement/price-difference settlement and full return/POD convergence.
