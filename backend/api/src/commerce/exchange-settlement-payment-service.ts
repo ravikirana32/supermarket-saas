@@ -69,6 +69,15 @@ export async function confirmOrderExchangeSettlementPayment(tenantId:string,inpu
   if(!rows.length)return null;
   const s=rows[0];
   if(s.settlementType!=="customer_due"||s.amountMinor!==input.amountMinor||String(s.currencyCode).trim().toUpperCase()!==input.currencyCode.toUpperCase())fail("EXCHANGE_PAYMENT_AMOUNT_OR_CURRENCY_MISMATCH",409);
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:lockKey,0))",{replacements:{lockKey:tenantId+":exchange-provider-payment:"+input.providerReference},transaction:tx});
+  const reused=await sequelize.query<any>(`SELECT id,settlement_id AS "settlementId" FROM commerce.order_exchange_settlement_payment_attempts
+   WHERE tenant_id=:tenantId AND provider_reference=:reference AND status='confirmed' AND id<>:attemptId LIMIT 1`,
+   {replacements:{tenantId,reference:input.providerReference,attemptId:s.attemptId},type:QueryTypes.SELECT,transaction:tx});
+  if(reused.length)fail("EXCHANGE_PROVIDER_PAYMENT_REFERENCE_ALREADY_CONSUMED",409);
+  const confirmed=await sequelize.query<any>(`SELECT id FROM commerce.order_exchange_settlement_payment_attempts
+   WHERE tenant_id=:tenantId AND settlement_id=:settlementId AND status='confirmed' AND id<>:attemptId LIMIT 1`,
+   {replacements:{tenantId,settlementId:s.id,attemptId:s.attemptId},type:QueryTypes.SELECT,transaction:tx});
+  if(confirmed.length)fail("EXCHANGE_SETTLEMENT_ALREADY_HAS_CONFIRMED_PAYMENT_ATTEMPT",409);
   const prior=await sequelize.query<any>("SELECT payload_hash FROM commerce.order_exchange_settlement_payment_events WHERE tenant_id=:tenantId AND provider_event_id=:eventId",
    {replacements:{tenantId, eventId:input.providerEventId},type:QueryTypes.SELECT,transaction:tx});
   if(prior.length){if(prior[0].payload_hash!==input.payloadHash)fail("EXCHANGE_PAYMENT_EVENT_ID_COLLISION",409);return {replayed:true,status:s.status};}

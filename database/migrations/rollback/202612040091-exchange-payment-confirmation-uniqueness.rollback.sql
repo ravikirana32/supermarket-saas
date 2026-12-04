@@ -1,0 +1,4 @@
+BEGIN;
+DROP INDEX IF EXISTS commerce.order_exchange_payment_one_confirmed_attempt_uidx;
+DROP INDEX IF EXISTS commerce.order_exchange_payment_confirmed_provider_reference_uidx;
+COMMIT;

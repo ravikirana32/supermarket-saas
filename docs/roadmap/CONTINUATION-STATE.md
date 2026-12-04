@@ -856,3 +856,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added customer-due exchange payment evidence checks for exact amount/currency, provider reference, payment-link identity, payload hash and immutable payment-confirmed event. Store Admin shows the provider evidence fields and issues.
 - GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS/query plan, build, finance and Razorpay sandbox acceptance remain deferred.
 - Next phase: P588. Continue from current main without replaying earlier phases.
+
+
+## P588 checkpoint
+- Added serialized provider payment-reference consumption and one-confirmed-attempt-per-settlement guard; DB partial unique indexes enforce both invariants. Migration preflights historical duplicates and fails safely for manual review.
+- GAP-211 remains PARTIAL. Contract authored, not executed; migration, PostgreSQL concurrency, API/build/browser and Razorpay sandbox acceptance remain deferred.
+- Next phase: P589. Continue from current main without replaying earlier phases.

@@ -1158,3 +1158,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P587 implementation update — 2026-12-04
 - Exchange lifecycle reconciliation now detects incomplete or inconsistent confirmed payment evidence and customer-due amount mismatch. Store Admin displays payment link/reference, confirmed amount/time and evidence issue count.
 - Diagnostics are read-only; GAP-211 remains PARTIAL.
+
+
+## P588 implementation update — 2026-12-04
+- Prevented confirmed provider payment reference reuse across exchange attempts and multiple confirmed attempts for one settlement using transaction advisory locking plus database partial unique indexes. Migration halts for manual review if historical duplicates exist.
+- GAP-211 remains PARTIAL.

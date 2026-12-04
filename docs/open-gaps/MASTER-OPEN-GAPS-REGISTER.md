@@ -2932,3 +2932,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P587 implementation update — Exchange customer payment evidence integrity
 - Added read-only checks for confirmed customer-due payment attempts: exact settlement amount/currency, provider reference and payment-link identity, payload hash, matching immutable payment-confirmed event and settlement-reference consistency. Flags incomplete provider evidence and amount mismatch; Store Admin exposes the evidence.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; source contract is authored but not executed.
+
+
+## P588 implementation update — Exchange payment confirmation uniqueness
+- Added advisory-lock serialization for confirmed provider payment references, explicit rejection of reference reuse and multiple confirmed attempts per settlement. Partial unique indexes enforce the invariants; migration preflight surfaces existing duplicates without modifying history.
+- GAP-211 remains PARTIAL. No gap count/status promotion is made; local DB/concurrency/provider acceptance remains outstanding.

@@ -2318,3 +2318,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P587 — Exchange customer payment evidence integrity
 - Exchange lifecycle reconciliation now checks confirmed customer-due payment attempts for exact settlement amount/currency, provider reference and payment-link identity, payload hash, settlement reference consistency and matching immutable payment-confirmed event. It flags missing or inconsistent provider evidence and payment amount mismatch.
 - Store Admin displays confirmed payment amount, provider reference, payment link, confirmation timestamp and evidence issue count alongside exchange settlement diagnostics. Read-only diagnostics; no payment dispatch/reconciliation is triggered by the view. GAP-211 remains PARTIAL.
+
+
+## P588 — Exchange payment reference consumption uniqueness
+- Confirmed exchange payment reference consumption is now serialized with a transaction advisory lock. A provider payment reference already consumed by another confirmed attempt is rejected; each settlement can have only one confirmed payment attempt.
+- Added database partial unique indexes for tenant-scoped confirmed provider references and one confirmed attempt per settlement, with migration preflight that stops on existing duplicate evidence rather than silently rewriting it. GAP-211 remains PARTIAL pending historical data review and runtime/provider acceptance.

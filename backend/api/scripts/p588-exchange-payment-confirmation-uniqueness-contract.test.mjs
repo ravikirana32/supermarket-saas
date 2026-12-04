@@ -1,0 +1,8 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/commerce/exchange-settlement-payment-service.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../database/migrations/202612040091-exchange-payment-confirmation-uniqueness.sql",import.meta.url),"utf8");
+const rollback=fs.readFileSync(new URL("../../../database/migrations/rollback/202612040091-exchange-payment-confirmation-uniqueness.rollback.sql",import.meta.url),"utf8");
+test("P588 serializes provider payment reference consumption and prevents reuse across exchange settlements",()=>{assert.match(service,/pg_advisory_xact_lock/);assert.match(service,/EXCHANGE_PROVIDER_PAYMENT_REFERENCE_ALREADY_CONSUMED/);});
+test("P588 prevents multiple confirmed payment attempts for one exchange settlement",()=>{assert.match(service,/EXCHANGE_SETTLEMENT_ALREADY_HAS_CONFIRMED_PAYMENT_ATTEMPT/);assert.match(migration,/order_exchange_payment_one_confirmed_attempt_uidx/);});
+test("P588 database enforces unique confirmed provider payment references and preflights historical collisions",()=>{assert.match(migration,/order_exchange_payment_confirmed_provider_reference_uidx/);assert.match(migration,/EXCHANGE_DUPLICATE_CONFIRMED_PROVIDER_PAYMENT_REFERENCES_REQUIRE_REVIEW/);});
+test("P588 rollback removes only the two confirmation uniqueness indexes",()=>{assert.match(rollback,/DROP INDEX IF EXISTS commerce\.order_exchange_payment_one_confirmed_attempt_uidx/);assert.match(rollback,/DROP INDEX IF EXISTS commerce\.order_exchange_payment_confirmed_provider_reference_uidx/);});
