@@ -259,3 +259,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P382 implementation update — 2026-12-04
 - Added encrypted supplier PAN profiles, PAN-holder/legal-entity matching, masked-only reads and MFA maker-checker finance review with append-only tenant audit.
 - This is manual finance review only; no government PAN issuer verification is claimed. GAP-204 remains PARTIAL for issuer verification, document storage, foreign supplier tax identity and statutory TDS reporting.
+
+
+## Section F — P383 implementation update — 2026-12-04
+- Added a bounded, finance-MFA-protected supplier TDS register CSV with masked PAN, legal entity, taxable base, effective rate, withheld amount, certificate and journal references.
+- The export includes nil-rate certificate taxable bases, blocks formula injection, returns a SHA-256 digest and records an immutable tenant audit row. It is not an official eTDS/FVU filing file.
+- GAP-204 remains PARTIAL for issuer verification, secure document storage, official statutory filing and three-way exception resolution. Local validation remains owner-deferred.

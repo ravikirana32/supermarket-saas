@@ -7,6 +7,7 @@ import {issueSupplierCreditNote,listSupplierCreditNotes} from "./supplier-credit
 import {createSupplierPaymentApprovalRequest,reviewSupplierPaymentApprovalRequest,listSupplierPaymentApprovalRequests} from "./supplier-payment-approval-service.js";
 import {createSupplierTdsCertificate,verifySupplierTdsCertificate,revokeSupplierTdsCertificate,listSupplierTdsCertificates} from "./supplier-tds-certificate-service.js";
 import {createSupplierTdsRule,listSupplierTdsRules,previewSupplierTds} from "./supplier-tds-governance-service.js";
+import {exportSupplierTdsRegister} from "./supplier-tds-register-service.js";
 import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
 import {z} from "zod";
 import {createAccountingExport,listAccountingExportRuns} from "./accounting-export-service.js";
@@ -331,6 +332,18 @@ financeRouter.post("/finance/supplier-tds-rules/preview",requireTenantPermission
  try{const p=z.object({sectionCode:z.string().trim().min(2).max(20),paymentDate:z.string().date(),supplierId:z.string().uuid(),taxableBaseMinor:z.string().regex(/^\\d{1,16}$/)}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await previewSupplierTds(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/supplier-tds-register.csv",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{
+  const p=z.object({fromDate:z.string().date(),toDate:z.string().date(),sectionCode:z.string().trim().min(2).max(20).optional(),supplierId:z.string().uuid().optional()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const result=await exportSupplierTdsRegister(req.tenant!.tenantId,req.auth!.userId,p.data);
+  res.setHeader("content-type","text/csv; charset=utf-8");
+  res.setHeader("content-disposition",`attachment; filename="${result.fileName}"`);
+  res.setHeader("x-export-sha256",result.sha256);
+  res.setHeader("x-export-row-count",String(result.rowCount));
+  return res.status(200).send(result.csv);
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/supplier-payment-requests",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{

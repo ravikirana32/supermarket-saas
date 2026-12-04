@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const service=fs.readFileSync(new URL("./supplier-tds-register-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("./routes.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../../database/migrations/202612040006-supplier-tds-register-export.sql",import.meta.url),"utf8");
+test("P383 scopes TDS register by tenant, supplier, section and date range",()=>{assert.match(service,/p\.tenant_id=:tenantId/);assert.match(service,/p\.payment_date BETWEEN :fromDate AND :toDate/);assert.match(service,/p\.tds_section=:section/);assert.match(service,/i\.supplier_id=:supplierId/);});
+test("P383 includes masked PAN and nil-rate taxable bases without exposing PAN",()=>{assert.match(service,/tp\.pan_masked AS "panMasked"/);assert.match(service,/p\.tds_base_minor>0/);assert.match(service,/p\.tds_amount_minor::text/);assert.doesNotMatch(service,/pan_ciphertext|pan_number/i);});
+test("P383 applies bounded, formula-safe CSV with SHA-256 audit",()=>{assert.match(service,/LIMIT 50001/);assert.match(service,/SUPPLIER_TDS_REGISTER_ROW_LIMIT_EXCEEDED/);assert.ok(service.includes("if(/^[\\s\\u0000-\\u001f]*[=+\\-@]/.test(text))"));assert.match(service,/createHash\("sha256"\)/);});
+test("P383 requires MFA and writes append-only tenant audit",()=>{assert.match(routes,/supplier-tds-register\.csv.*requireRecentMfa/);assert.match(migration,/FORCE ROW LEVEL SECURITY/);assert.match(migration,/supplier_tds_register_exports_no_update_delete/);});

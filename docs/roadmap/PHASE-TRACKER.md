@@ -2562,3 +2562,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added a tenant-scoped supplier tax profile with AES-256-GCM PAN encryption, keyed HMAC duplicate detection, masked-only reads and PAN-holder/legal-entity consistency validation.
 - Submission and independent finance review require recent MFA; immutable audit events capture evidence reference and review decision. The result is explicitly manual finance review, not government issuer verification.
 - GAP-204 remains PARTIAL for issuer verification, document storage, broader residency/PAN cases, statutory TDS reporting and three-way exception closure. Local key provisioning and runtime validation remain owner-deferred.
+
+
+## P383 — Supplier TDS withholding register export
+- Added a finance-MFA-protected CSV register with bounded 366-day date range, optional supplier/section filters and 50,000-row limit.
+- Export includes masked PAN, taxpayer class, taxable base, rate, TDS amount, certificate reference and posted journal ID; nil-rate certificate taxable bases are included.
+- Added formula-injection protection, SHA-256 digest and append-only tenant audit. This is an accountant register, not an official eTDS/FVU filing file.
+- GAP-204 remains PARTIAL for issuer verification, secure document storage, official statutory filing and three-way exception resolution. Local validation remains owner-deferred.
