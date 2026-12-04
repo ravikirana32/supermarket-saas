@@ -2428,3 +2428,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P483 implementation update — Partial seller reserve release
 - Added cumulative released/pending reserve balances, idempotent partial release requests, portion-level transfer/netting finalization, independent rejection, definitive failure rollback and Superadmin partial-release controls.
 - GAP-182 remains PARTIAL: accounting journal mapping, provider sandbox acceptance, finance sign-off and runtime/database/browser validation remain outstanding.
+
+## P485 implementation update — Marketplace seller reserve account mapping
+- Aligned live payout-accrual and reserve-release cash journal lines to the established platform payment-clearing account, consistent with the P484 historical backfill. Added source regression coverage.
+- GAP-182 remains PARTIAL for finance sign-off, Razorpay provider sandbox acceptance and runtime accounting validation. No gap-count/status promotion is made.
