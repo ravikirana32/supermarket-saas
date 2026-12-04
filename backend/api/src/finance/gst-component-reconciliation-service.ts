@@ -24,7 +24,10 @@ export async function getGstComponentReconciliation(tenantId:string,input:{from:
  const itcTreatmentSummary={eligibleTaxMinor:purchaseHsn.groups.filter((x:any)=>x.itcTreatment==="eligible").reduce((v:bigint,x:any)=>v+BigInt(x.taxMinor),0n).toString(),
   ineligibleTaxMinor:purchaseHsn.groups.filter((x:any)=>x.itcTreatment==="ineligible").reduce((v:bigint,x:any)=>v+BigInt(x.taxMinor),0n).toString(),
   blockedTaxMinor:purchaseHsn.groups.filter((x:any)=>x.itcTreatment==="blocked").reduce((v:bigint,x:any)=>v+BigInt(x.taxMinor),0n).toString(),
-  pendingReviewTaxMinor:purchaseHsn.groups.filter((x:any)=>x.itcTreatment==="pending_review").reduce((v:bigint,x:any)=>v+BigInt(x.taxMinor),0n).toString()};
+  pendingReviewTaxMinor:purchaseHsn.groups.filter((x:any)=>x.itcTreatment==="pending_review").reduce((v:bigint,x:any)=>v+BigInt(x.taxMinor),0n).toString(),
+  approvedReversalMinor:purchaseHsn.groups.reduce((v:bigint,x:any)=>v+BigInt(x.approvedItcReversalMinor??"0"),0n).toString(),
+  pendingReversalMinor:purchaseHsn.groups.reduce((v:bigint,x:any)=>v+BigInt(x.pendingItcReversalMinor??"0"),0n).toString(),
+  netEligibleTaxMinor:purchaseHsn.groups.reduce((v:bigint,x:any)=>v+BigInt(x.netEligibleItcMinor??"0"),0n).toString()};
  const output=summary.outward,inputTax=summary.inward;
  const componentDifferenceBeforeEligibilityAndRcm={
   cgstMinor:(BigInt(output.cgstMinor)-BigInt(inputTax.cgstMinor)).toString(),
