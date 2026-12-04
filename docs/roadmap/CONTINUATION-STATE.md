@@ -169,3 +169,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Strengthened TDS readiness with liability-account validation, effective-dated rule/section and certificate validity checks; added current outstanding TDS liability balances and approved-but-unmatched challan counts. Store Admin surfaces remittance readiness.
 - Internal readiness only, not government issuer/challan verification or Form 24Q/26Q/eTDS/FVU filing. GAP-204 remains PARTIAL. Contract authored, not executed; local build/PostgreSQL/RLS/API/browser acceptance owner-deferred.
 - Next phase: P464. Continue autonomously from current main.
+
+
+## P464 checkpoint
+- Added supplier invoice ITC review queue with evidence-backed eligible/ineligible/blocked decisions, invoice-creator separation, recent MFA, forced RLS and append-only events. Reverse-charge ITC eligible requires applicable RCM review and eligible RCM assessment. Purchase HSN summary and GST pack include ITC classification.
+- Internal review only, not legal ITC certification or GSTN filing. GAP-203 remains PARTIAL for statutory blocked-credit rules, reversals/adjustments and external acceptance. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
+- Next phase: P465. Continue autonomously from current main.
