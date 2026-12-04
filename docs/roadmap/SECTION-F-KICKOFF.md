@@ -446,3 +446,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - MFA maker-checker review, masked identifiers, country-bound authenticated encryption and append-only event evidence are implemented.
 - Treaty claims are not automatically used to reduce withholding. GAP-204 remains PARTIAL for secure document upload/storage, government verification, official eTDS/FVU filing and three-way exception resolution.
 - Local migration/RLS, encryption-key, build/typecheck and supplier-portal browser acceptance remain owner-deferred.
+
+
+## Section F — P437 correction — 2026-12-04
+- Repaired the foreign tax profile service export and ensured the P436 supplier portal/procurement imports resolve to actual service implementations.
+- Corrected the GAP-204 register description to remove duplicate and contradictory foreign tax identity wording.
+- Runtime/typecheck acceptance remains owner-deferred.

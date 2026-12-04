@@ -1724,3 +1724,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P435 | Marketplace FX provider operational monitoring | Source delivered - runtime pending | Best-effort quote telemetry for success/failure, latency and quote freshness; bounded Superadmin health summaries and recent observations |
 
 | P436 | Foreign supplier tax identity and review lifecycle | Source delivered - runtime pending | Encrypted country-bound foreign TIN, masked portal/admin views, supplier submission and MFA maker-checker review; no automatic treaty withholding |
+
+| P437 | Foreign supplier tax profile service export correction | Source delivered - runtime pending | Exported the foreign tax input contract and committed service implementation required by P436 portal/admin routes |

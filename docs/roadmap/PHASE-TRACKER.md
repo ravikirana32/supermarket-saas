@@ -2913,3 +2913,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Supplier portal can submit and list foreign tax profiles; procurement users can inspect profiles and perform MFA maker-checker review. Resubmission resets approval and appends immutable event evidence.
 - Treaty relief is recorded as a claim only; withholding remains on domestic rules until separate treaty-specific rule governance is approved. GAP-204 remains PARTIAL for secure document storage, government issuer verification, official filing and three-way exception resolution.
 - Local migration/RLS, encryption-key, TypeScript/build and browser/API acceptance remain owner-deferred.
+
+
+## P437 — P436 foreign tax service export correction
+- Corrected the P436 service module so its exported ForeignTaxInput contract and foreign TIN create/list/review service implementations are present for the procurement and supplier-portal imports.
+- Reconciled GAP-204 wording to distinguish P436-delivered foreign identity capture from remaining secure document storage, government verification, official filing and three-way exception handling.
+- P436 source contract tests remain authored but unexecuted; local TypeScript/build/API/database acceptance remains owner-deferred.
