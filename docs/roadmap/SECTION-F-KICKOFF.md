@@ -511,3 +511,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P451 implementation update — 2026-12-04
 - Added optional HSN/SAC capture on supplier invoice lines, purchase register export and date-bounded supplier input HSN/SAC tax summary in Store Admin.
 - GAP-203 remains PARTIAL; supplier-provided codes require verification, historical invoices remain unclassified, and ITC eligibility/statutory adjustments/reverse charge/official filing remain outstanding. Local migration/build/API/PostgreSQL/RLS/browser acceptance remains owner-deferred.
+
+## Section F — P452 implementation update — 2026-12-04
+- Added supplier invoice line reverse-charge classification, Store Admin entry, GST purchase register export and separate grouping in supplier input HSN summary.
+- GAP-203 remains PARTIAL; actual RCM liability/journals, ITC eligibility, statutory return preparation and official filing remain outstanding. Local migration/build/API/PostgreSQL/RLS/browser acceptance remains owner-deferred.
