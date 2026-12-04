@@ -13,6 +13,7 @@ import {previewGstHsnBackfill,createGstHsnBackfillRequest,reviewGstHsnBackfillRe
 import {listSupplierInvoiceRcmReviewQueue,reviewSupplierInvoiceRcmLine,createSupplierInvoiceRcmAssessment} from "./supplier-invoice-rcm-review-service.js";
 import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRequest,listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
+import {createSupplierTdsPaymentRequest,reviewSupplierTdsPaymentRequest,listSupplierTdsPaymentRequests} from "./supplier-tds-payment-service.js";
 import {getGstComponentReconciliation} from "./gst-component-reconciliation-service.js";
 import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
 import {z} from "zod";
@@ -489,6 +490,24 @@ financeRouter.post("/finance/supplier-invoice-rcm-payment-requests/:requestId/re
  try{const id=z.string().uuid().safeParse(req.params.requestId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
   return res.json({data:await reviewSupplierInvoiceRcmPaymentRequest(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/supplier-tds-payment-requests",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{return res.json({data:await listSupplierTdsPaymentRequests(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-tds-payment-requests",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({challanReference:z.string().trim().min(4).max(120),paymentReference:z.string().trim().min(4).max(120),
+  paymentDate:z.string().date(),bankAccountCode:z.string().trim().min(2).max(24),
+  allocations:z.array(z.object({liabilityAccountId:z.string().uuid(),amountMinor:z.string().regex(/^\\d{1,14}$/)}).strict()).min(1).max(20)
+ }).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createSupplierTdsPaymentRequest(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-tds-payment-requests/:requestId/review",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.requestId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.json({data:await reviewSupplierTdsPaymentRequest(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/supplier-tds-certificates",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
