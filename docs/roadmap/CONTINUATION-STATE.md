@@ -306,3 +306,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Superadmin displays released/pending/available reserve amounts. GAP-182 remains PARTIAL for accounting journal mapping, provider sandbox, finance sign-off and runtime acceptance.
 - Contract authored but not executed. Migration/rollback, PostgreSQL/concurrency, TypeScript/build, Razorpay sandbox, API/browser and finance sign-off remain owner-deferred.
 - Next phase: P484. Continue from current main without replaying history.
+
+
+## P484–P485 checkpoint
+- P484 exposes seller reserve hold/release journal references and counts accounting exceptions in the Superadmin reserve view.
+- P485 aligns live reserve cash journal postings to the established `1010-PAYMENT-CLEARING` account used by platform payment posting and P484 historical backfill; seller payable, reserve payable and recovery receivable mappings are retained.
+- P485 contract authored but not executed. PostgreSQL migration/rollback, journal balance/account existence, concurrency, build and Superadmin acceptance remain owner-deferred. GAP-182 remains PARTIAL for finance sign-off, provider sandbox and runtime accounting acceptance.
+- Next phase: P486. Continue autonomously from current main; do not replay historical phases.
