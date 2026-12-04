@@ -18,6 +18,16 @@ CREATE TABLE finance.gst_return_period_reviews(
  CHECK(review_note IS NULL OR length(trim(review_note))>=5)
 );
 CREATE UNIQUE INDEX gst_return_period_review_approved_snapshot_idx ON finance.gst_return_period_reviews(tenant_id,return_type,period_from,period_to,source_pack_sha256) WHERE status='approved';
+ALTER TABLE finance.gst_return_submissions ADD COLUMN period_review_id UUID;
+ALTER TABLE finance.gst_return_submissions ADD CONSTRAINT gst_return_submissions_period_review_fk
+ FOREIGN KEY(period_review_id,tenant_id) REFERENCES finance.gst_return_period_reviews(id,tenant_id) ON DELETE RESTRICT;
+CREATE INDEX gst_return_submissions_period_review_idx ON finance.gst_return_submissions(tenant_id,period_review_id) WHERE period_review_id IS NOT NULL;
+CREATE FUNCTION finance.guard_gst_return_submission_period_review_p482() RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+ IF NEW.period_review_id IS DISTINCT FROM OLD.period_review_id THEN RAISE EXCEPTION 'GST_RETURN_SUBMISSION_PERIOD_REVIEW_IMMUTABLE'; END IF;
+ RETURN NEW;
+END $;
+CREATE TRIGGER gst_return_submission_period_review_guard BEFORE UPDATE ON finance.gst_return_submissions FOR EACH ROW EXECUTE FUNCTION finance.guard_gst_return_submission_period_review_p482();
 CREATE TABLE finance.gst_return_period_review_events(
  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id UUID NOT NULL,review_id UUID NOT NULL,
  actor_user_id UUID NOT NULL REFERENCES identity.users(id) ON DELETE RESTRICT,
