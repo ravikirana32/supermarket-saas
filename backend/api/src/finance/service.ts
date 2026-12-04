@@ -1826,25 +1826,25 @@ export async function reviewFiscalPeriodReopenRequest(tenantId:string,userId:str
 export async function getGstRateSummary(tenantId:string,input:{from:string;to:string;storeId?:string|null}){
  if(input.to<input.from)throw fail("INVALID_DATE_RANGE",400);
  return withTenantTransaction(tenantId,async tx=>{
-  const rows=await sequelize.query<any>(`SELECT source_type AS "sourceType",cgst_bps AS "cgstRateBps",sgst_bps AS "sgstRateBps",igst_bps AS "igstRateBps",cess_bps AS "cessRateBps",
+  const rows=await sequelize.query<any>(`SELECT source_type AS "sourceType",hsn_sac_code AS "hsnSacCode",cgst_bps AS "cgstRateBps",sgst_bps AS "sgstRateBps",igst_bps AS "igstRateBps",cess_bps AS "cessRateBps",
    COUNT(*)::int AS "lineCount",COALESCE(SUM(taxable_minor),0)::text AS "taxableMinor",
    COALESCE(SUM(cgst_minor),0)::text AS "cgstMinor",COALESCE(SUM(sgst_minor),0)::text AS "sgstMinor",
    COALESCE(SUM(igst_minor),0)::text AS "igstMinor",COALESCE(SUM(cess_minor),0)::text AS "cessMinor",
    COALESCE(SUM(tax_minor),0)::text AS "taxMinor"
    FROM (
-    SELECT 'pos'::text source_type,bl.cgst_bps,bl.sgst_bps,bl.igst_bps,bl.cess_bps,bl.taxable_minor,bl.cgst_minor,bl.sgst_minor,bl.igst_minor,bl.cess_minor,bl.tax_minor
+    SELECT 'pos'::text source_type,bl.hsn_sac_code,bl.cgst_bps,bl.sgst_bps,bl.igst_bps,bl.cess_bps,bl.taxable_minor,bl.cgst_minor,bl.sgst_minor,bl.igst_minor,bl.cess_minor,bl.tax_minor
     FROM billing.bill_lines bl JOIN billing.bills b ON b.id=bl.bill_id AND b.tenant_id=bl.tenant_id
     WHERE bl.tenant_id=:tenantId AND b.status IN ('posted','partially_refunded','refunded')
      AND b.posted_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
      AND (:storeId IS NULL OR b.store_id=:storeId)
     UNION ALL
-    SELECT 'ecommerce'::text,ol.cgst_bps,ol.sgst_bps,ol.igst_bps,ol.cess_bps,ol.taxable_minor,ol.cgst_minor,ol.sgst_minor,ol.igst_minor,ol.cess_minor,ol.tax_minor
+    SELECT 'ecommerce'::text,ol.hsn_sac_code,ol.cgst_bps,ol.sgst_bps,ol.igst_bps,ol.cess_bps,ol.taxable_minor,ol.cgst_minor,ol.sgst_minor,ol.igst_minor,ol.cess_minor,ol.tax_minor
     FROM commerce.order_lines ol JOIN commerce.orders o ON o.id=ol.order_id AND o.tenant_id=ol.tenant_id
     WHERE ol.tenant_id=:tenantId AND o.status='completed' AND o.payment_status IN ('paid','refunded')
      AND o.placed_at::date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
      AND (:storeId IS NULL OR o.store_id=:storeId)
    ) outward
-   GROUP BY source_type,cgst_bps,sgst_bps,igst_bps,cess_bps
+   GROUP BY source_type,hsn_sac_code,cgst_bps,sgst_bps,igst_bps,cess_bps
    ORDER BY source_type,cgst_bps,sgst_bps,igst_bps,cess_bps LIMIT 5001`,
    {replacements:{tenantId,fromDate:input.from,toDate:input.to,storeId:input.storeId??null},type:QueryTypes.SELECT,transaction:tx});
   if(rows.length>5000)throw fail("GST_RATE_SUMMARY_ROW_LIMIT_EXCEEDED",413);
