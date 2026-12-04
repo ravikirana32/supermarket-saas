@@ -8,6 +8,7 @@ import {validateRazorpayWebhookEnvelope} from "./razorpay-webhook-contract.js";
 import {assessRefundWebhook} from "./refund-webhook-policy.js";
 import {assessPaymentCapture,assessPaymentFailure} from "./payment-capture-webhook-policy.js";
 import {assessMarketplaceTransferSnapshot,assessTransferWebhookTransition,matchesMarketplaceTransfer} from "./transfer-webhook-policy.js";
+import {postMarketplaceSellerReserveJournalInTransaction} from "../platform/finance-ledger-service.js";
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
 const credentials=()=>{const keyId=process.env.RAZORPAY_KEY_ID?.trim(),keySecret=process.env.RAZORPAY_KEY_SECRET?.trim();if(!keyId||!keySecret)fail("RAZORPAY_NOT_CONFIGURED",503);return {keyId:keyId!,keySecret:keySecret!};};
@@ -675,9 +676,16 @@ export async function postMarketplacePlatformCommissionLedgerInTransaction(tx:an
 export async function applyMarketplaceSellerReserveHoldsInTransaction(tx:any,userId:string,attemptId:string,parentOrderId:string,snapshot:any[]){
  for(const item of snapshot){
   const amount=String(item.reserveAmount??"0");if(!/^[1-9][0-9]*$/.test(amount))continue;
-  const rows=await sequelize.query<any>("UPDATE marketplace.parent_payment_seller_reserves SET status='held',hold_until=now()+make_interval(days=>hold_days),updated_at=now() WHERE attempt_id=:attemptId AND parent_child_id=:childId AND user_id=:userId AND status='reserved' RETURNING id,tenant_id,hold_until",{replacements:{attemptId,childId:item.parentChildId,userId},type:QueryTypes.SELECT,transaction:tx});
+  const rows=await sequelize.query<any>("UPDATE marketplace.parent_payment_seller_reserves SET status='held',hold_until=now()+make_interval(days=>hold_days),updated_at=now() WHERE attempt_id=:attemptId AND parent_child_id=:childId AND user_id=:userId AND status='reserved' RETURNING id,tenant_id,hold_until,currency_code,reserve_amount_minor::text AS reserve_amount_minor",{replacements:{attemptId,childId:item.parentChildId,userId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length){const prior=await sequelize.query<any>("SELECT status FROM marketplace.parent_payment_seller_reserves WHERE attempt_id=:attemptId AND parent_child_id=:childId AND user_id=:userId",{replacements:{attemptId,childId:item.parentChildId,userId},type:QueryTypes.SELECT,transaction:tx});if(prior[0]?.status==="held")continue;fail("MARKETPLACE_SELLER_RESERVE_HOLD_FINALIZATION_CONFLICT",409);}
   await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_events(reserve_id,attempt_id,parent_order_id,user_id,tenant_id,event_key,event_type,metadata) VALUES(:reserveId,:attemptId,:parentId,:userId,:tenantId,:eventKey,'reserve_held',CAST(:metadata AS jsonb)) ON CONFLICT(tenant_id,event_key) DO NOTHING",{replacements:{reserveId:rows[0].id,attemptId,parentId:parentOrderId,userId,tenantId:rows[0].tenant_id,eventKey:"seller-reserve-held:"+attemptId+":"+item.parentChildId,metadata:JSON.stringify({reserveAmountMinor:amount,holdUntil:rows[0].hold_until,policyVersion:item.reservePolicyVersion})},transaction:tx});
+  const reserveMinor=BigInt(amount),sellerTransferMinor=BigInt(String(item.amount??"0")),grossMinor=BigInt(String(item.gross??"0")),commissionMinor=BigInt(String(item.commission??"0")),recoveryOffsetMinor=BigInt(String(item.recoveryOffset??"0"));
+  if(grossMinor!==sellerTransferMinor+reserveMinor+commissionMinor+recoveryOffsetMinor)fail("MARKETPLACE_SELLER_PAYOUT_ACCRUAL_ALLOCATION_MISMATCH",409);
+  const sellerEntitlement=(sellerTransferMinor+reserveMinor).toString(),currencyCode=String(rows[0].currency_code??"INR");
+  await postMarketplaceSellerReserveJournalInTransaction(tx,{sourceType:"marketplace_seller_payout_accrual",sourceId:rows[0].id,tenantId:rows[0].tenant_id,currencyCode,memo:"Marketplace seller payout entitlement accrual",actorUserId:userId,
+   lines:[{accountCode:"1010-PAYMENT-CLEARING",debitMinor:sellerEntitlement,creditMinor:"0"},{accountCode:"2100-SELLER-PAYOUT-PAYABLE",debitMinor:"0",creditMinor:sellerEntitlement}]});
+  await postMarketplaceSellerReserveJournalInTransaction(tx,{sourceType:"marketplace_seller_reserve_hold",sourceId:rows[0].id,tenantId:rows[0].tenant_id,currencyCode,memo:"Marketplace seller reserve liability reclassification",actorUserId:userId,
+   lines:[{accountCode:"2100-SELLER-PAYOUT-PAYABLE",debitMinor:amount,creditMinor:"0"},{accountCode:"2110-SELLER-RESERVE-PAYABLE",debitMinor:"0",creditMinor:amount}]});
  }
 }
 
