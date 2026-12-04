@@ -2974,3 +2974,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P449 — Governed historical HSN/SAC backfill
 - Added source provenance on POS/ecommerce HSN/SAC snapshots and a bounded historical candidate preview. Added recent-MFA finance maker-checker requests; approval revalidates source line and unchanged catalogue code before applying, with forced tenant RLS and append-only evidence.
 - Requester cannot approve own request; current catalogue code is not assumed historically correct and must be explicitly confirmed by finance. GAP-203 remains PARTIAL. Migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
+
+## P450 — HSN/SAC quantity and unit-wise outward GST summary
+- Extended the outward POS/ecommerce HSN/SAC and rate-component summary with line quantities and catalogue unit codes; grouping keeps HSN/SAC, unit and tax-rate dimensions separate. Store Admin describes the report as management preparation only.
+- GAP-203 remains PARTIAL for certified UQC/HSN statutory format, code verification, return adjustments, reverse charge and filing. Runtime/build/database/browser acceptance remains owner-deferred.
