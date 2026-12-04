@@ -739,7 +739,7 @@ async function finalizeMarketplaceSellerReserveReleasePortion(tx:any,request:any
   {replacements:{reserveId:request.reserve_id,attemptId:request.attempt_id,parentId:request.parent_order_id,userId:request.user_id,tenantId:request.tenant_id,eventKey:"seller-reserve-release-portion:"+request.id,eventType:full?"reserve_released":"reserve_partial_release",metadata:JSON.stringify({releaseRequestId:request.id,releaseAmountMinor:amount,reserveAmountMinor:reserve[0].reserveAmountMinor,releasedAmountMinor:reserve[0].releasedAmountMinor,pendingReleaseAmountMinor:reserve[0].pendingReleaseAmountMinor,providerTransferId,recoveryOffsetMinor:request.recovery_offset_minor??"0",reason,actorId})},transaction:tx});
  return reserve[0];
 }
-async function releaseMarketplaceSellerReservePendingPortion(tx:any,request:any,reason:string){
+async function releaseMarketplaceSellerReservePendingPortion(tx:any,request:any){
  const amount=String(request.reserve_amount_minor??request.amount_minor);
  const rows=await sequelize.query<any>("UPDATE marketplace.parent_payment_seller_reserves SET pending_release_amount_minor=pending_release_amount_minor-:amount::bigint,updated_at=now() WHERE id=:reserveId AND user_id=:userId AND status='held' AND pending_release_amount_minor>=:amount::bigint RETURNING pending_release_amount_minor::text AS \"pendingReleaseAmountMinor\",released_amount_minor::text AS \"releasedAmountMinor\"",
   {replacements:{amount,reserveId:request.reserve_id,userId:request.user_id},type:QueryTypes.SELECT,transaction:tx});
@@ -783,7 +783,7 @@ async function recordMarketplaceSellerReserveReleaseTransfer(actorId:string,requ
   }
   if(next==="failed"&&rows.length){
    await releaseMarketplaceSellerReserveReceivableOffsets(tx,request,actorId);
-   await releaseMarketplaceSellerReservePendingPortion(tx,request,"provider_transfer_failed");
+   await releaseMarketplaceSellerReservePendingPortion(tx,request);
   }
   await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_release_events(release_request_id,reserve_id,attempt_id,parent_order_id,user_id,tenant_id,actor_user_id,event_key,event_type,metadata) VALUES(:requestId,:reserveId,:attemptId,:parentId,:userId,:tenantId,:actor,:eventKey,:eventType,CAST(:metadata AS jsonb)) ON CONFLICT(tenant_id,event_key) DO NOTHING",
    {replacements:{requestId:request.id,reserveId:request.reserve_id,attemptId:request.attempt_id,parentId:request.parent_order_id,userId:request.user_id,tenantId:request.tenant_id,actor:actorId,eventKey:"release-transfer-state:"+request.id+":"+next,eventType:"transfer_"+next,metadata:JSON.stringify({providerTransferId:transfer.id,providerStatus:transfer.status,amountMinor:request.amount_minor})},transaction:tx});
@@ -927,7 +927,7 @@ export async function rejectMarketplaceSellerReserveRelease(actorId:string,relea
   const request=rows[0];
   if(request.status!=="requested")fail("MARKETPLACE_SELLER_RESERVE_RELEASE_NOT_PENDING_APPROVAL",409);
   if(String(request.requested_by)===actorId)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_SELF_REJECTION_FORBIDDEN",403);
-  await releaseMarketplaceSellerReservePendingPortion(tx,request,"operator_rejected");
+  await releaseMarketplaceSellerReservePendingPortion(tx,request);
   await sequelize.query("UPDATE marketplace.parent_payment_seller_reserve_releases SET status='cancelled',cancelled_at=now(),cancelled_by=:actor,cancellation_reason=:reason,failure_code='OPERATOR_REJECTED',updated_at=now() WHERE id=:id AND status='requested'",
    {replacements:{actor:actorId,reason:note,id:releaseRequestId},transaction:tx});
   await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_release_events(release_request_id,reserve_id,attempt_id,parent_order_id,user_id,tenant_id,actor_user_id,event_key,event_type,metadata) VALUES(:requestId,:reserveId,:attemptId,:parentId,:userId,:tenantId,:actor,:eventKey,'release_rejected',CAST(:metadata AS jsonb))",
