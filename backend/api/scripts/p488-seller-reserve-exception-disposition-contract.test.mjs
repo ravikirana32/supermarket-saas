@@ -9,3 +9,5 @@ test("P488 Superadmin exposes exception review controls",()=>{assert.match(ui,/S
 test("P489 serializes exception proposal lifecycle and rejects mismatched idempotency replay",()=>{assert.match(routes,/WHERE id=:id FOR UPDATE/);assert.match(routes,/SELLER_RESERVE_EXCEPTION_HAS_PENDING_OR_APPROVED_DISPOSITION/);assert.match(routes,/SELLER_RESERVE_RESOLUTION_IDEMPOTENCY_CONFLICT/);});
 
 test("P493 revalidates corrected journal at independent approval time under a request row lock",()=>{assert.match(routes,/CORRECTION_JOURNAL_INVALID_AT_REVIEW_TIME/);assert.match(routes,/correction_journal_id AS journal,exception_id AS exception/);});
+
+test("P494 requires exact 1010 debit and 1020 credit for a confirmed release at approval time",()=>{assert.match(routes,/legacy_debit/);assert.match(routes,/marketplace_credit/);assert.match(routes,/x\.status='confirmed'/);assert.match(routes,/other_debits!=="0"/);assert.match(routes,/other_credits!=="0"/);});

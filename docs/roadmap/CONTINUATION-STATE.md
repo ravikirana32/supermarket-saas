@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P493
-Latest known commit: P493 — see current main branch head
-Next product phase: P494
+Latest completed product phase at this checkpoint: P494
+Latest known commit: P494 — see current main branch head
+Next product phase: P495
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -355,3 +355,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P493 checkpoint
 - Corrected disposition approval now rechecks the referenced P486 reclassification journal at review time, verifying same tenant, same release, correct source type and balanced totals while locking the request row.
 - GAP-182 remains PARTIAL; database concurrency/runtime acceptance remains outstanding.
+
+
+## P494 checkpoint
+- Corrected disposition approval now revalidates the confirmed release and exact account-level 1010 debit / 1020 credit mapping for the release amount, rejecting unexpected account balances.
+- GAP-182 remains PARTIAL; local database/finance acceptance remains outstanding.

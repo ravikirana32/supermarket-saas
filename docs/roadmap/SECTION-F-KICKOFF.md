@@ -691,3 +691,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P493 implementation update — 2026-12-04
 - Independent approval now revalidates corrected journal evidence at decision time under a request row lock, preventing approval against missing, unbalanced or cross-release/cross-tenant evidence.
 - GAP-182 remains PARTIAL.
+
+
+## P494 implementation update — 2026-12-04
+- Corrected reserve exception approval now requires the source release to remain confirmed and the reclassification journal to debit legacy 1010 and credit dedicated 1020 for the exact release amount, with no unexpected account balances.
+- GAP-182 remains PARTIAL.

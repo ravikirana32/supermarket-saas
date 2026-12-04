@@ -3161,3 +3161,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P493 — Decision-time correction journal revalidation
 - Added request-row locking and approval-time revalidation of corrected reserve journal evidence against the same tenant/release and balanced P486 reclassification journal.
 - GAP-182 remains PARTIAL; contract extended but not executed.
+
+
+## P494 — Exact correction journal account validation
+- Corrected disposition approval now checks the confirmed source release and exact 1010-to-1020 reclassification amounts/accounts, including zero unexpected account balances.
+- GAP-182 remains PARTIAL; source contract extended, not executed.

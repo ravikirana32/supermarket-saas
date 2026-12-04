@@ -1854,3 +1854,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P493 — Decision-time correction journal revalidation
 - Independent approval now locks the resolution request and revalidates a corrected proposal's journal at review time: same tenant, exact exception release, P486 reclassification source and balanced debit/credit totals.
 - This closes the gap between proposal-time validation and later reviewer approval. GAP-182 remains PARTIAL; runtime database acceptance remains owner-deferred.
+
+
+## P494 — Exact correction journal account validation at approval
+- Tightened corrected-disposition approval to require a still-confirmed release and exact 1010 debit / 1020 marketplace cash-clearing credit for the release amount, with no unexpected debit/credit account balances.
+- Revalidates account composition and balance at approval time. GAP-182 remains PARTIAL; local PostgreSQL/finance acceptance remains owner-deferred.
