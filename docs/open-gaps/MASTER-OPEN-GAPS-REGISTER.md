@@ -2852,3 +2852,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P571 implementation update — Customer exchange draft recovery
 - Persisted complete exchange draft and idempotency key; restore is guarded by tenant/store/order and guest/authenticated context. This makes ambiguous exchange submissions recoverable after app termination without generating a second quote.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; device and API acceptance remain outstanding.
+
+
+## P572 implementation update — Duplicate-aware exchange draft recovery
+- Reconciles saved exchange drafts with server-loaded quote history before restoring. Matching quote reason and complete return/replacement line identities and quantities clear stale local request state and prevent duplicate customer submissions.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; local mobile/API acceptance remains outstanding.

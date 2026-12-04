@@ -1078,3 +1078,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P571 implementation update — 2026-12-04
 - Extended durable exchange idempotency to persist the complete request draft (return/replacement lines, quantities and reason) and restore it when the matching order is reopened under the same tenant/store/customer mode. Original key remains available for safe retry.
 - GAP-211 remains PARTIAL; device/API acceptance remains outstanding.
+
+
+## P572 implementation update — 2026-12-04
+- Added duplicate-aware exchange draft recovery. A server-created quote matching the saved draft reason and complete return/replacement line/quantity sets clears the stale local key and is shown for review instead of restoring a duplicate request.
+- GAP-211 remains PARTIAL; device/API acceptance remains outstanding.

@@ -760,3 +760,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Customer Mobile persists the full exchange draft with its idempotency key and restores it when reopening the matching order under the same tenant/store and guest/authenticated context. Safe retry retains the original key; success clears the draft.
 - GAP-211 remains PARTIAL. Source contract authored but not executed; Expo/device/app-kill/API acceptance remains deferred.
 - Next phase: P572. Continue from current main without replaying earlier phases.
+
+
+## P572 checkpoint
+- Customer Mobile now checks server-loaded quotes against a saved exchange draft before restoration. A matching quote (same reason and full return/replacement line/quantity sets) clears the stale draft/key and directs the customer to the existing quote.
+- GAP-211 remains PARTIAL. Contract authored but not executed; Expo/device/authenticated/guest recovery acceptance remains deferred.
+- Next phase: P573. Continue from current main without replaying earlier phases.

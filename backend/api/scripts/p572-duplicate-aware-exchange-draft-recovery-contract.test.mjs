@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const app=fs.readFileSync(new URL("../../../apps/customer-mobile/App.tsx",import.meta.url),"utf8");
+test("P572 checks server-loaded exchange quotes before restoring an ambiguous saved draft",()=>{assert.match(app,/alreadyCreated=\(exchangeQuotes\?\?\)\.some/);assert.match(app,/q\.reason===saved\.draft\.reason/);});
+test("P572 matches complete return and replacement line identities and quantities before clearing stale draft",()=>{assert.match(app,/sameLines\(q\.returnLines\?\?\[\],saved\.draft\.returnLines,"orderLineId"\)/);assert.match(app,/sameLines\(q\.replacementLines\?\?\[\],saved\.draft\.replacementLines,"variantId"\)/);assert.match(app,/await SecureStore\.deleteItemAsync\(K\.exchangeRequest\);setNotice\("An exchange quote for this saved request already exists/);});
+test("P572 restores the draft only when no matching server quote exists",()=>{assert.match(app,/else\{setExchangeRequestReason\(String\(saved\.draft\.reason/);});

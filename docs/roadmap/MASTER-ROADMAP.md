@@ -2238,3 +2238,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P571 — Customer exchange draft recovery across app restarts
 - Customer Mobile now persists the complete multi-line exchange draft together with its idempotency key before submission and restores it only when tenant, store, order and guest/authenticated context match. A retry after app restart reuses the original key; successful submission clears the saved draft.
 - GAP-211 remains PARTIAL; device SecureStore, app-kill/network-interruption, Expo build and API acceptance remain deferred.
+
+
+## P572 — Duplicate-aware customer exchange draft recovery
+- Before restoring a saved exchange draft, Customer Mobile checks server-loaded quotes for matching reason and complete return/replacement line identities and quantities. If the quote already exists, it clears the stale local draft/key and directs the customer to the existing quote instead of presenting a duplicate submission form.
+- GAP-211 remains PARTIAL; mobile build/device and authenticated/guest recovery acceptance remain deferred.
