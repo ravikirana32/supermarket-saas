@@ -5,7 +5,7 @@ import {resolveTenantContext} from "../tenancy/context.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
 import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
-import {adjustCustomerLoyalty,applyCustomerReferralCode,getCustomerLoyalty,getCustomerLoyaltyWallet,getCustomerLoyaltyRedemptionQuote,getCustomerRetentionAnalytics,getLoyaltyCampaignAnalytics,getLoyaltyProgram,getOrCreateCustomerReferralCode,listLoyaltyCampaigns,previewLoyaltyCampaignAudience,upsertLoyaltyCampaign,upsertLoyaltyProgram} from "./service.js";
+import {transferCustomerLoyaltyPoints,adjustCustomerLoyalty,applyCustomerReferralCode,getCustomerLoyalty,getCustomerLoyaltyWallet,getCustomerLoyaltyRedemptionQuote,getCustomerRetentionAnalytics,getLoyaltyCampaignAnalytics,getLoyaltyProgram,getOrCreateCustomerReferralCode,listLoyaltyCampaigns,previewLoyaltyCampaignAudience,upsertLoyaltyCampaign,upsertLoyaltyProgram} from "./service.js";
 export const loyaltyRouter=Router();
 
 const programSchema=z.object({
@@ -50,6 +50,15 @@ loyaltyRouter.put("/stores/:storeId/loyalty/program",requireAuth,resolveTenantCo
 loyaltyRouter.get("/commerce/customer/loyalty/wallet",requireAuth,resolveTenantContext,
  requireTenantPermission("commerce.customer.profile.manage"),async(req,res,next)=>{
  try{return res.json({data:await getCustomerLoyaltyWallet(req.tenant!.tenantId,req.auth!.userId)});}catch(e){return next(e);}
+});
+loyaltyRouter.post("/commerce/customer/loyalty/transfers",requireAuth,resolveTenantContext,
+ requireTenantPermission("commerce.customer.profile.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({sourceStoreId:z.string().uuid(),targetStoreId:z.string().uuid(),points:z.string().regex(/^[1-9][0-9]{0,11}$/),idempotencyKey:z.string().trim().min(12).max(180)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const result=await transferCustomerLoyaltyPoints(req.tenant!.tenantId,req.auth!.userId,p.data);
+  return res.status(result.replayed?200:201).json({data:result});
+ }catch(e){return next(e);}
 });
 loyaltyRouter.get("/commerce/customer/loyalty",requireAuth,resolveTenantContext,
  requireTenantPermission("commerce.customer.profile.manage"),async(req,res,next)=>{

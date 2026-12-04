@@ -1,5 +1,5 @@
 import {QueryTypes, type Transaction} from "sequelize";
-import {randomUUID,randomBytes} from "node:crypto";
+import {randomUUID,randomBytes,createHash} from "node:crypto";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
@@ -1224,5 +1224,78 @@ export async function getCustomerRetentionAnalytics(tenantId:string,storeId:stri
   ]);
   return {storeId,period:{from,to},summary:summary[0]??{},cohorts,segments,
    definitions:{cohort:"month of first completed, paid ecommerce order within the selected period",repeat:"at least two completed, paid orders by period end",segments:"recency/frequency buckets from completed, paid ecommerce orders; no customer-identifying fields returned"}};
+ });
+}
+
+export async function transferCustomerLoyaltyPoints(tenantId:string,userId:string,input:{sourceStoreId:string;targetStoreId:string;points:string;idempotencyKey:string}){
+ if(input.sourceStoreId===input.targetStoreId||!/^([1-9][0-9]{0,11})$/.test(input.points)||input.idempotencyKey.trim().length<12)throw fail("INVALID_LOYALTY_TRANSFER",400);
+ const fingerprint=createHash("sha256").update(JSON.stringify({sourceStoreId:input.sourceStoreId,targetStoreId:input.targetStoreId,points:input.points,userId})).digest("hex");
+ return withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",{replacements:{key:`${tenantId}:loyalty-transfer:${input.idempotencyKey}`},transaction:tx});
+  const prior=await sequelize.query<any>(`SELECT id,customer_id AS "customerId",source_store_id AS "sourceStoreId",target_store_id AS "targetStoreId",points::text,request_fingerprint AS fingerprint,created_at AS "createdAt"
+   FROM commerce.loyalty_point_transfers WHERE tenant_id=:tenantId AND idempotency_key=:key`,
+   {replacements:{tenantId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){if(prior[0].fingerprint!==fingerprint)throw fail("LOYALTY_TRANSFER_IDEMPOTENCY_CONFLICT",409);return {...prior[0],replayed:true};}
+  const customers=await sequelize.query<any>(`SELECT id FROM commerce.customers WHERE tenant_id=:tenantId AND user_id=:userId AND status='active' ORDER BY created_at LIMIT 1 FOR UPDATE`,
+   {replacements:{tenantId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!customers.length)throw fail("ACTIVE_CUSTOMER_PROFILE_REQUIRED",404);
+  const customerId=customers[0].id;
+  const programs=await sequelize.query<any>(`SELECT p.store_id,p.id,p.active,p.redemption_value_minor_per_point::text AS value_minor,s.currency_code
+   FROM commerce.loyalty_programs p JOIN store.stores s ON s.id=p.store_id AND s.tenant_id=p.tenant_id
+   WHERE p.tenant_id=:tenantId AND p.store_id IN (:sourceStoreId,:targetStoreId) AND s.status='active'
+   ORDER BY p.store_id FOR SHARE OF p,s`,
+   {replacements:{tenantId,sourceStoreId:input.sourceStoreId,targetStoreId:input.targetStoreId},type:QueryTypes.SELECT,transaction:tx});
+  const source=programs.find((p:any)=>p.store_id===input.sourceStoreId),target=programs.find((p:any)=>p.store_id===input.targetStoreId);
+  if(!source||!target||!source.active||!target.active)throw fail("ACTIVE_SOURCE_AND_TARGET_LOYALTY_PROGRAMS_REQUIRED",409);
+  if(String(source.currency_code).trim()!==String(target.currency_code).trim()||String(source.value_minor)!==String(target.value_minor))throw fail("LOYALTY_PROGRAM_REDEMPTION_VALUE_MISMATCH",409);
+  for(const storeId of [input.sourceStoreId,input.targetStoreId])await sequelize.query(`INSERT INTO commerce.loyalty_accounts(tenant_id,store_id,customer_id) VALUES(:tenantId,:storeId,:customerId) ON CONFLICT(tenant_id,store_id,customer_id) DO NOTHING`,
+   {replacements:{tenantId,storeId,customerId},transaction:tx});
+  const accounts=await sequelize.query<any>(`SELECT id,store_id,points_balance::text AS points_balance,campaign_clawback_debt_points::text AS debt
+   FROM commerce.loyalty_accounts WHERE tenant_id=:tenantId AND customer_id=:customerId AND store_id IN (:sourceStoreId,:targetStoreId)
+   ORDER BY store_id FOR UPDATE`,
+   {replacements:{tenantId,customerId,sourceStoreId:input.sourceStoreId,targetStoreId:input.targetStoreId},type:QueryTypes.SELECT,transaction:tx});
+  const sourceAccount=accounts.find((x:any)=>x.store_id===input.sourceStoreId),targetAccount=accounts.find((x:any)=>x.store_id===input.targetStoreId);
+  if(!sourceAccount||!targetAccount)throw fail("LOYALTY_ACCOUNT_NOT_FOUND",404);
+  if(BigInt(sourceAccount.debt)>0n||BigInt(targetAccount.debt)>0n)throw fail("LOYALTY_CAMPAIGN_CLAWBACK_DEBT_MUST_BE_CLEARED",409);
+  if(BigInt(sourceAccount.points_balance)<BigInt(input.points))throw fail("INSUFFICIENT_LOYALTY_POINTS",409);
+  const lots=await sequelize.query<any>(`SELECT id,remaining_points::text AS remaining_points,expires_at
+   FROM commerce.loyalty_point_lots WHERE tenant_id=:tenantId AND store_id=:storeId AND account_id=:accountId
+    AND customer_id=:customerId AND remaining_points>0 AND (expires_at IS NULL OR expires_at>now())
+   ORDER BY expires_at ASC NULLS LAST,created_at,id FOR UPDATE`,
+   {replacements:{tenantId,storeId:input.sourceStoreId,accountId:sourceAccount.id,customerId},type:QueryTypes.SELECT,transaction:tx});
+  const available=lots.reduce((sum:bigint,lot:any)=>sum+BigInt(lot.remaining_points),0n),points=BigInt(input.points);
+  if(available<points)throw fail("INSUFFICIENT_UNEXPIRED_LOYALTY_POINTS",409);
+  const transferRows=await sequelize.query<any>(`INSERT INTO commerce.loyalty_point_transfers(tenant_id,customer_id,source_store_id,target_store_id,points,redemption_value_minor_per_point,idempotency_key,request_fingerprint,created_by)
+   VALUES(:tenantId,:customerId,:sourceStoreId,:targetStoreId,:points,:value,:key,:fingerprint,:userId)
+   RETURNING id,customer_id AS "customerId",source_store_id AS "sourceStoreId",target_store_id AS "targetStoreId",points::text,created_at AS "createdAt"`,
+   {replacements:{tenantId,customerId,sourceStoreId:input.sourceStoreId,targetStoreId:input.targetStoreId,points:input.points,value:source.value_minor,key:input.idempotencyKey,fingerprint,userId},type:QueryTypes.SELECT,transaction:tx});
+  const transfer=transferRows[0];let remaining=points,sequence=0;
+  for(const lot of lots){
+   if(remaining===0n)break;
+   const take=BigInt(lot.remaining_points)<remaining?BigInt(lot.remaining_points):remaining;
+   const changed=await sequelize.query<any>(`UPDATE commerce.loyalty_point_lots SET remaining_points=remaining_points-:take
+    WHERE tenant_id=:tenantId AND id=:lotId AND remaining_points>=:take RETURNING id`,
+    {replacements:{tenantId,lotId:lot.id,take:take.toString()},type:QueryTypes.SELECT,transaction:tx});
+   if(!changed.length)throw fail("LOYALTY_TRANSFER_LOT_CHANGED",409);
+   const out=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger(tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note,actor_user_id)
+    VALUES(:tenantId,:storeId,:accountId,:customerId,'transfer_out',:delta,'loyalty_transfer',:transferId,:key,'Cross-store points transfer out',:userId) RETURNING id`,
+    {replacements:{tenantId,storeId:input.sourceStoreId,accountId:sourceAccount.id,customerId,delta:(-take).toString(),transferId:transfer.id,key:`loyalty-transfer:${transfer.id}:out:${sequence}`,userId},type:QueryTypes.SELECT,transaction:tx});
+   const into=await sequelize.query<any>(`INSERT INTO commerce.loyalty_ledger(tenant_id,store_id,account_id,customer_id,entry_type,points_delta,reference_type,reference_id,idempotency_key,note,actor_user_id)
+    VALUES(:tenantId,:storeId,:accountId,:customerId,'transfer_in',:delta,'loyalty_transfer',:transferId,:key,'Cross-store points transfer in',:userId) RETURNING id`,
+    {replacements:{tenantId,storeId:input.targetStoreId,accountId:targetAccount.id,customerId,delta:take.toString(),transferId:transfer.id,key:`loyalty-transfer:${transfer.id}:in:${sequence}`,userId},type:QueryTypes.SELECT,transaction:tx});
+   await sequelize.query(`INSERT INTO commerce.loyalty_point_lots(tenant_id,store_id,account_id,customer_id,source_ledger_id,original_points,remaining_points,expires_at)
+    VALUES(:tenantId,:storeId,:accountId,:customerId,:ledgerId,:points,:points,:expiresAt)`,
+    {replacements:{tenantId,storeId:input.targetStoreId,accountId:targetAccount.id,customerId,ledgerId:into[0].id,points:take.toString(),expiresAt:lot.expires_at},transaction:tx});
+   remaining-=take;sequence++;
+  }
+  if(remaining!==0n)throw fail("LOYALTY_TRANSFER_ALLOCATION_INCOMPLETE",409);
+  const debit=await sequelize.query<any>(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance-:points,updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:accountId AND points_balance>=:points RETURNING points_balance::text`,
+   {replacements:{tenantId,accountId:sourceAccount.id,points:input.points},type:QueryTypes.SELECT,transaction:tx});
+  const credit=await sequelize.query<any>(`UPDATE commerce.loyalty_accounts SET points_balance=points_balance+:points,updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:accountId RETURNING points_balance::text`,
+   {replacements:{tenantId,accountId:targetAccount.id,points:input.points},type:QueryTypes.SELECT,transaction:tx});
+  if(!debit.length||!credit.length)throw fail("LOYALTY_TRANSFER_ACCOUNT_UPDATE_FAILED",409);
+  return {...transfer,sourceBalancePoints:debit[0].points_balance,targetBalancePoints:credit[0].points_balance,replayed:false,sourceLotsConsumed:sequence};
  });
 }

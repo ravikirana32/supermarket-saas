@@ -2760,3 +2760,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Tenant domain registration now returns a DNS TXT record name (`_supermarket-verify.<domain>`) and exact challenge value.
 - Verification resolves TXT records for the registered domain and only advances pending to verified when an exact token is published. Missing DNS evidence remains pending; repeated verification is idempotent.
 - GAP-223 remains PARTIAL for automated TLS issuance, edge routing and final custom-domain activation. DNS resolver/network and browser acceptance remain owner-deferred.
+
+
+## P412 — Cross-store loyalty point transfers
+- Added an authenticated customer transfer API between active store loyalty programmes in the same tenant.
+- Transfers require matching store currency and redemption value, clear campaign clawback debt, sufficient unexpired source points and an idempotency key.
+- Consumes source point lots FIFO by expiry, preserves each lot's expiry at the destination, writes immutable transfer-out/transfer-in ledger entries and updates both wallet balances in one tenant transaction.
+- GAP-237 remains PARTIAL for direct fungible cross-store redemption without an explicit transfer. Runtime/RLS/concurrency and mobile/browser acceptance remain owner-deferred.
