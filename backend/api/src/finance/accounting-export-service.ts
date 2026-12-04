@@ -31,7 +31,7 @@ export async function createAccountingExport(tenantId:string,userId:string,pack:
    rows=await sequelize.query<any>(`SELECT * FROM (
     SELECT 'pos'::text AS "documentType",b.bill_number AS "documentNumber",b.posted_at::date AS "documentDate",
      b.status AS "documentStatus",b.channel,b.store_id::text AS "storeId",COALESCE(b.customer_reference,'') AS "buyerReference",
-     b.currency_code AS "currencyCode",bl.line_number AS "lineNumber",bl.sku,bl.product_name AS "description",
+     b.currency_code AS "currencyCode",bl.line_number AS "lineNumber",bl.sku,bl.hsn_sac_code AS "hsnSacCode",bl.product_name AS "description",
      bl.quantity::text AS "quantity",bl.cgst_bps AS "cgstRateBps",bl.sgst_bps AS "sgstRateBps",
      bl.igst_bps AS "igstRateBps",bl.cess_bps AS "cessRateBps",bl.taxable_minor::text AS "taxableMinor",
      bl.cgst_minor::text AS "cgstMinor",bl.sgst_minor::text AS "sgstMinor",bl.igst_minor::text AS "igstMinor",
@@ -41,7 +41,7 @@ export async function createAccountingExport(tenantId:string,userId:string,pack:
      AND b.posted_at::date BETWEEN CAST(:from AS date) AND CAST(:to AS date)
     UNION ALL
     SELECT 'ecommerce'::text,o.order_number,o.placed_at::date,(o.status||'/'||o.payment_status)::text,o.channel,
-     o.store_id::text,o.customer_id::text,o.currency_code,ol.line_number,ol.sku,ol.product_name,
+     o.store_id::text,o.customer_id::text,o.currency_code,ol.line_number,ol.sku,ol.hsn_sac_code,ol.product_name,
      ol.quantity::text,ol.cgst_bps,ol.sgst_bps,ol.igst_bps,ol.cess_bps,ol.taxable_minor::text,
      ol.cgst_minor::text,ol.sgst_minor::text,ol.igst_minor::text,ol.cess_minor::text,ol.tax_minor::text,ol.total_minor::text
     FROM commerce.orders o JOIN commerce.order_lines ol ON ol.order_id=o.id AND ol.tenant_id=o.tenant_id
@@ -49,7 +49,7 @@ export async function createAccountingExport(tenantId:string,userId:string,pack:
      AND o.placed_at::date BETWEEN CAST(:from AS date) AND CAST(:to AS date)
     UNION ALL
     SELECT 'ecommerce_delivery'::text,o.order_number,o.placed_at::date,(o.status||'/'||o.payment_status)::text,o.channel,
-     o.store_id::text,o.customer_id::text,o.currency_code,0,'DELIVERY'::text,'Delivery service'::text,
+     o.store_id::text,o.customer_id::text,o.currency_code,0,'DELIVERY'::text,NULL::text,'Delivery service'::text,
      '1'::text,0,0,0,0,o.delivery_taxable_minor::text,o.delivery_cgst_minor::text,o.delivery_sgst_minor::text,
      o.delivery_igst_minor::text,o.delivery_cess_minor::text,
      (o.delivery_cgst_minor+o.delivery_sgst_minor+o.delivery_igst_minor+o.delivery_cess_minor)::text,
@@ -61,7 +61,7 @@ export async function createAccountingExport(tenantId:string,userId:string,pack:
    ) sales ORDER BY "documentDate","documentNumber","lineNumber" LIMIT :limit`,
     {replacements:common,type:QueryTypes.SELECT,transaction:tx});
    columns=["documentType","documentNumber","documentDate","documentStatus","channel","storeId","buyerReference","currencyCode",
-    "lineNumber","sku","description","quantity","cgstRateBps","sgstRateBps","igstRateBps","cessRateBps","taxableMinor",
+    "lineNumber","sku","hsnSacCode","description","quantity","cgstRateBps","sgstRateBps","igstRateBps","cessRateBps","taxableMinor",
     "cgstMinor","sgstMinor","igstMinor","cessMinor","taxMinor","totalMinor"];
   }else if(pack==="tds-register"){
    rows=await sequelize.query<any>("SELECT p.payment_date AS \"paymentDate\",p.id AS \"paymentId\",i.invoice_number AS \"invoiceNumber\",i.supplier_id AS \"supplierId\",p.reference,p.currency_code AS \"currencyCode\",p.amount_minor::text AS \"paymentMinor\",p.tds_section AS \"sectionCode\",p.tds_rate_basis_points AS \"rateBasisPoints\",p.tds_base_minor::text AS \"taxableBaseMinor\",p.tds_amount_minor::text AS \"tdsMinor\",p.tds_certificate_number AS \"certificateNumber\" FROM finance.supplier_payments p JOIN finance.supplier_invoices i ON i.id=p.invoice_id AND i.tenant_id=p.tenant_id WHERE p.tenant_id=:tenantId AND p.tds_amount_minor>0 AND p.payment_date BETWEEN CAST(:from AS date) AND CAST(:to AS date) ORDER BY p.payment_date,p.id LIMIT :limit",
