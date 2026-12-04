@@ -3103,3 +3103,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P479 — GSTR-3B opening ledger and liability evidence
 - Added idempotent tenant-scoped electronic cash ledger/opening tax liability evidence by return period, independent MFA review, single-approved record guard, forced RLS and append-only audit.
 - Approved evidence is included in the GST preparation pack; missing cash/liability opening evidence is a warning. Portal values remain manually transcribed and unverified. GAP-203 remains PARTIAL; contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser acceptance owner-deferred.
+
+## P480 — GSTR-3B source-to-return evidence reconciliation
+- GST preparation pack now reconciles approved ITC preview and approved opening cash ledger by tax component, reports preliminary cash due/available/shortfall and includes opening tax-liability evidence references.
+- Shortfall/missing evidence warnings are included in the pack digest. This is internal preliminary reconciliation only; portal balances and statutory liability remain unverified. GAP-203 remains PARTIAL; contract authored, not executed; build/database/API/browser/tax acceptance owner-deferred.
