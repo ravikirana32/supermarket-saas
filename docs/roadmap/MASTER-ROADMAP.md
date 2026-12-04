@@ -1728,3 +1728,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P437 | Foreign supplier tax profile service export correction | Source delivered - runtime pending | Exported the foreign tax input contract and committed service implementation required by P436 portal/admin routes |
 
 | P438 | Secure supplier TDS certificate document storage | Source delivered - runtime pending | MFA binary upload, PDF/PNG/JPEG signature validation, AES-GCM encrypted storage, immutable evidence and finance maker-checker review |
+
+| P439 | Supplier TDS evidence upload client hardening | Source delivered - runtime pending | Corrected API base URL trailing-slash normalization and strengthened supplier-portal upload contract coverage |

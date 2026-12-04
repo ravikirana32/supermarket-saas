@@ -2926,3 +2926,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added tenant-RLS document metadata, immutable encrypted bytes, append-only upload/review events, finance MFA maker-checker document acceptance and MFA-protected content download.
 - Portal-submitted certificates are document-required; finance verification now fails until at least one linked document has been accepted.
 - GAP-204 remains PARTIAL for government issuer verification, official eTDS/FVU filing and full three-way exception resolution. Malware scanning is not included; local key/migration/build/API/browser acceptance remains owner-deferred.
+
+
+## P439 — Supplier TDS evidence upload client hardening
+- Corrected supplier-portal binary upload API base URL normalization so a trailing slash is removed without matching a literal backslash.
+- Strengthened the P438 source contract to guard the upload URL construction.
+- Local supplier-portal build and binary upload acceptance remain owner-deferred.
