@@ -1,0 +1,9 @@
+BEGIN;
+ALTER TABLE commerce.order_return_delivery_proof_links
+ DROP CONSTRAINT IF EXISTS order_return_pod_exact_proof_snapshot_fk,
+ DROP CONSTRAINT IF EXISTS order_return_pod_delivery_order_fk,
+ DROP CONSTRAINT IF EXISTS order_return_pod_request_order_fk;
+ALTER TABLE delivery.delivery_proofs DROP CONSTRAINT IF EXISTS delivery_proofs_id_delivery_tenant_driver_created_unique;
+ALTER TABLE delivery.deliveries DROP CONSTRAINT IF EXISTS deliveries_id_order_tenant_unique;
+ALTER TABLE commerce.order_cancellation_requests DROP CONSTRAINT IF EXISTS order_cancellation_requests_id_order_tenant_unique;
+COMMIT;

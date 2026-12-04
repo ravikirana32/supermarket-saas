@@ -3266,3 +3266,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P516 — Delivery POD linkage for ecommerce returns
 - Added exact delivery-proof linkage to return requests, recent proof verification at inspection completion, legacy backfill and Superadmin POD status. GAP-211 remains PARTIAL.
+
+
+## P517 — Return POD order and identity integrity
+- Added composite database correlation constraints and completion-time checks for exact return request/order/delivery/proof/driver/timestamp linkage. Store Admin shows linked POD provenance. GAP-211 remains PARTIAL.

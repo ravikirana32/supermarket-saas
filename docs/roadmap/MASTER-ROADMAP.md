@@ -1969,3 +1969,7 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P516 — Delivery POD linkage for ecommerce returns
 - Delivery-based return requests now require an OTP-verified delivery proof and persist an immutable tenant-scoped link to the exact proof, delivery, driver and timestamp. Return inspection completion rechecks proof identity and delivered status.
 - Legacy return requests are backfilled where verified proof exists; Superadmin shows POD evidence status. GAP-211 remains PARTIAL for remaining guest/carrier/marketplace lifecycle convergence.
+
+
+## P517 — Return POD order and identity integrity
+- Added composite foreign keys that enforce same-order and same-tenant linkage across return request, delivery and exact POD proof/driver/timestamp. Inspection completion rechecks all correlations; Store Admin shows delivery, driver and proof time. GAP-211 remains PARTIAL.

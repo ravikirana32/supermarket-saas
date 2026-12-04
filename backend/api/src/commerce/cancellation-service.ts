@@ -166,6 +166,8 @@ export async function listStoreCancellationRequests(tenantId:string,storeId:stri
    COALESCE((SELECT jsonb_agg(jsonb_build_object('orderLineId',s.order_line_id,'quantity',s.quantity::text) ORDER BY s.created_at)
     FROM commerce.order_return_requested_lines s WHERE s.tenant_id=r.tenant_id AND s.request_id=r.id),'[]'::jsonb) AS "requestedReturnLines",
    (SELECT l.proof_id FROM commerce.order_return_delivery_proof_links l WHERE l.tenant_id=r.tenant_id AND l.request_id=r.id) AS "deliveryProofId",
+   (SELECT l.delivery_id FROM commerce.order_return_delivery_proof_links l WHERE l.tenant_id=r.tenant_id AND l.request_id=r.id) AS "deliveryId",
+   (SELECT l.driver_user_id FROM commerce.order_return_delivery_proof_links l WHERE l.tenant_id=r.tenant_id AND l.request_id=r.id) AS "deliveryProofDriverId",
    (SELECT l.proof_created_at FROM commerce.order_return_delivery_proof_links l WHERE l.tenant_id=r.tenant_id AND l.request_id=r.id) AS "deliveryProofAt"
   FROM commerce.order_cancellation_requests r
   JOIN commerce.orders o ON o.id=r.order_id AND o.tenant_id=r.tenant_id
@@ -417,8 +419,10 @@ export async function completeOrderReturnInspection(tenantId:string,storeId:stri
    const proof=await sequelize.query<any>(`SELECT l.proof_id FROM commerce.order_return_delivery_proof_links l
     JOIN delivery.deliveries d ON d.id=l.delivery_id AND d.tenant_id=l.tenant_id AND d.status='delivered'
     JOIN delivery.delivery_proofs p ON p.id=l.proof_id AND p.delivery_id=l.delivery_id AND p.tenant_id=l.tenant_id
-    WHERE l.tenant_id=:tenantId AND l.request_id=:requestId LIMIT 1`,
-    {replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
+     AND p.driver_user_id=l.driver_user_id AND p.created_at=l.proof_created_at
+    WHERE l.tenant_id=:tenantId AND l.request_id=:requestId AND l.order_id=:orderId
+     AND d.order_id=l.order_id LIMIT 1`,
+    {replacements:{tenantId,requestId,orderId:request.order_id},type:QueryTypes.SELECT,transaction:tx});
    if(!proof.length)fail("RETURN_REQUIRES_LINKED_POD_EVIDENCE",409);
   }
   const stats=await sequelize.query<any>(`WITH per_line AS(

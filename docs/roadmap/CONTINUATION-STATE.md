@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P511
-Latest known commit: P511 — see current main branch head
-Next product phase: P517
+Latest completed product phase at this checkpoint: P517
+Latest known commit: P517 — see current main branch head
+Next product phase: P518
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -41,7 +41,7 @@ Next product phase: P517
 6. If a new chat is needed, tell the user to continue with: "Continue Supermarket SaaS from the current main branch using docs/roadmap/CONTINUATION-STATE.md. Preserve all execution rules and continue Section F autonomously."
 
 ## Current checkpoint
-P485 — Marketplace seller reserve account mapping alignment.
+P517 — Return POD order and identity integrity.
 P484 exposes reserve journal references and accounting exception count; P485 aligns live cash journal postings with the established platform payment-clearing account. Latest source checkpoint: see the current main branch head.
 
 
@@ -470,3 +470,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P516 checkpoint
 - Added POD-to-return linkage for delivery orders. A return request requires OTP-verified recipient proof, stores an immutable tenant-scoped link to exact delivery/proof/driver/timestamp, and rechecks proof identity at inspection completion. Legacy proof-backed requests are backfilled.
 - Migration/rollback and source contract authored, not executed. GAP-211 remains PARTIAL; carrier/marketplace and guest return lifecycle work remains.
+
+
+## P517 checkpoint
+- Strengthened P516 return POD linkage with composite FKs binding the request, order, delivery, proof, driver and proof timestamp. Inspection completion rechecks exact correlation; Store Admin displays delivery/driver/time.
+- GAP-211 remains PARTIAL; exchange price-difference and remaining return/marketplace lifecycle scope continue.

@@ -801,3 +801,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P516 implementation update — 2026-12-04
 - Delivery returns require OTP-verified POD before request creation. The return request stores an immutable, tenant-isolated link to the exact delivery proof; inspection completion verifies that proof and delivered state still match. Legacy proof-backed returns are backfilled.
 - GAP-211 remains PARTIAL for remaining delivery/marketplace and guest lifecycle convergence.
+
+
+## P517 implementation update — 2026-12-04
+- Hardened return POD linkage so a database row cannot cross-link a return request, order, delivery or proof identity; proof driver and timestamp are constrained to the immutable delivery proof. Inspection completion rechecks the exact chain.
+- GAP-211 remains PARTIAL.

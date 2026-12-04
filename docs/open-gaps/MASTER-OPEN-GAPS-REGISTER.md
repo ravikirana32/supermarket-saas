@@ -2584,3 +2584,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P516 — delivery POD linkage for ecommerce returns
 - Delivery-based return requests require verified recipient POD and persist an immutable RLS-protected link to exact proof/delivery/driver/timestamp. Inspection completion rechecks delivered status and proof identity; legacy return requests are backfilled when proof exists.
 - GAP-211 remains PARTIAL; no global gap-count/status promotion.
+
+
+## P517 implementation update — Return POD correlation integrity
+- Composite FKs now bind each return POD link to the same order and tenant across request and delivery, and to the exact proof ID/delivery/driver/timestamp tuple. Completion revalidates the correlation. GAP-211 remains PARTIAL; no global gap-count/status promotion is made.
