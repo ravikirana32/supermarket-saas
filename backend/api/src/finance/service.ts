@@ -955,9 +955,9 @@ export async function financialStatement(tenantId:string,input:{from:string;to:s
 }
 export async function createSupplierInvoice(tenantId:string,userId:string,input:{
  supplierId:string;warehouseId?:string|null;invoiceNumber:string;invoiceDate:string;dueDate?:string|null;currencyCode:string;
- lines:{description:string;accountCode:string;taxableMinor:string;taxMinor:string;cgstMinor?:string;sgstMinor?:string;igstMinor?:string;cessMinor?:string;hsnSacCode?:string|null;reverseCharge?:boolean}[];notes?:string|null;
+ lines:{description:string;accountCode:string;taxableMinor:string;taxMinor:string;cgstMinor?:string;sgstMinor?:string;igstMinor?:string;cessMinor?:string;hsnSacCode?:string|null;uqcCode?:string|null;reverseCharge?:boolean}[];notes?:string|null;
 }){
- for(const line of input.lines){const code=line.hsnSacCode?.trim();if(code&&!/^[0-9]{4}([0-9]{2}([0-9]{2})?)?$/.test(code))throw fail("SUPPLIER_INVOICE_HSN_SAC_CODE_INVALID",400);}
+ for(const line of input.lines){const code=line.hsnSacCode?.trim();if(code&&!/^[0-9]{4}([0-9]{2}([0-9]{2})?)?$/.test(code))throw fail("SUPPLIER_INVOICE_HSN_SAC_CODE_INVALID",400);const uqc=line.uqcCode?.trim().toUpperCase();if(uqc&&!/^[A-Z0-9]{2,12}$/.test(uqc))throw fail("SUPPLIER_INVOICE_UQC_CODE_INVALID",400);}
  return withTenantTransaction(tenantId,async tx=>{
   await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
    {replacements:{key:`${tenantId}:supplier-invoice:${input.supplierId}:${input.invoiceNumber}`},transaction:tx});
@@ -1001,7 +1001,7 @@ export async function createSupplierInvoice(tenantId:string,userId:string,input:
     VALUES(:tenantId,:invoiceId,:line,:description,:account,:taxable,:tax,:cgst,:sgst,:igst,:cess,:hsnSacCode,:reverseCharge)`,
     {replacements:{tenantId,invoiceId:head[0].id,line:i+1,description:l.description,account:map.get(l.accountCode),
      taxable:l.taxableMinor,tax:l.taxMinor,cgst:l.cgstMinor??"0",sgst:l.sgstMinor??"0",
-     igst:l.igstMinor??"0",cess:l.cessMinor??"0",hsnSacCode:l.hsnSacCode?.trim()||null,reverseCharge:l.reverseCharge??false},transaction:tx});
+     igst:l.igstMinor??"0",cess:l.cessMinor??"0",hsnSacCode:l.hsnSacCode?.trim()||null,uqcCode:l.uqcCode?.trim().toUpperCase()||null,reverseCharge:l.reverseCharge??false},transaction:tx});
   }
   const journalLines:JournalLine[]=[];
   for(const l of input.lines)journalLines.push({accountCode:l.accountCode,storeId,warehouseId:input.warehouseId??null,
@@ -1915,7 +1915,7 @@ export async function getGstHsnClassificationCoverage(tenantId:string,input:{fro
 export async function getGstPurchaseHsnSummary(tenantId:string,input:{from:string;to:string}){
  if(input.to<input.from)throw fail("INVALID_DATE_RANGE",400);
  return withTenantTransaction(tenantId,async tx=>{
-  const rows=await sequelize.query<any>(`SELECT l.hsn_sac_code AS "hsnSacCode",l.reverse_charge AS "reverseCharge",COALESCE(r.decision,'pending_review') AS "itcTreatment",COUNT(*)::int AS "lineCount",
+  const rows=await sequelize.query<any>(`SELECT l.hsn_sac_code AS "hsnSacCode",l.uqc_code AS "uqcCode",l.reverse_charge AS "reverseCharge",COALESCE(r.decision,'pending_review') AS "itcTreatment",COUNT(*)::int AS "lineCount",
    COALESCE(SUM(l.taxable_minor),0)::text AS "taxableMinor",COALESCE(SUM(l.tax_minor),0)::text AS "taxMinor",
    COALESCE(SUM(l.cgst_minor),0)::text AS "cgstMinor",COALESCE(SUM(l.sgst_minor),0)::text AS "sgstMinor",
    COALESCE(SUM(l.igst_minor),0)::text AS "igstMinor",COALESCE(SUM(l.cess_minor),0)::text AS "cessMinor",
@@ -1933,7 +1933,7 @@ export async function getGstPurchaseHsnSummary(tenantId:string,input:{from:strin
     ON rev.tenant_id=l.tenant_id AND rev.invoice_line_id=l.id
    WHERE l.tenant_id=:tenantId AND i.status IN ('posted','partially_paid','paid')
     AND i.invoice_date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
-   GROUP BY l.hsn_sac_code,l.reverse_charge,r.decision ORDER BY l.hsn_sac_code NULLS FIRST,l.reverse_charge,r.decision LIMIT 5001`,
+   GROUP BY l.hsn_sac_code,l.uqc_code,l.reverse_charge,r.decision ORDER BY l.hsn_sac_code NULLS FIRST,l.uqc_code,l.reverse_charge,r.decision LIMIT 5001`,
    {replacements:{tenantId,fromDate:input.from,toDate:input.to},type:QueryTypes.SELECT,transaction:tx});
   if(rows.length>5000)throw fail("GST_PURCHASE_HSN_SUMMARY_LIMIT_EXCEEDED",413);
   return {from:input.from,to:input.to,groups:rows,classification:"supplier_invoice_input_hsn_management_summary_only_not_itc_eligibility_or_statutory_return"};
