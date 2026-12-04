@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P535
+Next product phase: P536
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -560,3 +560,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P534 checkpoint
 - Added exact-reference Razorpay payment-link reconciliation for exchange customer-due attempts, P212-governed provider reads, captured-payment confirmation and expired-link recovery.
 - GAP-211 remains PARTIAL. Next work: customer refund settlement execution and replacement fulfilment.
+
+
+## P535 checkpoint
+- Added exchange customer-refund intent and Razorpay dispatch/reconciliation using original confirmed payment identity, cumulative refund guard, P212 provider governance and signed webhook confirmation.
+- GAP-211 remains PARTIAL. Next work: replacement order/fulfilment convergence and guest exchange payment/refund support.

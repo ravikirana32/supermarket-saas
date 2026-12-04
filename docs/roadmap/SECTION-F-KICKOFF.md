@@ -890,3 +890,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P534 implementation update — 2026-12-04
 - Unknown exchange payment-link attempts can now be reconciled against the exact Razorpay reference and tenant/quote identity under P212 governance. Captures settle the exchange, pending links remain available and expired links can be replaced without blind duplicate creation.
 - GAP-211 remains PARTIAL.
+
+
+## P535 implementation update — 2026-12-04
+- Store staff can initiate the exchange refund through an MFA-protected flow after inspection and refund-due state. The system validates original payment and cumulative refund ceiling, dispatches under P212 governance and reconciles unknown outcomes. Signed refund callbacks settle or flag manual review.
+- GAP-211 remains PARTIAL; replacement fulfilment remains open.

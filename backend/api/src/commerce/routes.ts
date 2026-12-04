@@ -20,7 +20,7 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
  getCustomerPreferences,updateCustomerPreferences,createCommercePaymentSession} from "./service.js";
 import {createOrderCancellationRequest,listCustomerCancellationRequests,listCustomerReturnableLines,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
-import {createOrderExchangeSettlementPaymentSession,confirmOrderExchangeSettlementPayment,reconcileOrderExchangeSettlementPayment} from "./exchange-settlement-payment-service.js";
+import {createOrderExchangeSettlementPaymentSession,confirmOrderExchangeSettlementPayment,reconcileOrderExchangeSettlementPayment,dispatchOrderExchangeSettlementRefund,confirmOrderExchangeSettlementRefund} from "./exchange-settlement-payment-service.js";
 import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes} from "./exchange-service.js";
 import {reserveOrderExchangeReplacementStock,listOrderExchangeReplacementReservations,recoverOrderExchangeReplacementStockReservation,compensateOrderExchangeReplacementStockReservation} from "./exchange-replacement-reservation-service.js";
 import {processOrderExchangeInspectionInventoryEffects} from "./exchange-inspection-service.js";
@@ -143,7 +143,10 @@ commerceRouter.post("/commerce/razorpay/refunds/webhook",rateLimit({windowMs:60_
   const verified=await verifyRazorpayRefundWebhook(raw,signature,eventId,{keyId:env.RAZORPAY_KEY_ID,
    keySecret:env.RAZORPAY_KEY_SECRET,webhookSecret:env.RAZORPAY_REFUND_WEBHOOK_SECRET});
   if(verified.ignored)return res.json({data:verified});
-  const result=await confirmCommerceOrderRefund(verified.tenantId,{refundId:verified.refundId,providerCode:"razorpay",
+  const exchangeResult=await confirmOrderExchangeSettlementRefund(verified.tenantId,{refundId:verified.refundId,providerCode:"razorpay",
+   providerEventId:verified.eventId,providerReference:verified.providerReference,paymentId:verified.paymentId,
+   amountMinor:verified.amountMinor,currencyCode:verified.currencyCode,payloadHash:verified.payloadHash,success:verified.success});
+  const result=exchangeResult??await confirmCommerceOrderRefund(verified.tenantId,{refundId:verified.refundId,providerCode:"razorpay",
    providerEventId:verified.eventId,providerReference:verified.providerReference,amountMinor:verified.amountMinor,
    currencyCode:verified.currencyCode,payloadHash:verified.payloadHash,success:verified.success});
   return res.json({data:{...result,event:verified.event}});
@@ -546,4 +549,8 @@ commerceRouter.post("/commerce/orders/:orderId/exchange-quotes/:quoteId/reconcil
  const data=await reconcileOrderExchangeSettlementPayment(req.tenant!.tenantId,req.auth!.userId,id.data.quoteId,id.data.orderId);
  return res.json({data});
  }catch(e){return next(e);}
+});
+
+commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/dispatch-refund",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{return res.status(202).json({data:await dispatchOrderExchangeSettlementRefund(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.quoteId)});}catch(e){return next(e);}
 });

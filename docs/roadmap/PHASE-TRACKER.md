@@ -3346,3 +3346,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P534 — Exchange Razorpay payment-link reconciliation
 - Added exact-reference, P212-governed reconciliation for unknown/requesting exchange payment links, including captured-payment confirmation and expired-link recovery to payment_due.
 - GAP-211 remains PARTIAL; refund collection and replacement fulfilment remain open.
+
+
+## P535 — Razorpay refund execution for exchange customer-refund settlements
+- Added exchange-specific Razorpay refund intent, cumulative refund guard, P212-governed dispatch/reconciliation and signed webhook confirmation with manual-review failure state.
+- GAP-211 remains PARTIAL; guest refund and replacement fulfilment remain open.

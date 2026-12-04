@@ -2053,3 +2053,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P534 — Exchange Razorpay payment-link reconciliation
 - Added P212-governed reconciliation for unknown/requesting exchange payment-link attempts using exact provider reference and tenant/settlement/quote notes. Captured payments reuse P533 confirmation; pending links remain active; expired links return the settlement to `payment_due`. No blind replacement link is created.
 - GAP-211 remains PARTIAL; exchange customer refund collection and replacement fulfilment remain open.
+
+
+## P535 — Razorpay refund execution for exchange customer-refund settlements
+- Added durable exchange refund intents and MFA-protected store dispatch using the existing Razorpay refund adapter under P212 governance. The workflow enforces original confirmed payment identity and cumulative refund ceiling across ordinary and exchange refunds; unknown outcomes reconcile before retry.
+- Signed refund webhooks confirm exchange-specific refund intents. Confirmed refunds settle the exchange; failed outcomes require manual review. GAP-211 remains PARTIAL; guest refund handling and replacement fulfilment remain open.

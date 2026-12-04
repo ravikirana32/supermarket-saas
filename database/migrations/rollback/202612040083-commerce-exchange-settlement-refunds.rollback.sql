@@ -1,0 +1,4 @@
+BEGIN;
+DROP TABLE commerce.order_exchange_settlement_refund_events;
+DROP TABLE commerce.order_exchange_settlement_refunds;
+COMMIT;

@@ -143,3 +143,95 @@ export async function reconcileOrderExchangeSettlementPayment(tenantId:string,us
  });
  return {status:"expired",paymentLinkId:linkId,replayed:false};
 }
+
+import {dispatchRazorpayRefund,reconcileRazorpayRefund} from "../billing/razorpay-refund-adapter.js";
+const exchangeRefundGovernance=createAuditIntegrityP212Repository({db:sequelize as any,queryTypes:{SELECT:QueryTypes.SELECT}});
+function exchangeRefundExecutor(tenantId:string,actorId:string){return <T>(action:"provider.read"|"provider.write",operation:(context:{operationId:string})=>Promise<T>)=>exchangeRefundGovernance.executeProviderOperation({tenantId,providerCode:"razorpay",actorId,action,endpointOrigin:"https://api.razorpay.com"},operation).then(result=>result.value as T);}
+export async function confirmOrderExchangeSettlementRefund(tenantId:string,input:{refundId:string;providerCode:string;providerEventId:string;providerReference:string;paymentId:string;amountMinor:string;currencyCode:string;payloadHash:string;success:boolean}){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT r.id,r.settlement_id AS "settlementId",r.status,r.original_payment_reference AS "paymentId",r.amount_minor::text AS "amountMinor",r.currency_code AS "currencyCode",r.provider_refund_reference AS "providerReference"
+   FROM commerce.order_exchange_settlement_refunds r WHERE r.tenant_id=:tenantId AND r.id=:refundId FOR UPDATE`,
+   {replacements:{tenantId,refundId:input.refundId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)return null;const r=rows[0];
+  if(input.providerCode!=="razorpay"||r.paymentId!==input.paymentId||r.amountMinor!==input.amountMinor||String(r.currencyCode).trim().toUpperCase()!==input.currencyCode.toUpperCase())fail("EXCHANGE_REFUND_IDENTITY_AMOUNT_MISMATCH",409);
+  const prior=await sequelize.query<any>("SELECT payload_hash FROM commerce.order_exchange_settlement_refund_events WHERE tenant_id=:tenantId AND provider_event_id=:eventId",
+   {replacements:{tenantId,eventId:input.providerEventId},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){if(prior[0].payload_hash!==input.payloadHash)fail("EXCHANGE_REFUND_EVENT_ID_COLLISION",409);return {replayed:true,status:r.status};}
+  if(r.status==="confirmed"){if(r.providerReference!==input.providerReference)fail("EXCHANGE_REFUND_REFERENCE_CONFLICT",409);return {replayed:true,status:"confirmed"};}
+  await sequelize.query(`INSERT INTO commerce.order_exchange_settlement_refund_events(tenant_id,refund_id,provider_event_id,provider_reference,payload_hash,event_type)
+   VALUES(:tenantId,:refundId,:eventId,:reference,:hash,:eventType)`,
+   {replacements:{tenantId,refundId:r.id,eventId:input.providerEventId,reference:input.providerReference,hash:input.payloadHash,eventType:input.success?"refund_confirmed":"refund_failed"},transaction:tx});
+  if(input.success){
+   await sequelize.query("UPDATE commerce.order_exchange_settlement_refunds SET status='confirmed',provider_refund_reference=:reference,payload_hash=:hash,confirmed_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+    {replacements:{tenantId,id:r.id,reference:input.providerReference,hash:input.payloadHash},transaction:tx});
+   await sequelize.query("UPDATE commerce.order_exchange_settlements SET status='settled',provider_reference=:reference,settled_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+    {replacements:{tenantId,id:r.settlementId,reference:input.providerReference},transaction:tx});
+   await sequelize.query(`INSERT INTO commerce.order_exchange_settlement_events(tenant_id,settlement_id,event_type,metadata)
+    VALUES(:tenantId,:id,'refund_confirmed',CAST(:metadata AS jsonb))`,
+    {replacements:{tenantId,id:r.settlementId,metadata:JSON.stringify({refundId:r.id,providerReference:input.providerReference,providerEventId:input.providerEventId})},transaction:tx});
+   return {replayed:false,status:"confirmed"};
+  }
+  await sequelize.query("UPDATE commerce.order_exchange_settlement_refunds SET status='manual_review',provider_refund_reference=COALESCE(provider_refund_reference,:reference),payload_hash=:hash,last_error='PROVIDER_REFUND_FAILED',updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id:r.id,reference:input.providerReference,hash:input.payloadHash},transaction:tx});
+  await sequelize.query("UPDATE commerce.order_exchange_settlements SET status='manual_review',updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id:r.settlementId},transaction:tx});
+  return {replayed:false,status:"manual_review"};
+ });
+}
+export async function dispatchOrderExchangeSettlementRefund(tenantId:string,storeId:string,actorId:string,quoteId:string){
+ if(env.RAZORPAY_REFUNDS_ENABLED!=="true"||!env.RAZORPAY_KEY_ID||!env.RAZORPAY_KEY_SECRET||!env.RAZORPAY_REFUND_WEBHOOK_SECRET)fail("RAZORPAY_REFUNDS_NOT_CONFIGURED",503);
+ const claim=await withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT s.id AS "settlementId",s.status AS "settlementStatus",s.settlement_type AS "settlementType",
+   s.amount_minor::text AS "amountMinor",s.currency_code AS "currencyCode",q.order_id AS "orderId",q.store_id AS "storeId",
+   p.provider_reference AS "paymentReference",p.amount_minor::text AS "paymentAmount",p.currency_code AS "paymentCurrency"
+   FROM commerce.order_exchange_settlements s JOIN commerce.order_exchange_quotes q ON q.id=s.quote_id AND q.tenant_id=s.tenant_id
+   JOIN commerce.orders o ON o.id=q.order_id AND o.tenant_id=q.tenant_id
+   LEFT JOIN LATERAL(SELECT provider_reference,amount_minor,currency_code FROM commerce.order_payments
+    WHERE tenant_id=o.tenant_id AND order_id=o.id AND status='confirmed' AND provider_code='razorpay' ORDER BY updated_at DESC,id DESC LIMIT 1) p ON true
+   WHERE s.tenant_id=:tenantId AND q.store_id=:storeId AND q.id=:quoteId FOR UPDATE OF s,q`,
+   {replacements:{tenantId,storeId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("ORDER_EXCHANGE_SETTLEMENT_NOT_FOUND",404);
+  const x=rows[0];if(x.settlementType!=="customer_refund"||!["refund_due","refund_pending"].includes(x.settlementStatus))fail("EXCHANGE_CUSTOMER_REFUND_NOT_DUE",409);
+  if(!x.paymentReference||String(x.paymentCurrency).trim().toUpperCase()!=="INR"||String(x.currencyCode).trim().toUpperCase()!=="INR"||BigInt(x.amountMinor)<100n)fail("EXCHANGE_REFUND_PAYMENT_SOURCE_NOT_SUPPORTED",409);
+  if(BigInt(x.amountMinor)>BigInt(x.paymentAmount))fail("EXCHANGE_REFUND_EXCEEDS_ORIGINAL_PAYMENT",409);
+  let refs=await sequelize.query<any>("SELECT id,status,original_payment_reference AS payment,amount_minor::text AS amount FROM commerce.order_exchange_settlement_refunds WHERE tenant_id=:tenantId AND settlement_id=:settlementId FOR UPDATE",
+   {replacements:{tenantId,settlementId:x.settlementId},type:QueryTypes.SELECT,transaction:tx});
+  if(!refs.length){
+   const prior=await sequelize.query<any>(`SELECT COALESCE(sum(amount_minor),0)::text AS amount FROM commerce.order_refunds WHERE tenant_id=:tenantId AND order_id=:orderId AND status IN ('pending_dispatch','submitted','outcome_unknown','confirmed')`,
+    {replacements:{tenantId,orderId:x.orderId},type:QueryTypes.SELECT,transaction:tx});
+   const exchangePrior=await sequelize.query<any>(`SELECT COALESCE(sum(r.amount_minor),0)::text AS amount FROM commerce.order_exchange_settlement_refunds r
+    JOIN commerce.order_exchange_settlements s ON s.id=r.settlement_id AND s.tenant_id=r.tenant_id JOIN commerce.order_exchange_quotes q ON q.id=s.quote_id AND q.tenant_id=s.tenant_id
+    WHERE r.tenant_id=:tenantId AND q.order_id=:orderId AND r.status IN ('pending_dispatch','submitted','outcome_unknown','confirmed')`,
+    {replacements:{tenantId,orderId:x.orderId},type:QueryTypes.SELECT,transaction:tx});
+   if(BigInt(prior[0].amount)+BigInt(exchangePrior[0].amount)+BigInt(x.amountMinor)>BigInt(x.paymentAmount))fail("EXCHANGE_REFUND_CUMULATIVE_AMOUNT_EXCEEDED",409);
+   refs=await sequelize.query<any>(`INSERT INTO commerce.order_exchange_settlement_refunds(tenant_id,settlement_id,order_id,original_payment_reference,amount_minor,currency_code,idempotency_key,status)
+    VALUES(:tenantId,:settlementId,:orderId,:payment,:amount,:currency,:key,'pending_dispatch')
+    RETURNING id,status,original_payment_reference AS payment,amount_minor::text AS amount`,
+    {replacements:{tenantId,settlementId:x.settlementId,orderId:x.orderId,payment:x.paymentReference,amount:x.amountMinor,currency:String(x.currencyCode).trim().toUpperCase(),key:"exchange-refund:"+x.settlementId},type:QueryTypes.SELECT,transaction:tx});
+  }
+  if(refs[0].status==="confirmed")return {done:true,refundId:refs[0].id,status:"confirmed"};
+  if(["manual_review","failed"].includes(refs[0].status))fail("EXCHANGE_REFUND_REQUIRES_MANUAL_REVIEW",409);
+  return {done:false,refundId:refs[0].id,settlementId:x.settlementId,orderId:x.orderId,storeId:x.storeId,paymentReference:refs[0].payment,amountMinor:refs[0].amount,currencyCode:String(x.currencyCode).trim().toUpperCase(),status:refs[0].status};
+ });
+ if(claim.done)return claim;
+ const execute=exchangeRefundExecutor(tenantId,actorId);
+ if(["submitted","outcome_unknown"].includes(claim.status)){
+  const found=await exchangeRefundGovernance.executeProviderOperation({tenantId,providerCode:"razorpay",actorId,action:"provider.read",endpointOrigin:"https://api.razorpay.com"},
+   ()=>reconcileRazorpayRefund({keyId:env.RAZORPAY_KEY_ID!,keySecret:env.RAZORPAY_KEY_SECRET!,paymentId:claim.paymentReference,tenantId,refundId:claim.refundId,amountMinor:claim.amountMinor,currencyCode:claim.currencyCode})).then(x=>x.value);
+  if(found.status==="processed"||found.status==="failed")return confirmOrderExchangeSettlementRefund(tenantId,{refundId:claim.refundId,providerCode:"razorpay",
+   providerEventId:"razorpay-exchange-refund-reconcile:"+claim.refundId+":"+found.providerReference,providerReference:found.providerReference!,
+   paymentId:claim.paymentReference,amountMinor:claim.amountMinor,currencyCode:claim.currencyCode,payloadHash:found.payloadHash!,success:found.status==="processed"});
+  if(found.status!=="not_found")return {refundId:claim.refundId,status:"outcome_unknown"};
+ }
+ const dispatched=await dispatchRazorpayRefund({keyId:env.RAZORPAY_KEY_ID!,keySecret:env.RAZORPAY_KEY_SECRET!,tenantId,storeId:claim.storeId,
+  refundId:claim.refundId,orderId:claim.orderId,paymentId:claim.paymentReference,amountMinor:claim.amountMinor,currencyCode:claim.currencyCode,execute});
+ const status=dispatched.outcome==="accepted"?"submitted":dispatched.outcome==="rejected"?"manual_review":"outcome_unknown";
+ await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_settlement_refunds SET status=:status,provider_refund_reference=:reference,dispatch_attempts=dispatch_attempts+1,last_error=:error,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+  {replacements:{tenantId,id:claim.refundId,status,reference:dispatched.providerReference,error:dispatched.errorCode??null},transaction:tx}));
+ await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_settlements SET status=CASE WHEN :status='manual_review' THEN 'manual_review' ELSE 'refund_pending' END,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+  {replacements:{tenantId,id:claim.settlementId,status},transaction:tx}));
+ if(["processed","failed"].includes(String(dispatched.providerStatus))&&dispatched.providerReference&&dispatched.payloadHash)
+  return confirmOrderExchangeSettlementRefund(tenantId,{refundId:claim.refundId,providerCode:"razorpay",providerEventId:"razorpay-exchange-refund-response:"+claim.refundId+":"+dispatched.providerReference,
+   providerReference:dispatched.providerReference,paymentId:claim.paymentReference,amountMinor:claim.amountMinor,currencyCode:claim.currencyCode,payloadHash:dispatched.payloadHash,success:dispatched.providerStatus==="processed"});
+ return {refundId:claim.refundId,status};
+}
