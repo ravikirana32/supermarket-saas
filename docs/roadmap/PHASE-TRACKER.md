@@ -2820,3 +2820,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P421 — POS refund fiscal-close query correction
 - Corrected the P420 cash refund mismatch query to use row-level `WHERE` predicates rather than `HAVING` on a non-grouped query.
 - Added a focused regression contract. PostgreSQL execution and fiscal-close API acceptance remain owner-deferred.
+
+
+## P422 — Partial-day delivery blackout windows
+- Extended store blackout dates with optional local start/end times while preserving full-day holiday records and imports.
+- Prevents overlapping partial windows and full-day/partial conflicts under a store-row lock.
+- Manual and recurring slot generation, available-slot listing and checkout quote validation now exclude slots overlapping a blackout window using the store timezone.
+- GAP-197 remains PARTIAL for special-hours overrides, recurring exception templates and external holiday-provider feeds. Local migration/RLS, DST/timezone, concurrency, API/build and browser acceptance remain owner-deferred.
