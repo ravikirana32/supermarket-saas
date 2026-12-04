@@ -686,3 +686,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P492 implementation update — 2026-12-04
 - Added read-only checks that compare stored confirmed-transfer ID, processed status, source payment, seller recipient, amount and INR currency against the reserve release request. Netted-only releases must not carry a provider transfer ID.
 - Superadmin labels this as stored-evidence verification, not a live provider call. GAP-182 remains PARTIAL.
+
+
+## P493 implementation update — 2026-12-04
+- Independent approval now revalidates corrected journal evidence at decision time under a request row lock, preventing approval against missing, unbalanced or cross-release/cross-tenant evidence.
+- GAP-182 remains PARTIAL.

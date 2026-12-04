@@ -1849,3 +1849,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P492 — Seller reserve provider transfer evidence integrity
 - Added a bounded, tenant-filterable read-only check of persisted Razorpay transfer evidence for confirmed reserve releases. It compares transfer ID/status/source/recipient/amount/currency with the release request and flags missing or mismatched snapshots; netted-only releases are checked for absence of a provider transfer.
 - Superadmin exposes the diagnostics and explicitly distinguishes stored-snapshot verification from live provider API verification. GAP-182 remains PARTIAL.
+
+
+## P493 — Decision-time correction journal revalidation
+- Independent approval now locks the resolution request and revalidates a corrected proposal's journal at review time: same tenant, exact exception release, P486 reclassification source and balanced debit/credit totals.
+- This closes the gap between proposal-time validation and later reviewer approval. GAP-182 remains PARTIAL; runtime database acceptance remains owner-deferred.

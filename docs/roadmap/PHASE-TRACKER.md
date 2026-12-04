@@ -3156,3 +3156,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P492 — Seller reserve provider transfer evidence integrity
 - Added persisted provider transfer snapshot verification for confirmed reserve releases and Superadmin diagnostics. This is not a live provider verification or sandbox acceptance. GAP-182 remains PARTIAL.
+
+
+## P493 — Decision-time correction journal revalidation
+- Added request-row locking and approval-time revalidation of corrected reserve journal evidence against the same tenant/release and balanced P486 reclassification journal.
+- GAP-182 remains PARTIAL; contract extended but not executed.

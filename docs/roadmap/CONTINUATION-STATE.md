@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P492
-Latest known commit: P492 — see current main branch head
-Next product phase: P493
+Latest completed product phase at this checkpoint: P493
+Latest known commit: P493 — see current main branch head
+Next product phase: P494
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -350,3 +350,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P492 checkpoint
 - Added tenant-filterable persisted Razorpay transfer snapshot checks for confirmed reserve releases and Superadmin visibility. Provider ID/status/source/recipient/amount/currency are compared to release records; this does not call Razorpay or certify sandbox behavior.
 - GAP-182 remains PARTIAL; finance sign-off and real provider settlement acceptance remain outstanding.
+
+
+## P493 checkpoint
+- Corrected disposition approval now rechecks the referenced P486 reclassification journal at review time, verifying same tenant, same release, correct source type and balanced totals while locking the request row.
+- GAP-182 remains PARTIAL; database concurrency/runtime acceptance remains outstanding.

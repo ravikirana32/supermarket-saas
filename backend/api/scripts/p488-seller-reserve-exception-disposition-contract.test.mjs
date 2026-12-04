@@ -7,3 +7,5 @@ test("P488 resolution evidence is append-only and RLS protected",()=>{assert.mat
 test("P488 Superadmin exposes exception review controls",()=>{assert.match(ui,/Submit for review/);assert.match(ui,/Approve/);});
 
 test("P489 serializes exception proposal lifecycle and rejects mismatched idempotency replay",()=>{assert.match(routes,/WHERE id=:id FOR UPDATE/);assert.match(routes,/SELLER_RESERVE_EXCEPTION_HAS_PENDING_OR_APPROVED_DISPOSITION/);assert.match(routes,/SELLER_RESERVE_RESOLUTION_IDEMPOTENCY_CONFLICT/);});
+
+test("P493 revalidates corrected journal at independent approval time under a request row lock",()=>{assert.match(routes,/CORRECTION_JOURNAL_INVALID_AT_REVIEW_TIME/);assert.match(routes,/correction_journal_id AS journal,exception_id AS exception/);});

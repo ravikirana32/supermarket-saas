@@ -2466,3 +2466,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P492 implementation update — Seller reserve provider transfer evidence integrity
 - Added read-only validation of persisted confirmed transfer evidence against release identity, provider payment, recipient account, amount and currency; flags missing/mismatched snapshots and unexpected transfer IDs on netted-only releases.
 - This is not live provider verification. GAP-182 remains PARTIAL; no gap count/status promotion is made.
+
+
+## P493 implementation update — Decision-time reserve correction review
+- Revalidates corrected journal evidence during independent approval, with request-row locking and exact tenant/release/source correlation. Prevents approval based solely on stale proposal-time evidence.
+- GAP-182 remains PARTIAL. No global gap count/status promotion is made.
