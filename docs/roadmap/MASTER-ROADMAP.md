@@ -1754,3 +1754,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P451 | Supplier invoice HSN/SAC classification and purchase summary | Source delivered - migration/runtime pending | Capture optional supplier invoice HSN/SAC, include it in GST purchase export and aggregate supplier input tax by classification with unclassified differences |
 
 | P452 | Supplier invoice reverse-charge classification | Source delivered - migration/runtime pending | Capture supplier-document reverse-charge indicator per invoice line and expose it in GST purchase exports and HSN summaries without assuming statutory RCM treatment |
+
+| P453 | Supplier invoice reverse-charge review lifecycle | Source delivered - migration/runtime pending | Add independent finance applicability review for supplier invoice RCM flags with MFA, maker separation, duplicate prevention and append-only evidence |
