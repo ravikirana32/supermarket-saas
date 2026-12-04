@@ -299,3 +299,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Reviewer revalidates the digest; GST submission preparation requires and stores the exact approved period review ID. Transport remains disabled; GAP-203 remains PARTIAL.
 - Contract authored but not executed. Migration/rollback, build, PostgreSQL/RLS/concurrency, API/browser and tax-advisor acceptance remain owner-deferred.
 - Next phase: P483. Continue from current main without replaying history.
+
+
+## P483 checkpoint
+- Added cumulative partial marketplace seller reserve releases, explicit amount/idempotency, one unresolved request per reserve, partial/full transfer and netting finalization, failure rollback and independent rejection.
+- Superadmin displays released/pending/available reserve amounts. GAP-182 remains PARTIAL for accounting journal mapping, provider sandbox, finance sign-off and runtime acceptance.
+- Contract authored but not executed. Migration/rollback, PostgreSQL/concurrency, TypeScript/build, Razorpay sandbox, API/browser and finance sign-off remain owner-deferred.
+- Next phase: P484. Continue from current main without replaying history.
