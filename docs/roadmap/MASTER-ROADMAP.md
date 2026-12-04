@@ -1748,3 +1748,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P448 | HSN/SAC transaction classification coverage | Source delivered - runtime pending | Measure classified/unclassified POS and ecommerce sales-line coverage and unclassified taxable value in Store Admin without claiming statutory code validation |
 
 | P449 | Governed historical HSN/SAC backfill | Source delivered - migration/runtime pending | Add provenance-aware, bounded historical backfill preview and finance maker-checker approval with stale-source revalidation, RLS and append-only evidence |
+
+| P450 | HSN/SAC quantity and unit-wise outward GST summary | Source delivered - runtime pending | Aggregate HSN/SAC, catalogue unit quantity, source and tax-rate components for POS/ecommerce outward sales without claiming statutory UQC certification |
