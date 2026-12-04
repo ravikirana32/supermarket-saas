@@ -1776,3 +1776,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P462 | Supplier TDS compliance preparation pack | Source delivered - migration/runtime pending | Bundle withholding register, masked tax identities, TDS rules/certificates/documents and challan payment evidence into an audited tax-advisor review export |
 
 | P463 | Supplier TDS filing-readiness controls | Source delivered - runtime pending | Validate rule/certificate/account snapshots and report outstanding TDS liabilities plus bank-unmatched challan payments in filing-readiness workspace |
+
+| P464 | Supplier invoice ITC eligibility review | Source delivered - migration/runtime pending | Add evidence-backed independent eligible/ineligible/blocked ITC decisions and expose classification in GST purchase summaries and preparation pack |
