@@ -397,3 +397,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P404 implementation update — 2026-12-04
 - Weighted-average valuation now refreshes when stock or batch cost layers change and when landed-cost/supplier-invoice variance adjustments change.
 - Serialized recomputation preserves per-currency valuation and truthful coverage states without modifying FIFO consumption or posted COGS. GAP-217 remains PARTIAL for historical uncosted movement remediation and legacy opening-stock backfill requiring cost evidence.
+
+
+## Section F — P405 implementation update — 2026-12-04
+- Added a tenant-scoped Finance Control Tower and prioritized next actions for supplier AP/approvals, settlement reconciliation, journals, bank statement matching, finance posting outbox and inventory valuation exceptions.
+- The Store Admin Accounting workspace now loads and displays the dashboard alongside trial-balance, financial statement and GST summaries, with detailed workflows remaining available below.
+- GAP-202 moved to RESOLVED in source; runtime and browser acceptance remain owner-deferred.

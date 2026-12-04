@@ -1684,3 +1684,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P403 | Consolidated platform marketplace commission ledger | Source delivered - runtime pending | Idempotent per-child commission accrual after capture/transfer reconciliation, local/settlement currency snapshots, FX trace and Superadmin cross-tenant commission reporting |
 
 | P404 | Moving-average valuation refresh on cost-layer changes | Source delivered - runtime pending | Recompute weighted-average read model after stock/batch layer and landed-cost/supplier-variance adjustment mutations with serialized position refresh and truthful coverage states |
+
+| P405 | Guided tenant finance control tower | Source delivered - runtime pending | Tenant finance overview metrics and prioritized next actions across AP, approvals, settlements, journals, bank reconciliation, posting outbox, inventory valuation, trial balance and GST |

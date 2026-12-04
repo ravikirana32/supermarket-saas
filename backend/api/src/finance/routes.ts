@@ -221,6 +221,50 @@ financeRouter.post("/finance/source-postings",requireTenantPermission("finance.j
   return res.status(201).json({data:await postSalesSource(req.tenant!.tenantId,req.auth!.userId,p.data)});
  }catch(e){return next(e);}
 });
+financeRouter.get("/finance/reports/overview",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({from:z.string().date().optional(),to:z.string().date().optional()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const to=p.data.to??new Date().toISOString().slice(0,10),from=p.data.from??to.slice(0,8)+"01";
+  if(from>to)return res.status(400).json({error:"INVALID_REPORT_DATE_RANGE"});
+  const tenantId=req.tenant!.tenantId,settings=await getFinanceSettings(tenantId);
+  if(!settings)return res.json({data:{initialized:false,period:{from,to},metrics:[],nextActions:[]}});
+  const [invoices,settlements,journals,gstSummary,trial,financial,bankStatements,movingAverage,paymentApprovals,outbox]=await Promise.all([
+   listSupplierInvoices(tenantId,{limit:200}),listSettlements(tenantId,{limit:200}),listJournalEntries(tenantId,{from,to,limit:200}),
+   getGstSummary(tenantId,{from,to}),trialBalance(tenantId,{from,to}),financialStatement(tenantId,{from,to}),
+   listFinanceBankStatements(tenantId),listMovingAverageCosts(tenantId,{}),listSupplierPaymentApprovalRequests(tenantId),getFinancePostingOutboxSummary(tenantId)
+  ]);
+  const openInvoices=invoices.filter((x:any)=>BigInt(String(x.outstandingMinor??"0"))>0n&&!["draft","rejected","cancelled"].includes(String(x.status)));
+  const overdueInvoices=openInvoices.filter((x:any)=>x.dueDate&&String(x.dueDate)<to);
+  const pendingPaymentApprovals=paymentApprovals.filter((x:any)=>x.status==="pending");
+  const openSettlements=settlements.filter((x:any)=>!["posted","reconciled","closed","cancelled"].includes(String(x.status)));
+  const draftJournals=journals.filter((x:any)=>x.status==="draft");
+  const unmatchedBankLines=bankStatements.reduce((sum:number,x:any)=>sum+Number(x.unmatchedCount??0),0);
+  const costCoverageExceptions=movingAverage.filter((x:any)=>x.coverageStatus!=="complete");
+  const outboxCounts=Object.fromEntries((outbox.counts??[]).map((x:any)=>[x.status,Number(x.count)]));
+  const pendingOutbox=Number(outboxCounts.pending??0)+Number(outboxCounts.processing??0),deadLetters=Number(outboxCounts.dead_letter??0);
+  const nextActions:any[]=[];
+  const add=(key:string,label:string,count:number,priority:"high"|"medium")=>{if(count>0)nextActions.push({key,label,count,priority});};
+  add("supplier_payment_approvals","Review supplier payment approvals",pendingPaymentApprovals.length,"high");
+  add("overdue_supplier_invoices","Review overdue supplier invoices",overdueInvoices.length,"high");
+  add("bank_reconciliation","Match unmatched bank statement lines",unmatchedBankLines,"high");
+  add("finance_posting_outbox","Resolve finance posting dead letters",deadLetters,"high");
+  add("provider_settlements","Reconcile provider settlement batches",openSettlements.length,"medium");
+  add("draft_journals","Review draft journal entries",draftJournals.length,"medium");
+  add("inventory_cost_coverage","Resolve inventory cost coverage exceptions",costCoverageExceptions.length,"medium");
+  return res.json({data:{initialized:true,period:{from,to},metrics:{
+   openSupplierInvoices:openInvoices.length,overdueSupplierInvoices:overdueInvoices.length,pendingSupplierPaymentApprovals:pendingPaymentApprovals.length,
+   openSettlements:openSettlements.length,draftJournals:draftJournals.length,unmatchedBankLines,pendingOutbox,deadLetters,
+   inventoryCostCoverageExceptions:costCoverageExceptions.length,trialBalanceDebitMinor:trial.reduce((n:any,x:any)=>n+BigInt(x.debitMinor??"0"),0n).toString(),
+   trialBalanceCreditMinor:trial.reduce((n:any,x:any)=>n+BigInt(x.creditMinor??"0"),0n).toString()
+  },financialSummary:financial,gstSummary,nextActions,details:{
+   overdueSupplierInvoices:overdueInvoices.slice(0,10),pendingSupplierPaymentApprovals:pendingPaymentApprovals.slice(0,10),
+   openSettlements:openSettlements.slice(0,10),draftJournals:draftJournals.slice(0,10),costCoverageExceptions:costCoverageExceptions.slice(0,10),
+   deadLetters:(outbox.deadLetters??[]).slice(0,10),unmatchedBankStatements:bankStatements.filter((x:any)=>Number(x.unmatchedCount??0)>0).slice(0,10)
+  }}});
+ }catch(e){return next(e);}
+});
+
 financeRouter.get("/finance/reports/trial-balance",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
  try{const p=z.object({from:z.string().date(),to:z.string().date(),storeId:z.string().uuid().optional()}).safeParse(req.query);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});

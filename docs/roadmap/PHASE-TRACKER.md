@@ -2717,3 +2717,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added a serialized position recomputation for weighted-average inventory value and coverage. Stock/batch cost-layer inserts, updates and deletes now refresh the read model, as do landed-cost and supplier-invoice variance adjustment mutations.
 - The refresh includes remaining adjustment value, keeps currencies separate, and preserves complete/partial/overallocated/mixed-currency/unavailable coverage states. It does not rewrite FIFO consumption or historical COGS.
 - GAP-217 remains PARTIAL for historical uncosted movement remediation and legacy opening-stock backfill that require governed source-cost evidence; local PostgreSQL/RLS/concurrency and finance acceptance remain owner-deferred.
+
+
+## P405 — Guided tenant finance control tower
+- Added a tenant-scoped overview API for the selected report window, aggregating supplier invoice exposure/overdue items, payment approvals, settlements, draft journals, unmatched bank lines, posting outbox pending/dead letters, inventory valuation coverage, trial balance and GST/financial summaries.
+- Store Admin Accounting workspace now presents a Finance Control Tower with prioritized next actions above the detailed workbenches. No automated posting or statutory filing is implied.
+- GAP-202 moved PARTIAL → RESOLVED in source; local API/build/RLS/accessibility/browser acceptance remains owner-deferred.
