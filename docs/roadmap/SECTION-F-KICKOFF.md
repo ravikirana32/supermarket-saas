@@ -483,3 +483,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P444 implementation update — 2026-12-04
 - Added a bounded tenant-scoped TDS filing data-completeness preflight with finance permission and recent MFA, reporting missing TDS section, missing/unaccepted PAN profile, missing PAN holder classification and missing TDS journal evidence. Store Admin displays summary and exception rows without PAN disclosure.
 - Explicitly not statutory validation or filing. GAP-204 remains PARTIAL for government issuer verification and official eTDS/FVU submission. Local API/build/PostgreSQL/RLS/browser acceptance remains owner-deferred.
+
+## Section F — P445 implementation update — 2026-12-04
+- Added tenant-scoped date-bounded outward GST rate summary for posted POS and completed paid/refunded ecommerce lines, grouped by source and CGST/SGST/IGST/cess basis-point components. Store Admin exposes the report.
+- GAP-203 remains PARTIAL for HSN/SAC classification, full statutory return adjustments/reconciliation and official filing. The report is not a statutory return. Local build/API/PostgreSQL/RLS/browser acceptance remains owner-deferred.
