@@ -643,3 +643,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P482 implementation update — 2026-12-04
 - Added GSTR-1/GSTR-3B period readiness sign-off with blocker gating, exact warning acknowledgements, source-pack SHA-256, idempotency and independent MFA review.
 - Approval rechecks source digest; GST submission preparation now requires the exact approved period review and stores its ID. Transport remains disabled. GAP-203 remains PARTIAL; runtime/build/database/API/browser/tax acceptance owner-deferred.
+
+## Section F — P483 implementation update — 2026-12-04
+- Added partial marketplace seller reserve release accounting with cumulative released/pending amounts, idempotent requests, one unresolved request at a time, portion-level transfer/netting finalization, rejection and failure rollback.
+- GAP-182 remains PARTIAL for accounting journal mapping, provider sandbox acceptance, finance sign-off and runtime validation. Contract authored, not executed; migration/rollback, PostgreSQL/concurrency, build and browser acceptance owner-deferred.
