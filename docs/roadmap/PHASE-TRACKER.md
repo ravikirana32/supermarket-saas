@@ -3120,6 +3120,6 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added cumulative reserve released/pending balances, idempotent partial release requests, sequential unresolved-request guard, portion-based transfer/netting finalization, rejection and definitive-failure rollback.
 - Superadmin now supports partial/full amount requests and shows released/pending/available balances. GAP-182 remains PARTIAL for accounting journal mapping, provider sandbox, finance sign-off and runtime acceptance. Contract authored, not executed.
 
-## P485 — Marketplace seller reserve account mapping alignment
-- Aligned live seller reserve payout-accrual and release cash journal lines to the established platform `1010-PAYMENT-CLEARING` account, matching the P484 historical backfill; preserved seller payable, reserve payable and recovery receivable mappings.
-- Added a focused source contract. GAP-182 remains PARTIAL for finance sign-off, provider sandbox and runtime accounting acceptance. Contract authored, not executed; PostgreSQL/build/concurrency/Superadmin acceptance owner-deferred.
+## P485 — Marketplace seller reserve journal visibility and tenant correlation
+- Bound hold/release journal references and accounting-exception queries to the reserve tenant; exposed a bounded latest-100 exception detail list to authorized platform readers.
+- Preserved P484's dedicated marketplace seller cash-clearing account. Added source contracts. GAP-182 remains PARTIAL for finance sign-off, provider sandbox and runtime accounting acceptance; contract authored, not executed.
