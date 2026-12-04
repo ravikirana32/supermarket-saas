@@ -7,6 +7,7 @@ const money=(v:unknown,currency:unknown)=>`${text(v,"0")} ${text(currency)} mino
 export default function MarketplaceDisputeRecoveryPanel({request,setError,setNotice}:Props){
  const[rows,setRows]=useState<Row[]>([]),[summary,setSummary]=useState<Row|null>(null),[selected,setSelected]=useState<Row|null>(null);
  const[events,setEvents]=useState<Row[]>([]),[status,setStatus]=useState("all"),[search,setSearch]=useState(""),[busy,setBusy]=useState(false),[result,setResult]=useState<Row|null>(null);
+ const[reservePolicy,setReservePolicy]=useState<Row|null>(null),[reserveEnabled,setReserveEnabled]=useState(false),[reserveBps,setReserveBps]=useState("0"),[reserveHoldDays,setReserveHoldDays]=useState("30"),[reserveRows,setReserveRows]=useState<Row[]>([]),[reserveSummary,setReserveSummary]=useState<Row|null>(null);
  const refresh=useCallback(async()=>{
   setBusy(true);setError("");
   try{const query=new URLSearchParams({status,limit:"100",offset:"0"});if(search.trim())query.set("search",search.trim());
@@ -16,12 +17,36 @@ export default function MarketplaceDisputeRecoveryPanel({request,setError,setNot
   }catch(e){setError(e instanceof Error?e.message:String(e));return [];}finally{setBusy(false);}
  },[request,setError,status,search]);
  useEffect(()=>{void refresh();},[refresh]);
+ const loadReserveWorkspace=useCallback(async()=>{
+  setError("");
+  try{
+   const policy=await request("/platform/marketplace/seller-reserve-policy?currencyCode=INR") as Row;
+   setReservePolicy(policy);setReserveEnabled(Boolean(policy.enabled));setReserveBps(String(policy.reserveBps??0));setReserveHoldDays(String(policy.holdDays??30));
+   const ledger=await request("/platform/marketplace/seller-reserves?status=all&currencyCode=INR&limit=100") as Row;
+   setReserveRows((ledger.items??[]) as Row[]);setReserveSummary((ledger.summary??null) as Row|null);
+  }catch(e){setError(e instanceof Error?e.message:String(e));}
+ },[request,setError]);
+ useEffect(()=>{void loadReserveWorkspace();},[loadReserveWorkspace]);
+ const saveReservePolicy=async()=>{
+  if(!window.confirm("Apply this reserve policy to new marketplace seller payout attempts? Existing payout snapshots will not change."))return;
+  setBusy(true);setError("");setNotice("");
+  try{const data=await request("/platform/marketplace/seller-reserve-policy","PUT",{currencyCode:"INR",enabled:reserveEnabled,reserveBps:Number(reserveBps),holdDays:Number(reserveHoldDays)}) as Row;
+   setReservePolicy(data);setNotice("Platform seller reserve policy saved. It applies to new payout attempts only.");await loadReserveWorkspace();
+  }catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
+ };
  const select=async(row:Row)=>{setSelected(row);setResult(null);setBusy(true);setError("");try{const data=await request("/platform/marketplace/dispute-recoveries/"+encodeURIComponent(String(row.id))+"/events") as Row[];setEvents(data as Row[]);}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
  const recover=async()=>{if(!selected)return;if(!window.confirm("Retry provider-verified seller transfer recovery for this lost dispute?"))return;
   setBusy(true);setError("");setNotice("");try{const data=await request("/platform/marketplace/dispute-recoveries/"+encodeURIComponent(String(selected.id))+"/recover","POST",{userId:String(selected.userId)}) as Row;setResult(data);setNotice("Seller recovery reconciliation pass completed.");await refresh();}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
  const reconcile=async(reservation:Row)=>{if(!selected)return;if(!window.confirm("Reconcile the provider order and seller payout for this reservation?"))return;
   setBusy(true);setError("");setNotice("");try{const data=await request("/platform/marketplace/dispute-recovery-reservations/"+encodeURIComponent(String(reservation.id))+"/reconcile","POST",{userId:String(selected.userId)}) as Row;setResult(data);setNotice("Payment and seller-transfer reconciliation completed for this pass.");await refresh();}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
- return <><section className="panel"><h2>Marketplace · seller dispute recovery</h2><p>Monitor lost-dispute seller reversals, outstanding receivables, future-payout reservations and provider reconciliation. Actions are permission-gated and audited.</p>
+ return <><section className="panel"><h2>Marketplace · platform seller payout reserve</h2>
+ <p>Configure the platform-wide INR reserve percentage for new marketplace payout attempts. The reserve is withheld from seller net proceeds after commission and seller-dispute recovery offsets. Existing payment attempts keep their immutable policy snapshot; release workflows are governed separately.</p>
+ <div className="fields"><label><span>Reserve enabled</span><input type="checkbox" checked={reserveEnabled} onChange={e=>setReserveEnabled(e.target.checked)}/></label><label>Reserve rate (basis points)<input type="number" min="0" max="5000" value={reserveBps} onChange={e=>setReserveBps(e.target.value)}/></label><label>Hold days<input type="number" min="1" max="365" value={reserveHoldDays} onChange={e=>setReserveHoldDays(e.target.value)}/></label></div>
+ <div className="actions"><button disabled={busy||!reservePolicy} onClick={()=>void saveReservePolicy()}>Save reserve policy</button><button className="secondary" disabled={busy} onClick={()=>void loadReserveWorkspace()}>Refresh reserve ledger</button></div>
+ <p>Policy version {text(reservePolicy?.policyVersion,"0")} · Updated {text(reservePolicy?.updatedAt)} · {reserveEnabled?(reserveBps+" bps / "+reserveHoldDays+" days"):"Disabled"}</p>
+ <div className="summary-grid"><div className="summary-card"><small>Reserved amount</small><strong>{money(reserveSummary?.reservedMinor,"INR")}</strong><small>{text(reserveSummary?.reservedCount,"0")} pending captures</small></div><div className="summary-card"><small>Held entries</small><strong>{text(reserveSummary?.heldCount,"0")}</strong></div><div className="summary-card"><small>Held amount</small><strong>{money(reserveSummary?.heldMinor,"INR")}</strong></div><div className="summary-card"><small>Released amount</small><strong>{money(reserveSummary?.releasedMinor,"INR")}</strong></div></div>
+ {reserveRows.length===0?<p>No seller reserve entries found.</p>:<div className="table-wrap"><table><thead><tr><th>Parent order / store</th><th>Gross</th><th>Commission</th><th>Recovery offset</th><th>Reserve</th><th>Seller payout</th><th>Hold until</th><th>Status</th></tr></thead><tbody>{reserveRows.map(row=><tr key={String(row.id)}><td>{text(row.parentOrderNumber)}<small>{text(row.storeName)} · {text(row.tenantId)}</small></td><td>{money(row.grossAmountMinor,row.currencyCode)}</td><td>{money(row.commissionAmountMinor,row.currencyCode)}</td><td>{money(row.recoveryOffsetMinor,row.currencyCode)}</td><td>{money(row.reserveAmountMinor,row.currencyCode)}<small>{text(row.reserveBps)} bps</small></td><td>{money(row.payoutAmountMinor,row.currencyCode)}</td><td>{text(row.holdUntil)}<small>{text(row.releaseReason)}</small></td><td>{text(row.status)}</td></tr>)}</tbody></table></div>}
+ </section><section className="panel"><h2>Marketplace · seller dispute recovery</h2><p>Monitor lost-dispute seller reversals, outstanding receivables, future-payout reservations and provider reconciliation. Actions are permission-gated and audited.</p>
  <div className="summary-grid"><div className="summary-card"><small>Recovery records</small><strong>{text(summary?.total,"0")}</strong></div><div className="summary-card"><small>Seller receivable</small><strong>{text(summary?.sellerReceivable,"0")}</strong></div><div className="summary-card"><small>Outcome unknown</small><strong>{text(summary?.outcomeUnknown,"0")}</strong></div><div className="summary-card"><small>Reserved</small><strong>{text(summary?.reservedMinor,"0")} minor</strong></div><div className="summary-card"><small>Outstanding</small><strong>{text(summary?.shortfallMinor,"0")} minor</strong></div></div>
  <div className="fields"><label>Status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All</option><option value="seller_receivable">Seller receivable</option><option value="outcome_unknown">Outcome unknown</option><option value="pending">Pending</option><option value="attention_required">Attention required</option><option value="confirmed">Confirmed</option><option value="resolved">Resolved</option></select></label><label>Search parent/store/provider dispute<input value={search} onChange={e=>setSearch(e.target.value)} maxLength={120}/></label></div>
  <div className="actions"><button disabled={busy} onClick={()=>void refresh()}>Refresh recovery queue</button></div>

@@ -353,3 +353,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - The release transaction fails the uncreated attempt, releases only still-reserved recovery allocations, decrements seller reserved receivables and appends immutable recovery/parent-order events.
 - Known provider orders, captured/payment-identified attempts and other ambiguous outcomes remain held. The Superadmin recovery event history exposes release evidence.
 - GAP-182 remains PARTIAL for platform-wide rolling/percentage reserve policy, provider sandbox and owner-deferred runtime acceptance.
+
+
+## Section F — P398 implementation update — 2026-12-04
+- Added an MFA-protected platform-wide INR reserve policy (basis points and hold days) with immutable policy-version events. Changes apply only to new payment attempts.
+- Seller net is calculated after commission and existing dispute-receivable offsets; the reserve is then withheld from the seller split. The allocation snapshot and provider transfer notes preserve the calculation. Per-seller reserve entries remain reserved while payment is pending, become held only after verified capture/transfer reconciliation, and retain append-only transition events.
+- Superadmin now configures the policy and monitors reserved/held/released balances and per-store reserve entries.
+- GAP-182 remains PARTIAL for matured reserve release/approval, provider sandbox, finance sign-off and local runtime acceptance.

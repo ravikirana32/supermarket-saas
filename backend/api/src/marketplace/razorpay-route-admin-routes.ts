@@ -12,6 +12,54 @@ import {QueryTypes} from "sequelize";
 export const marketplaceRouteAdminRouter=Router();
 marketplaceRouteAdminRouter.use(requireAuth);
 
+marketplaceRouteAdminRouter.get("/platform/marketplace/seller-reserve-policy",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({currencyCode:z.string().trim().length(3).default("INR")}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const data=await sequelize.transaction(async tx=>{
+   await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+   const rows=await sequelize.query<any>("SELECT currency_code AS \"currencyCode\",enabled,reserve_bps AS \"reserveBps\",hold_days AS \"holdDays\",policy_version AS \"policyVersion\",updated_at AS \"updatedAt\",updated_by AS \"updatedBy\" FROM marketplace.platform_seller_reserve_policies WHERE currency_code=:currency",{replacements:{currency:p.data.currencyCode.toUpperCase()},type:QueryTypes.SELECT,transaction:tx});
+   return rows[0]??{currencyCode:p.data.currencyCode.toUpperCase(),enabled:false,reserveBps:0,holdDays:30,policyVersion:0,updatedAt:null,updatedBy:null};
+  });
+  return res.json({data});
+ }catch(e){return next(e);}
+});
+marketplaceRouteAdminRouter.put("/platform/marketplace/seller-reserve-policy",requireRecentMfa,requirePlatformPermission("platform.marketplace.route.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({currencyCode:z.string().trim().length(3),enabled:z.boolean(),reserveBps:z.number().int().min(0).max(5000),holdDays:z.number().int().min(1).max(365)}).strict().refine(v=>!v.enabled||v.reserveBps>0,{message:"Enabled reserve policy requires a positive rate"}).safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const data=await sequelize.transaction(async tx=>{
+   await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+   const currency=p.data.currencyCode.toUpperCase();
+   await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",{replacements:{key:"marketplace-seller-reserve-policy:"+currency},transaction:tx});
+   const prior=await sequelize.query<any>("SELECT currency_code AS \"currencyCode\",enabled,reserve_bps AS \"reserveBps\",hold_days AS \"holdDays\",policy_version AS \"policyVersion\" FROM marketplace.platform_seller_reserve_policies WHERE currency_code=:currency FOR UPDATE",{replacements:{currency},type:QueryTypes.SELECT,transaction:tx});
+   const version=Number(prior[0]?.policyVersion??0)+1;
+   const rows=await sequelize.query<any>("INSERT INTO marketplace.platform_seller_reserve_policies(currency_code,enabled,reserve_bps,hold_days,policy_version,updated_by,updated_at) VALUES(:currency,:enabled,:reserveBps,:holdDays,:version,:actor,now()) ON CONFLICT(currency_code) DO UPDATE SET enabled=EXCLUDED.enabled,reserve_bps=EXCLUDED.reserve_bps,hold_days=EXCLUDED.hold_days,policy_version=EXCLUDED.policy_version,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING currency_code AS \"currencyCode\",enabled,reserve_bps AS \"reserveBps\",hold_days AS \"holdDays\",policy_version AS \"policyVersion\",updated_at AS \"updatedAt\",updated_by AS \"updatedBy\"",
+    {replacements:{currency,enabled:p.data.enabled,reserveBps:p.data.enabled?p.data.reserveBps:0,holdDays:p.data.holdDays,version,actor:req.auth!.userId},type:QueryTypes.SELECT,transaction:tx});
+   await sequelize.query("INSERT INTO marketplace.platform_seller_reserve_policy_events(currency_code,actor_user_id,event_key,event_type,previous_policy,new_policy) VALUES(:currency,:actor,:eventKey,'policy_updated',CAST(:previous AS jsonb),CAST(:next AS jsonb))",
+    {replacements:{currency,actor:req.auth!.userId,eventKey:"seller-reserve-policy:"+currency+":"+version,previous:JSON.stringify(prior[0]??null),next:JSON.stringify(rows[0])},transaction:tx});
+   return rows[0];
+  });
+  return res.json({data});
+ }catch(e){return next(e);}
+});
+marketplaceRouteAdminRouter.get("/platform/marketplace/seller-reserves",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({status:z.enum(["all","reserved","held","released"]).default("all"),currencyCode:z.string().trim().length(3).default("INR"),search:z.string().trim().max(120).optional(),limit:z.coerce.number().int().min(1).max(100).default(50),offset:z.coerce.number().int().min(0).max(100000).default(0)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const data=await sequelize.transaction(async tx=>{
+   await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+   const pattern=p.data.search?("%"+p.data.search+"%"):null,currency=p.data.currencyCode.toUpperCase();
+   const rows=await sequelize.query<any>("SELECT r.id,r.parent_order_id AS \"parentOrderId\",p.order_number AS \"parentOrderNumber\",r.user_id AS \"userId\",r.tenant_id AS \"tenantId\",r.store_id AS \"storeId\",c.store_name AS \"storeName\",r.currency_code AS \"currencyCode\",r.gross_amount_minor::text AS \"grossAmountMinor\",r.commission_amount_minor::text AS \"commissionAmountMinor\",r.recovery_offset_minor::text AS \"recoveryOffsetMinor\",r.reserve_bps AS \"reserveBps\",r.reserve_amount_minor::text AS \"reserveAmountMinor\",r.payout_amount_minor::text AS \"payoutAmountMinor\",r.policy_version AS \"policyVersion\",r.hold_days AS \"holdDays\",r.hold_until AS \"holdUntil\",r.status,r.created_at AS \"createdAt\",r.released_at AS \"releasedAt\",r.release_reason AS \"releaseReason\",COUNT(*) OVER()::int AS \"totalCount\" FROM marketplace.parent_payment_seller_reserves r JOIN marketplace.parent_orders p ON p.id=r.parent_order_id AND p.user_id=r.user_id LEFT JOIN marketplace.parent_order_children c ON c.id=r.parent_child_id AND c.user_id=r.user_id WHERE r.currency_code=:currency AND (:status='all' OR r.status=:status) AND (:pattern IS NULL OR p.order_number ILIKE :pattern OR r.store_id::text ILIKE :pattern OR c.store_name ILIKE :pattern) ORDER BY r.created_at DESC,r.id LIMIT :limit OFFSET :offset",
+    {replacements:{currency,status:p.data.status,pattern,limit:p.data.limit,offset:p.data.offset},type:QueryTypes.SELECT,transaction:tx});
+   const summary=await sequelize.query<any>("SELECT count(*)::int total,count(*) FILTER(WHERE status='reserved')::int \"reservedCount\",count(*) FILTER(WHERE status='held')::int \"heldCount\",count(*) FILTER(WHERE status='released')::int \"releasedCount\",COALESCE(sum(reserve_amount_minor) FILTER(WHERE status='reserved'),0)::text \"reservedMinor\",COALESCE(sum(reserve_amount_minor) FILTER(WHERE status='held'),0)::text \"heldMinor\",COALESCE(sum(reserve_amount_minor) FILTER(WHERE status='released'),0)::text \"releasedMinor\" FROM marketplace.parent_payment_seller_reserves WHERE currency_code=:currency",{replacements:{currency},type:QueryTypes.SELECT,transaction:tx});
+   const total=Number(rows[0]?.totalCount??0);
+   return {items:rows.map(({totalCount,...row})=>row),summary:summary[0],page:{limit:p.data.limit,offset:p.data.offset,total,hasMore:p.data.offset+p.data.limit<total}};
+  });
+  return res.json({data});
+ }catch(e){return next(e);}
+});
+
 marketplaceRouteAdminRouter.get("/platform/marketplace/orders",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
  try{
   const p=z.object({status:z.enum(["all","preparing","placed","failed"]).default("all"),

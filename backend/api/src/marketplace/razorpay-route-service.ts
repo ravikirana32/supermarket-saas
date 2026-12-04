@@ -43,6 +43,8 @@ export async function createMarketplaceRazorpayOrder(userId:string,parentOrderId
   const p=parents[0];if(!p)fail("MARKETPLACE_ORDER_NOT_FOUND",404);
   if(p.payment_method!=="online"||!["payment_pending","partially_paid"].includes(p.status))fail("MARKETPLACE_ORDER_NOT_PAYABLE",409);
   if(String(p.currency_code).trim().toUpperCase()!=="INR")fail("RAZORPAY_ROUTE_REQUIRES_INR_SETTLEMENT",409);
+  const policyRows=await sequelize.query<any>("SELECT enabled,reserve_bps,hold_days,policy_version FROM marketplace.platform_seller_reserve_policies WHERE currency_code='INR'",{type:QueryTypes.SELECT,transaction:tx});
+  const reservePolicy=policyRows[0]?{enabled:Boolean(policyRows[0].enabled),reserveBps:Number(policyRows[0].reserve_bps),holdDays:Number(policyRows[0].hold_days),version:Number(policyRows[0].policy_version)}:{enabled:false,reserveBps:0,holdDays:30,version:0};
   const priorKey=await sequelize.query<any>("SELECT id,idempotency_key,provider_order_id,status,amount_minor::text FROM marketplace.parent_payment_attempts WHERE parent_order_id=:id AND user_id=:u AND idempotency_key=:key FOR UPDATE",{replacements:{id:parentOrderId,u:userId,key:idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
   if(priorKey.length){
    const old=priorKey[0];
@@ -110,15 +112,29 @@ export async function createMarketplaceRazorpayOrder(userId:string,parentOrderId
      recoveryOffset+=offset;payoutAmount-=offset;recoveryAllocations.push({recoveryId:recovery.id,parentDisputeId:recovery.parentDisputeId,amount:offset.toString()});
     }
    }
+   const reserveBps=reservePolicy.enabled?BigInt(reservePolicy.reserveBps):0n;
+   const reserveAmount=net>0n?(payoutAmount*reserveBps)/10000n:0n;
+   payoutAmount-=reserveAmount;
    if(net>0n)transfers.push({parentChildId:child.id,tenantId:child.tenant_id,storeId:child.store_id,sequenceNumber:child.sequence_number,account:account[0].linked_account_id,
-    amount:payoutAmount.toString(),gross:gross.toString(),commission:(gross-net).toString(),recoveryOffset:recoveryOffset.toString(),recoveryAllocations});
+    amount:payoutAmount.toString(),gross:gross.toString(),commission:(gross-net).toString(),recoveryOffset:recoveryOffset.toString(),recoveryAllocations,
+    reserveAmount:reserveAmount.toString(),reserveBps:Number(reserveBps),reserveHoldDays:reservePolicy.holdDays,reservePolicyVersion:reservePolicy.version});
    else transfers.push({parentChildId:child.id,tenantId:child.tenant_id,storeId:child.store_id,sequenceNumber:child.sequence_number,account:account[0].linked_account_id,
-    amount:"0",gross:gross.toString(),commission:gross.toString(),recoveryOffset:"0",recoveryAllocations:[]});
+    amount:"0",gross:gross.toString(),commission:gross.toString(),recoveryOffset:"0",recoveryAllocations:[],
+    reserveAmount:"0",reserveBps:0,reserveHoldDays:reservePolicy.holdDays,reservePolicyVersion:reservePolicy.version});
   }
   const attemptNumber=await sequelize.query<any>("SELECT COALESCE(MAX(attempt_number),0)::int+1 AS n FROM marketplace.parent_payment_attempts WHERE parent_order_id=:id AND user_id=:u",{replacements:{id:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
   const created=await sequelize.query<any>(`INSERT INTO marketplace.parent_payment_attempts(parent_order_id,user_id,idempotency_key,attempt_number,amount_minor,currency_code,status,allocation_snapshot)
    VALUES(:id,:u,:key,:attemptNumber,:amount,'INR','creating',CAST(:snapshot AS jsonb)) RETURNING id`,
    {replacements:{id:parentOrderId,u:userId,key:idempotencyKey,attemptNumber:attemptNumber[0].n,amount:paymentAmount.toString(),snapshot:JSON.stringify(transfers)},type:QueryTypes.SELECT,transaction:tx});
+  for(const item of transfers){
+   const reserveAmount=BigInt(String(item.reserveAmount??"0"));
+   if(reserveAmount>0n){
+    const reserveRows=await sequelize.query<any>("INSERT INTO marketplace.parent_payment_seller_reserves(attempt_id,parent_order_id,user_id,parent_child_id,tenant_id,store_id,currency_code,gross_amount_minor,commission_amount_minor,recovery_offset_minor,reserve_bps,reserve_amount_minor,payout_amount_minor,policy_version,hold_days,hold_until,status) VALUES(:attemptId,:parentId,:userId,:childId,:tenantId,:storeId,'INR',:gross,:commission,:recoveryOffset,:reserveBps,:reserveAmount,:payoutAmount,:policyVersion,:holdDays,NULL,'reserved') RETURNING id,hold_until AS \"holdUntil\"",
+     {replacements:{attemptId:created[0].id,parentId:parentOrderId,userId,childId:item.parentChildId,tenantId:item.tenantId,storeId:item.storeId,gross:item.gross,commission:item.commission,recoveryOffset:item.recoveryOffset,reserveBps:item.reserveBps,reserveAmount:reserveAmount.toString(),payoutAmount:item.amount,policyVersion:item.reservePolicyVersion,holdDays:item.reserveHoldDays},type:QueryTypes.SELECT,transaction:tx});
+    await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_events(reserve_id,attempt_id,parent_order_id,user_id,tenant_id,event_key,event_type,metadata) VALUES(:reserveId,:attemptId,:parentId,:userId,:tenantId,:eventKey,'reserve_reserved',CAST(:metadata AS jsonb)) ON CONFLICT(tenant_id,event_key) DO NOTHING",
+     {replacements:{reserveId:reserveRows[0].id,attemptId:created[0].id,parentId:parentOrderId,userId,tenantId:item.tenantId,eventKey:"seller-reserve-reserved:"+created[0].id+":"+item.parentChildId,metadata:JSON.stringify({storeId:item.storeId,reserveAmountMinor:reserveAmount.toString(),currencyCode:"INR",reserveBps:item.reserveBps,holdDays:item.reserveHoldDays,policyVersion:item.reservePolicyVersion})},transaction:tx});
+   }
+  }
   for(const item of transfers)for(const allocation of (Array.isArray(item.recoveryAllocations)?item.recoveryAllocations:[])){
    await sequelize.query(`INSERT INTO marketplace.parent_order_dispute_recovery_reservations
     (recovery_id,parent_payment_attempt_id,parent_order_id,user_id,tenant_id,store_id,amount_minor,status)
@@ -131,7 +147,7 @@ export async function createMarketplaceRazorpayOrder(userId:string,parentOrderId
  if(prepared.existing)return {attemptId:prepared.attempt.id,providerOrderId:prepared.attempt.provider_order_id,status:prepared.attempt.status,amountMinor:Number(prepared.attempt.amount_minor),replayed:true,keyId:credentials().keyId};
  try{
   const orderAmount=Number(prepared.attempt.amountMinor);if(!Number.isSafeInteger(orderAmount)||orderAmount<=0)fail("MARKETPLACE_PAYMENT_AMOUNT_OUT_OF_RANGE",409);
-  const order=await api("/v1/orders","POST",{amount:orderAmount,currency:"INR",receipt:String(prepared.parent.order_number).slice(0,40),payment_capture:1,notes:{parentOrderId,userId,attemptId:prepared.attempt.id,attemptNumber:String(prepared.attempt.attemptNumber)},transfers:prepared.transfers.filter((t:any)=>Number(t.amount)>0).map((t:any)=>({account:t.account,amount:Number(t.amount),currency:"INR",notes:{parentOrderId,parentChildId:t.parentChildId,storeId:t.storeId,userId,recoveryOffsetMinor:t.recoveryOffset??"0"},linked_account_notes:["storeId"]}))},idempotencyKey);
+  const order=await api("/v1/orders","POST",{amount:orderAmount,currency:"INR",receipt:String(prepared.parent.order_number).slice(0,40),payment_capture:1,notes:{parentOrderId,userId,attemptId:prepared.attempt.id,attemptNumber:String(prepared.attempt.attemptNumber)},transfers:prepared.transfers.filter((t:any)=>Number(t.amount)>0).map((t:any)=>({account:t.account,amount:Number(t.amount),currency:"INR",notes:{parentOrderId,parentChildId:t.parentChildId,storeId:t.storeId,userId,recoveryOffsetMinor:t.recoveryOffset??"0",reserveHoldMinor:t.reserveAmount??"0",reservePolicyVersion:String(t.reservePolicyVersion??0)},linked_account_notes:["storeId"]}))},idempotencyKey);
   await userTx(userId,tx=>sequelize.query("UPDATE marketplace.parent_payment_attempts SET provider_order_id=:oid,status='created',provider_response=CAST(:response AS jsonb),updated_at=now() WHERE id=:id AND parent_order_id=:parentId",{replacements:{oid:order.id,response:JSON.stringify({id:order.id,status:order.status}),id:prepared.attempt.id,parentId:parentOrderId},transaction:tx}));
   await sequelize.query("INSERT INTO marketplace.razorpay_webhook_lookup(provider_order_id,parent_order_id,user_id) VALUES(:oid,:parent,:u) ON CONFLICT(provider_order_id) DO NOTHING",{replacements:{oid:order.id,parent:parentOrderId,u:userId}});
   return {attemptId:prepared.attempt.id,attemptNumber:prepared.attempt.attemptNumber,providerOrderId:order.id,keyId:credentials().keyId,amountMinor:orderAmount,currencyCode:"INR",status:"created",replayed:false};
@@ -237,7 +253,7 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
     const children=await sequelize.query<any>("SELECT tenant_id,order_id FROM marketplace.parent_order_children WHERE parent_order_id=:p AND user_id=:u",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
     for(const child of children){await sequelize.query("SELECT set_config('app.tenant_id',:t,true)",{replacements:{t:child.tenant_id},transaction:tx});await sequelize.query("UPDATE commerce.orders SET status='confirmed',payment_status='paid',payment_method='online',expires_at=NULL,updated_at=now() WHERE tenant_id=:t AND id=:o",{replacements:{t:child.tenant_id,o:child.order_id},transaction:tx});}
    }
-   if(!mismatch)await applyMarketplaceSellerRecoveryOffsetsInTransaction(tx,userId,attempt.id,snapshot);
+   if(!mismatch){await applyMarketplaceSellerRecoveryOffsetsInTransaction(tx,userId,attempt.id,snapshot);await applyMarketplaceSellerReserveHoldsInTransaction(tx,userId,attempt.id,parentOrderId,snapshot);}
    if(mismatch)await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_attention",m:JSON.stringify({expectedCount:expected.length,actualCount:actual.length,paymentId:entity.id,attemptId:attempt.id})},transaction:tx});
    else await sequelize.query("UPDATE marketplace.parent_order_events SET metadata=metadata||jsonb_build_object('resolved',true,'resolvedAt',now()) WHERE parent_order_id=:p AND user_id=:u AND event_type=:event AND COALESCE(metadata->>'resolved','false')<>'true'",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_attention"},transaction:tx});
    await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_partial_capture_recorded",m:JSON.stringify({attemptId:attempt.id,attemptAmount:attempt.amount_minor,capturedTotal:capturedAfter.toString(),parentTotal:parentTotal.toString(),fullyPaid})},transaction:tx});
@@ -561,6 +577,15 @@ export async function recoverMarketplaceDisputeSellerTransfers(userId:string,par
  return {status:remaining>0n?"seller_receivable":pending>0n?"pending":attention>0?"attention_required":"recovered",confirmedAmountMinor:confirmed.toString(),pendingAmountMinor:pending.toString(),shortfallAmountMinor:remaining.toString(),attentionCount:attention};
 }
 
+
+export async function applyMarketplaceSellerReserveHoldsInTransaction(tx:any,userId:string,attemptId:string,parentOrderId:string,snapshot:any[]){
+ for(const item of snapshot){
+  const amount=String(item.reserveAmount??"0");if(!/^[1-9][0-9]*$/.test(amount))continue;
+  const rows=await sequelize.query<any>("UPDATE marketplace.parent_payment_seller_reserves SET status='held',hold_until=now()+make_interval(days=>hold_days),updated_at=now() WHERE attempt_id=:attemptId AND parent_child_id=:childId AND user_id=:userId AND status='reserved' RETURNING id,tenant_id,hold_until",{replacements:{attemptId,childId:item.parentChildId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length){const prior=await sequelize.query<any>("SELECT status FROM marketplace.parent_payment_seller_reserves WHERE attempt_id=:attemptId AND parent_child_id=:childId AND user_id=:userId",{replacements:{attemptId,childId:item.parentChildId,userId},type:QueryTypes.SELECT,transaction:tx});if(prior[0]?.status==="held")continue;fail("MARKETPLACE_SELLER_RESERVE_HOLD_FINALIZATION_CONFLICT",409);}
+  await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_events(reserve_id,attempt_id,parent_order_id,user_id,tenant_id,event_key,event_type,metadata) VALUES(:reserveId,:attemptId,:parentId,:userId,:tenantId,:eventKey,'reserve_held',CAST(:metadata AS jsonb)) ON CONFLICT(tenant_id,event_key) DO NOTHING",{replacements:{reserveId:rows[0].id,attemptId,parentId:parentOrderId,userId,tenantId:rows[0].tenant_id,eventKey:"seller-reserve-held:"+attemptId+":"+item.parentChildId,metadata:JSON.stringify({reserveAmountMinor:amount,holdUntil:rows[0].hold_until,policyVersion:item.reservePolicyVersion})},transaction:tx});
+ }
+}
 
 async function applyMarketplaceSellerRecoveryOffsetsInTransaction(tx:any,userId:string,attemptId:string,snapshot:any[]){
  for(const item of snapshot){

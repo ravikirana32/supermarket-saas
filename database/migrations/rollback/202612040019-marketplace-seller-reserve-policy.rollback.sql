@@ -1,0 +1,10 @@
+BEGIN;
+DROP TRIGGER IF EXISTS parent_payment_seller_reserve_events_append_only ON marketplace.parent_payment_seller_reserve_events;
+DROP FUNCTION IF EXISTS marketplace.reject_seller_reserve_event_mutation_p398();
+DROP TABLE IF EXISTS marketplace.parent_payment_seller_reserve_events;
+DROP TABLE IF EXISTS marketplace.parent_payment_seller_reserves;
+DROP TRIGGER IF EXISTS platform_seller_reserve_policy_events_append_only ON marketplace.platform_seller_reserve_policy_events;
+DROP FUNCTION IF EXISTS marketplace.reject_seller_reserve_policy_event_mutation_p398();
+DROP TABLE IF EXISTS marketplace.platform_seller_reserve_policy_events;
+DROP TABLE IF EXISTS marketplace.platform_seller_reserve_policies;
+COMMIT;

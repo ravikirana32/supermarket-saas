@@ -2671,3 +2671,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - A release requires two exact-note provider searches with no match, an attempt age of at least 24 hours, and lookups separated by at least 24 hours. Known provider orders and attempts with a payment ID remain reserved.
 - Atomically marks the attempt failed, releases only still-reserved recovery allocations, decrements seller receivable reservations and writes append-only recovery/parent-order evidence.
 - The Superadmin queue can inspect released reservation state and immutable event metadata. GAP-182 remains PARTIAL for platform-wide reserve policy and provider/runtime acceptance.
+
+
+## P398 — Platform seller payout reserve policy and ledger
+- Added an MFA-protected platform-wide INR seller reserve policy with a bounded basis-point rate, hold period and monotonically increasing policy version. Policy changes are append-only audited and affect new payout attempts only.
+- Marketplace split-payout calculation applies commission first, then outstanding seller-receivable offsets, then the platform reserve. The reduced seller transfer and reserve policy snapshot are persisted with the payment attempt; reserve amounts are recorded in a dedicated ledger and immutable event history. Entries remain reserved while provider payment is pending, become held with their hold clock only after provider capture and seller-transfer reconciliation match, and are released on P397's verified provider-order absence path.
+- Added Superadmin policy controls and reserved/held/released reserve ledger visibility with gross, commission, recovery offset, reserve and seller payout amounts.
+- GAP-182 remains PARTIAL pending matured reserve release/approval workflow, provider sandbox, finance sign-off and owner-deferred runtime acceptance.

@@ -1,5 +1,6 @@
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
+import {applyMarketplaceSellerReserveHoldsInTransaction} from "./razorpay-route-service.js";
 import {assessTransferReversalTotal} from "./transfer-reversal-accounting.js";
 import {assessRefundWebhook,matchesMarketplaceRefund} from "./refund-webhook-policy.js";
 import {assessMarketplaceTransferSnapshot,matchesMarketplaceTransfer} from "./transfer-webhook-policy.js";
@@ -88,6 +89,12 @@ async function recordProviderOrderLookupMiss(userId:string,attemptId:string,pare
       lookupMissCount,remainingReservedMinor:recovery[0].remainingReservedMinor})},transaction:tx});
    released++;
   }
+  const reserveRows=await sequelize.query<any>("SELECT id,tenant_id,reserve_amount_minor::text AS amount_minor FROM marketplace.parent_payment_seller_reserves WHERE attempt_id=:attemptId AND user_id=:userId AND status='reserved' ORDER BY id FOR UPDATE",{replacements:{attemptId,userId},type:QueryTypes.SELECT,transaction:tx});
+  for(const reserve of reserveRows){
+   const changed=await sequelize.query<any>("UPDATE marketplace.parent_payment_seller_reserves SET status='released',released_at=now(),release_reason='provider_order_absent_after_repeated_lookup',updated_at=now() WHERE id=:id AND user_id=:userId AND status='reserved' RETURNING id",{replacements:{id:reserve.id,userId},type:QueryTypes.SELECT,transaction:tx});
+   if(!changed.length)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_RACE",409);
+   await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_events(reserve_id,attempt_id,parent_order_id,user_id,tenant_id,event_key,event_type,metadata) VALUES(:reserveId,:attemptId,:parentId,:userId,:tenantId,:eventKey,'reserve_released',CAST(:metadata AS jsonb)) ON CONFLICT(tenant_id,event_key) DO NOTHING",{replacements:{reserveId:reserve.id,attemptId,parentId:parentOrderId,userId,tenantId:reserve.tenant_id,eventKey:"seller-reserve-released:"+attemptId+":"+reserve.id,metadata:JSON.stringify({amountMinor:reserve.amount_minor,reason:"provider_order_absent_after_two_lookups_24h_apart"})},transaction:tx});
+  }
   const failed=await sequelize.query<any>(`UPDATE marketplace.parent_payment_attempts
    SET status='failed',failure_code='PROVIDER_ORDER_NOT_FOUND_AFTER_REPEATED_LOOKUP',
     recovery_reservations_released_at=now(),updated_at=now()
@@ -152,7 +159,10 @@ export async function reconcileMarketplaceRazorpayOrder(userId:string,parentOrde
   const children=await sequelize.query<any>("SELECT tenant_id,order_id FROM marketplace.parent_order_children WHERE parent_order_id=:p AND user_id=:u",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
   for(const c of children){await sequelize.query("SELECT set_config('app.tenant_id',:t,true)",{replacements:{t:c.tenant_id},transaction:tx});await sequelize.query("UPDATE commerce.orders SET status='confirmed',payment_status='paid',payment_method='online',expires_at=NULL,updated_at=now() WHERE tenant_id=:t AND id=:o",{replacements:{t:c.tenant_id,o:c.order_id},transaction:tx});}
   if(mismatch)await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_attention",m:JSON.stringify({expectedCount:expected.length,actualCount:actual.length,paymentId:payment.id,source:"provider_reconciliation"})},transaction:tx});
-  else await sequelize.query("UPDATE marketplace.parent_order_events SET metadata=metadata||jsonb_build_object('resolved',true,'resolvedAt',now()) WHERE parent_order_id=:p AND user_id=:u AND event_type=:event AND COALESCE(metadata->>'resolved','false')<>'true'",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_attention"},transaction:tx});
+  else{
+   await sequelize.query("UPDATE marketplace.parent_order_events SET metadata=metadata||jsonb_build_object('resolved',true,'resolvedAt',now()) WHERE parent_order_id=:p AND user_id=:u AND event_type=:event AND COALESCE(metadata->>'resolved','false')<>'true'",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_attention"},transaction:tx});
+   await applyMarketplaceSellerReserveHoldsInTransaction(tx,userId,a.id,parentOrderId,snapshot);
+  }
  });
  const reversalUpdates=await reconcileTransferReversals(userId,parentOrderId);
  const refunds=await get("/v1/payments/"+encodeURIComponent(payment.id)+"/refunds?count=100");
