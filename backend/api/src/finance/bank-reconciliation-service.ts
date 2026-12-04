@@ -121,6 +121,14 @@ async function candidates(tx:any,tenantId:string,line:any,accountId:string){
     AND r.payment_date BETWEEN (:date::date-INTERVAL '5 days') AND (:date::date+INTERVAL '5 days')
     AND r.status='approved' AND r.journal_entry_id IS NOT NULL
     AND NOT EXISTS(SELECT 1 FROM finance.bank_reconciliation_matches m WHERE m.tenant_id=:tenantId AND m.source_type='supplier_invoice_rcm_payment' AND m.source_id=r.id)
+   UNION ALL
+   SELECT r.id,r.amount_minor::text,r.payment_date::text,r.challan_reference,'supplier_tds_payment'::text
+   FROM finance.supplier_tds_payment_requests r
+   JOIN finance.accounts ba ON ba.tenant_id=r.tenant_id AND ba.code=r.bank_account_code
+   WHERE r.tenant_id=:tenantId AND ba.id=:account AND r.amount_minor=:amount
+    AND r.payment_date BETWEEN (:date::date-INTERVAL '5 days') AND (:date::date+INTERVAL '5 days')
+    AND r.status='approved' AND r.journal_entry_id IS NOT NULL
+    AND NOT EXISTS(SELECT 1 FROM finance.bank_reconciliation_matches m WHERE m.tenant_id=:tenantId AND m.source_type='supplier_tds_payment' AND m.source_id=r.id)
   ) candidate ORDER BY source_date DESC LIMIT 10`,
    {replacements:{tenantId,account:accountId,amount:line.amount_minor,date:line.transaction_date},type:QueryTypes.SELECT,transaction:tx});
  }
@@ -128,14 +136,14 @@ async function candidates(tx:any,tenantId:string,line:any,accountId:string){
  if(external){const exact=rows.filter((r:any)=>String(r.source_reference??"").trim().toLowerCase()===external);if(exact.length)return exact;}
  return rows;
 }
-async function applyMatch(tx:any,tenantId:string,userId:string,lineId:string,sourceType:"settlement_batch"|"supplier_payment"|"supplier_invoice_rcm_payment",sourceId:string,method:"automatic"|"manual"){
+async function applyMatch(tx:any,tenantId:string,userId:string,lineId:string,sourceType:"settlement_batch"|"supplier_payment"|"supplier_invoice_rcm_payment"|"supplier_tds_payment",sourceId:string,method:"automatic"|"manual"){
  const rows=await sequelize.query<any>(`SELECT l.*,s.bank_account_id FROM finance.bank_statement_lines l JOIN finance.bank_statement_imports s ON s.id=l.statement_id AND s.tenant_id=l.tenant_id
   WHERE l.tenant_id=:tenantId AND l.id=:lineId FOR UPDATE OF l,s`,{replacements:{tenantId,lineId},type:QueryTypes.SELECT,transaction:tx});
  if(!rows.length)fail("BANK_STATEMENT_LINE_NOT_FOUND",404);const l=rows[0];if(l.status!=="unmatched")fail("BANK_STATEMENT_LINE_ALREADY_MATCHED",409);
  if((l.direction==="credit"&&sourceType!=="settlement_batch")||(l.direction==="debit"&&sourceType==="settlement_batch"))fail("BANK_MATCH_SOURCE_DIRECTION_MISMATCH",400);
  let src:any;
  if(sourceType==="settlement_batch"){const r=await sequelize.query<any>("SELECT id,bank_account_id,net_minor::text amount_minor,settlement_date::text source_date,status FROM finance.settlement_batches WHERE tenant_id=:tenantId AND id=:id FOR SHARE",{replacements:{tenantId,id:sourceId},type:QueryTypes.SELECT,transaction:tx});src=r[0];if(!src||src.status!=="reconciled")fail("RECONCILED_SETTLEMENT_REQUIRED",409);}
- else if(sourceType==="supplier_payment"){const r=await sequelize.query<any>("SELECT id,payment_account_id AS bank_account_id,functional_amount_minor::text AS amount_minor,payment_date::text source_date,journal_entry_id FROM finance.supplier_payments WHERE tenant_id=:tenantId AND id=:id FOR SHARE",{replacements:{tenantId,id:sourceId},type:QueryTypes.SELECT,transaction:tx});src=r[0];if(!src||!src.journal_entry_id)fail("POSTED_SUPPLIER_PAYMENT_REQUIRED",409);}else{const r=await sequelize.query<any>("SELECT r.id,a.id AS bank_account_id,r.amount_minor::text AS amount_minor,r.payment_date::text AS source_date,r.journal_entry_id,r.status FROM finance.supplier_invoice_rcm_payment_requests r JOIN finance.accounts a ON a.tenant_id=r.tenant_id AND a.code=r.bank_account_code WHERE r.tenant_id=:tenantId AND r.id=:id FOR SHARE OF r,a",{replacements:{tenantId,id:sourceId},type:QueryTypes.SELECT,transaction:tx});src=r[0];if(!src||src.status!=="approved"||!src.journal_entry_id)fail("APPROVED_RCM_PAYMENT_REQUIRED",409);}
+ else if(sourceType==="supplier_payment"){const r=await sequelize.query<any>("SELECT id,payment_account_id AS bank_account_id,functional_amount_minor::text AS amount_minor,payment_date::text source_date,journal_entry_id FROM finance.supplier_payments WHERE tenant_id=:tenantId AND id=:id FOR SHARE",{replacements:{tenantId,id:sourceId},type:QueryTypes.SELECT,transaction:tx});src=r[0];if(!src||!src.journal_entry_id)fail("POSTED_SUPPLIER_PAYMENT_REQUIRED",409);}else if(sourceType==="supplier_invoice_rcm_payment"){const r=await sequelize.query<any>("SELECT r.id,a.id AS bank_account_id,r.amount_minor::text AS amount_minor,r.payment_date::text AS source_date,r.journal_entry_id,r.status FROM finance.supplier_invoice_rcm_payment_requests r JOIN finance.accounts a ON a.tenant_id=r.tenant_id AND a.code=r.bank_account_code WHERE r.tenant_id=:tenantId AND r.id=:id FOR SHARE OF r,a",{replacements:{tenantId,id:sourceId},type:QueryTypes.SELECT,transaction:tx});src=r[0];if(!src||src.status!=="approved"||!src.journal_entry_id)fail("APPROVED_RCM_PAYMENT_REQUIRED",409);}else{const r=await sequelize.query<any>("SELECT r.id,a.id AS bank_account_id,r.amount_minor::text AS amount_minor,r.payment_date::text AS source_date,r.journal_entry_id,r.status FROM finance.supplier_tds_payment_requests r JOIN finance.accounts a ON a.tenant_id=r.tenant_id AND a.code=r.bank_account_code WHERE r.tenant_id=:tenantId AND r.id=:id FOR SHARE OF r,a",{replacements:{tenantId,id:sourceId},type:QueryTypes.SELECT,transaction:tx});src=r[0];if(!src||src.status!=="approved"||!src.journal_entry_id)fail("APPROVED_TDS_PAYMENT_REQUIRED",409);}
  if(src.bank_account_id!==l.bank_account_id||String(src.amount_minor)!==String(l.amount_minor)||Math.abs(new Date(String(src.source_date).slice(0,10)).getTime()-new Date(String(l.transaction_date).slice(0,10)).getTime())>5*86400000)fail("BANK_MATCH_SOURCE_AMOUNT_ACCOUNT_OR_DATE_MISMATCH",409);
  await sequelize.query("INSERT INTO finance.bank_reconciliation_matches(tenant_id,statement_line_id,source_type,source_id,amount_minor,match_method,matched_by) VALUES(:tenantId,:lineId,:type,:source,:amount,:method,:userId)",
   {replacements:{tenantId,lineId, type:sourceType,source:sourceId,amount:l.amount_minor,method,userId},transaction:tx});
@@ -186,7 +194,7 @@ export async function autoMatchFinanceBankStatement(tenantId:string,userId:strin
   return{statementId,scanned:lines.length,matched,ambiguous,unmatched};
  });
 }
-export async function manuallyMatchFinanceBankStatementLine(tenantId:string,userId:string,lineId:string,input:{sourceType:"settlement_batch"|"supplier_payment"|"supplier_invoice_rcm_payment";sourceId:string}){
+export async function manuallyMatchFinanceBankStatementLine(tenantId:string,userId:string,lineId:string,input:{sourceType:"settlement_batch"|"supplier_payment"|"supplier_invoice_rcm_payment"|"supplier_tds_payment";sourceId:string}){
  return withTenantTransaction(tenantId,tx=>applyMatch(tx,tenantId,userId,lineId,input.sourceType,input.sourceId,"manual"));
 }
 
