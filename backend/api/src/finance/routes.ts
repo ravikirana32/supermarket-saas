@@ -409,7 +409,7 @@ financeRouter.post("/finance/supplier-invoices",requireTenantPermission("finance
   lines:z.array(z.object({description:z.string().trim().min(2).max(300),accountCode:z.string().min(1).max(24),
    taxableMinor:z.string().regex(/^\d{1,14}$/),taxMinor:z.string().regex(/^\d{1,14}$/),
    cgstMinor:z.string().regex(/^\d{1,14}$/).optional(),sgstMinor:z.string().regex(/^\d{1,14}$/).optional(),
-   igstMinor:z.string().regex(/^\d{1,14}$/).optional(),cessMinor:z.string().regex(/^\d{1,14}$/).optional(),hsnSacCode:z.string().regex(/^[0-9]{4}([0-9]{2}([0-9]{2})?)?$/).nullable().optional()}).strict()).min(1).max(100)
+   igstMinor:z.string().regex(/^\d{1,14}$/).optional(),cessMinor:z.string().regex(/^\d{1,14}$/).optional(),hsnSacCode:z.string().regex(/^[0-9]{4}([0-9]{2}([0-9]{2})?)?$/).nullable().optional(),reverseCharge:z.boolean().optional()}).strict()).min(1).max(100)
  }).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await createSupplierInvoice(req.tenant!.tenantId,req.auth!.userId,p.data)});
