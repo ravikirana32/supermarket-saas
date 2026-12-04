@@ -2711,3 +2711,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added an idempotent platform-side commission subledger entry for each child-store allocation after captured payment and seller-transfer reconciliation match. Entries preserve provider payment, parent/child/store/tenant, gross, commission, recovery offset, reserve and seller transfer amounts.
 - Commission is recorded in both settlement and local currencies using the immutable child FX rate/source snapshot and integer minor-unit half-up conversion. Capture webhook and reconciliation paths share the same fingerprint-checked posting function.
 - Added append-only accrual events and Superadmin cross-tenant commission reporting with settlement/local currency summaries and per-store detail. GAP-207 moved PARTIAL → RESOLVED in source; GL posting, statutory finance close and local acceptance remain separate finance/validation work.
+
+
+## P404 — Moving-average valuation refresh on cost-layer changes
+- Added a serialized position recomputation for weighted-average inventory value and coverage. Stock/batch cost-layer inserts, updates and deletes now refresh the read model, as do landed-cost and supplier-invoice variance adjustment mutations.
+- The refresh includes remaining adjustment value, keeps currencies separate, and preserves complete/partial/overallocated/mixed-currency/unavailable coverage states. It does not rewrite FIFO consumption or historical COGS.
+- GAP-217 remains PARTIAL for historical uncosted movement remediation and legacy opening-stock backfill that require governed source-cost evidence; local PostgreSQL/RLS/concurrency and finance acceptance remain owner-deferred.

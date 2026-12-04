@@ -307,7 +307,8 @@
     "test:p399-marketplace-seller-reserve-release-approval": "node --test scripts/p399-marketplace-seller-reserve-release-approval-contract.test.mjs",
     "test:p400-marketplace-reserve-release-worker": "node --test scripts/p400-marketplace-reserve-release-worker-contract.test.mjs",
     "test:p402-marketplace-matured-reserve-recovery-netting": "node --test scripts/p402-marketplace-matured-reserve-recovery-netting-contract.test.mjs",
-    "test:p403-marketplace-platform-commission-ledger": "node --test scripts/p403-marketplace-platform-commission-ledger-contract.test.mjs"
+    "test:p403-marketplace-platform-commission-ledger": "node --test scripts/p403-marketplace-platform-commission-ledger-contract.test.mjs",
+    "test:p404-moving-average-cost-layer-refresh": "node --test scripts/p404-moving-average-cost-layer-refresh-contract.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.0",

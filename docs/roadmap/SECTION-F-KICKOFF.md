@@ -392,3 +392,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added platform-wide marketplace commission accrual entries for every child store after capture and seller-transfer reconciliation match.
 - Ledger stores local and settlement currency commission values using the original FX snapshot, alongside gross, recovery offset, reserve and seller transfer values. Duplicate webhooks/reconciliation retries are fingerprint-idempotent.
 - Superadmin now exposes consolidated platform commission revenue summaries and per-store ledger detail. GAP-207 moved to RESOLVED in source.
+
+
+## Section F — P404 implementation update — 2026-12-04
+- Weighted-average valuation now refreshes when stock or batch cost layers change and when landed-cost/supplier-invoice variance adjustments change.
+- Serialized recomputation preserves per-currency valuation and truthful coverage states without modifying FIFO consumption or posted COGS. GAP-217 remains PARTIAL for historical uncosted movement remediation and legacy opening-stock backfill requiring cost evidence.
