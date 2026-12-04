@@ -3205,3 +3205,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P502 — Commerce chargeback ledger posting integrity
 - Added bounded tenant-scoped audit of chargeback outbox-to-ledger-to-journal integrity and Superadmin diagnostics for missing, mismatched or unbalanced postings.
 - GAP-139 remains PARTIAL; external provider automation and runtime/finance acceptance remain outstanding.
+
+
+## P503 — Superadmin chargeback integrity diagnostics surface
+- Added the missing Superadmin control and flagged-record summary for P502's chargeback ledger integrity endpoint. GAP-139 remains PARTIAL.

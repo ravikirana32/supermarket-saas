@@ -2516,3 +2516,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P502 — commerce chargeback ledger posting integrity
 - Added bounded tenant-scoped read-only validation of outbox/chargeback-ledger/journal linkage, posted status, source identity, exact expected debit/credit account mapping and amounts, balance and unexpected ledger evidence on unposted items. Superadmin displays flagged records.
 - GAP-139 remains PARTIAL; no external provider chargeback automation, finance certification or global gap-count/status promotion is claimed.
+
+
+### P503 — Superadmin chargeback integrity diagnostics surface
+- Added the missing Superadmin UI control and flagged-record summary for the tenant-scoped chargeback ledger integrity API. Diagnostics are read-only and do not repair journals.
+- GAP-139 remains PARTIAL; no external provider automation, finance acceptance or global gap-count/status promotion is claimed.

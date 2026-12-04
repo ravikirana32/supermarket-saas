@@ -1899,3 +1899,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P502 — Commerce chargeback ledger posting integrity
 - Added a tenant-scoped read-only audit joining chargeback posting outbox, chargeback ledger and finance journal records. It flags missing ledger rows, invalid/unposted/source-mismatched journal references, wrong debit/credit account mapping or amounts, unbalanced journals and ledger evidence attached to unposted outbox rows.
 - Superadmin exposes bounded diagnostics. This checks internal accounting consistency only; GAP-139 remains PARTIAL for provider-native chargeback automation and external acceptance.
+
+
+## P503 — Superadmin chargeback integrity diagnostics surface
+- Completed the Superadmin surface for P502's tenant-scoped chargeback ledger integrity endpoint. Operators can load up to 100 flagged outbox-to-ledger/journal integrity findings alongside posting execution and retry controls.
+- This is an operator diagnostic only; it does not repair accounting entries. GAP-139 remains PARTIAL for provider-native chargeback automation and runtime/finance acceptance.

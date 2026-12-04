@@ -735,3 +735,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P502 implementation update — 2026-12-04
 - Added a read-only tenant-scoped chargeback ledger integrity check for outbox/ledger/journal correlation, posted status, source identity, expected debit/credit accounts and exact amounts, and journal balance. Superadmin displays flagged records.
 - GAP-139 remains PARTIAL; this is not external PSP chargeback automation or finance certification.
+
+
+## P503 implementation update — 2026-12-04
+- Added the Superadmin control to load P502's bounded chargeback ledger integrity audit and display issue count plus flagged outbox IDs/codes. No automatic repair/posting. GAP-139 remains PARTIAL.
