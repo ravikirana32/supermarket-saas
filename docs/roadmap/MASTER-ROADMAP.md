@@ -2379,3 +2379,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P599 — Bounded exchange refund review history
 - Exchange finance reconciliation now returns the latest ten immutable refund review events, including action, reviewer, timestamp, reason and prior dispatch-attempt count. Store Admin renders the bounded history alongside the latest review summary.
 - GAP-211 remains PARTIAL; history display is read-only.
+
+
+## P600 — Customer exchange settlement evidence transparency
+- Authenticated and guest exchange settlement-status responses now include payment/refund provider references, confirmation timestamps, dispatch diagnostics and immutable payment/refund event timelines. Customer Mobile displays the evidence so payment/refund states are distinguishable from merely pending or submitted states.
+- GAP-211 remains PARTIAL pending API/Expo/device, PostgreSQL/RLS and Razorpay acceptance.

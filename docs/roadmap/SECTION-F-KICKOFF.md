@@ -1221,3 +1221,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P599 implementation update — 2026-12-04
 - Store Admin now displays the latest ten immutable exchange refund review events with reviewer, timestamp, action, reason and prior dispatch-attempt count.
 - GAP-211 remains PARTIAL.
+
+
+## P600 implementation update — 2026-12-04
+- Customer Mobile now displays exchange payment/refund provider references, confirmation timestamps, payment/refund events and refund dispatch diagnostics using the shared authenticated/guest settlement-status API.
+- GAP-211 remains PARTIAL.

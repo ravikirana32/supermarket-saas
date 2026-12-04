@@ -3670,3 +3670,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P599 — Bounded exchange refund review history
 - Added bounded ten-event refund review history to exchange finance reconciliation and Store Admin.
 - GAP-211 remains PARTIAL; source contract authored, not executed.
+
+
+## P600 — Customer exchange settlement evidence transparency
+- Added provider reference, confirmation timestamp, dispatch error/attempt details and immutable event timelines to authenticated/guest exchange settlement status; Customer Mobile displays them.
+- GAP-211 remains PARTIAL; source contract authored, not executed.

@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/commerce/exchange-service.ts",import.meta.url),"utf8");
+const mobile=fs.readFileSync(new URL("../../../apps/customer-mobile/App.tsx",import.meta.url),"utf8");
+test("P600 authenticated and guest exchange settlement status exposes payment/refund provider references and confirmation times",()=>{assert.match(service,/paymentProviderReference/);assert.match(service,/provider_refund_reference AS/);assert.match(service,/paymentConfirmedAt/);assert.match(service,/refundConfirmedAt/);});
+test("P600 settlement status includes tenant-correlated immutable payment and refund event timelines",()=>{assert.match(service,/order_exchange_settlement_payment_events e/);assert.match(service,/order_exchange_settlement_refund_events e/);assert.match(service,/e\.tenant_id=s\.tenant_id/);assert.match(service,/e\.tenant_id=r\.tenant_id/);});
+test("P600 Customer Mobile renders provider references, confirmation timestamps and event timelines",()=>{assert.match(mobile,/paymentProviderReference/);assert.match(mobile,/providerRefundReference/);assert.match(mobile,/paymentEvents/);assert.match(mobile,/refundEvents/);});

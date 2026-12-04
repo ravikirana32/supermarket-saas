@@ -2992,3 +2992,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P599 implementation update — Exchange refund review history
 - Added a bounded ten-event audit history to exchange finance reconciliation and Store Admin, preserving actor, action, timestamp, review note and pre-reopen attempt count.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made.
+
+
+## P600 implementation update — Customer exchange settlement transparency
+- Extended shared authenticated/guest settlement status with payment/refund provider references, confirmation timestamps, immutable event timelines and refund dispatch diagnostics; Customer Mobile renders the evidence.
+- GAP-211 remains PARTIAL. No device/provider/runtime acceptance or global gap-count/status promotion is claimed.

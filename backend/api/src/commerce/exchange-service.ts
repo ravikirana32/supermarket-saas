@@ -265,7 +265,7 @@ export async function getCustomerOrderExchangeSettlementStatus(tenantId:string,u
    JOIN commerce.orders o ON o.id=q.order_id AND o.tenant_id=q.tenant_id
    JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
    JOIN commerce.order_exchange_settlements s ON s.quote_id=q.id AND s.tenant_id=q.tenant_id
-   LEFT JOIN LATERAL(SELECT a.id,a.status,a.checkout_url,a.expires_at FROM commerce.order_exchange_settlement_payment_attempts a
+   LEFT JOIN LATERAL(SELECT a.id,a.status,a.checkout_url,a.expires_at,a.provider_reference,a.provider_session_id,a.last_error,a.updated_at FROM commerce.order_exchange_settlement_payment_attempts a
     WHERE a.tenant_id=s.tenant_id AND a.settlement_id=s.id ORDER BY a.attempt_number DESC,a.id DESC LIMIT 1) p ON true
    LEFT JOIN commerce.order_exchange_settlement_refunds r ON r.tenant_id=s.tenant_id AND r.settlement_id=s.id
    WHERE q.tenant_id=:tenantId AND q.order_id=:orderId AND q.id=:quoteId AND c.user_id=:userId
