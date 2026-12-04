@@ -67,3 +67,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added tenant/date-scoped supplier input GST component discrepancy reporting and Store Admin review, bounded to 5,000 rows. It flags tax totals that differ from CGST/SGST/IGST/cess components without making ITC eligibility claims.
 - GAP-203 remains PARTIAL for HSN/SAC, statutory adjustments/ITC, reverse charge and filing. Contract authored, not executed; local build/API/PostgreSQL/RLS/browser acceptance owner-deferred.
 - Next phase: P447. Continue autonomously from current main.
+
+
+## P447 checkpoint
+- Added validated product HSN/SAC classification across catalogue create/list/CSV and bulk import/export plus MFA/audited update API. Pricing snapshots classification to POS/ecommerce sales lines; GST sales export and rate-wise summary include it.
+- Migration added; existing historical lines remain unclassified until governed backfill. GAP-203 remains PARTIAL. Contract authored, not executed; migration/build/POS/ecommerce/PostgreSQL/RLS/browser acceptance owner-deferred.
+- Next phase: P448. Continue autonomously from current main.
