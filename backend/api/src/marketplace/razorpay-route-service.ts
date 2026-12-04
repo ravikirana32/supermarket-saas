@@ -832,19 +832,24 @@ export async function requestMarketplaceSellerReserveRelease(actorId:string,rese
   const r=rows[0];
   if(r.reserve_status!=="held"||!r.hold_until||new Date(r.hold_until).getTime()>Date.now())fail("MARKETPLACE_SELLER_RESERVE_NOT_MATURED",409);
   if(r.attempt_status!=="captured"||!r.provider_payment_id)fail("MARKETPLACE_SELLER_RESERVE_PAYMENT_NOT_CAPTURED",409);
+  const key=(idempotencyKey??("marketplace-seller-reserve-release:"+reserveId+":"+createHash("sha256").update(clean).digest("hex").slice(0,24))).trim();
+  if(key.length<8||key.length>180)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_IDEMPOTENCY_KEY_INVALID",400);
+  const existing=await sequelize.query<any>("SELECT id,status,request_fingerprint AS fingerprint,amount_minor::text AS amount_minor,reserve_amount_minor::text AS reserve_amount_minor FROM marketplace.parent_payment_seller_reserve_releases WHERE idempotency_key=:key FOR UPDATE",
+   {replacements:{key},type:QueryTypes.SELECT,transaction:tx});
+  if(existing.length){
+   const priorAmount=String(existing[0].reserve_amount_minor);
+   if((releaseAmountMinor!==undefined&&String(BigInt(releaseAmountMinor))!==priorAmount)||existing[0].fingerprint!==createHash("sha256").update(JSON.stringify({reserveId,releaseAmountMinor:priorAmount,reason:clean})).digest("hex"))
+    fail("MARKETPLACE_SELLER_RESERVE_RELEASE_IDEMPOTENCY_CONFLICT",409);
+   return {...existing[0],replayed:true};
+  }
   const available=BigInt(r.reserve_amount_minor)-BigInt(r.released_amount_minor??"0")-BigInt(r.pending_release_amount_minor??"0");
   const amount=releaseAmountMinor===undefined?available:BigInt(releaseAmountMinor);
   if(amount<=0n||amount>available)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_AMOUNT_EXCEEDS_AVAILABLE",409);
   if(amount>BigInt(Number.MAX_SAFE_INTEGER))fail("MARKETPLACE_SELLER_RESERVE_RELEASE_AMOUNT_EXCEEDS_SAFE_PROVIDER_RANGE",409);
-  const key=(idempotencyKey??("marketplace-seller-reserve-release:"+reserveId+":"+amount.toString())).trim();
-  if(key.length<8||key.length>180)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_IDEMPOTENCY_KEY_INVALID",400);
   const fingerprint=createHash("sha256").update(JSON.stringify({reserveId,releaseAmountMinor:amount.toString(),reason:clean})).digest("hex");
   const snapshot=Array.isArray(r.allocation_snapshot)?r.allocation_snapshot:JSON.parse(String(r.allocation_snapshot??"[]"));
   const allocation=snapshot.find((item:any)=>String(item.parentChildId)===String(r.parent_child_id));
   if(!allocation?.account)fail("MARKETPLACE_SELLER_RESERVE_RECIPIENT_SNAPSHOT_MISSING",409);
-  const existing=await sequelize.query<any>("SELECT id,status,request_fingerprint AS fingerprint,amount_minor::text AS amount_minor,reserve_amount_minor::text AS reserve_amount_minor FROM marketplace.parent_payment_seller_reserve_releases WHERE idempotency_key=:key FOR UPDATE",
-   {replacements:{key},type:QueryTypes.SELECT,transaction:tx});
-  if(existing.length){if(existing[0].fingerprint!==fingerprint)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_IDEMPOTENCY_CONFLICT",409);return {...existing[0],replayed:true};}
   const reserved=await sequelize.query<any>("UPDATE marketplace.parent_payment_seller_reserves SET pending_release_amount_minor=pending_release_amount_minor+:amount::bigint,updated_at=now() WHERE id=:reserveId AND user_id=:userId AND status='held' AND reserve_amount_minor-released_amount_minor-pending_release_amount_minor>=:amount::bigint RETURNING pending_release_amount_minor::text AS pending_minor",
    {replacements:{reserveId,userId:r.user_id,amount:amount.toString()},type:QueryTypes.SELECT,transaction:tx});
   if(!reserved.length)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_RESERVATION_CONFLICT",409);
