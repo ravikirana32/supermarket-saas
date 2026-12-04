@@ -264,3 +264,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Supplier-provided values remain unverified; no official GSTN/CBIC validation or ITC eligibility is claimed. GAP-203 remains PARTIAL.
 - Contract authored but not executed. Migration/rollback, build, PostgreSQL/RLS/query plan, API/browser and supplier-data acceptance remain owner-deferred.
 - Next phase: P478. Continue from current main without replaying history.
+
+
+## P478 checkpoint
+- Added tenant-scoped immutable GSTR-3B ITC utilization preview snapshots with SHA-256, idempotency and independent recent-MFA approval/rejection. Approved previews are included in the audited GST preparation pack.
+- Opening credit ledger is user-entered; this remains preliminary internal calculation, not statutory set-off or GSTN filing. GAP-203 remains PARTIAL.
+- Contract authored but not executed. Migration/rollback, build, PostgreSQL/RLS/concurrency, API/browser and tax-advisor acceptance remain owner-deferred.
+- Next phase: P479. Continue from current main without replaying history.
