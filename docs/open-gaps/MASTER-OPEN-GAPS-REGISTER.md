@@ -2907,3 +2907,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P582 implementation update — Immediate customer return status refresh
 - Customer Mobile refreshes the selected order after successful return submission so the customer immediately sees the new request status/history and remaining quantities without manually reopening the order.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; device/API acceptance remains outstanding.
+
+
+## P583 implementation update — Accurate customer return history loading states
+- Return history is represented as unavailable until fetched successfully; the empty state is shown only for a successful empty response. This prevents API errors from being presented as proof that no return/cancellation request exists.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; mobile/API acceptance remains outstanding.

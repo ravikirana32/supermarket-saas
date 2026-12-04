@@ -826,3 +826,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Successful selected return submission now refreshes the order list and reopens the same order detail to show new request history and updated returnable quantities. In-progress cancellation navigation remains intact.
 - GAP-211 remains PARTIAL. Contract authored but not executed; Expo/API/device acceptance remains deferred.
 - Next phase: P583. Continue from current main without replaying earlier phases.
+
+
+## P583 checkpoint
+- Customer Mobile now distinguishes a successful empty return/cancellation history from an API failure. Failed authenticated/guest reads show an unavailable/retry state instead of a false empty result.
+- GAP-211 remains PARTIAL. Contract authored but not executed; Expo/API/device acceptance remains deferred.
+- Next phase: P584. Continue from current main without replaying earlier phases.

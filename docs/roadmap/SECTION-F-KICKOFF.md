@@ -1133,3 +1133,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P582 implementation update — 2026-12-04
 - Added immediate post-submit refresh for customer return requests: order list and same order detail are reloaded to show the newly created request, updated remaining quantities and exchange state.
 - GAP-211 remains PARTIAL; local build/API/device acceptance remains outstanding.
+
+
+## P583 implementation update — 2026-12-04
+- Corrected return history UX to distinguish no requests from an unavailable history endpoint. The customer sees an empty state only after a successful read and a retry message on read failure.
+- GAP-211 remains PARTIAL; local build/API/device acceptance remains outstanding.

@@ -2293,3 +2293,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P582 — Immediate return request status refresh
 - After selected return submission succeeds, Customer Mobile refreshes the order list and reopens the same order detail, immediately loading the new request history and updated returnable quantities. Existing in-progress cancellation navigation is preserved.
 - GAP-211 remains PARTIAL; Expo/API/device acceptance remains deferred.
+
+
+## P583 — Truthful customer return history loading states
+- Customer Mobile now distinguishes a successfully loaded empty return/cancellation history from an unavailable history API. Failed authenticated/guest reads show a retry-oriented unavailable state instead of falsely reporting no requests.
+- GAP-211 remains PARTIAL; Expo/API/device failure-state acceptance remains deferred.

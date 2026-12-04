@@ -3585,3 +3585,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P582 implementation update — 2026-12-04
 - Selected return submission now refreshes order data and reopens the same order detail so request status/history and returnable quantities are visible immediately. In-progress cancellation flow remains unchanged.
 - GAP-211 remains PARTIAL. Contract authored, not executed; Expo/API/device acceptance remains deferred.
+
+
+## Section F — P583 implementation update — 2026-12-04
+- Return history is now nullable until successfully loaded. Customer Mobile only displays the empty state after a successful empty response; API failures show an unavailable/retry message for authenticated and guest customers.
+- GAP-211 remains PARTIAL. Contract authored, not executed; Expo/API/device acceptance remains deferred.
