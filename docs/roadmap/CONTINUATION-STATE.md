@@ -97,3 +97,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added optional validated HSN/SAC on supplier invoice lines, Store Admin entry, GST purchase register export and date-bounded input purchase HSN summary with tax components/unclassified differences.
 - Supplier-provided codes require verification; historical invoices remain unclassified. GAP-203 remains PARTIAL. Contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser acceptance owner-deferred.
 - Next phase: P452. Continue autonomously from current main.
+
+
+## P452 checkpoint
+- Added per-line supplier invoice reverse-charge classification, Store Admin input, GST purchase export and separate HSN/SAC summary grouping. Existing invoice lines default false; this reflects supplier-document entry only.
+- GAP-203 remains PARTIAL; no statutory RCM liability/journal or ITC eligibility is inferred. Contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser acceptance owner-deferred.
+- Next phase: P453. Continue autonomously from current main.
