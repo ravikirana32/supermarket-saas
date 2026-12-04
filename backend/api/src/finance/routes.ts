@@ -16,6 +16,7 @@ import {createSupplierInvoiceItcReversalRequest,reviewSupplierInvoiceItcReversal
 import {createGstReturnAdjustment,listGstReturnAdjustments,reviewGstReturnAdjustment} from "./gst-return-adjustment-service.js";
 import {createGstHsnSacCatalogueEntry,listGstHsnSacCatalogue,reviewGstHsnSacCatalogueEntry,getGstHsnSacCatalogueValidation,getGstPurchaseHsnSacCatalogueValidation} from "./gst-hsn-sac-catalogue-service.js";
 import {previewGstItcUtilization,createGstItcUtilizationPreviewRequest,listGstItcUtilizationPreviewRequests,reviewGstItcUtilizationPreviewRequest} from "./gst-itc-utilization-service.js";
+import {createGstReturnOpeningBalanceEvidence,listGstReturnOpeningBalanceEvidence,reviewGstReturnOpeningBalanceEvidence} from "./gst-return-opening-balance-service.js";
 import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRequest,listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
 import {createGstGspConnector,listGstGspConnectors,reviewGstGspConnector,disableGstGspConnector,createGstReturnSubmission,listGstReturnSubmissions,reviewGstReturnSubmission,createGstReturnSubmissionReceipt,listGstReturnSubmissionReceipts,reviewGstReturnSubmissionReceipt} from "./gst-gsp-governance-service.js";
@@ -485,6 +486,26 @@ financeRouter.post("/finance/gst-return-adjustments/:adjustmentId/review",requir
  }catch(e){return next(e);}
 });
 
+financeRouter.get("/finance/gst-return-opening-balances",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({returnPeriod:z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/).optional(),status:z.enum(["pending_review","approved","rejected"]).optional()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listGstReturnOpeningBalanceEvidence(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-return-opening-balances",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({returnPeriod:z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),asOfDate:z.string().date(),balanceType:z.enum(["electronic_cash_ledger","opening_tax_liability"]),
+  igstMinor:z.string().regex(/^\d{1,14}$/),cgstMinor:z.string().regex(/^\d{1,14}$/),sgstMinor:z.string().regex(/^\d{1,14}$/),cessMinor:z.string().regex(/^\d{1,14}$/),interestMinor:z.string().regex(/^\d{1,14}$/).default("0"),lateFeeMinor:z.string().regex(/^\d{1,14}$/).default("0"),
+  currencyCode:z.string().regex(/^[A-Z]{3}$/),sourceReference:z.string().trim().min(3).max(180),evidenceReference:z.string().trim().min(4).max(240),note:z.string().trim().min(5).max(500),idempotencyKey:z.string().trim().min(8).max(160)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createGstReturnOpeningBalanceEvidence(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-return-opening-balances/:evidenceId/review",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.evidenceId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await reviewGstReturnOpeningBalanceEvidence(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
 financeRouter.get("/finance/gst-itc-utilization/requests",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
  try{const p=z.object({from:z.string().date().optional(),to:z.string().date().optional(),status:z.enum(["pending_review","approved","rejected"]).optional()}).strict().safeParse(req.query);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
