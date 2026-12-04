@@ -2253,3 +2253,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P574 — Customer exchange quote financial transparency
 - Customer Mobile exchange quote cards now display returned and replacement line quantities, returned value, replacement value, exchange difference and settlement type from the server quote snapshot, alongside existing expiry, payment/refund and fulfilment state.
 - GAP-211 remains PARTIAL; Expo/device/currency/API acceptance remains deferred.
+
+
+## P575 — Customer-readable exchange returned-item identity
+- Exchange quote listing now includes original order line product name, SKU and line number through tenant-correlated joins, with deterministic line ordering. Customer Mobile displays product name/SKU rather than exposing only internal line UUIDs.
+- GAP-211 remains PARTIAL; PostgreSQL/RLS/API and mobile acceptance remain deferred.

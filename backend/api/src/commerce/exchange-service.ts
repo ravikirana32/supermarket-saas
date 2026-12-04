@@ -244,8 +244,8 @@ export async function listCustomerOrderExchangeQuotes(tenantId:string,userId:str
   q.difference_minor::text AS "differenceMinor",q.settlement_type AS "settlementType",q.expires_at AS "expiresAt",
   q.accepted_at AS "acceptedAt",q.created_at AS "createdAt",q.quote_snapshot->>'reason' AS reason,
   st.id AS "settlementId",st.status AS "settlementStatus",st.amount_minor::text AS "settlementAmountMinor",
-  (SELECT COALESCE(jsonb_agg(jsonb_build_object('orderLineId',l.order_line_id,'quantity',l.quantity::text,'returnedValueMinor',l.returned_value_minor::text)),'[]'::jsonb)
-   FROM commerce.order_exchange_quote_return_lines l WHERE l.tenant_id=q.tenant_id AND l.quote_id=q.id) AS "returnLines",
+  (SELECT COALESCE(jsonb_agg(jsonb_build_object('orderLineId',l.order_line_id,'quantity',l.quantity::text,'returnedValueMinor',l.returned_value_minor::text,'sku',ol.sku,'productName',ol.product_name,'lineNumber',ol.line_number) ORDER BY ol.line_number,ol.id),'[]'::jsonb)
+   FROM commerce.order_exchange_quote_return_lines l JOIN commerce.order_lines ol ON ol.id=l.order_line_id AND ol.tenant_id=l.tenant_id WHERE l.tenant_id=q.tenant_id AND l.quote_id=q.id) AS "returnLines",
   (SELECT COALESCE(jsonb_agg(jsonb_build_object('variantId',l.variant_id,'quantity',l.quantity::text,'sku',l.sku,'productName',l.product_name,'totalMinor',l.total_minor::text)),'[]'::jsonb)
    FROM commerce.order_exchange_quote_replacement_lines l WHERE l.tenant_id=q.tenant_id AND l.quote_id=q.id) AS "replacementLines"
   FROM commerce.order_exchange_quotes q JOIN commerce.customers c ON c.id=q.customer_id AND c.tenant_id=q.tenant_id

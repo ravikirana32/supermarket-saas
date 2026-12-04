@@ -2867,3 +2867,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P574 implementation update — Customer exchange quote financial transparency
 - Added customer-facing line and financial breakdown to exchange quote cards: returned/replacement quantities and items, both values, difference and settlement type. Does not change server pricing or settlement calculations.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; local device/API acceptance remains outstanding.
+
+
+## P575 implementation update — Customer-readable exchange returned-item identity
+- Added product name/SKU/line number to returned-line quote history through tenant-correlated joins and displayed readable item names in Customer Mobile. Internal line IDs remain fallback identifiers only.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; DB/API/mobile acceptance remains outstanding.

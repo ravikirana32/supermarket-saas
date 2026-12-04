@@ -1093,3 +1093,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P574 implementation update — 2026-12-04
 - Customer exchange cards now expose the full quote breakdown from server snapshot: return and replacement lines, quantities, returned/replacement values, difference and settlement type.
 - GAP-211 remains PARTIAL; local device/API acceptance remains outstanding.
+
+
+## P575 implementation update — 2026-12-04
+- Customer exchange quote history now returns tenant-correlated product identity and stable line ordering for returned items. Customer Mobile displays product name/SKU rather than only internal order-line IDs.
+- GAP-211 remains PARTIAL; local DB/API/mobile acceptance remains outstanding.

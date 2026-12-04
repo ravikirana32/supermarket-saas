@@ -778,3 +778,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Customer Mobile exchange quote cards now show returned/replacement line identities and quantities, returned and replacement monetary values, signed difference and settlement type. Existing expiry, decision, settlement and fulfilment controls remain.
 - GAP-211 remains PARTIAL. Contract authored but not executed; Expo/device/currency/API acceptance remains deferred.
 - Next phase: P575. Continue from current main without replaying earlier phases.
+
+
+## P575 checkpoint
+- Enriched exchange quote returned-line history with tenant-correlated product name, SKU and order line number; Customer Mobile displays readable product identity with UUID fallback.
+- GAP-211 remains PARTIAL. Contract authored but not executed; PostgreSQL/RLS/API/Expo/device acceptance remains deferred.
+- Next phase: P576. Continue from current main without replaying earlier phases.

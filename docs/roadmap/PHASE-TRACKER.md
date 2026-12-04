@@ -3545,3 +3545,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P574 implementation update — 2026-12-04
 - Added customer-visible exchange quote details in Customer Mobile: returned/replacement items and quantities, returned/replacement values, signed difference and settlement type. Existing decision/payment/fulfilment actions remain.
 - GAP-211 remains PARTIAL. Contract authored, not executed; Expo/device/currency acceptance remains deferred.
+
+
+## Section F — P575 implementation update — 2026-12-04
+- Enriched exchange quote returned-line records with original product name, SKU and line number; Customer Mobile now displays readable product identity with UUID fallback.
+- GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/API/Expo/device acceptance remains deferred.
