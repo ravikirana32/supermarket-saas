@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P597
-Latest known commit: P597 — see current main branch head
-Next product phase: P598
+Latest completed product phase at this checkpoint: P601
+Latest known commit: P601 — see current main branch head
+Next product phase: P602
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -935,3 +935,12 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Authenticated and guest exchange settlement status now returns provider payment/refund references, confirmation timestamps, refund dispatch diagnostics and immutable event timelines; Customer Mobile renders them.
 - GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS/API/Expo/device and Razorpay sandbox acceptance remain deferred.
 - Next phase: P601. Continue from current main without replaying earlier phases.
+
+
+
+
+## P601 checkpoint
+- Replaced direct exchange-refund manual-review reopening with an immutable maker-checker request/decision lifecycle. Requesters cannot approve their own requests; independent finance review requires recent MFA.
+- Approval revalidates that refund and settlement remain in manual_review and that dispatch-attempt count is unchanged before returning the refund to outcome_unknown for provider reconciliation. Store Admin lists pending requests and provides approve/reject actions.
+- GAP-211 remains PARTIAL. Contract authored, not executed; migration/RLS, API/build/browser, finance and Razorpay sandbox acceptance remain deferred.
+- Next phase: P602. Continue from current main without replaying earlier phases.

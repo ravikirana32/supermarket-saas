@@ -2384,3 +2384,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P600 — Customer exchange settlement evidence transparency
 - Authenticated and guest exchange settlement-status responses now include payment/refund provider references, confirmation timestamps, dispatch diagnostics and immutable payment/refund event timelines. Customer Mobile displays the evidence so payment/refund states are distinguishable from merely pending or submitted states.
 - GAP-211 remains PARTIAL pending API/Expo/device, PostgreSQL/RLS and Razorpay acceptance.
+
+
+## P601 — Exchange refund manual-review maker-checker
+- Replaced one-step refund reopen with immutable review requests and independent approval/rejection decisions. Requester self-approval is blocked.
+- Approval requires current manual-review state and unchanged dispatch-attempt count; only approved requests return the refund to outcome_unknown for provider reconciliation. Store Admin includes the pending review queue.
+- GAP-211 remains PARTIAL pending finance/provider/runtime acceptance.

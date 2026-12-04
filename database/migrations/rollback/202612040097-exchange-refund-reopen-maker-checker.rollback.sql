@@ -1,0 +1,6 @@
+BEGIN;
+DROP INDEX commerce.exchange_refund_review_requests_tenant_pending_idx;
+DROP TABLE commerce.order_exchange_settlement_refund_review_decisions;
+DROP TABLE commerce.order_exchange_settlement_refund_review_requests;
+DROP FUNCTION commerce.reject_exchange_refund_reopen_review_mutation();
+COMMIT;

@@ -2997,3 +2997,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P600 implementation update — Customer exchange settlement transparency
 - Extended shared authenticated/guest settlement status with payment/refund provider references, confirmation timestamps, immutable event timelines and refund dispatch diagnostics; Customer Mobile renders the evidence.
 - GAP-211 remains PARTIAL. No device/provider/runtime acceptance or global gap-count/status promotion is claimed.
+
+
+## P601 implementation update — Exchange refund maker-checker review
+- Added tenant-isolated immutable reopen requests and decisions, self-approval prevention, recent-MFA reviewer endpoint and Store Admin review queue. Approval revalidates manual-review state and unchanged prior dispatch attempts before reopening provider reconciliation.
+- GAP-211 remains PARTIAL. No gap count/status promotion is made; runtime, finance and Razorpay sandbox acceptance remain outstanding.

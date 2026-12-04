@@ -1226,3 +1226,12 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P600 implementation update — 2026-12-04
 - Customer Mobile now displays exchange payment/refund provider references, confirmation timestamps, payment/refund events and refund dispatch diagnostics using the shared authenticated/guest settlement-status API.
 - GAP-211 remains PARTIAL.
+
+
+## P601 delivered scope
+- Exchange refund manual-review reopening now uses a maker-checker request/decision lifecycle rather than one-step reopening.
+- Immutable tenant-scoped request/decision records with RLS and mutation guards.
+- Independent reviewer and recent MFA required; requester self-approval blocked.
+- Approval checks refund and settlement remain in manual_review and dispatch-attempt count has not changed.
+- Store Admin lists pending requests and exposes approve/reject actions.
+- GAP-211 remains PARTIAL pending local and provider acceptance.

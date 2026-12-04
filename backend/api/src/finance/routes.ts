@@ -1,4 +1,4 @@
-import {getFinancePostingOutboxSummary,reconcileFinancePostingSources,retryFinancePostingOutboxItem,postExchangeReplacementSaleJournal,postExchangeInspectionReturnAccounting,postExchangeAccountingBundle,listExchangeAccountingOrchestrations,listExchangeLifecycleReconciliation,processExchangeAccountingBacklog,retryDeadLetteredExchangeAccounting,reconcileExchangeSettlementPaymentForFinance,dispatchOrReconcileExchangeSettlementRefundForFinance,reopenExchangeSettlementRefundAfterReviewForFinance} from "./service.js";
+import {getFinancePostingOutboxSummary,reconcileFinancePostingSources,retryFinancePostingOutboxItem,postExchangeReplacementSaleJournal,postExchangeInspectionReturnAccounting,postExchangeAccountingBundle,listExchangeAccountingOrchestrations,listExchangeLifecycleReconciliation,processExchangeAccountingBacklog,retryDeadLetteredExchangeAccounting,reconcileExchangeSettlementPaymentForFinance,dispatchOrReconcileExchangeSettlementRefundForFinance,reopenExchangeSettlementRefundAfterReviewForFinance,listExchangeSettlementRefundReopenRequestsForFinance,reviewExchangeSettlementRefundReopenRequestForFinance} from "./service.js";
 import {createFinanceExchangeRate,listFinanceExchangeRates,previewFinanceFxConversion,importFinanceBankStatement,listFinanceBankStatements,listFinanceBankStatementLines,getFinanceBankReconciliationAgeing,autoMatchFinanceBankStatement,manuallyMatchFinanceBankStatementLine} from "./bank-reconciliation-service.js";
 import {seedOpeningStockCosts,createLandedCost,listCostAdjustments,matchSupplierInvoiceLineToPurchaseOrder,listSupplierInvoiceCostVariances,applySupplierInvoiceCostVariance,matchSupplierInvoiceLineToGrn,listSupplierInvoiceGrnMatches,listSupplierInvoiceMatchExceptions,resolveSupplierInvoiceMatchException,listMovingAverageCosts} from "./inventory-costing-service.js";
 import {createJournalReversalRequest,reviewJournalReversalRequest,listJournalReversalRequests} from "./journal-reversal-service.js";
@@ -952,6 +952,15 @@ financeRouter.post("/finance/commerce-exchange-quotes/:quoteId/reopen-refund-aft
  try{const id=z.string().uuid().safeParse(req.params.quoteId);const p=z.object({note:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);
  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
  return res.json({data:await reopenExchangeSettlementRefundAfterReviewForFinance(req.tenant!.tenantId,req.auth!.userId,id.data,p.data.note)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/commerce-exchange-refund-reopen-requests",requireTenantPermission("finance.journal.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listExchangeSettlementRefundReopenRequestsForFinance(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+financeRouter.post("/finance/commerce-exchange-refund-reopen-requests/:requestId/review",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.requestId);const p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);
+ if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ return res.json({data:await reviewExchangeSettlementRefundReopenRequestForFinance(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.post("/finance/commerce-exchange-accounting-orchestrations/process-due",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
