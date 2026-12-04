@@ -955,7 +955,7 @@ export async function financialStatement(tenantId:string,input:{from:string;to:s
 }
 export async function createSupplierInvoice(tenantId:string,userId:string,input:{
  supplierId:string;warehouseId?:string|null;invoiceNumber:string;invoiceDate:string;dueDate?:string|null;currencyCode:string;
- lines:{description:string;accountCode:string;taxableMinor:string;taxMinor:string;cgstMinor?:string;sgstMinor?:string;igstMinor?:string;cessMinor?:string;hsnSacCode?:string|null}[];notes?:string|null;
+ lines:{description:string;accountCode:string;taxableMinor:string;taxMinor:string;cgstMinor?:string;sgstMinor?:string;igstMinor?:string;cessMinor?:string;hsnSacCode?:string|null;reverseCharge?:boolean}[];notes?:string|null;
 }){
  for(const line of input.lines){const code=line.hsnSacCode?.trim();if(code&&!/^[0-9]{4}([0-9]{2}([0-9]{2})?)?$/.test(code))throw fail("SUPPLIER_INVOICE_HSN_SAC_CODE_INVALID",400);}
  return withTenantTransaction(tenantId,async tx=>{
@@ -997,11 +997,11 @@ export async function createSupplierInvoice(tenantId:string,userId:string,input:
     functionalCurrency,rate:fx.rate,rateId:fx.rateId,functionalSubtotal:functionalSubtotal.toString(),functionalTax:functionalTax.toString(),
     functionalTotal:(functionalSubtotal+functionalTax).toString(),notes:input.notes??null,userId},type:QueryTypes.SELECT,transaction:tx});
   for(let i=0;i<input.lines.length;i++){const l=input.lines[i];
-   await sequelize.query(`INSERT INTO finance.supplier_invoice_lines(tenant_id,invoice_id,line_number,description,account_id,taxable_minor,tax_minor,cgst_minor,sgst_minor,igst_minor,cess_minor,hsn_sac_code)
-    VALUES(:tenantId,:invoiceId,:line,:description,:account,:taxable,:tax,:cgst,:sgst,:igst,:cess,:hsnSacCode)`,
+   await sequelize.query(`INSERT INTO finance.supplier_invoice_lines(tenant_id,invoice_id,line_number,description,account_id,taxable_minor,tax_minor,cgst_minor,sgst_minor,igst_minor,cess_minor,hsn_sac_code,reverse_charge)
+    VALUES(:tenantId,:invoiceId,:line,:description,:account,:taxable,:tax,:cgst,:sgst,:igst,:cess,:hsnSacCode,:reverseCharge)`,
     {replacements:{tenantId,invoiceId:head[0].id,line:i+1,description:l.description,account:map.get(l.accountCode),
      taxable:l.taxableMinor,tax:l.taxMinor,cgst:l.cgstMinor??"0",sgst:l.sgstMinor??"0",
-     igst:l.igstMinor??"0",cess:l.cessMinor??"0",hsnSacCode:l.hsnSacCode?.trim()||null},transaction:tx});
+     igst:l.igstMinor??"0",cess:l.cessMinor??"0",hsnSacCode:l.hsnSacCode?.trim()||null,reverseCharge:l.reverseCharge??false},transaction:tx});
   }
   const journalLines:JournalLine[]=[];
   for(const l of input.lines)journalLines.push({accountCode:l.accountCode,storeId,warehouseId:input.warehouseId??null,
