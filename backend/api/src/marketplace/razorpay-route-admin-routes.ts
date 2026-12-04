@@ -12,6 +12,28 @@ import {QueryTypes} from "sequelize";
 export const marketplaceRouteAdminRouter=Router();
 marketplaceRouteAdminRouter.use(requireAuth);
 
+marketplaceRouteAdminRouter.get("/platform/marketplace/commission-ledger",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({settlementCurrencyCode:z.string().trim().length(3).default("INR"),localCurrencyCode:z.string().trim().length(3).optional(),tenantId:z.string().uuid().optional(),storeId:z.string().uuid().optional(),from:z.string().datetime().optional(),to:z.string().datetime().optional(),search:z.string().trim().max(120).optional(),limit:z.coerce.number().int().min(1).max(100).default(50),offset:z.coerce.number().int().min(0).max(100000).default(0)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const data=await sequelize.transaction(async tx=>{
+   await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+   const settlement=p.data.settlementCurrencyCode.toUpperCase(),local=p.data.localCurrencyCode?.toUpperCase()??null,pattern=p.data.search?("%"+p.data.search+"%"):null;
+   const filters="e.settlement_currency_code=:settlement AND (:local IS NULL OR e.local_currency_code=:local) AND (:tenant IS NULL OR e.tenant_id=:tenant) AND (:store IS NULL OR e.store_id=:store) AND (:fromDate IS NULL OR e.created_at>=:fromDate) AND (:toDate IS NULL OR e.created_at<=:toDate) AND (:pattern IS NULL OR p.order_number ILIKE :pattern OR c.store_name ILIKE :pattern OR e.provider_payment_id ILIKE :pattern)";
+   const replacements={settlement,local,tenant:p.data.tenantId??null,store:p.data.storeId??null,fromDate:p.data.from??null,toDate:p.data.to??null,pattern,limit:p.data.limit,offset:p.data.offset};
+   const rows=await sequelize.query<any>("SELECT e.id,e.parent_order_id AS \"parentOrderId\",p.order_number AS \"parentOrderNumber\",e.parent_child_id AS \"parentChildId\",e.tenant_id AS \"tenantId\",e.store_id AS \"storeId\",c.store_name AS \"storeName\",e.provider_code AS \"providerCode\",e.provider_payment_id AS \"providerPaymentId\",e.local_currency_code AS \"localCurrencyCode\",e.settlement_currency_code AS \"settlementCurrencyCode\",e.local_gross_amount_minor::text AS \"localGrossMinor\",e.settlement_gross_amount_minor::text AS \"settlementGrossMinor\",e.commission_settlement_amount_minor::text AS \"commissionSettlementMinor\",e.commission_local_amount_minor::text AS \"commissionLocalMinor\",e.recovery_offset_minor::text AS \"recoveryOffsetMinor\",e.reserve_amount_minor::text AS \"reserveAmountMinor\",e.seller_transfer_amount_minor::text AS \"sellerTransferMinor\",e.fx_rate::text AS \"fxRate\",e.fx_source AS \"fxSource\",e.created_at AS \"createdAt\",COUNT(*) OVER()::int AS \"totalCount\" FROM marketplace.platform_commission_entries e JOIN marketplace.parent_orders p ON p.id=e.parent_order_id AND p.user_id=e.user_id JOIN marketplace.parent_order_children c ON c.id=e.parent_child_id AND c.user_id=e.user_id WHERE "+filters+" ORDER BY e.created_at DESC,e.id LIMIT :limit OFFSET :offset",
+    {replacements,type:QueryTypes.SELECT,transaction:tx});
+   const bySettlement=await sequelize.query<any>("SELECT settlement_currency_code AS \"currencyCode\",count(*)::int AS \"entryCount\",COALESCE(sum(settlement_gross_amount_minor),0)::text AS \"grossMinor\",COALESCE(sum(commission_settlement_amount_minor),0)::text AS \"commissionMinor\",COALESCE(sum(recovery_offset_minor),0)::text AS \"recoveryOffsetMinor\",COALESCE(sum(reserve_amount_minor),0)::text AS \"reserveMinor\",COALESCE(sum(seller_transfer_amount_minor),0)::text AS \"sellerTransferMinor\" FROM marketplace.platform_commission_entries e WHERE "+filters.replaceAll("p.order_number ILIKE :pattern OR c.store_name ILIKE :pattern OR ","")+" GROUP BY settlement_currency_code ORDER BY settlement_currency_code",
+    {replacements,type:QueryTypes.SELECT,transaction:tx});
+   const byLocal=await sequelize.query<any>("SELECT local_currency_code AS \"currencyCode\",count(*)::int AS \"entryCount\",COALESCE(sum(commission_local_amount_minor),0)::text AS \"commissionMinor\" FROM marketplace.platform_commission_entries e WHERE e.settlement_currency_code=:settlement AND (:local IS NULL OR e.local_currency_code=:local) AND (:tenant IS NULL OR e.tenant_id=:tenant) AND (:store IS NULL OR e.store_id=:store) AND (:fromDate IS NULL OR e.created_at>=:fromDate) AND (:toDate IS NULL OR e.created_at<=:toDate) GROUP BY local_currency_code ORDER BY local_currency_code",
+    {replacements,type:QueryTypes.SELECT,transaction:tx});
+   const total=Number(rows[0]?.totalCount??0);
+   return {items:rows.map(({totalCount,...row})=>row),summaryBySettlement:bySettlement,summaryByLocal:byLocal,page:{limit:p.data.limit,offset:p.data.offset,total,hasMore:p.data.offset+p.data.limit<total}};
+  });
+  return res.json({data});
+ }catch(e){return next(e);}
+});
+
 marketplaceRouteAdminRouter.get("/platform/marketplace/seller-reserve-policy",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
  try{
   const p=z.object({currencyCode:z.string().trim().length(3).default("INR")}).safeParse(req.query);

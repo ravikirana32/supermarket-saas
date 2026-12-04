@@ -386,3 +386,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Matured reserve approvals now offset the unreserved portion of seller-dispute receivables before paying residual cash to the seller.
 - Allocations are locked/reserved during transfer processing; only provider-confirmed processed transfers apply the debt offset and release the reserve. Full netting completes without a provider transfer. Deterministic transfer failure frees temporary receivable reservations without changing the debt.
 - Superadmin displays reserve total, recovery offset and residual transfer amount. GAP-182 remains PARTIAL for partial releases, finance journal mapping, provider sandbox and finance acceptance.
+
+
+## Section F — P403 implementation update — 2026-12-04
+- Added platform-wide marketplace commission accrual entries for every child store after capture and seller-transfer reconciliation match.
+- Ledger stores local and settlement currency commission values using the original FX snapshot, alongside gross, recovery offset, reserve and seller transfer values. Duplicate webhooks/reconciliation retries are fingerprint-idempotent.
+- Superadmin now exposes consolidated platform commission revenue summaries and per-store ledger detail. GAP-207 moved to RESOLVED in source.

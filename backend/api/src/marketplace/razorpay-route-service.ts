@@ -253,7 +253,7 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
     const children=await sequelize.query<any>("SELECT tenant_id,order_id FROM marketplace.parent_order_children WHERE parent_order_id=:p AND user_id=:u",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
     for(const child of children){await sequelize.query("SELECT set_config('app.tenant_id',:t,true)",{replacements:{t:child.tenant_id},transaction:tx});await sequelize.query("UPDATE commerce.orders SET status='confirmed',payment_status='paid',payment_method='online',expires_at=NULL,updated_at=now() WHERE tenant_id=:t AND id=:o",{replacements:{t:child.tenant_id,o:child.order_id},transaction:tx});}
    }
-   if(!mismatch){await applyMarketplaceSellerRecoveryOffsetsInTransaction(tx,userId,attempt.id,snapshot);await applyMarketplaceSellerReserveHoldsInTransaction(tx,userId,attempt.id,parentOrderId,snapshot);}
+   if(!mismatch){await applyMarketplaceSellerRecoveryOffsetsInTransaction(tx,userId,attempt.id,snapshot);await applyMarketplaceSellerReserveHoldsInTransaction(tx,userId,attempt.id,parentOrderId,snapshot);await postMarketplacePlatformCommissionLedgerInTransaction(tx,userId,attempt.id,parentOrderId,snapshot);}
    if(mismatch)await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_attention",m:JSON.stringify({expectedCount:expected.length,actualCount:actual.length,paymentId:entity.id,attemptId:attempt.id})},transaction:tx});
    else await sequelize.query("UPDATE marketplace.parent_order_events SET metadata=metadata||jsonb_build_object('resolved',true,'resolvedAt',now()) WHERE parent_order_id=:p AND user_id=:u AND event_type=:event AND COALESCE(metadata->>'resolved','false')<>'true'",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_attention"},transaction:tx});
    await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_partial_capture_recorded",m:JSON.stringify({attemptId:attempt.id,attemptAmount:attempt.amount_minor,capturedTotal:capturedAfter.toString(),parentTotal:parentTotal.toString(),fullyPaid})},transaction:tx});
@@ -577,6 +577,47 @@ export async function recoverMarketplaceDisputeSellerTransfers(userId:string,par
  return {status:remaining>0n?"seller_receivable":pending>0n?"pending":attention>0?"attention_required":"recovered",confirmedAmountMinor:confirmed.toString(),pendingAmountMinor:pending.toString(),shortfallAmountMinor:remaining.toString(),attentionCount:attention};
 }
 
+
+function marketplaceFxRateScaled(value:string){
+ const parts=String(value).trim().split("."),whole=parts[0]||"0",fraction=(parts[1]??"").padEnd(8,"0").slice(0,8);
+ if(!/^[0-9]+$/.test(whole)||!/^[0-9]{8}$/.test(fraction))fail("MARKETPLACE_COMMISSION_FX_RATE_INVALID",409);
+ const scaled=BigInt(whole)*100000000n+BigInt(fraction);
+ if(scaled<=0n)fail("MARKETPLACE_COMMISSION_FX_RATE_INVALID",409);
+ return scaled;
+}
+function marketplaceSettlementToLocalMinor(amount:string,rate:string){
+ const scaled=marketplaceFxRateScaled(rate),value=BigInt(amount);
+ return ((value*100000000n)+(scaled/2n))/scaled;
+}
+export async function postMarketplacePlatformCommissionLedgerInTransaction(tx:any,userId:string,attemptId:string,parentOrderId:string,snapshot:any[]){
+ const attempts=await sequelize.query<any>("SELECT provider_code AS \"providerCode\",provider_payment_id AS \"providerPaymentId\" FROM marketplace.parent_payment_attempts WHERE id=:attemptId AND parent_order_id=:parentOrderId AND user_id=:userId",
+  {replacements:{attemptId,parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
+ if(!attempts.length||!attempts[0].providerPaymentId)fail("MARKETPLACE_COMMISSION_PAYMENT_REFERENCE_MISSING",409);
+ for(const item of snapshot){
+  const commission=String(item.commission??"0"),gross=String(item.gross??"0");
+  if(!/^(0|[1-9][0-9]*)$/.test(commission)||! /^(0|[1-9][0-9]*)$/.test(gross))fail("MARKETPLACE_COMMISSION_ALLOCATION_INVALID",409);
+  if(BigInt(commission)===0n)continue;
+  const children=await sequelize.query<any>("SELECT c.id,c.tenant_id AS \"tenantId\",c.store_id AS \"storeId\",c.sequence_number AS \"sequenceNumber\",c.currency_code AS \"localCurrencyCode\",c.amount_minor::text AS \"localGrossMinor\",c.settlement_amount_minor::text AS \"settlementGrossMinor\",s.settlement_currency_code AS \"settlementCurrencyCode\",s.fx_rate::text AS \"fxRate\",s.fx_source AS \"fxSource\" FROM marketplace.parent_order_children c JOIN marketplace.parent_order_saga_steps s ON s.parent_order_id=c.parent_order_id AND s.user_id=c.user_id AND s.sequence_number=c.sequence_number WHERE c.id=:childId AND c.parent_order_id=:parentOrderId AND c.user_id=:userId",
+   {replacements:{childId:item.parentChildId,parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!children.length)fail("MARKETPLACE_COMMISSION_CHILD_SNAPSHOT_MISSING",409);
+  const child=children[0],localCommission=marketplaceSettlementToLocalMinor(commission,String(child.fxRate)).toString();
+  const entry={attemptId,parentOrderId,userId,parentChildId:item.parentChildId,tenantId:child.tenantId,storeId:child.storeId,
+   providerCode:attempts[0].providerCode,providerPaymentId:attempts[0].providerPaymentId,localCurrencyCode:child.localCurrencyCode,
+   settlementCurrencyCode:child.settlementCurrencyCode,localGrossMinor:child.localGrossMinor,settlementGrossMinor:gross,
+   commissionSettlementMinor:commission,commissionLocalMinor:localCommission,recoveryOffsetMinor:String(item.recoveryOffset??"0"),
+   reserveAmountMinor:String(item.reserveAmount??"0"),sellerTransferMinor:String(item.amount??"0"),fxRate:String(child.fxRate),fxSource:String(child.fxSource)};
+  const fingerprint=createHash("sha256").update(JSON.stringify(entry)).digest("hex");
+  const inserted=await sequelize.query<any>("INSERT INTO marketplace.platform_commission_entries(attempt_id,parent_order_id,user_id,parent_child_id,tenant_id,store_id,provider_code,provider_payment_id,local_currency_code,settlement_currency_code,local_gross_amount_minor,settlement_gross_amount_minor,commission_settlement_amount_minor,commission_local_amount_minor,recovery_offset_minor,reserve_amount_minor,seller_transfer_amount_minor,fx_rate,fx_source,entry_fingerprint,status) VALUES(:attemptId,:parentOrderId,:userId,:parentChildId,:tenantId,:storeId,:providerCode,:providerPaymentId,:localCurrency,:settlementCurrency,:localGross,:settlementGross,:commissionSettlement,:commissionLocal,:recoveryOffset,:reserveAmount,:sellerTransfer,:fxRate,:fxSource,:fingerprint,'posted') ON CONFLICT(attempt_id,parent_child_id) DO NOTHING RETURNING id",
+   {replacements:{attemptId,parentOrderId,userId,parentChildId:item.parentChildId,tenantId:child.tenantId,storeId:child.storeId,providerCode:attempts[0].providerCode,providerPaymentId:attempts[0].providerPaymentId,localCurrency:child.localCurrencyCode,settlementCurrency:child.settlementCurrencyCode,localGross:child.localGrossMinor,settlementGross:gross,commissionSettlement:commission,commissionLocal:localCommission,recoveryOffset:String(item.recoveryOffset??"0"),reserveAmount:String(item.reserveAmount??"0"),sellerTransfer:String(item.amount??"0"),fxRate:String(child.fxRate),fxSource:String(child.fxSource),fingerprint},type:QueryTypes.SELECT,transaction:tx});
+  if(!inserted.length){
+   const existing=await sequelize.query<any>("SELECT entry_fingerprint FROM marketplace.platform_commission_entries WHERE attempt_id=:attemptId AND parent_child_id=:childId",{replacements:{attemptId,childId:item.parentChildId},type:QueryTypes.SELECT,transaction:tx});
+   if(existing[0]?.entry_fingerprint!==fingerprint)fail("MARKETPLACE_PLATFORM_COMMISSION_LEDGER_FINGERPRINT_CONFLICT",409);
+   continue;
+  }
+  await sequelize.query("INSERT INTO marketplace.platform_commission_events(entry_id,attempt_id,parent_order_id,user_id,tenant_id,event_key,event_type,metadata) VALUES(:entryId,:attemptId,:parentId,:userId,:tenantId,:eventKey,'commission_accrued',CAST(:metadata AS jsonb)) ON CONFLICT(tenant_id,event_key) DO NOTHING",
+   {replacements:{entryId:inserted[0].id,attemptId,parentId:parentOrderId,userId,tenantId:child.tenantId,eventKey:"platform-commission-accrued:"+attemptId+":"+item.parentChildId,metadata:JSON.stringify({storeId:child.storeId,localCurrencyCode:child.localCurrencyCode,settlementCurrencyCode:child.settlementCurrencyCode,commissionSettlementMinor:commission,commissionLocalMinor:localCommission,fxRate:child.fxRate,fxSource:child.fxSource})},transaction:tx});
+ }
+}
 
 export async function applyMarketplaceSellerReserveHoldsInTransaction(tx:any,userId:string,attemptId:string,parentOrderId:string,snapshot:any[]){
  for(const item of snapshot){

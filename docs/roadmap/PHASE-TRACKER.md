@@ -2705,3 +2705,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - The receivable allocation is temporarily reserved during provider transfer processing. On a processed transfer, the debt and reservation are reduced and the remaining reserve is released. If the reserve fully covers the receivable, maker-checker approval completes a net-only release without a provider transfer.
 - Deterministic transfer failure releases temporary receivable reservations without reducing the debt; pending/ambiguous provider outcomes retain the allocation until reconciled.
 - Superadmin shows reserve total, netted amount and residual cash transfer. GAP-182 remains PARTIAL for partial reserve release, finance journal mapping, provider sandbox, finance sign-off and owner-deferred runtime acceptance.
+
+
+## P403 — Consolidated platform marketplace commission ledger
+- Added an idempotent platform-side commission subledger entry for each child-store allocation after captured payment and seller-transfer reconciliation match. Entries preserve provider payment, parent/child/store/tenant, gross, commission, recovery offset, reserve and seller transfer amounts.
+- Commission is recorded in both settlement and local currencies using the immutable child FX rate/source snapshot and integer minor-unit half-up conversion. Capture webhook and reconciliation paths share the same fingerprint-checked posting function.
+- Added append-only accrual events and Superadmin cross-tenant commission reporting with settlement/local currency summaries and per-store detail. GAP-207 moved PARTIAL → RESOLVED in source; GL posting, statutory finance close and local acceptance remain separate finance/validation work.
