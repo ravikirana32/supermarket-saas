@@ -2511,3 +2511,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P501 — P499/P500 source payload integrity correction
 - Repointed P499 retry migration/rollback, evidence submission service, RefundDisputes UI and regression contract to verified original source blobs. This supersedes P500's inaccurate source-restoration claim; P500 had also retained literal SHA strings in file bodies.
 - GAP-102 remains PARTIAL. Tests/runtime/provider acceptance remain deferred; no global gap-count/status promotion.
+
+
+### P502 — commerce chargeback ledger posting integrity
+- Added bounded tenant-scoped read-only validation of outbox/chargeback-ledger/journal linkage, posted status, source identity, exact expected debit/credit account mapping and amounts, balance and unexpected ledger evidence on unposted items. Superadmin displays flagged records.
+- GAP-139 remains PARTIAL; no external provider chargeback automation, finance certification or global gap-count/status promotion is claimed.

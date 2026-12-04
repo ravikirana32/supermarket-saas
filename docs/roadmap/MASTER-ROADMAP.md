@@ -1894,3 +1894,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P501 — P499/P500 source payload integrity correction
 - Repointed the P499 retry migration, rollback, evidence-submission service, RefundDisputes UI and regression contract to the verified original source blobs. P499 and P500 had both retained literal SHA strings in those file bodies due to using blob identifiers as blob content. This phase corrects the actual Git tree entries to the verified source blobs and explicitly supersedes the inaccurate P500 restoration note.
 - GAP-102 remains PARTIAL; tests and local migration/runtime/provider acceptance remain unexecuted/deferred.
+
+
+## P502 — Commerce chargeback ledger posting integrity
+- Added a tenant-scoped read-only audit joining chargeback posting outbox, chargeback ledger and finance journal records. It flags missing ledger rows, invalid/unposted/source-mismatched journal references, wrong debit/credit account mapping or amounts, unbalanced journals and ledger evidence attached to unposted outbox rows.
+- Superadmin exposes bounded diagnostics. This checks internal accounting consistency only; GAP-139 remains PARTIAL for provider-native chargeback automation and external acceptance.

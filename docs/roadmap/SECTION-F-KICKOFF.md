@@ -730,3 +730,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P501 implementation update — 2026-12-04
 - Corrected the P499/P500 source payload issue by restoring the exact original source blobs into the Git tree for migration, rollback, service, UI and regression contract. Verified the original migration blob contains SQL source text rather than a SHA string.
 - GAP-102 remains PARTIAL; runtime acceptance remains deferred.
+
+
+## P502 implementation update — 2026-12-04
+- Added a read-only tenant-scoped chargeback ledger integrity check for outbox/ledger/journal correlation, posted status, source identity, expected debit/credit accounts and exact amounts, and journal balance. Superadmin displays flagged records.
+- GAP-139 remains PARTIAL; this is not external PSP chargeback automation or finance certification.
