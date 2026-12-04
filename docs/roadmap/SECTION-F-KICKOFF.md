@@ -739,3 +739,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 ## P503 implementation update — 2026-12-04
 - Added the Superadmin control to load P502's bounded chargeback ledger integrity audit and display issue count plus flagged outbox IDs/codes. No automatic repair/posting. GAP-139 remains PARTIAL.
+
+
+## P504 implementation update — 2026-12-04
+- Restored full P503 Superadmin chargeback integrity UI and contract payloads from verified original blobs, correcting the P503 tree entries that had stored SHA text. Backend diagnostic endpoint/service remain unchanged.

@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P503
-Latest known commit: P503 — see current main branch head
-Next product phase: P504
+Latest completed product phase at this checkpoint: P504
+Latest known commit: P504 — see current main branch head
+Next product phase: P505
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -405,3 +405,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P503 checkpoint
 - Completed the Superadmin presentation for the P502 chargeback ledger integrity audit: bounded load action, issue count and flagged outbox references. This is read-only; no accounting repair is performed.
 - GAP-139 remains PARTIAL. Continue with source gaps in the live register.
+
+
+## P504 checkpoint
+- Restored P503 Superadmin chargeback integrity panel and UI contract from verified original source blobs. This corrects the P503 tree entries that contained literal blob IDs instead of source text; P502 backend diagnostics remain unchanged.
+- Post-commit verification of full UI and contract contents is required. Tests/build/browser acceptance remain owner-deferred.

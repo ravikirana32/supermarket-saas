@@ -2521,3 +2521,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P503 — Superadmin chargeback integrity diagnostics surface
 - Added the missing Superadmin UI control and flagged-record summary for the tenant-scoped chargeback ledger integrity API. Diagnostics are read-only and do not repair journals.
 - GAP-139 remains PARTIAL; no external provider automation, finance acceptance or global gap-count/status promotion is claimed.
+
+
+### P504 — P503 Superadmin source payload correction
+- Restored the actual Superadmin chargeback integrity UI and UI contract source blobs after detecting P503's initial file bodies contained literal blob identifiers. Backend P502 integrity diagnostics remain present. No runtime acceptance or gap closure is claimed.

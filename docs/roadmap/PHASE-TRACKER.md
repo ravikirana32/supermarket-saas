@@ -3209,3 +3209,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P503 — Superadmin chargeback integrity diagnostics surface
 - Added the missing Superadmin control and flagged-record summary for P502's chargeback ledger integrity endpoint. GAP-139 remains PARTIAL.
+
+
+## P504 — P503 Superadmin source payload correction
+- Restored the verified full Superadmin chargeback integrity panel and UI contract source blobs; P503's first commit had written blob identifiers as file contents. P502 backend diagnostics remain present.

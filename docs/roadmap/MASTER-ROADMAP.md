@@ -1904,3 +1904,7 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P503 — Superadmin chargeback integrity diagnostics surface
 - Completed the Superadmin surface for P502's tenant-scoped chargeback ledger integrity endpoint. Operators can load up to 100 flagged outbox-to-ledger/journal integrity findings alongside posting execution and retry controls.
 - This is an operator diagnostic only; it does not repair accounting entries. GAP-139 remains PARTIAL for provider-native chargeback automation and runtime/finance acceptance.
+
+
+## P504 — P503 Superadmin source payload correction
+- Corrected P503's Superadmin panel and UI contract tree entries to the verified original source blobs. P503's initial tree had again stored SHA text in place of the UI/contract source. This phase restores the actual diagnostics UI and contract; backend P502 diagnostics remain unchanged.
