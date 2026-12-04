@@ -3068,3 +3068,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - GSTR-3B ITC preview now includes RCM ITC only where the assessment is applicable/eligible, the payment request is approved and journal-posted, the allocation is linked to the exact assessment/component liability account, and the payment request is bank-statement matched. Partial payments contribute only the paid amount per component; aggregate unlinked payments do not qualify.
 - Current-period RCM cash liability is reduced by bank-matched payments; unpaid eligible components remain excluded from ITC. RCM payment evidence counts and linked/unlinked bank-match readiness are exposed in GST component reconciliation and the preparation pack.
 - GAP-203 remains PARTIAL for government challan/GSTN verification, statutory return validation and filing. Contract authored, not executed; build/PostgreSQL/RLS/concurrency/FX/bank/API/browser acceptance owner-deferred.
+
+## P472 — GSTR-1/GSTR-3B source readiness matrix
+- Fixed the missing RCM payment service import in the GST preparation pack and bounded RCM payment records to the requested return period.
+- Added separate GSTR-1/GSTR-3B source-readiness matrices with blocker codes and warnings for outward HSN/SAC gaps, pending return adjustments, ITC review/reversal issues, input tax component exceptions and incomplete RCM review/assessment/journal evidence. Bank-match and aggregate-only RCM payment warnings are included.
+- Electronic submission is explicitly NOT CONFIGURED. The matrix is a source-evidence checklist only, not statutory validation or GSTN filing. GAP-203 remains PARTIAL. Contract authored, not executed; local validation owner-deferred.

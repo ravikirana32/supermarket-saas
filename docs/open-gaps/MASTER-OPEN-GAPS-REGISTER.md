@@ -2380,3 +2380,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P471 implementation update — RCM payment evidence in GST ITC preview
 - The preliminary ITC preview now counts RCM ITC only when the RCM assessment is applicable and eligible and its component liability is settled by an approved, journal-posted payment request with an exact assessment allocation and bank statement match. It uses the original RCM journal account mapping; partial payment is capped to the amount bank matched.
 - Current-period RCM cash liability is reduced by bank-matched payment evidence. Reconciliation and preparation pack expose linked, unlinked and bank-matched RCM payment evidence. GAP-203 remains PARTIAL for government challan/GSTN verification, statutory return validation and filing. No count/status promotion.
+
+## P472 implementation update — GST return source readiness
+- GST preparation pack now emits separate GSTR-1/GSTR-3B readiness status, blockers, warnings and source evidence counts. It checks outward HSN/SAC classification, pending return adjustments, ITC review/reversal/journal state, input-tax component exceptions and RCM review/assessment/journal/payment evidence. RCM payment evidence is period bounded.
+- Electronic submission is explicitly not configured; source-readiness checks are not statutory validation or filing. GAP-203 remains PARTIAL for GSTN/GSP adapter, credentials, challan/CIN verification, return submission and portal acceptance. No count/status promotion.

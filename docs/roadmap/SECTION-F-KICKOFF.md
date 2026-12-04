@@ -596,3 +596,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - GSTR-3B ITC preview now includes RCM credit only to the extent of approved, journal-posted, assessment-linked component allocations that are bank-statement matched. It reuses the original RCM journal liability-account mapping; partial payments contribute only their paid component amount. Unlinked aggregate payments remain excluded.
 - RCM cash-only liability is reduced by bank-matched payments; unpaid eligible RCM amounts remain excluded from ITC. Reconciliation and GST preparation pack expose payment/bank-match/linkage counts.
 - GAP-203 remains PARTIAL because government challan/GSTN verification and filing are not implemented. Local build, PostgreSQL/RLS, concurrency, FX, bank, API and browser acceptance owner-deferred.
+
+## Section F — P472 implementation update — 2026-12-04
+- Fixed the GST preparation pack's missing RCM payment service import and bounded payment evidence to the requested return period.
+- Added GSTR-1 and GSTR-3B source-readiness matrices, including blocker codes for missing outward HSN/SAC, pending adjustments, unresolved ITC reviews/reversals, input-tax component exceptions and incomplete RCM assessment/journal evidence. RCM bank-match and aggregate-only payment warnings are included.
+- Electronic submission remains NOT CONFIGURED; no GSTN validation, filing or statutory acceptance is claimed. GAP-203 remains PARTIAL; local build/API/PostgreSQL/RLS/browser acceptance owner-deferred.

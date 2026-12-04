@@ -1792,3 +1792,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P470 | RCM payment allocation to invoice assessment and bank evidence | Source delivered - migration/runtime pending | Link external RCM payment allocations to exact RCM assessments/components, cap cumulative allocation, expose bank statement reconciliation state and preserve aggregate legacy settlement compatibility |
 
 | P471 | RCM ITC eligibility from bank-matched assessment payments | Source delivered - runtime pending | Include RCM ITC in the preliminary GSTR-3B preview only after applicable/eligible assessment, assessment-linked approved journal-posted payment and bank statement match; expose remaining RCM cash liability and return-pack evidence |
+
+| P472 | GSTR-1/GSTR-3B source readiness matrix | Source delivered - runtime pending | Add separate return-type readiness blockers and warnings to the audited preparation pack, with period-bounded RCM payment evidence and explicit unconfigured electronic submission state |

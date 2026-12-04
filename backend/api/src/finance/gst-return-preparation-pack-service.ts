@@ -7,6 +7,7 @@ import {listSupplierInvoiceRcmReviewQueue} from "./supplier-invoice-rcm-review-s
 import {listSupplierInvoiceItcReviewQueue} from "./supplier-invoice-itc-review-service.js";
 import {listSupplierInvoiceItcReversalRequests} from "./supplier-invoice-itc-reversal-service.js";
 import {listGstReturnAdjustments} from "./gst-return-adjustment-service.js";
+import {listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 const fail=(code:string,statusCode=400)=>Object.assign(new Error(code),{statusCode});
 export async function exportGstReturnPreparationPack(tenantId:string,userId:string,input:{from:string;to:string}){
  if(input.to<input.from)throw fail("INVALID_DATE_RANGE",400);
@@ -27,6 +28,7 @@ export async function exportGstReturnPreparationPack(tenantId:string,userId:stri
  const rcmItems=rcmQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);
  const itcItems=itcQueue.filter((x:any)=>String(x.invoiceDate).slice(0,10)>=input.from&&String(x.invoiceDate).slice(0,10)<=input.to);
  const itcReversalItems=itcReversals.filter((x:any)=>{const d=String(x.postingId?x.postingDate:x.invoiceDate).slice(0,10);return d>=input.from&&d<=input.to;});
+ const rcmPaymentItems=rcmPaymentRequests.filter((x:any)=>String(x.paymentDate).slice(0,10)>=input.from&&String(x.paymentDate).slice(0,10)<=input.to);
  const postedItcReversals=itcReversalItems.filter((x:any)=>Boolean(x.postingId));
  const approvedUnpostedItcReversals=itcReversalItems.filter((x:any)=>x.status==="approved"&&!x.postingId);
  const pendingItcReversals=itcReversalItems.filter((x:any)=>x.status==="pending");
@@ -34,13 +36,49 @@ export async function exportGstReturnPreparationPack(tenantId:string,userId:stri
   postedFunctionalMinor:postedItcReversals.reduce((v:bigint,x:any)=>v+BigInt(x.amountFunctionalMinor??"0"),0n).toString(),
   functionalCurrencyCode:postedItcReversals[0]?.functionalCurrencyCode??null,
   postedJournals:postedItcReversals.map((x:any)=>({requestId:x.id,invoiceNumber:x.invoiceNumber,reasonCode:x.reasonCode,journalNumber:x.journalNumber,postingDate:x.postingDate,amountFunctionalMinor:x.amountFunctionalMinor,functionalCurrencyCode:x.functionalCurrencyCode,offsetAccountCode:x.offsetAccountCode}))};
+ const unclassifiedOutwardHsnLines=outwardHsnCoverage.groups.reduce((n:number,x:any)=>n+Number(x.unclassifiedLineCount??0),0);
+ const pendingItcReviewLines=itcItems.filter((x:any)=>!x.decision).length;
+ const pendingRcmReviewLines=rcmItems.filter((x:any)=>!x.decision).length;
+ const applicableRcmWithoutAssessment=rcmItems.filter((x:any)=>x.decision==="applicable"&&!x.assessmentId).length;
+ const rcmAssessmentWithoutJournal=rcmItems.filter((x:any)=>Boolean(x.assessmentId)&&!x.journalEntryId).length;
+ const pendingOutputAdjustments=returnAdjustments.filter((x:any)=>x.status==="pending"&&x.taxSide==="output").length;
+ const pendingInputAdjustments=returnAdjustments.filter((x:any)=>x.status==="pending"&&x.taxSide==="input").length;
+ const pendingGstAdjustments=pendingOutputAdjustments+pendingInputAdjustments;
+ const unmatchedApprovedRcmPayments=rcmPaymentItems.filter((x:any)=>x.status==="approved"&&!x.bankReconciled).length;
+ const bankMatchedAggregateRcmPayments=rcmPaymentItems.filter((x:any)=>x.status==="approved"&&x.bankReconciled&&(x.allocations??[]).every((a:any)=>!a.assessmentId)).length;
+ const bankMatchedLinkedRcmPayments=rcmPaymentItems.filter((x:any)=>x.status==="approved"&&x.bankReconciled&&(x.allocations??[]).some((a:any)=>Boolean(a.assessmentId))).length;
+ const gstr1Blockers:string[]=[];
+ if(unclassifiedOutwardHsnLines)gstr1Blockers.push("OUTWARD_HSN_SAC_CLASSIFICATION_INCOMPLETE");
+ if(pendingOutputAdjustments)gstr1Blockers.push("PENDING_OUTPUT_GST_RETURN_ADJUSTMENTS");
+ const gstr3bBlockers:string[]=[];
+ if(inputTaxExceptions.exceptionCount)gstr3bBlockers.push("INPUT_TAX_COMPONENT_EXCEPTIONS");
+ if(pendingItcReviewLines)gstr3bBlockers.push("PENDING_ITC_REVIEW_LINES");
+ if(pendingItcReversals.length)gstr3bBlockers.push("PENDING_ITC_REVERSAL_REQUESTS");
+ if(approvedUnpostedItcReversals.length)gstr3bBlockers.push("APPROVED_ITC_REVERSALS_WITHOUT_JOURNAL");
+ if(pendingInputAdjustments)gstr3bBlockers.push("PENDING_INPUT_GST_RETURN_ADJUSTMENTS");
+ if(pendingRcmReviewLines)gstr3bBlockers.push("PENDING_RCM_REVIEW_LINES");
+ if(applicableRcmWithoutAssessment)gstr3bBlockers.push("APPLICABLE_RCM_LINES_WITHOUT_ASSESSMENT");
+ if(rcmAssessmentWithoutJournal)gstr3bBlockers.push("RCM_ASSESSMENTS_WITHOUT_JOURNAL");
+ const blockers=[...gstr1Blockers.map(code=>({returnType:"GSTR-1",code})),...gstr3bBlockers.map(code=>({returnType:"GSTR-3B",code}))];
+ const warnings:string[]=["GSTN_GSP_SUBMISSION_ADAPTER_NOT_CONFIGURED","OPENING_ELECTRONIC_CREDIT_LEDGER_EVIDENCE_NOT_INCLUDED","GSTN_CHALLAN_VERIFICATION_NOT_AVAILABLE","HSN_SAC_CODE_VALIDITY_NOT_VERIFIED","GSTR3B_ITC_UTILIZATION_PREVIEW_NOT_PERSISTED"];
+ if(unmatchedApprovedRcmPayments)warnings.push("APPROVED_RCM_PAYMENTS_AWAITING_BANK_MATCH");
+ if(bankMatchedAggregateRcmPayments)warnings.push("AGGREGATE_RCM_PAYMENTS_NOT_LINKED_TO_INVOICE_ASSESSMENTS");
+ const readiness={classification:"source_evidence_readiness_only_not_statutory_validation",
+  overallStatus:blockers.length?"blocked_for_tax_advisor_review":"ready_for_manual_tax_advisor_review",
+  gstr1:{status:gstr1Blockers.length?"blocked":"ready_for_manual_tax_advisor_review",blockers:gstr1Blockers,unclassifiedOutwardHsnLines,pendingOutputAdjustments},
+  gstr3b:{status:gstr3bBlockers.length?"blocked":"ready_for_manual_tax_advisor_review",blockers:gstr3bBlockers,
+   pendingItcReviewLines,pendingItcReversals:pendingItcReversals.length,approvedUnpostedItcReversals:approvedUnpostedItcReversals.length,
+   pendingInputAdjustments,pendingRcmReviewLines,applicableRcmWithoutAssessment,rcmAssessmentWithoutJournal},
+  electronicSubmission:{status:"not_configured",ready:false,provider:"none"},
+  rcmPaymentEvidence:{bankMatchedLinked:bankMatchedLinkedRcmPayments,bankMatchedAggregateOnly:bankMatchedAggregateRcmPayments,approvedAwaitingBankMatch:unmatchedApprovedRcmPayments},
+  blockerCount:blockers.length,warningCount:warnings.length,blockers,warnings};
  const rowCounts={outwardHsnRateGroups:outwardHsnRateSummary.groups.length,purchaseHsnGroups:purchaseHsnSummary.groups.length,
   inputTaxComponentExceptions:inputTaxExceptions.exceptionCount,rcmInvoiceLines:rcmItems.length,
-  rcmAssessedLines:rcmItems.filter((x:any)=>Boolean(x.assessmentId)).length,rcmJournalPostedLines:rcmItems.filter((x:any)=>Boolean(x.journalEntryId)).length,itcReviewLines:itcItems.length,itcReviewedLines:itcItems.filter((x:any)=>Boolean(x.decision)).length,itcReversalRequests:itcReversalItems.length,approvedItcReversals:itcReversalItems.filter((x:any)=>x.status==="approved").length,postedItcReversals:postedItcReversals.length,approvedUnpostedItcReversals:approvedUnpostedItcReversals.length,pendingItcReversals:pendingItcReversals.length,gstReturnAdjustments:returnAdjustments.length,approvedGstReturnAdjustments:returnAdjustments.filter((x:any)=>x.status==="approved").length,rcmPaymentRequests:rcmPaymentRequests.length,approvedRcmPayments:rcmPaymentRequests.filter((x:any)=>x.status==="approved").length,bankMatchedRcmPayments:rcmPaymentRequests.filter((x:any)=>x.bankReconciled).length,assessmentLinkedRcmPayments:rcmPaymentRequests.filter((x:any)=>x.bankReconciled&&(x.allocations??[]).some((a:any)=>Boolean(a.assessmentId))).length};
+  rcmAssessedLines:rcmItems.filter((x:any)=>Boolean(x.assessmentId)).length,rcmJournalPostedLines:rcmItems.filter((x:any)=>Boolean(x.journalEntryId)).length,itcReviewLines:itcItems.length,itcReviewedLines:itcItems.filter((x:any)=>Boolean(x.decision)).length,itcReversalRequests:itcReversalItems.length,approvedItcReversals:itcReversalItems.filter((x:any)=>x.status==="approved").length,postedItcReversals:postedItcReversals.length,approvedUnpostedItcReversals:approvedUnpostedItcReversals.length,pendingItcReversals:pendingItcReversals.length,gstReturnAdjustments:returnAdjustments.length,approvedGstReturnAdjustments:returnAdjustments.filter((x:any)=>x.status==="approved").length,rcmPaymentRequests:rcmPaymentItems.length,approvedRcmPayments:rcmPaymentItems.filter((x:any)=>x.status==="approved").length,bankMatchedRcmPayments:rcmPaymentItems.filter((x:any)=>x.bankReconciled).length,assessmentLinkedRcmPayments:rcmPaymentItems.filter((x:any)=>x.bankReconciled&&(x.allocations??[]).some((a:any)=>Boolean(a.assessmentId))).length,gstr1ReadinessBlockers:gstr1Blockers.length,gstr3bReadinessBlockers:gstr3bBlockers.length,readinessWarnings:warnings.length};
  const pack={schemaVersion:"1.0",generatedAt:new Date().toISOString(),period:{from:input.from,to:input.to},
   purpose:"finance_and_tax_advisor_review_preparation_only",
-  limitations:["Not a statutory GSTR-1 or GSTR-3B return","Not GSTN-validated and not submitted","HSN/SAC presence does not certify code validity or statutory UQC classification","Input tax and ITC treatment require independent statutory review","RCM assessment and payment evidence are internal records; challan/CIN has not been verified with GSTN"],
-  gstSummary,outwardHsnRateSummary,purchaseHsnSummary,inputTaxExceptions,outwardHsnCoverage,rcmInvoiceLines:rcmItems,itcReviewLines:itcItems,itcReversalRequests:itcReversalItems,itcReversalAccounting,gstReturnAdjustments:returnAdjustments,rcmPaymentRequests,rowCounts};
+  limitations:["Not a statutory GSTR-1 or GSTR-3B return","Not GSTN-validated and not submitted","HSN/SAC presence does not certify code validity or statutory UQC classification","Input tax and ITC treatment require independent statutory review","RCM assessment and payment evidence are internal records; challan/CIN has not been verified with GSTN","Readiness blockers and warnings are source-completeness checks, not statutory GSTN validation or a filing guarantee"],
+  gstSummary,outwardHsnRateSummary,purchaseHsnSummary,inputTaxExceptions,outwardHsnCoverage,rcmInvoiceLines:rcmItems,itcReviewLines:itcItems,itcReversalRequests:itcReversalItems,itcReversalAccounting,gstReturnAdjustments:returnAdjustments,rcmPaymentRequests:rcmPaymentItems,readiness,rowCounts};
  const content=JSON.stringify(pack,null,2)+"\n",sha256=createHash("sha256").update(content,"utf8").digest("hex");
  const fileName="gst-return-preparation-"+input.from+"-to-"+input.to+".json";
  const audit=await withTenantTransaction(tenantId,async tx=>{

@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P471
+Latest completed product phase at this checkpoint: P472
 Latest known commit: see current main branch head
-Next product phase: P472
+Next product phase: P473
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -222,3 +222,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Current-period RCM cash liability is reduced by bank-matched payment amounts. Unpaid eligible RCM components remain excluded and are reported separately. GST component reconciliation and preparation pack expose RCM payment evidence counts and linkage status.
 - Contract authored, not executed; PostgreSQL/RLS/concurrency/FX/bank/build/API/browser acceptance owner-deferred. GAP-203 remains PARTIAL; bank match is not government challan/GSTN verification and filing remains outstanding.
 - Next phase: P472 — continue GST return validation/readiness, GSTR-1/3B reconciliation completeness and authorized GSP/GSTN integration readiness without claiming filing absent verified provider acceptance.
+
+
+## P472 checkpoint
+- Fixed the missing RCM payment service import in the GST preparation pack and filtered RCM payment evidence by requested return period.
+- Added separate GSTR-1/GSTR-3B readiness matrices with blocker codes and warnings for outward HSN/SAC classification, pending output/input adjustments, ITC review/reversal/journal issues, input tax component exceptions and RCM review/assessment/journal/payment evidence. Aggregate-only and unbanked RCM payments are surfaced as warnings.
+- Electronic submission remains explicitly NOT CONFIGURED. The matrix is source-evidence completeness only, not GSTN validation or filing. Contract authored, not executed; build/API/PostgreSQL/RLS/data-fixture/browser acceptance owner-deferred. GAP-203 remains PARTIAL.
+- Next phase: P473 — implement a governed GSTN/GSP connector configuration and submission lifecycle, while keeping actual provider transport disabled until authorized provider credentials/endpoints are supplied.
