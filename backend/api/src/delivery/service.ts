@@ -443,6 +443,10 @@ export async function assignDeliveryDriver(tenantId:string,storeId:string,delive
    EXISTS(SELECT 1 FROM delivery.driver_availability_windows WHERE tenant_id=:tenantId AND store_id=:storeId AND driver_user_id=:driver AND status='available' AND starts_at<=:scheduledAt AND ends_at>:scheduledAt) AS available`,
    {replacements:{tenantId,storeId,driver:driverUserId,scheduledAt:rows[0].scheduled_start??new Date()},type:QueryTypes.SELECT,transaction:tx});
   if(schedule[0]?.hasSchedule&&!schedule[0]?.available)throw fail("DELIVERY_DRIVER_NOT_AVAILABLE_FOR_SCHEDULED_WINDOW",409);
+  const exception=await sequelize.query<any>(`SELECT id FROM delivery.driver_shift_exceptions WHERE tenant_id=:tenantId AND store_id=:storeId
+   AND driver_user_id=:driver AND status='active' AND starts_at<=:scheduledAt AND ends_at>:scheduledAt LIMIT 1`,
+   {replacements:{tenantId,storeId,driver:driverUserId,scheduledAt:rows[0].scheduled_start??new Date()},type:QueryTypes.SELECT,transaction:tx});
+  if(exception.length)throw fail("DELIVERY_DRIVER_HAS_ACTIVE_SHIFT_EXCEPTION",409);
   await sequelize.query(`UPDATE delivery.deliveries SET assigned_driver_user_id=:driver,assigned_at=now(),status='assigned',failure_reason=NULL,updated_at=now()
    WHERE tenant_id=:tenantId AND id=:deliveryId`,
    {replacements:{tenantId,driver:driverUserId,deliveryId},transaction:tx});

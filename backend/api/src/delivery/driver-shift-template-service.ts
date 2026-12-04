@@ -1,4 +1,5 @@
 import {QueryTypes} from "sequelize";
+import {createHash} from "node:crypto";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
@@ -85,6 +86,11 @@ export async function generateDriverShiftAvailability(tenantId:string,storeId:st
       {replacements:{date,startTime:template.starts_at_local,endDate,endTime:template.ends_at_local,timezone:template.timezone},type:QueryTypes.SELECT,transaction:tx});
     const startsAt=new Date(converted[0].starts_at),endsAt=new Date(converted[0].ends_at);
     if(!converted[0].start_roundtrip||!converted[0].end_roundtrip||endsAt<=startsAt||endsAt.getTime()-startsAt.getTime()>86400000){dstSkipped++;continue;}
+    const exception=await sequelize.query<any>(`SELECT id FROM delivery.driver_shift_exceptions
+     WHERE tenant_id=:tenantId AND store_id=:storeId AND driver_user_id=:driver AND status='active'
+      AND starts_at<:endsAt AND ends_at>:startsAt LIMIT 1`,
+     {replacements:{tenantId,storeId,driver:template.driver_user_id,startsAt:startsAt.toISOString(),endsAt:endsAt.toISOString()},type:QueryTypes.SELECT,transaction:tx});
+    if(exception.length){overlapSkipped++;continue;}
     const priorOccurrence=await sequelize.query<any>(`SELECT id FROM delivery.driver_availability_windows
      WHERE tenant_id=:tenantId AND store_id=:storeId AND template_id=:templateId AND template_occurrence_date=:date FOR UPDATE`,
      {replacements:{tenantId,storeId,templateId:template.id,date},type:QueryTypes.SELECT,transaction:tx});
@@ -105,5 +111,61 @@ export async function generateDriverShiftAvailability(tenantId:string,storeId:st
    }
   }
   return {generated,alreadyGenerated,overlapSkipped,dstSkipped,templatesProcessed:templates.length};
+ });
+}
+
+export async function createDriverShiftException(tenantId:string,storeId:string,actorId:string,input:{driverUserId:string;startsAt:string;endsAt:string;reason:string;idempotencyKey:string}){
+ const start=new Date(input.startsAt),end=new Date(input.endsAt),reason=input.reason.trim();
+ if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start||end.getTime()-start.getTime()>90*86400000||start.getTime()<=Date.now()||reason.length<5||reason.length>500||input.idempotencyKey.trim().length<12)fail("DRIVER_SHIFT_EXCEPTION_INVALID",400);
+ const fingerprint=createHash("sha256").update(JSON.stringify({driverUserId:input.driverUserId,startsAt:start.toISOString(),endsAt:end.toISOString(),reason})).digest("hex");
+ return withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",{replacements:{key:`driver-shift-exception:${tenantId}:${storeId}:${input.driverUserId}`},transaction:tx});
+  const prior=await sequelize.query<any>(`SELECT id,driver_user_id AS "driverUserId",starts_at AS "startsAt",ends_at AS "endsAt",reason,status,request_fingerprint AS fingerprint
+   FROM delivery.driver_shift_exceptions WHERE tenant_id=:tenantId AND store_id=:storeId AND idempotency_key=:key`,
+   {replacements:{tenantId,storeId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){if(prior[0].fingerprint!==fingerprint)fail("DRIVER_SHIFT_EXCEPTION_IDEMPOTENCY_CONFLICT",409);return {...prior[0],replayed:true};}
+  const profile=await sequelize.query<any>(`SELECT 1 FROM delivery.driver_profiles WHERE tenant_id=:tenantId AND store_id=:storeId AND user_id=:driver AND onboarding_status='active' FOR UPDATE`,
+   {replacements:{tenantId,storeId,driver:input.driverUserId},type:QueryTypes.SELECT,transaction:tx});
+  if(!profile.length)fail("DELIVERY_DRIVER_NOT_ONBOARDED",409);
+  const overlap=await sequelize.query<any>(`SELECT id FROM delivery.driver_shift_exceptions WHERE tenant_id=:tenantId AND store_id=:storeId
+   AND driver_user_id=:driver AND status='active' AND starts_at<:endsAt AND ends_at>:startsAt LIMIT 1 FOR UPDATE`,
+   {replacements:{tenantId,storeId,driver:input.driverUserId,startsAt:start.toISOString(),endsAt:end.toISOString()},type:QueryTypes.SELECT,transaction:tx});
+  if(overlap.length)fail("DRIVER_SHIFT_EXCEPTION_OVERLAP",409);
+  const assigned=await sequelize.query<any>(`SELECT id FROM delivery.deliveries WHERE tenant_id=:tenantId AND store_id=:storeId
+   AND assigned_driver_user_id=:driver AND status IN ('assigned','accepted','picked_up','in_transit')
+   AND (scheduled_start IS NULL OR (scheduled_start>=:startsAt AND scheduled_start<:endsAt)) LIMIT 1 FOR UPDATE`,
+   {replacements:{tenantId,storeId,driver:input.driverUserId,startsAt:start.toISOString(),endsAt:end.toISOString()},type:QueryTypes.SELECT,transaction:tx});
+  if(assigned.length)fail("DRIVER_HAS_ACTIVE_DELIVERY_DURING_EXCEPTION",409);
+  const rows=await sequelize.query<any>(`INSERT INTO delivery.driver_shift_exceptions(tenant_id,store_id,driver_user_id,starts_at,ends_at,reason,status,idempotency_key,request_fingerprint,created_by)
+   VALUES(:tenantId,:storeId,:driver,:startsAt,:endsAt,:reason,'active',:key,:fingerprint,:actor)
+   RETURNING id,driver_user_id AS "driverUserId",starts_at AS "startsAt",ends_at AS "endsAt",reason,status,created_at AS "createdAt"`,
+   {replacements:{tenantId,storeId,driver:input.driverUserId,startsAt:start.toISOString(),endsAt:end.toISOString(),reason,key:input.idempotencyKey,fingerprint,actor:actorId},type:QueryTypes.SELECT,transaction:tx});
+  await sequelize.query(`INSERT INTO delivery.driver_shift_exception_events(tenant_id,store_id,exception_id,event_type,actor_user_id,reason)
+   VALUES(:tenantId,:storeId,:id,'created',:actor,:reason)`,{replacements:{tenantId,storeId,id:rows[0].id,actor:actorId,reason},transaction:tx});
+  return {...rows[0],replayed:false};
+ });
+}
+export async function listDriverShiftExceptions(tenantId:string,storeId:string,input:{driverUserId?:string;from?:string;to?:string}){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT e.id,e.driver_user_id AS "driverUserId",u.display_name AS "driverName",e.starts_at AS "startsAt",e.ends_at AS "endsAt",e.reason,e.status,e.created_at AS "createdAt"
+  FROM delivery.driver_shift_exceptions e JOIN identity.users u ON u.id=e.driver_user_id
+  WHERE e.tenant_id=:tenantId AND e.store_id=:storeId AND (:driver IS NULL OR e.driver_user_id=:driver)
+   AND (:fromDate::timestamptz IS NULL OR e.ends_at>:fromDate::timestamptz)
+   AND (:toDate::timestamptz IS NULL OR e.starts_at<:toDate::timestamptz)
+  ORDER BY e.starts_at DESC LIMIT 250`,{replacements:{tenantId,storeId,driver:input.driverUserId??null,fromDate:input.from??null,toDate:input.to??null},type:QueryTypes.SELECT,transaction:tx}));
+}
+export async function cancelDriverShiftException(tenantId:string,storeId:string,actorId:string,exceptionId:string,reason:string){
+ if(reason.trim().length<5||reason.trim().length>500)fail("DRIVER_SHIFT_EXCEPTION_CANCEL_REASON_REQUIRED",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT id,status FROM delivery.driver_shift_exceptions WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:id FOR UPDATE`,
+   {replacements:{tenantId,storeId,id:exceptionId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("DRIVER_SHIFT_EXCEPTION_NOT_FOUND",404);
+  if(rows[0].status==="cancelled")return {id:exceptionId,status:"cancelled",replayed:true};
+  await sequelize.query(`UPDATE delivery.driver_shift_exceptions SET status='cancelled',cancelled_at=now(),updated_at=now()
+   WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:id AND status='active'`,
+   {replacements:{tenantId,storeId,id:exceptionId},transaction:tx});
+  await sequelize.query(`INSERT INTO delivery.driver_shift_exception_events(tenant_id,store_id,exception_id,event_type,actor_user_id,reason)
+   VALUES(:tenantId,:storeId,:id,'cancelled',:actor,:reason)`,
+   {replacements:{tenantId,storeId,id:exceptionId,actor:actorId,reason:reason.trim()},transaction:tx});
+  return {id:exceptionId,status:"cancelled",replayed:false};
  });
 }

@@ -9,6 +9,7 @@ import {requireTenantPermission} from "../tenancy/authorization.js";
 import {createCarrierShipment,reconcileCarrierShipment,refreshCarrierTracking,getCarrierLabel,normalizeCarrierWebhook,applyCarrierDeliveryWebhook} from "./carrier-adapter.js";
 import {createDriverInvitation,listDriverInvitations,revokeDriverInvitation,acceptDriverInvitation,listStoreDriverProfiles} from "./driver-onboarding-service.js";
 import {createDriverShiftTemplate,listDriverShiftTemplates,setDriverShiftTemplateStatus,generateDriverShiftAvailability} from "./driver-shift-template-service.js";
+import {createDriverShiftException,listDriverShiftExceptions,cancelDriverShiftException} from "./driver-shift-template-service.js";
 import {getDeliveryConfiguration,saveDeliveryProfile,createServiceZone,updateServiceZone,setServiceZoneEnabled,createDeliverySlots,generateRecurringDeliverySlots,listDeliveryBlackoutDates,createDeliveryBlackoutDate,importDeliveryBlackoutDates,importDeliveryHolidayFeed,deleteDeliveryBlackoutDate,listDeliverySpecialHours,upsertDeliverySpecialHours,deleteDeliverySpecialHours,listDeliveryRecurringHolidayTemplates,upsertDeliveryRecurringHolidayTemplate,deleteDeliveryRecurringHolidayTemplate,buildDeliveryDispatchPlan,applyDeliveryDispatchPlan,
  listAvailableDeliverySlots,quoteDelivery,listStoreDeliveries,assignDeliveryDriver,transitionDelivery,listDriverAvailability,createDriverAvailability,setDriverAvailabilityStatus,
  getCustomerDelivery,getCustomerDeliveryEvidence,createCustomerDeliveryDispute,listStoreDeliveryDisputes,reviewStoreDeliveryDispute,getDriverDeliveries,getDeliveryRoutePlan,listStoreDrivers,closeDeliverySlot,recordDriverLocation,issueDeliveryProofOtp,submitDeliveryProof,getCustomerDeliveryProofPhoto,getDeliveryLabelData,applyExternalCarrierNativeStatus} from "./service.js";
@@ -62,6 +63,15 @@ deliveryRouter.post("/driver/invitations/accept",requireAuth,resolveTenantContex
 });
 
 
+deliveryRouter.get("/stores/:storeId/delivery/drivers/shift-exceptions",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const p=z.object({driverUserId:z.string().uuid().optional(),from:z.string().datetime().optional(),to:z.string().datetime().optional()}).strict().safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await listDriverShiftExceptions(req.tenant!.tenantId,req.store!.id,p.data)});}catch(e){return next(e);}
+});
+deliveryRouter.post("/stores/:storeId/delivery/drivers/:driverUserId/shift-exceptions",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.driverUserId),p=z.object({startsAt:z.string().datetime(),endsAt:z.string().datetime(),reason:z.string().trim().min(5).max(500),idempotencyKey:z.string().trim().min(12).max(160)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.status(201).json({data:await createDriverShiftException(req.tenant!.tenantId,req.store!.id,req.auth!.userId,{...p.data,driverUserId:id.data})});}catch(e){return next(e);}
+});
+deliveryRouter.post("/stores/:storeId/delivery/drivers/shift-exceptions/:exceptionId/cancel",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.exceptionId),p=z.object({reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await cancelDriverShiftException(req.tenant!.tenantId,req.store!.id,req.auth!.userId,id.data,p.data.reason)});}catch(e){return next(e);}
+});
 deliveryRouter.get("/stores/:storeId/delivery/drivers/shift-templates",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{const p=z.object({driverUserId:z.string().uuid().optional()}).safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await listDriverShiftTemplates(req.tenant!.tenantId,req.store!.id,p.data.driverUserId)});}catch(e){return next(e);}
 });

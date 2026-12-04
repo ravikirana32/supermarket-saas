@@ -2870,3 +2870,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P429 — Section F GAP-197 functional closeout
 - Updated GAP-197 from PARTIAL to RESOLVED after P422 partial-day blackout windows, P424 special-hours overrides, P425 annual recurring holiday templates and P427 configured HTTPS ICS holiday-feed import completed the remaining functional scheduling scope.
 - Provider configuration and all local runtime/DST/PostgreSQL/browser acceptance remain owner-deferred; RESOLVED denotes source functionality, not runtime certification.
+
+
+## P430 — Driver shift exception and leave calendar
+- Added Store Admin create/list/cancel APIs for driver shift exceptions with reason, idempotency, overlap protection and append-only events.
+- Recurring shift availability generation skips overlapping exception windows; driver assignment checks active exceptions even when manual availability windows exist.
+- Creating an exception is blocked when an active assigned delivery overlaps the exception window.
+- GAP-191 remains PARTIAL for automated driver shift reminders and broader operational acceptance. Migration/RLS, concurrency, API/build and mobile/browser acceptance remain owner-deferred.
