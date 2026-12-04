@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P555
 Latest known commit: P555 — see current main branch head
-Next product phase: P569
+Next product phase: P570
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -742,3 +742,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Extended Customer Mobile exchange request builder to multiple return lines and replacement variants with per-line quantities, one reason and idempotent authenticated/guest submission.
 - GAP-211 remains PARTIAL. Contract authored but not executed; TypeScript/build, API, multi-line reservation concurrency and mobile device acceptance remain owner-deferred.
 - Next phase: P569. Continue from current main without replaying earlier phases.
+
+
+## P569 checkpoint
+- Customer Mobile exchange request builder now loads server-computed returnable lines, hides exhausted lines and bounds selected quantities to remaining amounts after prior returns/active exchanges. Multi-line requests remain supported.
+- GAP-211 remains PARTIAL. Contract authored but not executed; TypeScript/build, authenticated/guest API, concurrent reservation and mobile device acceptance remain owner-deferred.
+- Next phase: P570. Continue from current main without replaying earlier phases.

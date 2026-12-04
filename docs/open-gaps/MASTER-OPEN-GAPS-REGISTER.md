@@ -2837,3 +2837,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P568 multi-line customer mobile exchange requests
 - Customer Mobile now supports multiple return lines and replacement variants with per-line quantity editing in one idempotent quote request. Existing server-side bounds, duplicate prevention and reservation controls remain authoritative.
 - GAP-211 remains PARTIAL pending local, inventory/provider/finance and mobile acceptance; no global gap counts or status promotions are made.
+
+
+### P569 customer exchange return quantity eligibility
+- Customer Mobile now bases exchange return selection on server-computed remaining quantities after prior returns and active/accepted exchanges, hides exhausted lines and blocks over-remaining quantities before submission.
+- GAP-211 remains PARTIAL pending concurrent reservation, provider, finance and mobile acceptance; no global gap counts or status promotions are made.

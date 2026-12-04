@@ -1063,3 +1063,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P568 delivered scope
 - Multi-line exchange request builder with add/remove return lines, add/remove replacement variants and per-line quantity editing.
 - Existing server-side line bounds, duplicate checks, reservation locking, price/tax snapshot and idempotency checks remain authoritative.
+
+
+## P569 delivered scope
+- Exchange request return-line selection uses server-computed remaining quantities after previous returns and active exchange reservations.
+- Client hides exhausted lines and validates quantities; server-side reservation/eligibility remains authoritative.

@@ -3515,3 +3515,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P568 implementation update — 2026-12-04
 - Extended Customer Mobile exchange request builder to support multiple return lines and replacement variants with editable quantities. Submits one idempotent request through existing authenticated/guest APIs.
 - GAP-211 remains PARTIAL. Contract authored, not executed; TypeScript/build, API, reservation concurrency and mobile device acceptance remain owner-deferred.
+
+
+## Section F — P569 implementation update — 2026-12-04
+- Customer Mobile now loads authenticated/guest server-computed returnable lines, hides exhausted lines and enforces each return quantity within the remaining quantity before submitting multi-line exchange requests.
+- GAP-211 remains PARTIAL. Contract authored, not executed; TypeScript/build, API, concurrent reservation and mobile device acceptance remain owner-deferred.

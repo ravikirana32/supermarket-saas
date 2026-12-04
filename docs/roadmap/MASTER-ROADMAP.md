@@ -2223,3 +2223,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P568 — Multi-line customer mobile exchange requests
 - Customer Mobile exchange request builder now supports multiple returned order lines and replacement variants with per-line quantity editing in one idempotent request. Existing server-side bounds, duplicate prevention, reservation and quote rules remain authoritative.
 - GAP-211 remains PARTIAL pending local, inventory/provider/finance and mobile acceptance.
+
+
+## P569 — Server-bounded customer exchange return quantities
+- Customer Mobile exchange requests now use the server-computed returnable-line endpoint, hide exhausted lines and cap each selected return quantity at the remaining amount after prior returns/active exchanges.
+- GAP-211 remains PARTIAL pending concurrency and full provider/finance/device acceptance.
