@@ -32,3 +32,33 @@ export async function exportSupplierTdsRegister(tenantId:string,userId:string,in
   return {exportId:audit[0].id,fileName,rowCount:rows.length,sha256,csv};
  });
 }
+
+export async function getSupplierTdsFilingReadiness(tenantId:string,input:{fromDate:string;toDate:string}){
+ if(input.fromDate>input.toDate)throw fail("SUPPLIER_TDS_REGISTER_DATE_RANGE_INVALID",400);
+ const from=new Date(input.fromDate+"T00:00:00Z").getTime(),to=new Date(input.toDate+"T00:00:00Z").getTime();
+ if(!Number.isFinite(from)||!Number.isFinite(to)||to-from>366*86400000)throw fail("SUPPLIER_TDS_REGISTER_MAX_RANGE_366_DAYS",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT p.id AS "paymentId",p.payment_date AS "paymentDate",i.invoice_number AS "invoiceNumber",s.supplier_code AS "supplierCode",s.legal_name AS "supplierName",p.tds_section AS "tdsSection",p.tds_base_minor::text AS "tdsBaseMinor",p.tds_amount_minor::text AS "tdsAmountMinor",p.journal_entry_id AS "journalEntryId",tp.status AS "panStatus",tp.pan_holder_type AS "panHolderType"
+   FROM finance.supplier_payments p
+   JOIN finance.supplier_invoices i ON i.id=p.invoice_id AND i.tenant_id=p.tenant_id
+   JOIN procurement.suppliers s ON s.id=i.supplier_id AND s.tenant_id=i.tenant_id
+   LEFT JOIN procurement.supplier_tax_profiles tp ON tp.supplier_id=s.id AND tp.tenant_id=s.tenant_id
+   WHERE p.tenant_id=:tenantId AND p.payment_date BETWEEN :fromDate AND :toDate
+    AND (COALESCE(p.tds_base_minor,0)>0 OR COALESCE(p.tds_amount_minor,0)>0 OR p.tds_section IS NOT NULL)
+   ORDER BY p.payment_date,s.supplier_code,i.invoice_number,p.id LIMIT 5001`,
+   {replacements:{tenantId,fromDate:input.fromDate,toDate:input.toDate},type:QueryTypes.SELECT,transaction:tx});
+  if(rows.length>5000)throw fail("SUPPLIER_TDS_READINESS_ROW_LIMIT_EXCEEDED",413);
+  const items=rows.map((r:any)=>{
+   const issues:string[]=[];
+   if(!r.tdsSection)issues.push("TDS_SECTION_MISSING");
+   if(BigInt(r.tdsBaseMinor??"0")>0n&&!r.panStatus)issues.push("SUPPLIER_PAN_PROFILE_MISSING");
+   else if(BigInt(r.tdsBaseMinor??"0")>0n&&r.panStatus!=="accepted")issues.push("SUPPLIER_PAN_PROFILE_NOT_FINANCE_ACCEPTED");
+   if(BigInt(r.tdsBaseMinor??"0")>0n&&!r.panHolderType)issues.push("PAN_HOLDER_CLASSIFICATION_MISSING");
+   if(BigInt(r.tdsAmountMinor??"0")>0n&&!r.journalEntryId)issues.push("TDS_PAYMENT_JOURNAL_MISSING");
+   return {paymentId:r.paymentId,paymentDate:r.paymentDate,invoiceNumber:r.invoiceNumber,supplierCode:r.supplierCode,supplierName:r.supplierName,tdsSection:r.tdsSection,tdsBaseMinor:r.tdsBaseMinor,tdsAmountMinor:r.tdsAmountMinor,issues};
+  });
+  const counts:Record<string,number>={};
+  for(const item of items)for(const issue of item.issues)counts[issue]=(counts[issue]??0)+1;
+  return {fromDate:input.fromDate,toDate:input.toDate,scannedCount:items.length,readyCount:items.filter(x=>x.issues.length===0).length,blockedCount:items.filter(x=>x.issues.length>0).length,issueCounts:counts,items:items.filter(x=>x.issues.length>0).slice(0,250),classification:"internal_data_completeness_only_not_statutory_validation_or_filing"};
+ });
+}
