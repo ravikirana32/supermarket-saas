@@ -2264,3 +2264,4 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 
 - P374 exposes P370's route estimate and per-stop ETA in the customer mobile order detail: optimized road distance/duration when available, and the explicit fallback reason otherwise. The UI contract is wired to a root package script.
+\n\n## P442 implementation update — supplier invoice exception audit history visibility (2026-12-04)\n- The finance exception queue now returns a bounded latest-100 event history per exception under the same tenant scope. Store Admin exposes the actor user ID, event type, timestamp and recorded note/backfill metadata.\n- This improves review transparency but does not close the remaining GAP-204 statutory scope. Government issuer verification and official eTDS/FVU filing remain PARTIAL. No global gap counts or statuses are changed.\n- Local API/database/RLS, TypeScript/build and browser acceptance remain owner-deferred.\n
