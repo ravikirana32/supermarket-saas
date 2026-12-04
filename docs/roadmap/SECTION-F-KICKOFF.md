@@ -499,3 +499,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P448 implementation update — 2026-12-04
 - Added tenant/date/store-scoped HSN/SAC transaction snapshot coverage reporting for POS and ecommerce, including classified/unclassified counts, coverage percentage and unclassified taxable value; surfaced in Store Admin.
 - GAP-203 remains PARTIAL for historical classification, statutory code validation/HSN summary requirements, return adjustments, reverse charge and official filing. Local build/API/PostgreSQL/RLS/browser acceptance remains owner-deferred.
+
+## Section F — P449 implementation update — 2026-12-04
+- Added HSN/SAC source provenance and a bounded historical candidate preview. Finance maker-checker approval applies current catalogue codes only after explicit historical-applicability confirmation, requester/reviewer separation and stale-source revalidation; RLS and append-only evidence are included.
+- GAP-203 remains PARTIAL. This is governed data backfill, not statutory code validation or filing. Migration/rollback, PostgreSQL/RLS/concurrency, build/API/browser acceptance remains owner-deferred.
