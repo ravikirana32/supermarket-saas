@@ -20,7 +20,7 @@ import {
  initializeFinance,getFinanceSettings,listAccounts,createAccount,createFiscalPeriod,listFiscalPeriods,closeFiscalPeriod,requestFiscalPeriodReopen,listFiscalPeriodReopenRequests,reviewFiscalPeriodReopenRequest,
  createManualJournal,updateDraftJournal,postJournal,postSalesSource,trialBalance,financialStatement,payMarketplaceCommission,
  createSupplierInvoice,paySupplierInvoice,listSupplierInvoices,reviewSupplierInvoice,createSettlement,listSettlements,reconcileSettlement,
- postInventoryValuation,postInventoryValuationFromBatchCosts,getFinanceJournal,listJournalEntries,createCommissionPolicy,accrueMarketplaceCommission,getGstSummary,getGstRateSummary,getGstInputTaxExceptions,getGstHsnClassificationCoverage,listMarketplaceCommissions
+ postInventoryValuation,postInventoryValuationFromBatchCosts,getFinanceJournal,listJournalEntries,createCommissionPolicy,accrueMarketplaceCommission,getGstSummary,getGstRateSummary,getGstInputTaxExceptions,getGstHsnClassificationCoverage,getGstPurchaseHsnSummary,listMarketplaceCommissions
 } from "./service.js";
 
 export const financeRouter=Router();
@@ -342,6 +342,13 @@ financeRouter.post("/finance/gst-hsn-backfill-requests/:requestId/review",requir
  try{const id=z.string().uuid().safeParse(req.params.requestId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
   return res.json({data:await reviewGstHsnBackfillRequest(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/reports/gst-purchase-hsn-summary",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  if(p.data.to<p.data.from)return res.status(400).json({error:"INVALID_DATE_RANGE"});
+  return res.json({data:await getGstPurchaseHsnSummary(req.tenant!.tenantId,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/reports/financial-summary",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
