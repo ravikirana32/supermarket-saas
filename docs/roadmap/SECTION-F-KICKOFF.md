@@ -885,3 +885,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P533 implementation update — 2026-12-04
 - Authenticated customers can start Razorpay payment-link collection for positive exchange price differences. Signed return/webhook confirmation validates the exact quote, settlement, payment link, amount and currency; ambiguous provider outcomes are not blindly retried.
 - Guest collection, exchange refunds and replacement fulfilment remain open. GAP-211 remains PARTIAL.
+
+
+## P534 implementation update — 2026-12-04
+- Unknown exchange payment-link attempts can now be reconciled against the exact Razorpay reference and tenant/quote identity under P212 governance. Captures settle the exchange, pending links remain available and expired links can be replaced without blind duplicate creation.
+- GAP-211 remains PARTIAL.

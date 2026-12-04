@@ -154,3 +154,24 @@ export async function cancelRazorpayPaymentLink(input:{
  });
  return reconcileRazorpayPaymentLinkStatus(input);
 }
+
+export async function lookupRazorpayPaymentLinkByReference(input:{
+ keyId:string;keySecret:string;tenantId:string;paymentId:string;orderId:string;referenceId:string;amountMinor:string;currencyCode:string;
+ execute:<T>(action:"provider.read"|"provider.write",operation:(context:{operationId:string})=>Promise<T>)=>Promise<T>;
+}){
+ const c=credentials({keyId:input.keyId,keySecret:input.keySecret});
+ return input.execute("provider.read",async()=>{
+  const data=await razorpayApi(c,"/v1/payment_links?reference_id="+encodeURIComponent(input.referenceId),"GET");
+  const matches=(data.items??[]).filter((x:any)=>x.reference_id===input.referenceId&&x.notes?.tenantId===input.tenantId&&
+   x.notes?.paymentId===input.paymentId&&x.notes?.orderId===input.orderId&&x.notes?.referenceId===input.referenceId);
+  if(matches.length>1)throw fail("RAZORPAY_PAYMENT_LINK_REFERENCE_COLLISION",409);
+  if(!matches.length)return null;
+  const link=matches[0];
+  if(String(link.amount)!==input.amountMinor||String(link.currency).toUpperCase()!==input.currencyCode.toUpperCase())
+   throw fail("RAZORPAY_PAYMENT_LINK_REFERENCE_AMOUNT_MISMATCH",409);
+  const status=String(link.status??"").toLowerCase();
+  return {paymentLinkId:String(link.id),checkoutUrl:typeof link.short_url==="string"?assertRazorpayUrl(link.short_url):null,
+   expiresAt:Number.isFinite(Number(link.expire_by))?new Date(Number(link.expire_by)*1000).toISOString():null,
+   status:["expired","cancelled"].includes(status)?"expired":status==="paid"?"paid":"pending"};
+ });
+}

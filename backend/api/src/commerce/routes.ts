@@ -20,7 +20,7 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
  getCustomerPreferences,updateCustomerPreferences,createCommercePaymentSession} from "./service.js";
 import {createOrderCancellationRequest,listCustomerCancellationRequests,listCustomerReturnableLines,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
-import {createOrderExchangeSettlementPaymentSession,confirmOrderExchangeSettlementPayment} from "./exchange-settlement-payment-service.js";
+import {createOrderExchangeSettlementPaymentSession,confirmOrderExchangeSettlementPayment,reconcileOrderExchangeSettlementPayment} from "./exchange-settlement-payment-service.js";
 import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes} from "./exchange-service.js";
 import {reserveOrderExchangeReplacementStock,listOrderExchangeReplacementReservations,recoverOrderExchangeReplacementStockReservation,compensateOrderExchangeReplacementStockReservation} from "./exchange-replacement-reservation-service.js";
 import {processOrderExchangeInspectionInventoryEffects} from "./exchange-inspection-service.js";
@@ -538,5 +538,12 @@ commerceRouter.post("/commerce/orders/:orderId/exchange-quotes/:quoteId/payment-
  if(!env.RAZORPAY_KEY_ID||!env.RAZORPAY_KEY_SECRET||!env.RAZORPAY_PAYMENT_RETURN_URL||!env.RAZORPAY_PAYMENT_CALLBACK_URL)return res.status(503).json({error:"RAZORPAY_STANDARD_CHECKOUT_NOT_CONFIGURED"});
  const data=await createOrderExchangeSettlementPaymentSession(req.tenant!.tenantId,req.auth!.userId,id.data.quoteId,id.data.orderId,{keyId:env.RAZORPAY_KEY_ID,keySecret:env.RAZORPAY_KEY_SECRET,returnUrl:env.RAZORPAY_PAYMENT_RETURN_URL,callbackUrl:env.RAZORPAY_PAYMENT_CALLBACK_URL});
  return res.status(201).json({data});
+ }catch(e){return next(e);}
+});
+
+commerceRouter.post("/commerce/orders/:orderId/exchange-quotes/:quoteId/reconcile-payment",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{const id=z.object({orderId:z.string().uuid(),quoteId:z.string().uuid()}).safeParse(req.params);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ const data=await reconcileOrderExchangeSettlementPayment(req.tenant!.tenantId,req.auth!.userId,id.data.quoteId,id.data.orderId);
+ return res.json({data});
  }catch(e){return next(e);}
 });

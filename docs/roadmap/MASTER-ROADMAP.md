@@ -2048,3 +2048,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P533 — Razorpay collection for exchange customer-due settlements
 - Added authenticated customer payment-link creation for exchange `customer_due` intents. Signed Razorpay payment-link return/webhook events confirm only when settlement, quote, provider link, amount and currency match. Durable attempt and append-only event evidence enforce idempotency; unknown/requesting outcomes cannot be blindly retried.
 - Guest payment, customer refund execution and replacement fulfilment remain open. GAP-211 remains PARTIAL.
+
+
+## P534 — Exchange Razorpay payment-link reconciliation
+- Added P212-governed reconciliation for unknown/requesting exchange payment-link attempts using exact provider reference and tenant/settlement/quote notes. Captured payments reuse P533 confirmation; pending links remain active; expired links return the settlement to `payment_due`. No blind replacement link is created.
+- GAP-211 remains PARTIAL; exchange customer refund collection and replacement fulfilment remain open.

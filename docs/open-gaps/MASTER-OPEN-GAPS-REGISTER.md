@@ -2667,3 +2667,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P533 implementation update — Exchange customer-due payment collection
 - Added authenticated Razorpay payment-link collection for customer-due exchange settlements. Signed callbacks/webhooks are correlated to exact quote/settlement/payment-link identity and amount/currency, with append-only event idempotency. Unknown attempts are held for reconciliation.
 - Guest collection, customer refund execution and replacement fulfilment remain open. GAP-211 remains PARTIAL; no provider sandbox or runtime acceptance is claimed.
+
+
+## P534 implementation update — Exchange payment-link recovery
+- Added P212-governed exact-reference reconciliation for ambiguous exchange payment-link creation, with quote/tenant/amount/currency validation. Captured payments settle, pending links remain ready and expired links return to payment_due without blind duplicate creation.
+- GAP-211 remains PARTIAL; exchange refund collection and replacement fulfilment remain outstanding. No provider sandbox/runtime acceptance or global gap-count promotion is claimed.

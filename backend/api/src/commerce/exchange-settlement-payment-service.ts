@@ -88,3 +88,58 @@ export async function confirmOrderExchangeSettlementPayment(tenantId:string,inpu
   return {replayed:false,status:"settled"};
  });
 }
+
+import {env} from "../config/env.js";
+import {createAuditIntegrityP212Repository} from "../platform/audit-integrity-p212-repository.mjs";
+import {lookupRazorpayPaymentLinkByReference,reconcileRazorpayPaymentLinkStatus} from "./razorpay-payment-service.js";
+const exchangePaymentGovernance=createAuditIntegrityP212Repository({db:sequelize as any,queryTypes:{SELECT:QueryTypes.SELECT}});
+function exchangePaymentExecutor(tenantId:string,actorId:string){return <T>(action:"provider.read"|"provider.write",operation:(context:{operationId:string})=>Promise<T>)=>exchangePaymentGovernance.executeProviderOperation({tenantId,providerCode:"razorpay",actorId,action,endpointOrigin:"https://api.razorpay.com"},operation).then(result=>result.value as T);}
+export async function reconcileOrderExchangeSettlementPayment(tenantId:string,userId:string,quoteId:string,orderId:string){
+ const attempt=await withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT s.id AS "settlementId",s.quote_id AS "quoteId",q.order_id AS "orderId",s.status AS "settlementStatus",
+   a.id AS "attemptId",a.status AS "attemptStatus",a.provider_session_id AS "paymentLinkId",a.reference_id AS "referenceId",
+   a.amount_minor::text AS "amountMinor",a.currency_code AS "currencyCode",a.checkout_url AS "checkoutUrl",a.expires_at AS "expiresAt"
+   FROM commerce.order_exchange_settlements s JOIN commerce.order_exchange_settlement_payment_attempts a
+    ON a.settlement_id=s.id AND a.tenant_id=s.tenant_id
+   WHERE s.tenant_id=:tenantId AND s.quote_id=:quoteId ORDER BY a.attempt_number DESC LIMIT 1 FOR UPDATE OF s,a`,
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length||rows[0].orderId!==orderId)fail("EXCHANGE_PAYMENT_ATTEMPT_NOT_FOUND",404);
+  if(rows[0].settlementStatus==="settled")return {...rows[0],done:true};
+  if(!["payment_pending","payment_due"].includes(rows[0].settlementStatus)||!["unknown","requesting","ready"].includes(rows[0].attemptStatus))fail("EXCHANGE_PAYMENT_ATTEMPT_NOT_RECONCILABLE",409);
+  return {...rows[0],done:false};
+ });
+ if(attempt.done)return {status:"settled",replayed:true};
+ const execute=exchangePaymentExecutor(tenantId,userId);
+ let linkId=attempt.paymentLinkId,checkoutUrl=attempt.checkoutUrl,expiresAt=attempt.expiresAt,linkStatus="pending";
+ if(!linkId){
+  const found=await lookupRazorpayPaymentLinkByReference({keyId:env.RAZORPAY_KEY_ID??"",keySecret:env.RAZORPAY_KEY_SECRET??"",
+   tenantId,paymentId:attempt.settlementId,orderId:quoteId,referenceId:attempt.referenceId,amountMinor:attempt.amountMinor,
+   currencyCode:attempt.currencyCode,execute});
+  if(!found)return {status:"unknown",reason:"PROVIDER_LINK_NOT_FOUND_YET",replayed:false};
+  linkId=found.paymentLinkId;checkoutUrl=found.checkoutUrl;expiresAt=found.expiresAt;linkStatus=found.status;
+ }
+ if(linkStatus!=="expired"){
+  const result=await reconcileRazorpayPaymentLinkStatus({keyId:env.RAZORPAY_KEY_ID??"",keySecret:env.RAZORPAY_KEY_SECRET??"",
+   paymentLinkId:linkId,tenantId,paymentId:attempt.settlementId,orderId:quoteId,amountMinor:attempt.amountMinor,
+   currencyCode:attempt.currencyCode,execute});
+  if(result.status==="captured"){
+   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_settlement_payment_attempts SET provider_session_id=:link,checkout_url=:url,expires_at=:expiry,status='ready',updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+    {replacements:{tenantId,id:attempt.attemptId,link:linkId,url:checkoutUrl,expiry:expiresAt},transaction:tx}));
+   return confirmOrderExchangeSettlementPayment(tenantId,{settlementId:attempt.settlementId,quoteId,paymentLinkId:linkId,
+    providerReference:result.providerReference!,amountMinor:attempt.amountMinor,currencyCode:attempt.currencyCode,
+    providerEventId:result.providerEventId!,payloadHash:result.payloadHash!});
+  }
+  if(result.status==="pending"){
+   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_settlement_payment_attempts SET provider_session_id=:link,checkout_url=:url,expires_at=:expiry,status='ready',updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+    {replacements:{tenantId,id:attempt.attemptId,link:linkId,url:checkoutUrl,expiry:expiresAt},transaction:tx}));
+   return {status:"pending",paymentLinkId:linkId,checkoutUrl,expiresAt};
+  }
+ }
+ await withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query("UPDATE commerce.order_exchange_settlement_payment_attempts SET provider_session_id=:link,status='expired',updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id:attempt.attemptId,link:linkId},transaction:tx});
+  await sequelize.query("UPDATE commerce.order_exchange_settlements SET status='payment_due',updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND status='payment_pending'",
+   {replacements:{tenantId,id:attempt.settlementId},transaction:tx});
+ });
+ return {status:"expired",paymentLinkId:linkId,replayed:false};
+}
