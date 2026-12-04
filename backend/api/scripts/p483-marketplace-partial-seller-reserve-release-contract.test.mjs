@@ -28,6 +28,7 @@ test("P483 definitive failure and independent rejection release pending reservat
  assert.match(service,/releaseMarketplaceSellerReserveReceivableOffsets\(tx,request,actorId\)/);
  assert.match(service,/provider_transfer_failed/);
  assert.match(migration,/cancelled_at/);
+ assert.match(migration,/parent_payment_seller_reserves_platform_manage/);\n assert.match(migration,/parent_payment_seller_reserve_events_platform_insert/);
  assert.match(migration,/status IN \('requested','approved','dispatching','outcome_unknown','pending','confirmed','failed','attention_required','cancelled'\)/);
 });
 test("P483 Superadmin routes require recent MFA and expose request, approve, reject and reconcile",()=>{
