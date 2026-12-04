@@ -3278,3 +3278,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P519 — Commerce chargeback evidence readiness gate
 - Added complete evidence requirements and deadline-aware transition gate for commerce chargebacks; Superadmin shows readiness and missing categories. GAP-139 remains PARTIAL.
+
+
+## P520 — Commerce chargeback provider evidence submission
+- Added configured provider evidence adapter dispatch, durable submission history and unknown-outcome preservation. GAP-139 remains PARTIAL.

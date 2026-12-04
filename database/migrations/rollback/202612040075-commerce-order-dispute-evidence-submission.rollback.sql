@@ -1,0 +1,1 @@
+BEGIN;DROP TRIGGER IF EXISTS order_dispute_evidence_submission_events_immutable ON commerce.order_dispute_evidence_submission_events;DROP FUNCTION IF EXISTS commerce.reject_order_dispute_evidence_submission_event_mutation();DROP TABLE IF EXISTS commerce.order_dispute_evidence_submission_events;DROP TABLE IF EXISTS commerce.order_dispute_evidence_submissions;COMMIT;

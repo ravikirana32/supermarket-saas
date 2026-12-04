@@ -816,3 +816,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P519 implementation update — 2026-12-04
 - Commerce chargeback evidence submission now requires a complete reason/fulfilment-specific evidence set and an unexpired provider deadline. Superadmin exposes readiness and missing categories.
 - GAP-139 remains PARTIAL; provider submission integration and sandbox acceptance remain open.
+
+
+## P520 implementation update — 2026-12-04
+- Commerce chargeback evidence can be submitted through the configured provider adapter under P212 governance after completeness/deadline checks. Outcomes are durable and ambiguous submissions are not blindly replayed.
+- GAP-139 remains PARTIAL; provider sandbox acceptance remains open.

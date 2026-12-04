@@ -1982,3 +1982,7 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 ## P519 — Commerce chargeback evidence readiness gate
 - Added reason- and fulfilment-aware evidence requirements and deadline enforcement. Submission requires receipt and customer communication, plus delivery proof/product records when applicable; Superadmin shows missing evidence. GAP-139 remains PARTIAL pending provider submission and acceptance.
+
+
+## P520 — Commerce chargeback provider evidence submission
+- Added durable provider evidence dispatch with P212 outbound-operation governance, payload-bound idempotency, append-only outcomes and Superadmin submission controls. Accepted responses advance dispute state; unknown outcomes are preserved for reconciliation. GAP-139 remains PARTIAL pending provider sandbox/runtime acceptance.

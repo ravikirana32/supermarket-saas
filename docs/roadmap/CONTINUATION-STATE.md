@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P517
-Latest known commit: P517 — see current main branch head
-Next product phase: P520
+Latest completed product phase at this checkpoint: P520
+Latest known commit: P520 — see current main branch head
+Next product phase: P521
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -485,3 +485,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P519 checkpoint
 - Added reason/fulfilment-aware evidence completeness and deadline gating for commerce chargeback evidence submission. Readiness is visible in Superadmin; no external provider submission is claimed.
 - GAP-139 remains PARTIAL; next phase continues provider-facing dispute evidence workflow.
+
+
+## P520 checkpoint
+- Added provider-facing commerce chargeback evidence submission, P212 outbound governance, payload-bound idempotency, append-only outcome history and Superadmin controls. Provider acceptance advances the dispute state; unknown outcomes remain held for reconciliation.
+- GAP-139 remains PARTIAL; next phase should add provider status reconciliation for pending/unknown submissions.

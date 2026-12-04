@@ -2598,3 +2598,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P519 implementation update — Commerce chargeback evidence readiness
 - Added required evidence set (receipt/customer communication; delivery proof for delivery orders; product records for product-related reasons), deadline enforcement and readiness UI. This is a local readiness gate, not external provider submission.
 - GAP-139 remains PARTIAL. No gap-count/status promotion is made.
+
+
+## P520 implementation update — Commerce chargeback provider evidence
+- Added provider adapter dispatch for complete, in-deadline evidence with P212 outbound-operation governance, durable idempotency, append-only outcomes and unknown-outcome preservation. Provider acceptance advances the dispute state.
+- GAP-139 remains PARTIAL. No provider certification or gap-count/status promotion is claimed.
