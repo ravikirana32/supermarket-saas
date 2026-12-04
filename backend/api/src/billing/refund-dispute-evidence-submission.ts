@@ -4,7 +4,7 @@ import { env } from "../config/env.js";
 import { sequelize } from "../db/index.js";
 import { withTenantTransaction } from "../tenancy/context.js";
 import { readBoundedStorageJsonObject } from "./refund-dispute-evidence-storage-contract.js";
-import { parseEvidenceSubmissionAdapters, type EvidenceSubmissionAdapter } from "./refund-dispute-evidence-submission-contract.js";
+import { parseEvidenceSubmissionAdapters, isValidProviderSubmissionId, type EvidenceSubmissionAdapter } from "./refund-dispute-evidence-submission-contract.js";
 import { lookupEvidenceSubmissionAtProvider, submitEvidenceToProvider } from "./refund-dispute-evidence-provider-client.js";
 import { projectRefundDisputeEvidenceSubmissionEvent } from "./refund-dispute-evidence-history-contract.js";
 import { createAuditIntegrityP212Repository } from "../platform/audit-integrity-p212-repository.mjs";
@@ -420,4 +420,80 @@ export async function listStaleRefundDisputeEvidenceSubmissions(tenantId:string,
     AND s.updated_at<=now()-interval '5 minutes'
   ORDER BY s.updated_at,s.id LIMIT :take`,
   {replacements:{tenantId,disputeId:disputeId??null,take},type:QueryTypes.SELECT,transaction:tx}));
+}
+
+function validateManualProviderEvidenceReference(providerSubmissionId:string,evidenceReference:string,note:string){
+ if(!isValidProviderSubmissionId(providerSubmissionId))fail("PROVIDER_SUBMISSION_REFERENCE_INVALID",400);
+ if(note.trim().length<8)fail("PROVIDER_REFERENCE_RECOVERY_NOTE_REQUIRED",400);
+ let url:URL;try{url=new URL(evidenceReference);}catch{fail("PROVIDER_REFERENCE_EVIDENCE_URL_INVALID",400);}
+ if(url!.protocol!=="https:"||url!.username||url!.password||url!.hash)fail("PROVIDER_REFERENCE_EVIDENCE_URL_INVALID",400);
+ return url!.toString();
+}
+export async function createRefundDisputeEvidenceReferenceRecoveryRequest(tenantId:string,actorId:string,disputeId:string,submissionId:string,input:{providerSubmissionId:string;evidenceReference:string;note:string}){
+ const evidenceReference=validateManualProviderEvidenceReference(input.providerSubmissionId,input.evidenceReference,input.note);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT id,status,provider_submission_id,reconciliation_lease_expires_at FROM billing.refund_dispute_evidence_submissions
+   WHERE tenant_id=:tenantId AND dispute_id=:disputeId AND id=:submissionId FOR UPDATE`,
+   {replacements:{tenantId,disputeId,submissionId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("REFUND_DISPUTE_EVIDENCE_SUBMISSION_NOT_FOUND",404);
+  if(rows[0].status!=="outcome_unknown"||rows[0].provider_submission_id)fail("PROVIDER_REFERENCE_RECOVERY_NOT_REQUIRED",409);
+  if(rows[0].reconciliation_lease_expires_at&&new Date(rows[0].reconciliation_lease_expires_at).getTime()>Date.now())fail("PROVIDER_REFERENCE_RECOVERY_RECONCILIATION_ACTIVE",409);
+  const prior=await sequelize.query<any>(`SELECT q.id,d.decision FROM billing.refund_dispute_evidence_reference_recovery_requests q
+   LEFT JOIN billing.refund_dispute_evidence_reference_recovery_decisions d ON d.request_id=q.id AND d.tenant_id=q.tenant_id
+   WHERE q.tenant_id=:tenantId AND q.submission_id=:submissionId ORDER BY q.created_at DESC,q.id DESC LIMIT 1`,
+   {replacements:{tenantId,submissionId},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length&&(!prior[0].decision||prior[0].decision==="approved"))fail("PROVIDER_REFERENCE_RECOVERY_ALREADY_PENDING_OR_APPROVED",409);
+  const inserted=await sequelize.query<any>(`INSERT INTO billing.refund_dispute_evidence_reference_recovery_requests
+   (tenant_id,dispute_id,submission_id,provider_submission_id,evidence_reference,note,requested_by)
+   VALUES(:tenantId,:disputeId,:submissionId,:providerId,:reference,:note,:actor) RETURNING id`,
+   {replacements:{tenantId,disputeId,submissionId,providerId:input.providerSubmissionId,evidenceReference,note:input.note.trim(),actor:actorId},type:QueryTypes.SELECT,transaction:tx});
+  await sequelize.query(`INSERT INTO billing.refund_dispute_evidence_submission_events
+   (tenant_id,submission_id,actor_id,event_type,note,provider_submission_id)
+   VALUES(:tenantId,:submissionId,:actor,'provider_reference_recovery_requested',:note,:providerId)`,
+   {replacements:{tenantId,submissionId,actor:actorId,note:"Provider reference recovery request "+inserted[0].id,providerId:input.providerSubmissionId},transaction:tx});
+  return {requestId:inserted[0].id,submissionId,status:"pending_review"};
+ });
+}
+export async function listRefundDisputeEvidenceReferenceRecoveryRequests(tenantId:string){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT q.id AS "requestId",q.dispute_id AS "disputeId",q.submission_id AS "submissionId",
+  q.provider_submission_id AS "providerSubmissionId",q.evidence_reference AS "evidenceReference",q.note,q.requested_by AS "requestedBy",q.created_at AS "requestedAt"
+  FROM billing.refund_dispute_evidence_reference_recovery_requests q
+  LEFT JOIN billing.refund_dispute_evidence_reference_recovery_decisions d ON d.request_id=q.id AND d.tenant_id=q.tenant_id
+  WHERE q.tenant_id=:tenantId AND d.id IS NULL ORDER BY q.created_at,q.id LIMIT 100`,
+  {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
+}
+export async function reviewRefundDisputeEvidenceReferenceRecoveryRequest(tenantId:string,reviewerId:string,requestId:string,input:{decision:"approved"|"rejected";note:string}){
+ if(input.note.trim().length<8)fail("PROVIDER_REFERENCE_RECOVERY_DECISION_NOTE_REQUIRED",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT q.id,q.dispute_id,q.submission_id,q.provider_submission_id,q.evidence_reference,q.requested_by,
+   s.status,s.provider_submission_id AS existing_provider_submission_id,s.reconciliation_lease_expires_at
+   FROM billing.refund_dispute_evidence_reference_recovery_requests q
+   JOIN billing.refund_dispute_evidence_submissions s ON s.id=q.submission_id AND s.tenant_id=q.tenant_id AND s.dispute_id=q.dispute_id
+   WHERE q.tenant_id=:tenantId AND q.id=:requestId FOR UPDATE OF q,s`,
+   {replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("PROVIDER_REFERENCE_RECOVERY_REQUEST_NOT_FOUND",404);
+  const q=rows[0];
+  if(q.requested_by===reviewerId)fail("PROVIDER_REFERENCE_RECOVERY_SELF_APPROVAL_FORBIDDEN",403);
+  const prior=await sequelize.query<any>("SELECT id FROM billing.refund_dispute_evidence_reference_recovery_decisions WHERE tenant_id=:tenantId AND request_id=:requestId",{replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length)fail("PROVIDER_REFERENCE_RECOVERY_ALREADY_REVIEWED",409);
+  if(q.status!=="outcome_unknown"||q.existing_provider_submission_id)fail("PROVIDER_REFERENCE_RECOVERY_SOURCE_CHANGED",409);
+  if(q.reconciliation_lease_expires_at&&new Date(q.reconciliation_lease_expires_at).getTime()>Date.now())fail("PROVIDER_REFERENCE_RECOVERY_RECONCILIATION_ACTIVE",409);
+  await sequelize.query(`INSERT INTO billing.refund_dispute_evidence_reference_recovery_decisions
+   (tenant_id,request_id,decision,note,reviewed_by) VALUES(:tenantId,:requestId,:decision,:note,:reviewer)`,
+   {replacements:{tenantId,requestId,decision:input.decision,note:input.note.trim(),reviewer:reviewerId},transaction:tx});
+  if(input.decision==="approved"){
+   const updated=await sequelize.query<any>(`UPDATE billing.refund_dispute_evidence_submissions
+    SET provider_submission_id=:providerId,updated_at=now()
+    WHERE tenant_id=:tenantId AND id=:submissionId AND dispute_id=:disputeId AND status='outcome_unknown'
+      AND provider_submission_id IS NULL AND (reconciliation_lease_expires_at IS NULL OR reconciliation_lease_expires_at<=now())
+    RETURNING id`,
+    {replacements:{tenantId,submissionId:q.submission_id,disputeId:q.dispute_id,providerId:q.provider_submission_id},type:QueryTypes.SELECT,transaction:tx});
+   if(!updated.length)fail("PROVIDER_REFERENCE_RECOVERY_SOURCE_CHANGED",409);
+   await sequelize.query(`INSERT INTO billing.refund_dispute_evidence_submission_events
+    (tenant_id,submission_id,actor_id,event_type,note,provider_submission_id)
+    VALUES(:tenantId,:submissionId,:actor,'provider_reference_recovered',:note,:providerId)`,
+    {replacements:{tenantId,submissionId:q.submission_id,actor:reviewerId,note:"Independently approved provider reference recovery; provider lookup required before any further action",providerId:q.provider_submission_id},transaction:tx});
+  }
+  return {requestId,decision:input.decision,providerReferenceRecovered:input.decision==="approved",reconciliationRequired:input.decision==="approved"};
+ });
 }

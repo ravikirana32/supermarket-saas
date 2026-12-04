@@ -3022,3 +3022,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P605 implementation update — Customer exchange event history bounds
 - Customer settlement-status API now limits payment/refund event payloads to the latest 20 while returning total event counts; Customer Mobile identifies truncated history.
 - GAP-211 remains PARTIAL. No runtime/device/provider acceptance or global gap-count/status promotion is claimed.
+
+
+## P607 implementation update — Provider evidence reference recovery
+- Added a tenant-isolated immutable maker-checker process to recover missing provider submission IDs from external provider evidence. Approval is independent, MFA-gated and source/lease revalidated; the recovered reference is attached without claiming submission acceptance.
+- GAP-102 remains PARTIAL. No gap count/status promotion is made; provider lookup, sandbox and runtime acceptance remain outstanding.

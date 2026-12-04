@@ -2411,3 +2411,10 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P605 — Bounded customer exchange event timelines
 - Bounded customer-facing exchange payment/refund event arrays to the latest 20 entries while returning total event counts. Customer Mobile indicates when it is showing a truncated latest-event window. This prevents unbounded history payload growth while retaining visibility of the full event count.
 - GAP-211 remains PARTIAL pending API/Expo/device and PostgreSQL acceptance.
+
+
+## P607 — Provider evidence submission reference recovery
+- Added immutable tenant-scoped maker-checker requests/decisions to recover provider submission references missing from ambiguous evidence submissions.
+- Request requires an HTTPS support/dashboard evidence reference and explanation. Independent reviewer with recent MFA approves/rejects; approval revalidates the source is still outcome_unknown, has no reference and has no active reconciliation lease.
+- Approved reference is attached without changing outcome_unknown; provider status reconciliation must still confirm acceptance. No blind resend or provider acceptance is inferred.
+- GAP-102 remains PARTIAL pending provider/runtime acceptance.

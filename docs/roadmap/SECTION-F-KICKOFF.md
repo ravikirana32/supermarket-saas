@@ -1261,3 +1261,12 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P605 implementation update — 2026-12-04
 - Authenticated/guest exchange settlement status now returns the latest 20 payment and refund events plus total counts; Customer Mobile tells customers when history is truncated.
 - GAP-211 remains PARTIAL.
+
+
+## P607 delivered scope
+- Allow manual proposal of a missing provider evidence submission ID with HTTPS support/dashboard evidence and a rationale.
+- Require independent reviewer approval/rejection with recent MFA; requester self-approval is forbidden.
+- Revalidate ambiguous source state, missing reference and inactive reconciliation lease at review time.
+- Attach approved reference but retain outcome_unknown until provider lookup confirms the actual status.
+- Immutable tenant-scoped request/decision records and Superadmin review controls.
+- GAP-102 remains PARTIAL pending provider sandbox and runtime acceptance.

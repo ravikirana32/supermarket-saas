@@ -14,7 +14,7 @@ import { parseProviderSettlementStatement } from "./provider-settlement-adapters
 import { uploadRefundDisputeEvidence, listRefundDisputeEvidenceFiles } from "./refund-dispute-evidence-storage.js";
 import {getRefundDisputeEvidenceRetention,updateRefundDisputeEvidenceRetentionPolicy,setRefundDisputeEvidenceLegalHold,processRefundDisputeEvidenceRetention} from "./refund-dispute-evidence-retention-service.js";
 import { issueCustomerCreditNote, listCustomerCreditNotes } from "./customer-credit-service.js";
-import { submitRefundDisputeEvidence, listRefundDisputeEvidenceSubmissions, listRefundDisputeEvidenceSubmissionEvents, reconcileRefundDisputeEvidenceSubmission, listStaleRefundDisputeEvidenceSubmissions, getRefundDisputeEvidenceDownloadUrl } from "./refund-dispute-evidence-submission.js";
+import { submitRefundDisputeEvidence, listRefundDisputeEvidenceSubmissions, listRefundDisputeEvidenceSubmissionEvents, reconcileRefundDisputeEvidenceSubmission, listStaleRefundDisputeEvidenceSubmissions, getRefundDisputeEvidenceDownloadUrl, createRefundDisputeEvidenceReferenceRecoveryRequest, listRefundDisputeEvidenceReferenceRecoveryRequests, reviewRefundDisputeEvidenceReferenceRecoveryRequest } from "./refund-dispute-evidence-submission.js";
 import { scheduleRefundRetry,listRefundRetryJobs,listRefundRetryJobEvents,requeueRefundRetryJob,reconcileRefundRetryJob,createRefundDispute,transitionRefundDispute,listRefundDisputes,syncRefundDisputeProviderSnapshot,appendRefundDisputeEvidence,listRefundDisputeEvents,generateRefundDisputeDeadlineAlerts,listRefundDisputeDeadlineAlerts,acknowledgeRefundDisputeDeadlineAlert } from "./refund-recovery-service.js";
 export const billingAdvancedRouter=Router();
 billingAdvancedRouter.use((req,res,next)=>{
@@ -389,6 +389,25 @@ billingAdvancedRouter.post("/billing/refund-disputes/:disputeId/evidence/submit"
  }catch(e){return next(e);}
 });
 
+billingAdvancedRouter.get("/billing/refund-disputes/evidence/submissions/reference-recovery-requests",
+ requireTenantPermission("billing.refund.dispute.evidence.submission.read"),async(req,res,next)=>{
+ try{return res.json({data:await listRefundDisputeEvidenceReferenceRecoveryRequests(req.tenant!.tenantId)});}catch(e){return next(e);}
+});
+billingAdvancedRouter.post("/billing/refund-disputes/:disputeId/evidence/submissions/:submissionId/reference-recovery-requests",requireRecentMfa,
+ requireTenantPermission("billing.refund.dispute.evidence.submission.reconcile"),async(req,res,next)=>{
+ try{const disputeId=z.string().uuid().safeParse(req.params.disputeId),submissionId=z.string().uuid().safeParse(req.params.submissionId);
+ const p=z.object({providerSubmissionId:z.string().trim().min(1).max(180),evidenceReference:z.string().trim().url().max(1000),note:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);
+ if(!disputeId.success||!submissionId.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ return res.status(202).json({data:await createRefundDisputeEvidenceReferenceRecoveryRequest(req.tenant!.tenantId,req.auth!.userId,disputeId.data,submissionId.data,p.data)});
+ }catch(e){return next(e);}
+});
+billingAdvancedRouter.post("/billing/refund-disputes/evidence/submissions/reference-recovery-requests/:requestId/review",requireRecentMfa,
+ requireTenantPermission("billing.refund.dispute.evidence.submission.reconcile"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.requestId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);
+ if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ return res.json({data:await reviewRefundDisputeEvidenceReferenceRecoveryRequest(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
 billingAdvancedRouter.get("/billing/refund-disputes/evidence/submissions/reconciliation-queue",
  requireTenantPermission("billing.refund.dispute.evidence.submission.read"),async(req,res,next)=>{
  try{const limit=z.coerce.number().int().min(1).max(25).optional().parse(req.query.limit)??25;

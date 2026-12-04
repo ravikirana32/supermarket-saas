@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P606
-Latest known commit: P606 — see current main branch head
-Next product phase: P607
+Latest completed product phase at this checkpoint: P607
+Latest known commit: P607 — see current main branch head
+Next product phase: P608
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -974,3 +974,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Aged ambiguous refund-dispute evidence submissions without a provider submission reference now remain visible in the tenant reconciliation queue as manual-reference-review items. Batch reconciliation skips them rather than issuing a futile provider lookup and reports their count separately.
 - GAP-102 remains PARTIAL. Contract authored, not executed; provider support/reference remediation, PostgreSQL/RLS, multi-worker, provider sandbox, build and browser acceptance remain deferred.
 - Next phase: P607. Continue from current main without replaying earlier phases.
+
+
+## P607 checkpoint
+- Added a maker-checker workflow to recover missing provider evidence submission references. Operators submit the provider submission ID with HTTPS support/dashboard evidence; a different reviewer with recent MFA approves or rejects. Approval revalidates the source submission and lease state, attaches the reference, and leaves the record outcome_unknown for provider status lookup. It does not claim provider acceptance.
+- GAP-102 remains PARTIAL. Contract authored, not executed; migration/RLS, API/build/browser, multi-worker and provider sandbox acceptance remain deferred.
+- Next phase: P608. Continue from current main without replaying earlier phases.

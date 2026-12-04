@@ -3701,3 +3701,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P605 — Bounded customer exchange event timelines
 - Limited customer-facing payment/refund event history payloads to the latest 20 events and retained total counts; Customer Mobile displays the window/count.
 - GAP-211 remains PARTIAL; source contract authored, not executed.
+
+
+## Section F — P607 implementation update — 2026-12-04
+- Added immutable maker-checker recovery for ambiguous refund-dispute evidence submissions missing provider references. A verified provider ID and HTTPS support/dashboard evidence are submitted for independent review; approved IDs are attached only after source/lease revalidation and remain outcome_unknown pending provider lookup.
+- Added tenant RLS, append-only evidence, MFA/permission-gated APIs and Superadmin request/review controls. Contract authored, not executed. GAP-102 remains PARTIAL.
