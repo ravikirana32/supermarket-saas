@@ -3221,3 +3221,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P506 — Exchange settlement status convergence
 - Corrected derived exchange settlement states to require posted replacement bill and actual tender/refund completion; confirmed refunds against unposted replacement bills now require reconciliation. GAP-211 remains PARTIAL.
+
+
+## P507 — Ecommerce disposed-return loss accounting
+- Added confirmed-refund accounting for disposed ecommerce return lines, reclassifying original COGS to inventory shrinkage 5400 rather than inventory asset 1200. GAP-211 remains PARTIAL.

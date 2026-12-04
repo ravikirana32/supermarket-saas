@@ -753,3 +753,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P506 implementation update — 2026-12-04
 - Exchange receipt settlement state now reflects the complete replacement/refund lifecycle: even exchanges require a posted replacement bill; customer-due exchanges require one or more confirmed tenders; confirmed customer refunds require the replacement bill to be posted or are flagged for reconciliation.
 - GAP-211 remains PARTIAL for remaining COGS/disposal/price-difference and end-to-end return convergence.
+
+
+## P507 implementation update — 2026-12-04
+- Confirmed ecommerce refunds now reclassify cost for disposed returns into inventory shrinkage 5400 while restocked returns debit inventory 1200; both credit original COGS 5000 using original weighted issue cost. Disposal does not add saleable stock.
+- GAP-211 remains PARTIAL for exchange replacement/price-difference settlement and full return/POD lifecycle convergence.

@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P506
-Latest known commit: P506 — see current main branch head
-Next product phase: P507
+Latest completed product phase at this checkpoint: P507
+Latest known commit: P507 — see current main branch head
+Next product phase: P508
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -420,3 +420,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P506 checkpoint
 - Corrected exchange settlement state derivation to prevent premature settled status for even exchanges without a posted replacement bill, customer-due exchanges without confirmed tenders, and confirmed refunds whose replacement bill is not posted. Failed/ambiguous states remain distinct.
 - GAP-211 remains PARTIAL for full COGS, disposal loss, price-difference settlement and lifecycle convergence.
+
+
+## P507 checkpoint
+- Added disposed-return accounting on confirmed ecommerce refunds. Original weighted issue cost is reclassified from COGS 5000 to inventory shrinkage 5400 for disposed goods; restocked goods continue to debit inventory 1200. Disposal does not increase saleable stock.
+- GAP-211 remains PARTIAL for exchange replacement/price-difference settlement and complete return/POD convergence.
