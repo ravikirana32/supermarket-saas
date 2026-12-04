@@ -2,7 +2,7 @@ import {Router} from "express";
 import {z} from "zod";
 import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
 import {requirePlatformPermission} from "../platform/authorization.js";
-import {configureRouteAccount,executeMarketplaceParentRefund,recoverMarketplaceDisputeSellerTransfers,requestMarketplaceSellerReserveRelease,approveMarketplaceSellerReserveRelease,reconcileMarketplaceSellerReserveRelease} from "./razorpay-route-service.js";
+import {configureRouteAccount,executeMarketplaceParentRefund,recoverMarketplaceDisputeSellerTransfers,requestMarketplaceSellerReserveRelease,approveMarketplaceSellerReserveRelease,reconcileMarketplaceSellerReserveRelease,rejectMarketplaceSellerReserveRelease} from "./razorpay-route-service.js";
 import {reconcileMarketplaceRazorpayOrder} from "./razorpay-reconciliation-service.js";
 import {runMarketplaceSagaRecovery} from "./service.js";
 import {listLegacySagaReviewCandidates,recordLegacySagaReview} from "./legacy-saga-review-service.js";
@@ -139,7 +139,10 @@ marketplaceRouteAdminRouter.get("/platform/marketplace/seller-reserves",requireP
 });
 
 marketplaceRouteAdminRouter.post("/platform/marketplace/seller-reserves/:reserveId/release-requests",requireRecentMfa,requirePlatformPermission("platform.marketplace.route.manage"),async(req,res,next)=>{
- try{const id=z.string().uuid().safeParse(req.params.reserveId),p=z.object({reason:z.string().trim().min(20).max(1000)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.status(201).json({data:await requestMarketplaceSellerReserveRelease(req.auth!.userId,id.data,p.data.reason)});}catch(e){return next(e);}
+ try{const id=z.string().uuid().safeParse(req.params.reserveId),p=z.object({reason:z.string().trim().min(20).max(1000),releaseAmountMinor:z.string().regex(/^[1-9][0-9]{0,17}$/).optional(),idempotencyKey:z.string().trim().min(8).max(180).optional()}).strict().safeParse(req.body);if(!id.success||!p.success||p.success&&p.data.releaseAmountMinor&&!p.data.idempotencyKey)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.status(201).json({data:await requestMarketplaceSellerReserveRelease(req.auth!.userId,id.data,p.data.reason,p.data.releaseAmountMinor,p.data.idempotencyKey)});}catch(e){return next(e);}
+});
+marketplaceRouteAdminRouter.post("/platform/marketplace/seller-reserve-releases/:releaseId/reject",requireRecentMfa,requirePlatformPermission("platform.marketplace.route.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.releaseId),p=z.object({reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await rejectMarketplaceSellerReserveRelease(req.auth!.userId,id.data,p.data.reason)});}catch(e){return next(e);}
 });
 marketplaceRouteAdminRouter.post("/platform/marketplace/seller-reserve-releases/:releaseId/approve",requireRecentMfa,requirePlatformPermission("platform.marketplace.route.manage"),async(req,res,next)=>{
  try{const id=z.string().uuid().safeParse(req.params.releaseId);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.status(202).json({data:await approveMarketplaceSellerReserveRelease(req.auth!.userId,id.data)});}catch(e){return next(e);}
