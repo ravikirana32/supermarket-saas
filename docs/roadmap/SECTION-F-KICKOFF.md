@@ -374,3 +374,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Unknown outcomes are first checked against the source payment's transfer list; any resend uses the same provider idempotency key. Reserve release still requires exact transfer identity and provider status processed.
 - Added a dedicated platform service identity setting and worker counters. The worker cannot create or approve release requests, preserving maker-checker separation.
 - GAP-182 remains PARTIAL for partial release/netting, provider sandbox, finance sign-off and local runtime acceptance.
+
+
+## Section F — P401 validation ownership update — 2026-12-04
+- Reclassified GAP-181/189/190/193/200/229/230 as DEFERRED because source functionality is implemented and the remaining tasks are local native-device, map-provider, dependency-provenance, PostgreSQL/RLS/CI or finance acceptance.
+- No local validation was run or represented as passed. Functional gaps remain PARTIAL until source functionality is completed.
+- Current register: 0 OPEN, 34 PARTIAL, 14 RESOLVED, 11 DEFERRED (59 total).
