@@ -2970,3 +2970,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P448 — HSN/SAC transaction classification coverage
 - Added tenant/date/store-scoped coverage reporting for POS and paid/refunded ecommerce lines, including classified/unclassified counts, coverage basis points and unclassified taxable value; Store Admin exposes the report.
 - Coverage does not validate HSN/SAC code correctness or statutory summary eligibility. GAP-203 remains PARTIAL for historical classification/backfill, statutory rules, return adjustments, reverse charge and filing. Runtime/build/database/browser acceptance remains owner-deferred.
+
+## P449 — Governed historical HSN/SAC backfill
+- Added source provenance on POS/ecommerce HSN/SAC snapshots and a bounded historical candidate preview. Added recent-MFA finance maker-checker requests; approval revalidates source line and unchanged catalogue code before applying, with forced tenant RLS and append-only evidence.
+- Requester cannot approve own request; current catalogue code is not assumed historically correct and must be explicitly confirmed by finance. GAP-203 remains PARTIAL. Migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
