@@ -3007,3 +3007,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P602 implementation update — Exchange refund maker-checker history
 - Added a tenant-scoped latest-ten history query and Store Admin timeline for immutable reopen requests and decisions, including rejected/pending states, actor identities, evidence notes and prior attempt counts.
 - GAP-211 remains PARTIAL. No gap count/status promotion is made; local runtime, finance and Razorpay sandbox acceptance remain outstanding.
+
+
+## P603 implementation update — Customer exchange settlement evidence projection
+- Added shared authenticated/guest settlement status fields for provider references, confirmation times, refund dispatch errors/attempts and immutable payment/refund event histories.
+- GAP-211 remains PARTIAL. No runtime/device/provider acceptance or global gap-count/status promotion is claimed.

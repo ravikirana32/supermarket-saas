@@ -950,3 +950,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added a bounded latest-ten maker-checker history API for exchange refund reopen requests. Store Admin now displays requester, request note, prior dispatch attempts, decision, reviewer, decision time and reviewer note, including rejected and still-pending requests.
 - GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS/query plan, TypeScript/build, browser, finance and Razorpay sandbox acceptance remain deferred.
 - Next phase: P603. Continue from current main without replaying earlier phases.
+
+
+## P603 checkpoint
+- Completed the shared authenticated/guest exchange settlement-status projection for Customer Mobile evidence: payment/refund provider references, confirmation timestamps, refund dispatch diagnostics and immutable payment/refund event timelines.
+- GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS, API/build, Expo/device and Razorpay sandbox acceptance remain deferred.
+- Next phase: P604. Continue from current main without replaying earlier phases.

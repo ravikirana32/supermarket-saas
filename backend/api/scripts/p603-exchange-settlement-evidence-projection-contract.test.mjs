@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/commerce/exchange-service.ts",import.meta.url),"utf8");
+test("P603 shared authenticated/guest settlement projection returns payment and refund provider evidence",()=>{assert.match(service,/paymentProviderReference/);assert.match(service,/provider_refund_reference AS/);assert.match(service,/paymentConfirmedAt/);assert.match(service,/refundConfirmedAt/);});
+test("P603 projection returns tenant-correlated immutable payment and refund event histories",()=>{assert.match(service,/order_exchange_settlement_payment_events e/);assert.match(service,/order_exchange_settlement_refund_events e/);assert.match(service,/e\.tenant_id=s\.tenant_id/);assert.match(service,/e\.tenant_id=r\.tenant_id/);});
+test("P603 payment projection selects fields it exposes from the latest attempt",()=>{assert.match(service,/a\.provider_reference,a\.provider_session_id,a\.last_error,a\.updated_at/);});

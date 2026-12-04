@@ -1243,3 +1243,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Store Admin history display includes requester, reviewer, decision, request/decision notes, timestamps and prior dispatch-attempt snapshot.
 - Pending and rejected requests remain visible; no financial state mutation occurs in this read-only history surface.
 - GAP-211 remains PARTIAL pending local and provider acceptance.
+
+
+## P603 implementation update — 2026-12-04
+- Completed the exchange settlement-status projection so authenticated and guest Customer Mobile clients receive provider references, confirmation timestamps, refund diagnostics and immutable payment/refund event timelines.
+- GAP-211 remains PARTIAL.

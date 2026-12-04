@@ -3686,3 +3686,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P602 implementation update — 2026-12-04
 - Added a tenant-scoped bounded latest-ten history endpoint for exchange refund reopen requests and independent decisions. Store Admin now shows request/reviewer, request and decision notes, timestamps, prior dispatch attempts and pending/approved/rejected state.
 - GAP-211 remains PARTIAL; source contract authored, not executed. PostgreSQL/RLS/query plan, TypeScript/build, browser, finance and Razorpay sandbox acceptance remain deferred.
+
+
+## P603 — Exchange settlement customer evidence projection completion
+- Completed the backend projection for customer payment/refund evidence and immutable event timelines consumed by Customer Mobile. Authenticated and guest routes share the same tenant/customer-scoped query.
+- GAP-211 remains PARTIAL; source contract authored, not executed.

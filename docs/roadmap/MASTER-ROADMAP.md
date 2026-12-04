@@ -2396,3 +2396,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added tenant-scoped bounded latest-ten history for maker-checker reopen requests and decisions, including requester/reviewer identity, notes, timestamps, decision and dispatch-attempt snapshot.
 - Store Admin exposes the complete request/decision timeline, including pending and rejected requests, alongside the exchange refund reconciliation workbench.
 - GAP-211 remains PARTIAL pending finance/provider/runtime acceptance.
+
+
+## P603 — Exchange settlement customer evidence projection completion
+- Completed the shared authenticated/guest settlement-status SQL projection consumed by Customer Mobile. It returns payment provider reference/link, confirmation timestamp and error; refund provider reference, attempts, error and update/confirmation times; plus tenant-correlated immutable payment/refund event timelines.
+- GAP-211 remains PARTIAL pending PostgreSQL/RLS, API/Expo/device and Razorpay acceptance.
