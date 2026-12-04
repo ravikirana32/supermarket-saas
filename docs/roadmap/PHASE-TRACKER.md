@@ -2900,3 +2900,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Preserves original provider statement currency and source allocations; records immutable FX rate identity/source and functional-currency converted totals on the provider batch.
 - Posts the finance journal in functional currency and balances independent minor-unit rounding through explicit realized FX gain/loss lines.
 - Missing FX rates fail closed. Provider operational monitoring and finance sign-off remain GAP-184 partial scope; local database/build/concurrency/accounting acceptance remains owner-deferred.
+
+
+## P435 — Marketplace FX provider operational monitoring
+- Marketplace order FX quote requests now persist best-effort success/failure observations with currency pair, latency, quote timestamp and bounded failure code. Telemetry persistence failures never block checkout.
+- Added append-only user-scoped observation storage with platform read policy and a bounded Superadmin health endpoint showing success rate, failures, latency and recent quote outcomes.
+- GAP-184 remains PARTIAL for finance sign-off and production operational acceptance. Local migration/RLS, typecheck/build and browser/API checks remain owner-deferred.

@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/marketplace/service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../src/marketplace/razorpay-route-admin-routes.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../apps/superadmin/src/MarketplaceRoutePanel.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../database/migrations/202612040035-marketplace-fx-provider-observability.sql",import.meta.url),"utf8");
+test("P435 records successful and failed FX quote attempts without blocking checkout",()=>{assert.match(service,/recordMarketplaceFxProviderObservation/);assert.match(service,/INVALID_OR_STALE_QUOTE/);assert.match(service,/Observability must never make a valid checkout fail/);});
+test("P435 exposes permission-gated, bounded provider health summaries and events",()=>{assert.match(routes,/platform\/marketplace\/fx-provider-health/);assert.match(routes,/platform\.marketplace\.route\.read/);assert.match(routes,/max\(720\)/);});
+test("P435 stores append-only user-isolated telemetry and adds Superadmin visibility",()=>{assert.match(migration,/fx_provider_observations_append_only/);assert.match(migration,/fx_provider_observations_platform_read/);assert.match(ui,/Marketplace · FX provider health/);});

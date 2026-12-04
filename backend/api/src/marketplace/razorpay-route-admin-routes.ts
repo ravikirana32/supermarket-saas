@@ -31,6 +31,43 @@ marketplaceRouteAdminRouter.get("/platform/marketplace/fx-settlement-reconciliat
  }catch(e){return next(e);}
 });
 
+marketplaceRouteAdminRouter.get("/platform/marketplace/fx-provider-health",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({windowHours:z.coerce.number().int().min(1).max(720).default(168),limit:z.coerce.number().int().min(1).max(100).default(50)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const data=await sequelize.transaction(async tx=>{
+   await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+   const replacements={windowHours:p.data.windowHours,limit:p.data.limit};
+   const summary=await sequelize.query<any>(`WITH recent AS (
+    SELECT base_currency_code AS "baseCurrencyCode",quote_currency_code AS "quoteCurrencyCode",provider_source AS "providerSource",
+     status,latency_ms AS "latencyMs",quote_as_of AS "quoteAsOf",failure_code AS "failureCode",observed_at AS "observedAt",
+     row_number() OVER(PARTITION BY base_currency_code,quote_currency_code ORDER BY observed_at DESC,id DESC) AS latest_rank
+    FROM marketplace.fx_provider_observations
+    WHERE observed_at>=now()-make_interval(hours=>:windowHours)
+   )
+   SELECT "baseCurrencyCode","quoteCurrencyCode","providerSource",count(*)::int AS "attemptCount",
+    count(*) FILTER(WHERE status='success')::int AS "successCount",count(*) FILTER(WHERE status='failure')::int AS "failureCount",
+    round(100.0*count(*) FILTER(WHERE status='success')/NULLIF(count(*),0),2) AS "successRatePercent",
+    round(avg("latencyMs") FILTER(WHERE status='success'))::int AS "averageLatencyMs",
+    max("latencyMs") FILTER(WHERE status='success') AS "maxLatencyMs",
+    max("observedAt") FILTER(WHERE status='success') AS "lastSuccessAt",
+    max("observedAt") FILTER(WHERE status='failure') AS "lastFailureAt",
+    max("quoteAsOf") FILTER(WHERE status='success') AS "latestQuoteAsOf",
+    max(status) FILTER(WHERE latest_rank=1) AS "latestStatus",
+    max("failureCode") FILTER(WHERE latest_rank=1) AS "latestFailureCode"
+   FROM recent GROUP BY "baseCurrencyCode","quoteCurrencyCode","providerSource" ORDER BY max("observedAt") DESC`,
+    {replacements,type:QueryTypes.SELECT,transaction:tx});
+   const events=await sequelize.query<any>(`SELECT base_currency_code AS "baseCurrencyCode",quote_currency_code AS "quoteCurrencyCode",
+    provider_source AS "providerSource",status,latency_ms AS "latencyMs",quote_as_of AS "quoteAsOf",failure_code AS "failureCode",observed_at AS "observedAt"
+    FROM marketplace.fx_provider_observations WHERE observed_at>=now()-make_interval(hours=>:windowHours)
+    ORDER BY observed_at DESC,id DESC LIMIT :limit`,
+    {replacements,type:QueryTypes.SELECT,transaction:tx});
+   return {windowHours:p.data.windowHours,summary,events};
+  });
+  return res.json({data});
+ }catch(e){return next(e);}
+});
+
 marketplaceRouteAdminRouter.get("/platform/marketplace/commission-ledger",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
  try{
   const p=z.object({settlementCurrencyCode:z.string().trim().length(3).default("INR"),localCurrencyCode:z.string().trim().length(3).optional(),tenantId:z.string().uuid().optional(),storeId:z.string().uuid().optional(),from:z.string().datetime().optional(),to:z.string().datetime().optional(),search:z.string().trim().max(120).optional(),limit:z.coerce.number().int().min(1).max(100).default(50),offset:z.coerce.number().int().min(0).max(100000).default(0)}).safeParse(req.query);

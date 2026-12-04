@@ -17,6 +17,14 @@ async function withUserTransaction<T>(userId:string,work:(tx:any)=>Promise<T>):P
   return work(tx);
  });
 }
+async function recordMarketplaceFxProviderObservation(userId:string,baseCurrencyCode:string,quoteCurrencyCode:string,status:"success"|"failure",latencyMs:number,quoteAsOf:string|null,failureCode:string|null){
+ try{
+  await withUserTransaction(userId,tx=>sequelize.query(`INSERT INTO marketplace.fx_provider_observations
+   (user_id,base_currency_code,quote_currency_code,provider_source,status,latency_ms,quote_as_of,failure_code)
+   VALUES(:userId,:base,:quote,'frankfurter-compatible-provider',:status,:latency,:quoteAsOf,:failureCode)`,
+   {replacements:{userId,base:baseCurrencyCode,quote:quoteCurrencyCode,status,latency:Math.max(0,Math.min(2147483647,Math.trunc(latencyMs))),quoteAsOf,failureCode},transaction:tx}));
+ }catch{/* Observability must never make a valid checkout fail. */}
+}
 async function resolveMarketplaceCart(userId:string,input:CartInput){
  const tenants=await sequelize.query<any>(`SELECT id,slug FROM tenant.tenants
   WHERE slug=:slug AND status='active'`,
@@ -128,14 +136,17 @@ export async function createMarketplaceOrder(userId:string,input:{
  for(const sourceValue of currencies){
   const source=String(sourceValue).trim().toUpperCase();if(source===currency){fxSnapshot[source]={base:source,quote:currency,rate:1,source:"identity",asOf:new Date().toISOString()};continue;}
   if(routingBase){
-   let base:URL;try{base=new URL(routingBase);}catch{throw fail("MARKETPLACE_FX_PROVIDER_URL_INVALID",503);}
-   if(base.protocol!=="https:"&&!(["localhost","127.0.0.1"].includes(base.hostname)&&["http:","https:"].includes(base.protocol)))throw fail("MARKETPLACE_FX_PROVIDER_HTTPS_REQUIRED",503);
+   const observedAt=Date.now();let base:URL;
+   try{base=new URL(routingBase);}catch{await recordMarketplaceFxProviderObservation(userId,source,currency,"failure",Date.now()-observedAt,null,"URL_INVALID");throw fail("MARKETPLACE_FX_PROVIDER_URL_INVALID",503);}
+   if(base.protocol!=="https:"&&!([ "localhost","127.0.0.1" ].includes(base.hostname)&&["http:","https:"].includes(base.protocol))){await recordMarketplaceFxProviderObservation(userId,source,currency,"failure",Date.now()-observedAt,null,"HTTPS_REQUIRED");throw fail("MARKETPLACE_FX_PROVIDER_HTTPS_REQUIRED",503);}
    const endpoint=new URL("latest",base.toString().endsWith("/")?base.toString():base.toString()+"/");endpoint.searchParams.set("from",source);endpoint.searchParams.set("to",currency);
-   let response:Response;try{response=await fetch(endpoint,{headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});}catch{throw fail("MARKETPLACE_FX_PROVIDER_UNAVAILABLE",502);}
-   if(!response.ok)throw fail("MARKETPLACE_FX_PROVIDER_FAILED",502);
-   let body:any;try{body=await response.json();}catch{throw fail("MARKETPLACE_FX_PROVIDER_RESPONSE_INVALID",502);}
+   let response:Response;try{response=await fetch(endpoint,{headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});}
+   catch{await recordMarketplaceFxProviderObservation(userId,source,currency,"failure",Date.now()-observedAt,null,"NETWORK_ERROR");throw fail("MARKETPLACE_FX_PROVIDER_UNAVAILABLE",502);}
+   if(!response.ok){await recordMarketplaceFxProviderObservation(userId,source,currency,"failure",Date.now()-observedAt,null,"HTTP_ERROR");throw fail("MARKETPLACE_FX_PROVIDER_FAILED",502);}
+   let body:any;try{body=await response.json();}catch{await recordMarketplaceFxProviderObservation(userId,source,currency,"failure",Date.now()-observedAt,null,"INVALID_JSON");throw fail("MARKETPLACE_FX_PROVIDER_RESPONSE_INVALID",502);}
    const asOf=String(body?.date??"");const date=Date.parse(asOf+"T00:00:00Z"),age=Date.now()-date,rate=Number(body?.rates?.[currency]);
-   if(body?.base!==source||!Number.isFinite(date)||age< -5*60*1000||age>48*60*60*1000||!Number.isFinite(rate)||rate<=0)throw fail("MARKETPLACE_FX_QUOTE_INVALID_OR_STALE",502);
+   if(body?.base!==source||!Number.isFinite(date)||age< -5*60*1000||age>48*60*60*1000||!Number.isFinite(rate)||rate<=0){await recordMarketplaceFxProviderObservation(userId,source,currency,"failure",Date.now()-observedAt,Number.isFinite(date)?new Date(date).toISOString():null,"INVALID_OR_STALE_QUOTE");throw fail("MARKETPLACE_FX_QUOTE_INVALID_OR_STALE",502);}
+   await recordMarketplaceFxProviderObservation(userId,source,currency,"success",Date.now()-observedAt,new Date(date).toISOString(),null);
    fxSnapshot[source]={base:source,quote:currency,rate,source:"frankfurter-compatible-provider",asOf:new Date(date).toISOString()};
   }else{
    const rate=Number(configuredRates[source+":"+currency]);if(!Number.isFinite(rate)||rate<=0)throw fail("MARKETPLACE_FX_RATE_NOT_CONFIGURED",409);

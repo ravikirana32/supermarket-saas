@@ -1720,3 +1720,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P433 | Section F GAP-191 functional closeout | Source delivered - runtime pending | Reconcile driver onboarding, availability, geofences, recurring shift templates, leave exceptions and automated shift reminder delivery; resolve GAP-191 for source functionality |
 
 | P434 | FX-aware PSP settlement reconciliation | Source delivered - runtime pending | Date-effective tenant FX snapshot, foreign-currency statement reconciliation, functional-currency GL posting and explicit realized FX balancing |
+
+| P435 | Marketplace FX provider operational monitoring | Source delivered - runtime pending | Best-effort quote telemetry for success/failure, latency and quote freshness; bounded Superadmin health summaries and recent observations |

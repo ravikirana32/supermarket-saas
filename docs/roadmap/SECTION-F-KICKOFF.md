@@ -432,3 +432,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Persisted the selected FX rate identity/source and functional totals; posted the settlement journal in functional currency with explicit realized FX gain/loss balancing.
 - GAP-184 remains PARTIAL for provider operational monitoring and finance sign-off; automated bank feeds remain outside this phase.
 - Local TypeScript, PostgreSQL/RLS, concurrency and accounting acceptance remain owner-deferred.
+
+
+## Section F — P435 implementation update — 2026-12-04
+- Added best-effort marketplace FX quote success/failure telemetry with pair, provider source, latency, quote freshness and bounded failure classification.
+- Added append-only observation storage, platform permission-gated bounded health API and Superadmin FX provider health panel.
+- GAP-184 remains PARTIAL for finance sign-off and production operational acceptance; P434 FX settlement reconciliation and P435 provider telemetry are source-implemented.
+- Local PostgreSQL/RLS, TypeScript/build, API and Superadmin browser acceptance remain owner-deferred.
