@@ -244,7 +244,8 @@
     "test:p319-delivery-notification-reminder-contract": "node ../../scripts/p319-delivery-notification-reminder-contract.mjs",
     "test:p320-supplier-return-receipt-contract": "node ../../scripts/p320-supplier-return-receipt-contract.mjs",
     "delivery:driver-shift-reminder-worker": "tsx scripts/driver-shift-reminder-worker.ts",
-    "commerce:exchange-accounting-worker": "tsx scripts/exchange-accounting-orchestration-worker.ts"
+    "commerce:exchange-accounting-worker": "tsx scripts/exchange-accounting-orchestration-worker.ts",
+    "commerce:exchange-refund-worker": "tsx scripts/exchange-refund-reconciliation-worker.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -2123,3 +2123,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P548 — Guest exchange settlement visibility and route integrity
 - Added guest-session scoped exchange settlement status, including latest payment attempt/checkout URL and refund status/confirmation, correlated to tenant/store/order/quote and verified guest user. Corrected missing explicit storefront exchange quote service imports.
 - GAP-211 remains PARTIAL; guest end-to-end provider/SMS/storage and runtime/finance acceptance remain open.
+
+
+## P549 — Exchange customer refund reconciliation worker
+- Added a dedicated tenant-scoped worker for eligible exchange customer-refund settlements, reusing provider lookup-before-redispatch and existing P212-governed Razorpay refund flow. Requires explicit refund enablement and tenant service-user identity; conservative polling, 60-second cooldown and bounded batch protect provider calls.
+- Failed/manual-review refunds remain operator-controlled. GAP-211 remains PARTIAL pending provider sandbox and production acceptance.

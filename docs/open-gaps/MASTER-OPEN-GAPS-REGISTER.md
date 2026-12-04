@@ -2742,3 +2742,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P548 implementation update — Guest exchange settlement visibility
 - Added guest-token scoped settlement status for latest payment attempt and refund, plus explicit service imports for guest exchange quote routes. No provider secrets are exposed.
 - GAP-211 remains PARTIAL; no global gap-count/status promotion is made.
+
+
+## P549 implementation update — Exchange refund background reconciliation
+- Added optional worker for eligible exchange customer refunds, using existing provider-governed lookup/dispatch and webhook confirmation. Explicit refund enablement, service identity, conservative polling/cooldown and batch bounds are required.
+- GAP-211 remains PARTIAL; no provider sandbox or production acceptance is claimed.

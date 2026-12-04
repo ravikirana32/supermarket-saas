@@ -49,3 +49,11 @@ Execute the worker in a staging environment with PostgreSQL/RLS and provider tes
 - Review the orchestration error and lifecycle reconciliation issues before manual retry.
 - Manual retry endpoint: `POST /finance/commerce-exchange-quotes/:quoteId/retry-accounting`; requires `finance.journal.manage` and recent MFA.
 - Manual retry resets the attempt budget and resumes using existing journal idempotency. Never edit posted journals to force a retry.
+
+
+## Exchange refund reconciliation worker (P549)
+- Optional command: `npm run commerce:exchange-refund-worker`.
+- Required settings: `RAZORPAY_REFUNDS_ENABLED=true` and `EXCHANGE_REFUND_WORKER_USER_ID` (dedicated active tenant service user). Optional `EXCHANGE_REFUND_POLL_MS` defaults to 60000 ms and is clamped to 30000–600000 ms; `EXCHANGE_REFUND_BATCH_SIZE` defaults to 10 and is clamped to 1–50.
+- Use `npm run commerce:exchange-refund-worker -- --once` for one bounded pass.
+- Worker processes `refund_due`/`refund_pending` settlements with no refund record or pending/submitted/unknown refund state. It relies on the existing provider lookup-before-redispatch behavior; failed/manual-review refunds are intentionally not auto-retried.
+- Do not enable until Razorpay refund credentials, webhook secret, provider sandbox tests and finance approval are complete.

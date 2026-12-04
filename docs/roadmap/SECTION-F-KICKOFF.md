@@ -960,3 +960,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P548 implementation update — 2026-12-04
 - Added guest exchange settlement status view for payment attempt and refund progress, plus explicit imports for existing quote create/accept/cancel/list routes.
 - GAP-211 remains PARTIAL.
+
+
+## P549 implementation update — 2026-12-04
+- Added exchange customer refund reconciliation worker using existing provider-governed refund lookup/dispatch, explicit opt-in, tenant service identity, conservative polling, cooldown and bounded batches.
+- GAP-211 remains PARTIAL.

@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P549
+Next product phase: P550
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -630,3 +630,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P548 checkpoint
 - Added guest exchange settlement/payment/refund status endpoint and corrected missing explicit imports for quote operations in storefront routes. Data is resolved against the verified guest session.
 - GAP-211 remains PARTIAL. Next work: guest exchange refunds/reconciliation and remaining lifecycle consistency gaps.
+
+
+## P549 checkpoint
+- Added tenant-scoped exchange refund worker for refund_due/refund_pending records, provider lookup-before-redispatch, explicit refund opt-in, service-user membership, conservative polling/cooldown and bounded batches. Failed/manual-review records are excluded.
+- GAP-211 remains PARTIAL. Next work: exchange settlement/ledger evidence completeness and exception resolution.
