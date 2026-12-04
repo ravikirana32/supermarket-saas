@@ -1123,3 +1123,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P580 implementation update — 2026-12-04
 - Customer Mobile order details now display return/cancellation request progress and linked refund state for guest and authenticated customers. Returned line history carries readable product identity and quantity.
 - GAP-211 remains PARTIAL; local DB/API/device acceptance remains outstanding.
+
+
+## P581 implementation update — 2026-12-04
+- Per-order exchange and return request keys are now indexed in SecureStore and cleaned when complete or stale. Logout enumerates and deletes every remaining scoped record to avoid leaving customer request details on shared devices.
+- GAP-211 remains PARTIAL; device logout acceptance remains outstanding.

@@ -2283,3 +2283,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P580 — Customer return/cancellation request history
 - Customer Mobile order detail now shows authenticated and guest cancellation/return request history: type, status, reason, selected line quantities, store resolution and refund status/amount. Return-line history includes tenant-correlated product name/SKU/line number.
 - GAP-211 remains PARTIAL; PostgreSQL/RLS/API/Expo/device acceptance remains deferred.
+
+
+## P581 — Per-order customer request draft privacy cleanup
+- Added SecureStore indexes for exchange and return/cancellation draft keys. Draft keys are registered on save/restore and unregistered on success or stale cleanup; logout deletes every indexed per-order record before clearing credentials/base keys.
+- GAP-211 remains PARTIAL; Expo/SecureStore/shared-device logout acceptance remains deferred.

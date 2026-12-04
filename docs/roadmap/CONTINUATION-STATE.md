@@ -814,3 +814,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Customer Mobile now loads and displays cancellation/return request history for authenticated and guest orders, including request state, reason, selected line quantities, store resolution and refund state. Returned line records include product name/SKU/line number.
 - GAP-211 remains PARTIAL. Contract authored but not executed; PostgreSQL/RLS/API/Expo/device acceptance remains deferred.
 - Next phase: P581. Continue from current main without replaying earlier phases.
+
+
+## P581 checkpoint
+- Added indexed SecureStore cleanup for all per-order exchange and return/cancellation drafts. Records are registered on save/restore, unregistered on completion/stale cleanup and all remaining indexed keys are deleted during logout.
+- GAP-211 remains PARTIAL. Source contract authored but not executed; Expo/SecureStore/shared-device logout acceptance remains deferred.
+- Next phase: P582. Continue from current main without replaying earlier phases.
