@@ -639,3 +639,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P481 implementation update — 2026-12-04
 - Enforced customer/supplier credit/debit direction semantics and strictly earlier original return periods for prior-period corrections at service and database layers.
 - GST pack summarizes adjustment sides/directions/amounts and adds return-specific blockers for invalid prior-period references. GAP-203 remains PARTIAL; runtime/build/database/API/browser/tax acceptance owner-deferred.
+
+## Section F — P482 implementation update — 2026-12-04
+- Added GSTR-1/GSTR-3B period readiness sign-off with blocker gating, exact warning acknowledgements, source-pack SHA-256, idempotency and independent MFA review.
+- Approval rechecks source digest; GST submission preparation now requires the exact approved period review and stores its ID. Transport remains disabled. GAP-203 remains PARTIAL; runtime/build/database/API/browser/tax acceptance owner-deferred.
