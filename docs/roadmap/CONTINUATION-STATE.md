@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P540
+Next product phase: P541
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -585,3 +585,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P539 checkpoint
 - Added optional photo evidence to exchange delivery proof with strict JPEG/PNG validation, 600 KiB size limit, SHA-256 integrity verification and customer-owned private retrieval.
 - GAP-211 remains PARTIAL. Next work: guest exchange settlement/proof support and final exchange lifecycle reconciliation.
+
+
+## P540 checkpoint
+- Added idempotent replacement-sale finance journal for exchange quotes with exact exchange credit, price difference, replacement revenue and GST composition.
+- GAP-211 remains PARTIAL. Next work: automatically orchestrate COGS and replacement-sale journals and reconcile all settlement effects.

@@ -2161,3 +2161,51 @@ export async function postExchangeInspectionReturnAccounting(tenantId:string,use
   return {quoteId,postedCount:posted.length,items:posted};
  });
 }
+
+export async function postExchangeReplacementSaleJournal(tenantId:string,userId:string|null,quoteId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",{replacements:{key:tenantId+":exchange-replacement-sale:"+quoteId},transaction:tx});
+  const q=await sequelize.query<any>(`SELECT q.id,q.store_id AS "storeId",q.status,q.currency_code AS "currencyCode",
+   q.returned_value_minor::text AS "returnedValue",q.replacement_value_minor::text AS "replacementValue",
+   q.difference_minor::text AS difference,q.settlement_type AS "settlementType",s.status AS "settlementStatus",s.settled_at AS "settledAt"
+   FROM commerce.order_exchange_quotes q JOIN commerce.order_exchange_settlements s ON s.quote_id=q.id AND s.tenant_id=q.tenant_id
+   WHERE q.tenant_id=:tenantId AND q.id=:quoteId FOR UPDATE OF q,s`,
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!q.length)throw fail("ORDER_EXCHANGE_QUOTE_NOT_FOUND",404);
+  if(!["inspection_complete","fulfilled"].includes(q[0].status)||q[0].settlementStatus!=="settled")throw fail("EXCHANGE_NOT_READY_FOR_SALE_ACCOUNTING",409);
+  const prior=await sequelize.query<any>("SELECT id,journal_number AS \"journalNumber\",status FROM finance.journal_entries WHERE tenant_id=:tenantId AND source_type='commerce_exchange_replacement_sale' AND source_id=:quoteId",
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){if(prior[0].status!=="posted")throw fail("EXCHANGE_SALE_JOURNAL_REQUIRES_REVIEW",409);return {...prior[0],replayed:true};}
+  const totals=await sequelize.query<any>(`SELECT COALESCE(sum(taxable_minor),0)::text AS revenue,COALESCE(sum(tax_minor),0)::text AS tax,
+   COALESCE(sum(total_minor),0)::text AS total,
+   COALESCE(sum((tax_snapshot->>'cgstMinor')::numeric),0)::text AS cgst,
+   COALESCE(sum((tax_snapshot->>'sgstMinor')::numeric),0)::text AS sgst,
+   COALESCE(sum((tax_snapshot->>'igstMinor')::numeric),0)::text AS igst,
+   COALESCE(sum((tax_snapshot->>'cessMinor')::numeric),0)::text AS cess
+   FROM commerce.order_exchange_quote_replacement_lines WHERE tenant_id=:tenantId AND quote_id=:quoteId`,
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  const t=totals[0],revenue=BigInt(t.revenue),tax=BigInt(t.tax),total=BigInt(t.total),returned=BigInt(q[0].returnedValue),difference=BigInt(q[0].difference);
+  const cgst=BigInt(t.cgst),sgst=BigInt(t.sgst),igst=BigInt(t.igst),cess=BigInt(t.cess);
+  if(total!==revenue+tax||cgst+sgst+igst+cess!==tax||total!==BigInt(q[0].replacementValue)||returned<=0n)throw fail("EXCHANGE_REPLACEMENT_TAX_TOTAL_MISMATCH",409);
+  if(q[0].settlementType==="customer_due"&&difference<=0n||q[0].settlementType==="customer_refund"&&difference>=0n||q[0].settlementType==="even"&&difference!==0n)throw fail("EXCHANGE_SETTLEMENT_DIRECTION_MISMATCH",409);
+  const lines:JournalLine[]=[];
+  if(returned>0n)lines.push({accountCode:"2300",storeId:q[0].storeId,debitMinor:returned.toString(),creditMinor:"0",description:"Apply returned ecommerce goods credit to replacement sale"});
+  if(difference>0n)lines.push({accountCode:"1020",storeId:q[0].storeId,debitMinor:difference.toString(),creditMinor:"0",description:"Customer exchange price difference collected"});
+  if(difference<0n)lines.push({accountCode:"1020",storeId:q[0].storeId,debitMinor:"0",creditMinor:(-difference).toString(),description:"Customer exchange price difference refunded"});
+  if(revenue>0n)lines.push({accountCode:"4000",storeId:q[0].storeId,debitMinor:"0",creditMinor:revenue.toString(),description:"Replacement merchandise sales"});
+  for(const [code,amount,label] of [["2110",cgst,"Output CGST"],["2120",sgst,"Output SGST"],["2130",igst,"Output IGST"],["2140",cess,"Output cess"]] as [string,bigint,string][]){
+   if(amount>0n)lines.push({accountCode:code,storeId:q[0].storeId,debitMinor:"0",creditMinor:amount.toString(),description:label+" on exchange replacement"});
+  }
+  const debits=lines.reduce((sum,line)=>sum+BigInt(line.debitMinor),0n),credits=lines.reduce((sum,line)=>sum+BigInt(line.creditMinor),0n);
+  if(debits!==credits||debits!==returned+(difference>0n?difference:0n))throw fail("EXCHANGE_REPLACEMENT_SALE_JOURNAL_UNBALANCED",409);
+  const journal=await createJournalInTransaction(tx,tenantId,userId,{entryDate:String(q[0].settledAt??new Date().toISOString()).slice(0,10),
+   description:"Ecommerce exchange replacement sale "+quoteId,reference:quoteId,sourceType:"commerce_exchange_replacement_sale",sourceId:quoteId,
+   currencyCode:String(q[0].currencyCode).trim(),lines,post:true});
+  await sequelize.query("UPDATE commerce.order_exchange_settlements SET sales_journal_entry_id=:journal,sales_journal_posted_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND quote_id=:quoteId",
+   {replacements:{tenantId,quoteId,journal:journal.id},transaction:tx});
+  await sequelize.query(`INSERT INTO commerce.order_exchange_settlement_events(tenant_id,settlement_id,event_type,metadata)
+   SELECT :tenantId,id,'replacement_sale_journal_posted',CAST(:metadata AS jsonb) FROM commerce.order_exchange_settlements WHERE tenant_id=:tenantId AND quote_id=:quoteId`,
+   {replacements:{tenantId,quoteId,metadata:JSON.stringify({journalEntryId:journal.id})},transaction:tx});
+  return {...journal,replayed:false};
+ });
+}

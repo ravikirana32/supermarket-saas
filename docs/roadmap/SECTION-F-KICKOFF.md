@@ -915,3 +915,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P539 implementation update — 2026-12-04
 - Exchange recipient proof can include a validated JPEG/PNG photo. Content signature and size are checked; SHA-256 is stored and verified when the customer retrieves the image privately.
 - Guest proof remains open. GAP-211 remains PARTIAL.
+
+
+## P540 implementation update — 2026-12-04
+- Finance can post the replacement-sale journal after inspection and settlement. Returned value is applied against exchange credit payable, price difference is posted to clearing, and replacement revenue/GST comes from quote-line tax snapshots.
+- Journal posting is idempotent and MFA/finance-permission gated. Automatic orchestration remains open; GAP-211 remains PARTIAL.

@@ -2078,3 +2078,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P539 — Exchange replacement delivery proof photo evidence
 - Extended exchange delivery proof with optional JPEG/PNG photos, strict content-signature checks, 600 KiB limit, SHA-256 storage and integrity-checked customer-owned private retrieval.
 - Guest proof remains open. GAP-211 remains PARTIAL.
+
+
+## P540 — Exchange replacement sale finance journal
+- Added a finance/MFA-controlled idempotent journal for the replacement-sale side of ecommerce exchanges. It applies returned value against exchange credit payable 2300, records customer due/refund through clearing 1020, and credits replacement revenue 4000 plus GST components 2110–2140 from quote tax snapshots.
+- Validates settled exchange, inspection completion, direction and balanced totals. Automatic orchestration remains open. GAP-211 remains PARTIAL.

@@ -1,0 +1,6 @@
+BEGIN;
+DROP INDEX commerce.order_exchange_settlement_sales_journal_unique_idx;
+ALTER TABLE commerce.order_exchange_settlements
+ DROP CONSTRAINT order_exchange_settlement_sales_journal_fk,
+ DROP COLUMN sales_journal_posted_at,DROP COLUMN sales_journal_entry_id;
+COMMIT;

@@ -3371,3 +3371,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P539 — Exchange replacement delivery proof photo evidence
 - Added optional bounded JPEG/PNG evidence to customer exchange delivery proof, with SHA-256 verification and private customer-only retrieval.
 - GAP-211 remains PARTIAL; guest proof and runtime acceptance remain open.
+
+
+## P540 — Exchange replacement sale finance journal
+- Added replacement-sale accounting for ecommerce exchanges with 2300 exchange credit application, 1020 collection/refund difference, 4000 revenue and 2110–2140 output GST, guarded by quote totals and balanced journal validation.
+- GAP-211 remains PARTIAL; automated posting orchestration remains open.
