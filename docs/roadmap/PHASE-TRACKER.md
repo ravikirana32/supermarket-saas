@@ -3099,3 +3099,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P478 — Governed GST ITC utilization preview records
 - Added immutable, tenant-scoped GSTR-3B ITC utilization preview snapshots with SHA-256, idempotency and independent recent-MFA review. Approved snapshots are included in the audited GST preparation pack; absence is a readiness warning.
 - Internal preliminary calculation only; no statutory set-off/GSTN filing claim. GAP-203 remains PARTIAL; contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser/tax acceptance owner-deferred.
+
+## P479 — GSTR-3B opening ledger and liability evidence
+- Added idempotent tenant-scoped electronic cash ledger/opening tax liability evidence by return period, independent MFA review, single-approved record guard, forced RLS and append-only audit.
+- Approved evidence is included in the GST preparation pack; missing cash/liability opening evidence is a warning. Portal values remain manually transcribed and unverified. GAP-203 remains PARTIAL; contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser acceptance owner-deferred.
