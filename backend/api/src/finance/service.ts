@@ -1851,3 +1851,24 @@ export async function getGstRateSummary(tenantId:string,input:{from:string;to:st
   return {from:input.from,to:input.to,storeId:input.storeId??null,source:"outward_pos_and_paid_ecommerce_line_items",groups:rows,classification:"rate_wise_management_summary_only_not_complete_gstr_return"};
  });
 }
+
+export async function getGstInputTaxExceptions(tenantId:string,input:{from:string;to:string}){
+ if(input.to<input.from)throw fail("INVALID_DATE_RANGE",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT i.invoice_number AS "invoiceNumber",i.invoice_date AS "invoiceDate",s.name AS "supplierName",
+   l.line_number AS "lineNumber",l.description,l.tax_minor::text AS "taxMinor",l.cgst_minor::text AS "cgstMinor",
+   l.sgst_minor::text AS "sgstMinor",l.igst_minor::text AS "igstMinor",l.cess_minor::text AS "cessMinor",
+   (l.tax_minor-l.cgst_minor-l.sgst_minor-l.igst_minor-l.cess_minor)::text AS "unclassifiedTaxMinor"
+   FROM finance.supplier_invoice_lines l
+   JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id
+   JOIN procurement.suppliers s ON s.id=i.supplier_id AND s.tenant_id=i.tenant_id
+   WHERE l.tenant_id=:tenantId AND i.status IN ('posted','partially_paid','paid')
+    AND i.invoice_date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
+    AND l.tax_minor<>(l.cgst_minor+l.sgst_minor+l.igst_minor+l.cess_minor)
+   ORDER BY i.invoice_date,i.invoice_number,l.line_number LIMIT 5001`,
+   {replacements:{tenantId,fromDate:input.from,toDate:input.to},type:QueryTypes.SELECT,transaction:tx});
+  if(rows.length>5000)throw fail("GST_INPUT_TAX_EXCEPTION_LIMIT_EXCEEDED",413);
+  const total=rows.reduce((sum:any,r:any)=>sum+BigInt(r.unclassifiedTaxMinor),0n);
+  return {from:input.from,to:input.to,exceptionCount:rows.length,netUnclassifiedTaxMinor:total.toString(),items:rows,classification:"input_tax_component_reconciliation_only_not_statutory_itc_eligibility"};
+ });
+}
