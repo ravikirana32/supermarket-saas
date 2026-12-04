@@ -151,3 +151,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added outstanding supplier TDS liability reporting and challan-referenced payment requests with allocations, independent recent-MFA maker-checker approval, balance revalidation and balanced liability-debit/bank-credit journal posting. Store Admin exposes request/review; tenant RLS and immutable evidence included.
 - Records external payment only; no bank transfer initiation, government challan verification or eTDS/FVU filing. GAP-204 remains PARTIAL. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
 - Next phase: P461. Continue autonomously from current main.
+
+
+## P461 checkpoint
+- Extended bank statement automatic/manual matching to approved supplier TDS challan payment requests with tenant bank account, exact amount, bounded date, challan reference and posted journal checks. Store Admin manual matching supports TDS source type.
+- GAP-204 remains PARTIAL; bank matching is not Income Tax Department challan/CIN verification or eTDS/FVU filing. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
+- Next phase: P462. Continue autonomously from current main.
