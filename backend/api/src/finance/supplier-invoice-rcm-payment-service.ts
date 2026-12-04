@@ -62,7 +62,7 @@ export async function reviewSupplierInvoiceRcmPaymentRequest(tenantId:string,use
   const allocations=await sequelize.query<any>(`SELECT liability_account_code AS "liabilityAccountCode",amount_minor::text AS "amountMinor"
    FROM finance.supplier_invoice_rcm_payment_allocations WHERE tenant_id=:tenantId AND request_id=:requestId ORDER BY liability_account_code FOR UPDATE`,
    {replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
-  if(!allocations.length||allocations.reduce((sum:number,a:any)=>sum+Number(a.amountMinor),0)!==Number(r.amountMinor))throw fail("SUPPLIER_INVOICE_RCM_PAYMENT_ALLOCATION_TOTAL_MISMATCH",409);
+  if(!allocations.length||allocations.reduce((sum:bigint,a:any)=>sum+BigInt(a.amountMinor),0n)!==BigInt(r.amountMinor))throw fail("SUPPLIER_INVOICE_RCM_PAYMENT_ALLOCATION_TOTAL_MISMATCH",409);
   let journal:any=null;
   if(input.decision==="approved"){
    const outstanding=await outstandingByCode(tenantId,tx,allocations.map((a:any)=>a.liabilityAccountCode));
