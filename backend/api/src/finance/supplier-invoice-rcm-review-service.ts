@@ -7,12 +7,14 @@ export async function listSupplierInvoiceRcmReviewQueue(tenantId:string){
   i.invoice_date AS "invoiceDate",s.name AS "supplierName",l.line_number AS "lineNumber",l.description,
   l.hsn_sac_code AS "hsnSacCode",l.taxable_minor::text AS "taxableMinor",l.tax_minor::text AS "taxMinor",
   l.cgst_minor::text AS "cgstMinor",l.sgst_minor::text AS "sgstMinor",l.igst_minor::text AS "igstMinor",
-  l.cess_minor::text AS "cessMinor",a.id AS "assessmentId",a.taxable_base_minor::text AS "assessedTaxableBaseMinor",a.cgst_minor::text AS "assessedCgstMinor",a.sgst_minor::text AS "assessedSgstMinor",a.igst_minor::text AS "assessedIgstMinor",a.cess_minor::text AS "assessedCessMinor",a.total_tax_minor::text AS "assessedTotalTaxMinor",a.itc_treatment AS "itcTreatment",a.calculation_reference AS "calculationReference",r.decision,r.reviewed_by AS "reviewedBy",r.reviewed_at AS "reviewedAt",r.note AS "reviewNote"
+  l.cess_minor::text AS "cessMinor",a.id AS "assessmentId",a.taxable_base_minor::text AS "assessedTaxableBaseMinor",a.cgst_minor::text AS "assessedCgstMinor",a.sgst_minor::text AS "assessedSgstMinor",a.igst_minor::text AS "assessedIgstMinor",a.cess_minor::text AS "assessedCessMinor",a.total_tax_minor::text AS "assessedTotalTaxMinor",a.itc_treatment AS "itcTreatment",a.calculation_reference AS "calculationReference",jp.journal_entry_id AS "journalEntryId",je.journal_number AS "journalNumber",je.status AS "journalStatus",r.decision,r.reviewed_by AS "reviewedBy",r.reviewed_at AS "reviewedAt",r.note AS "reviewNote"
   FROM finance.supplier_invoice_lines l
   JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id
   JOIN procurement.suppliers s ON s.id=i.supplier_id AND s.tenant_id=i.tenant_id
   LEFT JOIN finance.supplier_invoice_rcm_reviews r ON r.tenant_id=l.tenant_id AND r.invoice_line_id=l.id
   LEFT JOIN finance.supplier_invoice_rcm_assessments a ON a.tenant_id=l.tenant_id AND a.invoice_line_id=l.id
+  LEFT JOIN finance.supplier_invoice_rcm_journal_postings jp ON jp.tenant_id=l.tenant_id AND jp.assessment_id=a.id
+  LEFT JOIN finance.journal_entries je ON je.tenant_id=jp.tenant_id AND je.id=jp.journal_entry_id
   WHERE l.tenant_id=:tenantId AND l.reverse_charge=true
   ORDER BY i.invoice_date DESC,i.invoice_number,l.line_number LIMIT 500`,
   {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
