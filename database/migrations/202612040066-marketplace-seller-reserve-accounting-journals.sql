@@ -1,5 +1,6 @@
 BEGIN;
 INSERT INTO platform.ledger_accounts(account_code,account_name,account_type,normal_balance,is_control_account) VALUES
+ ('1020-MARKETPLACE-SELLER-CASH-CLEARING','Marketplace seller funds clearing','asset','D',true),
  ('2100-SELLER-PAYOUT-PAYABLE','Marketplace seller payout payable','liability','C',true),
  ('2110-SELLER-RESERVE-PAYABLE','Marketplace seller reserve payable','liability','C',true),
  ('1210-SELLER-DISPUTE-RECOVERY-RECEIVABLE','Marketplace seller dispute recovery receivable','asset','D',true)
@@ -32,7 +33,7 @@ WHERE r.status IN ('held','released')
  AND ce.settlement_gross_amount_minor=ce.commission_settlement_amount_minor+ce.recovery_offset_minor+ce.reserve_amount_minor+ce.seller_transfer_amount_minor
 ON CONFLICT(source_type,source_id) DO NOTHING;
 INSERT INTO platform.ledger_journal_lines(journal_id,line_number,account_code,debit_minor,credit_minor)
-SELECT j.id,1,'1010-PAYMENT-CLEARING',ce.reserve_amount_minor+ce.seller_transfer_amount_minor,0
+SELECT j.id,1,'1020-MARKETPLACE-SELLER-CASH-CLEARING',ce.reserve_amount_minor+ce.seller_transfer_amount_minor,0
 FROM platform.ledger_journals j
 JOIN marketplace.parent_payment_seller_reserves r ON r.id=j.source_id
 JOIN marketplace.platform_commission_entries ce ON ce.attempt_id=r.attempt_id AND ce.parent_child_id=r.parent_child_id
