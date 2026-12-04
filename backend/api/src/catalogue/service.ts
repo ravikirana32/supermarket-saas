@@ -5,10 +5,12 @@ import { withTenantTransaction } from "../tenancy/context.js";
 export interface CreateProductInput {
   name: string; description?: string | null; categoryId?: string | null; brandId?: string | null;
   baseUomId: string; productType: "standard" | "weighted" | "bundle" | "service";
-  taxCode?: string | null; isPerishable?: boolean;
+  taxCode?: string | null; hsnSacCode?: string | null; isPerishable?: boolean;
   variants: Array<{ sku: string; barcode?: string | null; variantName?: string | null; attributes?: Record<string, unknown>; uomId?: string }>;
 }
 export async function createProduct(tenantId: string, input: CreateProductInput) {
+  const hsnSacCode=input.hsnSacCode?.trim()||null;
+  if(hsnSacCode&&!/^[0-9]{4}([0-9]{2}([0-9]{2})?)?$/.test(hsnSacCode))throw Object.assign(new Error("HSN_SAC_CODE_INVALID"),{statusCode:400});
   return withTenantTransaction(tenantId, async transaction => {
     const uom = await sequelize.query<{ id: string }>(
       "SELECT id FROM catalogue.units_of_measure WHERE id = :uomId AND status = 'active'",
@@ -32,12 +34,12 @@ export async function createProduct(tenantId: string, input: CreateProductInput)
     if (!input.variants.length) throw Object.assign(new Error("AT_LEAST_ONE_VARIANT_REQUIRED"), { statusCode: 400 });
     const productRows = await sequelize.query<{ id: string; name: string; status: string }>(
       `INSERT INTO catalogue.products
-        (tenant_id, category_id, brand_id, base_uom_id, name, description, product_type, status, tax_code, is_perishable)
-       VALUES (:tenantId, :categoryId, :brandId, :baseUomId, :name, :description, :productType, 'draft', :taxCode, :isPerishable)
+        (tenant_id, category_id, brand_id, base_uom_id, name, description, product_type, status, tax_code, hsn_sac_code, is_perishable)
+       VALUES (:tenantId, :categoryId, :brandId, :baseUomId, :name, :description, :productType, 'draft', :taxCode, :hsnSacCode, :isPerishable)
        RETURNING id, name, status`,
       { replacements: { tenantId, categoryId: input.categoryId ?? null, brandId: input.brandId ?? null,
         baseUomId: input.baseUomId, name: input.name, description: input.description ?? null,
-        productType: input.productType, taxCode: input.taxCode ?? null, isPerishable: input.isPerishable ?? false },
+        productType: input.productType, taxCode: input.taxCode ?? null, hsnSacCode, isPerishable: input.isPerishable ?? false },
         type: QueryTypes.SELECT, transaction }
     );
     const product = productRows[0];
@@ -71,7 +73,7 @@ export async function listProducts(input: {
   limit?: number; offset?: number; sort?: "name" | "created_at";
 }) {
   return withTenantTransaction(input.tenantId, transaction => sequelize.query(
-    `SELECT p.id, p.name, p.description, p.product_type, p.status, p.tax_code, p.is_perishable,
+    `SELECT p.id, p.name, p.description, p.product_type, p.status, p.tax_code, p.hsn_sac_code, p.is_perishable,
             p.category_id, c.name AS category_name, p.brand_id, b.name AS brand_name,
             p.base_uom_id, u.code AS uom_code,
             COALESCE(json_agg(json_build_object('id', v.id, 'sku', v.sku, 'barcode', v.barcode,
