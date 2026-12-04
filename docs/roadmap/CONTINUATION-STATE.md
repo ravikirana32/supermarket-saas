@@ -103,3 +103,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added per-line supplier invoice reverse-charge classification, Store Admin input, GST purchase export and separate HSN/SAC summary grouping. Existing invoice lines default false; this reflects supplier-document entry only.
 - GAP-203 remains PARTIAL; no statutory RCM liability/journal or ITC eligibility is inferred. Contract authored, not executed; migration/build/PostgreSQL/RLS/API/browser acceptance owner-deferred.
 - Next phase: P453. Continue autonomously from current main.
+
+
+## P453 checkpoint
+- Added a tenant-scoped supplier invoice reverse-charge review queue and independent finance decision (applicable/not applicable) with recent MFA, note, invoice-creator separation, duplicate prevention, forced RLS and append-only evidence. Store Admin exposes review actions.
+- Applicability review only; no statutory RCM tax/ITC calculation or journal posting. GAP-203 remains PARTIAL. Contract authored, not executed; migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance owner-deferred.
+- Next phase: P454. Continue autonomously from current main.
