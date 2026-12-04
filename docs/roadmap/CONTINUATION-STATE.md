@@ -79,3 +79,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Added HSN/SAC transaction snapshot coverage for POS and ecommerce by date/store, with classified/unclassified counts, coverage basis points and unclassified taxable value in Store Admin.
 - Presence-only coverage; not code validation or statutory return certification. GAP-203 remains PARTIAL. Contract authored, not executed; local build/API/PostgreSQL/RLS/browser acceptance owner-deferred.
 - Next phase: P449. Continue autonomously from current main.
+
+
+## P449 checkpoint
+- Added HSN/SAC provenance, bounded historical POS/ecommerce backfill preview, and a recent-MFA finance maker-checker request/approval flow. Approval revalidates unchanged catalogue code and null source line; source changes abort the transaction. RLS and append-only evidence included.
+- Finance must explicitly confirm current catalogue code historical applicability. GAP-203 remains PARTIAL; contract authored, not executed; migration/rollback, PostgreSQL/RLS/concurrency/build/API/browser acceptance owner-deferred.
+- Next phase: P450. Continue autonomously from current main.
