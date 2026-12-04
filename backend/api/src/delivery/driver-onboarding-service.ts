@@ -9,7 +9,7 @@ export async function createDriverInvitation(tenantId:string,storeId:string,acto
  const expiresAt=new Date(Date.now()+input.expiresInHours*3600000);
  return withTenantTransaction(tenantId,async tx=>{
   await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",{replacements:{key:`driver-invite:${tenantId}:${storeId}:${input.inviteeUserId}`},transaction:tx});
-  const stores=await sequelize.query<any>("SELECT id FROM store.stores WHERE tenant_id=:tenantId AND id=:storeId AND status='active'",
+  const stores=await sequelize.query<any>("SELECT id,name FROM store.stores WHERE tenant_id=:tenantId AND id=:storeId AND status='active'",
    {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx});
   if(!stores.length)fail("DRIVER_INVITATION_STORE_NOT_FOUND",404);
   const users=await sequelize.query<any>(`SELECT u.id,u.display_name AS "displayName",u.email,u.phone
@@ -27,7 +27,20 @@ export async function createDriverInvitation(tenantId:string,storeId:string,acto
    VALUES(:tenantId,:storeId,:userId,:tokenHash,'pending',:expiresAt,:actorId)
    RETURNING id,expires_at AS "expiresAt",created_at AS "createdAt"`,
    {replacements:{tenantId,storeId,userId:input.inviteeUserId,tokenHash:hash(token),expiresAt,actorId},type:QueryTypes.SELECT,transaction:tx});
-  return {...rows[0],invitee:users[0],token};
+  let notificationQueued=false;
+  if(users[0].email){
+   const queued=await sequelize.query<any>(`INSERT INTO identity.notification_outbox
+    (tenant_id,user_id,channel,template_code,destination,payload,idempotency_key)
+    VALUES(:tenantId,:userId,'email','DELIVERY_DRIVER_INVITATION',:destination,CAST(:payload AS jsonb),:key)
+    ON CONFLICT(idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id`,
+    {replacements:{tenantId,userId:input.inviteeUserId,destination:users[0].email,
+     key:`driver-invite:${rows[0].id}:email`,
+     payload:JSON.stringify({storeName:stores[0].name,inviteeName:users[0].displayName,invitationToken:token,
+      expiresAt:expiresAt.toISOString(),acceptanceEndpoint:"/api/driver/invitations/accept",acceptanceMethod:"POST"})},
+     type:QueryTypes.SELECT,transaction:tx});
+   notificationQueued=queued.length>0;
+  }
+  return {...rows[0],invitee:users[0],token,notificationQueued};
  });
 }
 export async function listDriverInvitations(tenantId:string,storeId:string){

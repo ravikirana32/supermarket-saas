@@ -2780,3 +2780,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Split posted journal header locking from cash-on-hand line aggregation in P413 matching, avoiding a PostgreSQL `FOR SHARE` clause on a grouped aggregate query.
 - Preserved exact line count, amount, direction, currency and date checks. Added a focused regression contract; not executed.
 - Runtime PostgreSQL, concurrency and API validation remain owner-deferred.
+
+
+## P415 — Driver invitation email delivery
+- Driver invitation creation now queues an idempotent email notification to the invitee's active tenant-member email in the same transaction as the invitation record.
+- Payload includes store/invitee identity, single-use invitation token, expiry and authenticated acceptance endpoint instructions. No email is queued when the member has no email address.
+- GAP-192 remains PARTIAL for SMS delivery, DST/device acceptance and operational mobile validation. Email provider delivery and runtime acceptance remain owner-deferred.
