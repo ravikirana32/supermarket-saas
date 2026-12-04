@@ -2424,3 +2424,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P482 implementation update — GST return period sign-off
 - Added blocker-gated GSTR-1/GSTR-3B period review with exact warning acknowledgements, immutable normalized source snapshot, SHA-256, independent reviewer and source revalidation. GST submission preparation now requires the exact approved period review and stores its reference.
 - This is internal source-evidence sign-off only; no statutory certification or GSTN filing is claimed. GAP-203 remains PARTIAL.
+
+## P483 implementation update — Partial seller reserve release
+- Added cumulative released/pending reserve balances, idempotent partial release requests, portion-level transfer/netting finalization, independent rejection, definitive failure rollback and Superadmin partial-release controls.
+- GAP-182 remains PARTIAL: accounting journal mapping, provider sandbox acceptance, finance sign-off and runtime/database/browser validation remain outstanding.
