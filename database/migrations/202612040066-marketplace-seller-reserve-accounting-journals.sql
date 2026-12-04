@@ -65,6 +65,7 @@ INSERT INTO platform.ledger_journals(source_type,source_id,tenant_id,currency_co
 SELECT 'marketplace_seller_reserve_release',x.id,x.tenant_id,x.currency_code,'Marketplace seller reserve release settlement',NULL
 FROM marketplace.parent_payment_seller_reserve_releases x
 WHERE x.status='confirmed' AND x.reserve_amount_minor=x.amount_minor+x.recovery_offset_minor
+ AND EXISTS(SELECT 1 FROM platform.ledger_journals h WHERE h.source_type='marketplace_seller_reserve_hold' AND h.source_id=x.reserve_id)
 ON CONFLICT(source_type,source_id) DO NOTHING;
 INSERT INTO platform.ledger_journal_lines(journal_id,line_number,account_code,debit_minor,credit_minor)
 SELECT j.id,1,'2110-SELLER-RESERVE-PAYABLE',x.reserve_amount_minor,0
@@ -93,4 +94,8 @@ INSERT INTO marketplace.seller_reserve_journal_exceptions(tenant_id,reserve_id,r
 SELECT r.tenant_id,r.id,x.id,'RELEASE_AMOUNT_MISMATCH','Confirmed reserve release transfer plus receivable offset does not equal the released reserve portion.'
 FROM marketplace.parent_payment_seller_reserve_releases x JOIN marketplace.parent_payment_seller_reserves r ON r.id=x.reserve_id
 WHERE x.status='confirmed' AND x.reserve_amount_minor<>x.amount_minor+x.recovery_offset_minor;
+INSERT INTO marketplace.seller_reserve_journal_exceptions(tenant_id,reserve_id,release_request_id,exception_code,detail)
+SELECT r.tenant_id,r.id,x.id,'RELEASE_WITHOUT_HOLD_JOURNAL','Confirmed release exists but the corresponding reserve liability reclassification journal is missing.'
+FROM marketplace.parent_payment_seller_reserve_releases x JOIN marketplace.parent_payment_seller_reserves r ON r.id=x.reserve_id
+WHERE x.status='confirmed' AND NOT EXISTS(SELECT 1 FROM platform.ledger_journals h WHERE h.source_type='marketplace_seller_reserve_hold' AND h.source_id=x.reserve_id);
 COMMIT;
