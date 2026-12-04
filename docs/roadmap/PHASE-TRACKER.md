@@ -2530,3 +2530,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - The final immutable snapshot now retains rule and certificate identity, certificate cap usage, configured rule rate, effective certificate rate and recalculated TDS amount.
 - Nil-rate certificates now produce zero TDS and do not pass a liability account into the posting service; lower-rate certificates use their authorized effective rate.
 - GAP-204 remains PARTIAL for supplier document upload/issuer verification, taxpayer/PAN classification and statutory catalogue/reporting. Local validation remains owner-deferred.
+
+
+## P378 — Supplier TDS threshold and nil-certificate preview consistency
+- Preview now uses same-supplier, same-section taxable-base accumulation within the India financial year, matching payment execution.
+- Preview applies the effective-dated verified lower/nil certificate and cumulative certificate base cap; reports the effective rate, certificate evidence and computed withholding.
+- Nil-rate certificate payments retain section, zero rate, taxable base, rule ID and certificate snapshot so future thresholds and certificate caps count them. Updated consistency constraint and lookup index with rollback.
+- GAP-204 remains PARTIAL for document upload/issuer verification, PAN/taxpayer classification, statutory catalogue/reporting and three-way exception resolution. Local validation remains owner-deferred.

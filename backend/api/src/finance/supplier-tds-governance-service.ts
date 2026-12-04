@@ -25,18 +25,36 @@ export async function listSupplierTdsRules(tenantId:string){
 }
 export async function previewSupplierTds(tenantId:string,input:{sectionCode:string;paymentDate:string;supplierId:string;taxableBaseMinor:string}){
  const base=BigInt(input.taxableBaseMinor);if(base<=0n)throw fail("SUPPLIER_TDS_BASE_INVALID",400);
+ const section=input.sectionCode.trim().toUpperCase();
  return withTenantTransaction(tenantId,async tx=>{
   const rules=await sequelize.query<any>(`SELECT id,section_code AS "sectionCode",rate_basis_points AS "rateBasisPoints",threshold_minor::text AS "thresholdMinor",liability_account_id AS "liabilityAccountId"
    FROM finance.supplier_tds_rules WHERE tenant_id=:tenantId AND section_code=:section AND enabled=true AND effective_from<=:date AND (effective_to IS NULL OR effective_to>=:date) ORDER BY effective_from DESC LIMIT 2`,
-   {replacements:{tenantId,section:input.sectionCode.trim().toUpperCase(),date:input.paymentDate},type:QueryTypes.SELECT,transaction:tx});
+   {replacements:{tenantId,section,date:input.paymentDate},type:QueryTypes.SELECT,transaction:tx});
   if(!rules.length)throw fail("SUPPLIER_TDS_RULE_NOT_FOUND_FOR_DATE",404);if(rules.length>1)throw fail("SUPPLIER_TDS_RULE_AMBIGUOUS");
-  const fyStart=input.paymentDate.slice(0,4)+(input.paymentDate.slice(5,7)>="04"?"-04-01":"-04-01");
-  const year=Number(input.paymentDate.slice(0,4))-(input.paymentDate.slice(5,7)>="04"?0:1);
-  const from=`${year}-04-01`,to=`${year+1}-04-01`;
-  const paid=await sequelize.query<any>(`SELECT COALESCE(SUM(p.amount_minor),0)::text AS total FROM finance.supplier_payments p JOIN finance.supplier_invoices i ON i.id=p.invoice_id AND i.tenant_id=p.tenant_id WHERE p.tenant_id=:tenantId AND i.supplier_id=:supplierId AND p.payment_date>=:from AND p.payment_date<:to`,{replacements:{tenantId,supplierId:input.supplierId,from,to},type:QueryTypes.SELECT,transaction:tx});
+  const year=Number(input.paymentDate.slice(0,4))-(input.paymentDate.slice(5,7)>="04"?0:1),from=`${year}-04-01`,to=`${year+1}-04-01`;
+  const paid=await sequelize.query<any>(`SELECT COALESCE(SUM(p.tds_base_minor),0)::text AS total FROM finance.supplier_payments p
+   JOIN finance.supplier_invoices i ON i.id=p.invoice_id AND i.tenant_id=p.tenant_id
+   WHERE p.tenant_id=:tenantId AND i.supplier_id=:supplierId AND p.tds_section=:section AND p.payment_date>=:from AND p.payment_date<:to`,
+   {replacements:{tenantId,supplierId:input.supplierId,section,from,to},type:QueryTypes.SELECT,transaction:tx});
   const prior=BigInt(paid[0].total),threshold=BigInt(rules[0].thresholdMinor);
   const taxable=(prior+base>threshold?prior+base-threshold:0n)-(prior>threshold?prior-threshold:0n);
-  const rate=BigInt(rules[0].rateBasisPoints),tds=(taxable*rate+5000n)/10000n;
-  return {ruleId:rules[0].id,sectionCode:rules[0].sectionCode,rateBasisPoints:Number(rate),thresholdMinor:threshold.toString(),financialYearStart:from,priorSupplierPaymentsMinor:prior.toString(),taxableBaseMinor:taxable.toString(),tdsAmountMinor:tds.toString(),liabilityAccountId:rules[0].liabilityAccountId};
+  let effectiveRate=BigInt(rules[0].rateBasisPoints),certificate:any=null,certificateBaseConsumed=0n;
+  if(taxable>0n){
+   const certs=await sequelize.query<any>(`SELECT id,certificate_number AS "certificateNumber",authorized_rate_basis_points AS "rateBasisPoints",max_base_minor::text AS "maxBaseMinor"
+    FROM finance.supplier_tds_certificates WHERE tenant_id=:tenantId AND supplier_id=:supplierId AND section_code=:section
+     AND status='verified' AND valid_from<=:date AND valid_to>=:date ORDER BY verified_at DESC LIMIT 2`,
+    {replacements:{tenantId,supplierId:input.supplierId,section,date:input.paymentDate},type:QueryTypes.SELECT,transaction:tx});
+   if(certs.length>1)throw fail("SUPPLIER_TDS_CERTIFICATE_AMBIGUOUS");
+   if(certs.length===1){
+    certificate=certs[0];effectiveRate=BigInt(certificate.rateBasisPoints);
+    const used=await sequelize.query<any>(`SELECT COALESCE(SUM(p.tds_base_minor),0)::text AS total FROM finance.supplier_payments p
+     WHERE p.tenant_id=:tenantId AND p.tds_rule_snapshot->>'certificateId'=:certificateId`,
+     {replacements:{tenantId,certificateId:certificate.id},type:QueryTypes.SELECT,transaction:tx});
+    certificateBaseConsumed=BigInt(used[0].total);
+    if(certificate.maxBaseMinor!==null&&certificateBaseConsumed+taxable>BigInt(certificate.maxBaseMinor))throw fail("SUPPLIER_TDS_CERTIFICATE_CAP_EXCEEDED",409);
+   }
+  }
+  const tds=(taxable*effectiveRate+5000n)/10000n;
+  return {ruleId:rules[0].id,sectionCode:rules[0].sectionCode,rateBasisPoints:Number(effectiveRate),ruleRateBasisPoints:Number(rules[0].rateBasisPoints),effectiveRateBasisPoints:Number(effectiveRate),certificate:certificate?{id:certificate.id,certificateNumber:certificate.certificateNumber,authorizedRateBasisPoints:Number(effectiveRate),baseConsumedMinor:certificateBaseConsumed.toString(),maxBaseMinor:certificate.maxBaseMinor}:null,thresholdMinor:threshold.toString(),financialYearStart:from,priorSupplierPaymentsMinor:prior.toString(),taxableBaseMinor:taxable.toString(),tdsAmountMinor:tds.toString(),liabilityAccountId:tds>0n?rules[0].liabilityAccountId:null};
  });
 }

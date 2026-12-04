@@ -1087,7 +1087,7 @@ export async function paySupplierInvoice(tenantId:string,userId:string,input:{
     :fingerprint,:tdsSection,:tdsRate,:tdsBase,:tdsAmount,:tdsFunctional,:tdsAccount,:tdsCertificate,:tdsRuleId,CAST(:tdsRuleSnapshot AS jsonb))
    RETURNING id`,{replacements:{tenantId,invoice:input.invoiceId,date:input.paymentDate,amount:input.amountMinor,
     currency:invoice.currency_code,account:paymentAccount,reference:input.reference??null,key:input.idempotencyKey,functionalAmount:functionalAmount.toString(),rate:fx.rate,rateId:fx.rateId,carryingAp:carryingAp.toString(),fxDifference:fxDifference.toString(),userId,
-    fingerprint:requestFingerprint,tdsSection:tdsMinor>0n?tdsSection:null,tdsRate:tdsMinor>0n?tdsRate.toString():null,
+    fingerprint:requestFingerprint,tdsSection:tdsBase>0n?tdsSection:null,tdsRate:tdsBase>0n?tdsRate.toString():null,
     tdsBase:tdsBase.toString(),tdsAmount:tdsMinor.toString(),tdsFunctional:functionalTds.toString(),
     tdsAccount:tdsAccountId,tdsCertificate:tdsCertificate||null,tdsRuleId:input.tdsRuleId??null,tdsRuleSnapshot:JSON.stringify(input.tdsRuleSnapshot??{})},
     type:QueryTypes.SELECT,transaction:tx});

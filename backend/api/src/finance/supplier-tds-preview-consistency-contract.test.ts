@@ -1,0 +1,7 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const governance=fs.readFileSync(new URL("./supplier-tds-governance-service.ts",import.meta.url),"utf8");
+const finance=fs.readFileSync(new URL("./service.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../../database/migrations/202612040002-supplier-tds-nil-certificate-base.sql",import.meta.url),"utf8");
+test("P378 preview aggregates same-supplier, same-section taxable bases for the financial year",()=>{assert.match(governance,/SUM\(p\.tds_base_minor\)/);assert.match(governance,/p\.tds_section=:section/);assert.match(governance,/i\.supplier_id=:supplierId/);assert.match(governance,/p\.payment_date>=:from AND p\.payment_date<:to/);assert.doesNotMatch(governance,/SUM\(p\.amount_minor\)/);});
+test("P378 preview applies verified lower/nil certificate and cap",()=>{assert.match(governance,/effectiveRate=BigInt\(certificate\.rateBasisPoints\)/);assert.match(governance,/certificateBaseConsumed\+taxable>BigInt\(certificate\.maxBaseMinor\)/);assert.match(governance,/tdsAmountMinor:tds\.toString\(\)/);});
+test("P378 retains taxable base and section for nil-rate certificate payments",()=>{assert.match(finance,/tdsSection:tdsBase>0n\?tdsSection:null,tdsRate:tdsBase>0n\?tdsRate\.toString\(\):null/);assert.match(migration,/tds_rate_basis_points=0/);assert.match(migration,/tds_certificate_number IS NOT NULL/);});
