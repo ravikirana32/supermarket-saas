@@ -174,14 +174,41 @@ export async function closeFiscalPeriod(tenantId:string,userId:string,periodId:s
    (SELECT count(*)::int FROM cash.movements m WHERE m.tenant_id=:tenantId AND m.created_at::date BETWEEN :start::date AND :end::date
      AND NOT EXISTS(SELECT 1 FROM cash.movement_gl_matches g WHERE g.tenant_id=m.tenant_id AND g.movement_id=m.id)) AS unmatched_cash_movements,
    (SELECT count(*)::int FROM cash.safe_custody_drops d WHERE d.tenant_id=:tenantId AND d.status='pending' AND d.created_at::date BETWEEN :start::date AND :end::date) AS pending_safe_drops,
-   (SELECT count(*)::int FROM cash.bank_deposits d WHERE d.tenant_id=:tenantId AND d.status='recorded' AND d.created_at::date BETWEEN :start::date AND :end::date) AS unmatched_cash_deposits`,
+   (SELECT count(*)::int FROM cash.bank_deposits d WHERE d.tenant_id=:tenantId AND d.status='recorded' AND d.created_at::date BETWEEN :start::date AND :end::date) AS unmatched_cash_deposits,
+   (SELECT count(*)::int FROM (
+    SELECT b.id,sum(t.amount_minor)::numeric AS cash_amount,j.id AS journal_id,j.status,
+     COALESCE(gl.cash_debit,0)::numeric AS gl_cash_debit,COALESCE(gl.line_count,0)::int AS line_count
+    FROM billing.tenders t JOIN billing.bills b ON b.id=t.bill_id AND b.tenant_id=t.tenant_id
+    LEFT JOIN finance.journal_entries j ON j.tenant_id=b.tenant_id AND j.source_type='pos_bill' AND j.source_id=b.id::text
+    LEFT JOIN LATERAL(SELECT sum(l.debit_minor) cash_debit,count(l.id) line_count FROM finance.journal_lines l
+     JOIN finance.accounts a ON a.id=l.account_id AND a.tenant_id=l.tenant_id AND a.code='1000'
+     WHERE l.tenant_id=b.tenant_id AND l.journal_entry_id=j.id) gl ON true
+    WHERE t.tenant_id=:tenantId AND t.method='cash' AND t.status='confirmed' AND b.status<>'cancelled'
+     AND b.posted_at::date BETWEEN :start::date AND :end::date
+    GROUP BY b.id,j.id,j.status,gl.cash_debit,gl.line_count
+    HAVING j.id IS NULL OR j.status<>'posted' OR gl.line_count<>1 OR gl.cash_debit<>sum(t.amount_minor)
+   ) unmatched) AS pos_cash_sales_unmatched,
+   (SELECT count(*)::int FROM (
+    SELECT r.id,j.id AS journal_id,j.status,COALESCE(gl.cash_credit,0)::numeric AS gl_cash_credit,
+     COALESCE(gl.line_count,0)::int AS line_count,r.amount_minor::numeric AS amount_minor
+    FROM billing.refund_intents r
+    LEFT JOIN finance.journal_entries j ON j.tenant_id=r.tenant_id AND j.source_type='pos_refund' AND j.source_id=r.id::text
+    LEFT JOIN LATERAL(SELECT sum(l.credit_minor) cash_credit,count(l.id) line_count FROM finance.journal_lines l
+     JOIN finance.accounts a ON a.id=l.account_id AND a.tenant_id=l.tenant_id AND a.code='1000'
+     WHERE l.tenant_id=r.tenant_id AND l.journal_entry_id=j.id) gl ON true
+    WHERE r.tenant_id=:tenantId AND r.method='cash' AND r.status='confirmed'
+     AND r.created_at::date BETWEEN :start::date AND :end::date
+    HAVING j.id IS NULL OR j.status<>'posted' OR gl.line_count<>1 OR gl.cash_credit<>r.amount_minor
+   ) unmatched) AS pos_cash_refunds_unmatched`,
    {replacements:{tenantId,start:p.starts_on,end:p.ends_on},type:QueryTypes.SELECT,transaction:tx});
   const blockers=[{code:"BANK_STATEMENT_LINES_UNMATCHED",count:Number(reconciliation[0].bank_unmatched)},
    {code:"PSP_SETTLEMENT_BATCHES_UNRECONCILED",count:Number(reconciliation[0].psp_unreconciled)},
    {code:"CASH_SHIFTS_STILL_OPEN",count:Number(reconciliation[0].open_cash_shifts)},
    {code:"CASH_MOVEMENTS_NOT_MATCHED_TO_GL",count:Number(reconciliation[0].unmatched_cash_movements)},
    {code:"SAFE_CUSTODY_DROPS_PENDING",count:Number(reconciliation[0].pending_safe_drops)},
-   {code:"CASH_BANK_DEPOSITS_NOT_MATCHED",count:Number(reconciliation[0].unmatched_cash_deposits)}].filter(x=>x.count>0);
+   {code:"CASH_BANK_DEPOSITS_NOT_MATCHED",count:Number(reconciliation[0].unmatched_cash_deposits)},
+   {code:"POS_CASH_SALES_GL_MISMATCHED",count:Number(reconciliation[0].pos_cash_sales_unmatched)},
+   {code:"POS_CASH_REFUNDS_GL_MISMATCHED",count:Number(reconciliation[0].pos_cash_refunds_unmatched)}].filter(x=>x.count>0);
   if(blockers.length)throw Object.assign(new Error("FISCAL_PERIOD_RECONCILIATION_REQUIRED"),{statusCode:409,details:blockers});
   const settings=await sequelize.query<any>("SELECT functional_currency_code,fiscal_year_start_month FROM finance.tenant_settings WHERE tenant_id=:tenantId",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
   const start=new Date(String(p.starts_on).slice(0,10)+"T00:00:00Z"),expected=new Date(start);expected.setUTCFullYear(expected.getUTCFullYear()+1);expected.setUTCDate(expected.getUTCDate()-1);

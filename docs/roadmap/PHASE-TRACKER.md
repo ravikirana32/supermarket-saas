@@ -2809,3 +2809,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Extended the per-shift cash GL reconciliation view to compare each confirmed cash POS bill tender with its posted `pos_bill` journal's cash-on-hand debit and each confirmed cash refund with its `pos_refund` journal's cash-on-hand credit.
 - Reports source totals, posted journal counts, exact matched counts, missing journals, amount/line mismatches and GL debit/credit totals.
 - GAP-216 remains PARTIAL for automated bank feeds. Local PostgreSQL/RLS, query plans, API/build and browser acceptance remain owner-deferred.
+
+
+## P420 — Fiscal close POS cash source-to-GL gate
+- Extended fiscal period close blockers to include confirmed POS cash bills without a posted `pos_bill` journal whose account-1000 debit exactly matches cash tenders, and confirmed cash refunds without a posted `pos_refund` journal whose account-1000 credit exactly matches the refund.
+- The gate reports separate unmatched sale and refund counts and preserves the existing reconciliation blockers.
+- GAP-210 remains PARTIAL for operational bank-feed automation and local finance acceptance. PostgreSQL/query-plan, RLS, build and API validation remain owner-deferred.
