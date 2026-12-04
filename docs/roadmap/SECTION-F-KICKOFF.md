@@ -1108,3 +1108,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P577 implementation update — 2026-12-04
 - Completed P576 scoped storage integration in Customer Mobile. Submit, restore and cleanup now share the per-order key; draft content is persisted before network submission, and matching legacy drafts migrate with the original idempotency key.
 - GAP-211 remains PARTIAL; Expo/SecureStore/multi-order API acceptance remains outstanding.
+
+
+## P578 implementation update — 2026-12-04
+- Completed paid orders now open a Customer Mobile return workflow. Customers select returnable items and quantities using server-computed remaining values; authenticated and guest submissions include the selected line scope rather than defaulting to all lines.
+- GAP-211 remains PARTIAL; local build/API/concurrency acceptance remains outstanding.

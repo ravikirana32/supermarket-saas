@@ -3560,3 +3560,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P577 implementation update — 2026-12-04
 - Completed the per-order exchange draft storage wiring: submit, restore and cleanup all use the same tenant/store/order/guest-mode key. Matching legacy drafts migrate without changing the original idempotency key. Added explicit source contract coverage.
 - P577 corrects incomplete UI wiring in P576. GAP-211 remains PARTIAL; contract not executed and device acceptance remains deferred.
+
+
+## Section F — P578 implementation update — 2026-12-04
+- Added Customer Mobile return selection for completed paid orders: multiple eligible order lines, per-line quantities bounded by server remaining amounts, and authenticated/guest submission of selected scope. Existing cancellation path for in-progress orders remains.
+- GAP-211 remains PARTIAL. Contract authored, not executed; Expo/device/API acceptance remains deferred.

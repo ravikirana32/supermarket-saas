@@ -2882,3 +2882,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P577 implementation update — Complete per-order exchange draft storage integration
 - Submit, restore and cleanup now consistently use tenant/store/order/customer-mode scoped storage. Matching legacy drafts migrate while retaining the original idempotency key; full draft is persisted before network request.
 - P577 corrects incomplete UI source wiring in P576. GAP-211 remains PARTIAL; no gap-count/status promotion is made.
+
+
+## P578 implementation update — Customer-selected return scope
+- Added multi-line customer return selection and quantity inputs bounded by server-computed remaining quantities; authenticated and guest routes receive only the selected return scope. Completed orders no longer default to returning every order line from the customer app.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; local device/API/concurrency acceptance remains outstanding.

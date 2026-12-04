@@ -796,3 +796,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Completed per-order exchange draft storage integration across submit, restore and cleanup, including migration of matching legacy drafts without losing the original idempotency key. P577 corrects incomplete source wiring in P576.
 - GAP-211 remains PARTIAL. Source contract authored but not executed; Expo/SecureStore/multi-order and guest/authenticated acceptance remain deferred.
 - Next phase: P578. Continue from current main without replaying earlier phases.
+
+
+## P578 checkpoint
+- Customer Mobile now supports selected return lines and per-line quantities for completed paid orders. Remaining quantities are server-derived; only selected scope is submitted through authenticated/guest APIs. In-progress order cancellation remains supported.
+- GAP-211 remains PARTIAL. Contract authored but not executed; Expo/device/API/concurrency acceptance remains deferred.
+- Next phase: P579. Continue from current main without replaying earlier phases.

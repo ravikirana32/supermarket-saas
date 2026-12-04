@@ -2268,3 +2268,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P577 — Complete per-order exchange draft storage integration
 - Corrected the P576 UI source integration so exchange draft submit, restore and cleanup consistently use the same tenant/store/order/customer-mode scoped SecureStore key. Full draft is persisted before network submission; matching legacy single-key drafts migrate without changing their idempotency key.
 - P577 corrects incomplete source wiring in P576. GAP-211 remains PARTIAL; Expo/device/multi-order and authenticated/guest acceptance remain deferred.
+
+
+## P578 — Customer-selected return scope
+- Customer Mobile now lets customers select eligible return lines and per-line quantities for completed paid orders. The client uses server-computed remaining quantities and sends only the selected line scope through authenticated or guest APIs; non-completed cancellation remains available.
+- GAP-211 remains PARTIAL; Expo/device/API/concurrency acceptance remains deferred.
