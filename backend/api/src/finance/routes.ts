@@ -17,6 +17,7 @@ import {createGstReturnAdjustment,listGstReturnAdjustments,reviewGstReturnAdjust
 import {createGstHsnSacCatalogueEntry,listGstHsnSacCatalogue,reviewGstHsnSacCatalogueEntry,getGstHsnSacCatalogueValidation,getGstPurchaseHsnSacCatalogueValidation} from "./gst-hsn-sac-catalogue-service.js";
 import {previewGstItcUtilization,createGstItcUtilizationPreviewRequest,listGstItcUtilizationPreviewRequests,reviewGstItcUtilizationPreviewRequest} from "./gst-itc-utilization-service.js";
 import {createGstReturnOpeningBalanceEvidence,listGstReturnOpeningBalanceEvidence,reviewGstReturnOpeningBalanceEvidence} from "./gst-return-opening-balance-service.js";
+import {getGstReturnPeriodReadiness,createGstReturnPeriodReview,listGstReturnPeriodReviews,reviewGstReturnPeriodReview} from "./gst-return-period-review-service.js";
 import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRequest,listSupplierInvoiceRcmPaymentRequests} from "./supplier-invoice-rcm-payment-service.js";
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
 import {createGstGspConnector,listGstGspConnectors,reviewGstGspConnector,disableGstGspConnector,createGstReturnSubmission,listGstReturnSubmissions,reviewGstReturnSubmission,createGstReturnSubmissionReceipt,listGstReturnSubmissionReceipts,reviewGstReturnSubmissionReceipt} from "./gst-gsp-governance-service.js";
@@ -504,6 +505,30 @@ financeRouter.post("/finance/gst-return-opening-balances/:evidenceId/review",req
  try{const id=z.string().uuid().safeParse(req.params.evidenceId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
   return res.json({data:await reviewGstReturnOpeningBalanceEvidence(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/gst-return-period-readiness",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date(),returnType:z.enum(["GSTR-1","GSTR-3B"])}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await getGstReturnPeriodReadiness(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/gst-return-period-reviews",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date().optional(),to:z.string().date().optional(),returnType:z.enum(["GSTR-1","GSTR-3B"]).optional(),status:z.enum(["pending_review","approved","rejected"]).optional()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listGstReturnPeriodReviews(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-return-period-reviews",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date(),returnType:z.enum(["GSTR-1","GSTR-3B"]),acknowledgedWarnings:z.array(z.string().min(1).max(120)).max(50),acknowledgementNote:z.string().trim().min(10).max(500),idempotencyKey:z.string().trim().min(8).max(160)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createGstReturnPeriodReview(req.tenant!.tenantId,req.auth!.userId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/gst-return-period-reviews/:reviewId/review",requireTenantPermission("finance.journal.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.reviewId),p=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await reviewGstReturnPeriodReview(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/gst-itc-utilization/requests",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
