@@ -83,7 +83,7 @@ export async function listSupplierInvoiceItcReversalRequests(tenantId:string){
   s.name AS "supplierName",l.line_number AS "lineNumber",q.reason_code AS "reasonCode",q.cgst_minor::text AS "cgstMinor",
   q.sgst_minor::text AS "sgstMinor",q.igst_minor::text AS "igstMinor",q.cess_minor::text AS "cessMinor",
   q.total_minor::text AS "totalMinor",q.evidence_reference AS "evidenceReference",q.note,q.status,
-  q.requested_by AS "requestedBy",q.reviewed_by AS "reviewedBy",q.reviewed_at AS "reviewedAt",q.review_note AS "reviewNote"
+  q.requested_by AS "requestedBy",q.reviewed_by AS "reviewedBy",q.reviewed_at AS "reviewedAt",q.review_note AS "reviewNote",q.created_at AS "createdAt"
   FROM finance.supplier_invoice_itc_reversal_requests q
   JOIN finance.supplier_invoice_lines l ON l.id=q.invoice_line_id AND l.tenant_id=q.tenant_id
   JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id
