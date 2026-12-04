@@ -12,7 +12,7 @@ import {env} from "../config/env.js";
 import {rateLimit} from "../security/rate-limit.js";
 import {verifyRefundDisputeWebhookSignature} from "../billing/refund-dispute-webhook-contract.js";
 import {syncCommerceOrderDisputeWebhook,listStoreOrderDisputes,getStoreOrderDispute,addOrderDisputeEvidence,transitionOrderDispute,listCustomerOrderDisputes} from "./dispute-service.js";
-import {submitCommerceOrderDisputeEvidence} from "./dispute-provider-evidence-service.js";
+import {submitCommerceOrderDisputeEvidence,reconcileCommerceOrderDisputeEvidenceSubmission} from "./dispute-provider-evidence-service.js";
 import {listAvailableDeliverySlots} from "../delivery/service.js";
 import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,quoteCartDelivery,checkoutCart,
  confirmOrderPayment,cancelOrder,listCustomerOrders,getCustomerOrder,listStoreOrders,transitionStoreOrder,
@@ -359,6 +359,13 @@ commerceRouter.post("/commerce/stores/:storeId/order-disputes/:disputeId/evidenc
  try{const p=z.object({idempotencyKey:z.string().trim().min(12).max(120),note:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(202).json({data:await submitCommerceOrderDisputeEvidence(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.disputeId,p.data)});
+ }catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/stores/:storeId/order-disputes/:disputeId/evidence/submissions/:submissionId/reconcile",resolveStoreContext,
+ requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({note:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await reconcileCommerceOrderDisputeEvidenceSubmission(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.submissionId,p.data.note)});
  }catch(e){return next(e);}
 });
 commerceRouter.post("/commerce/stores/:storeId/order-disputes/:disputeId/transition",resolveStoreContext,

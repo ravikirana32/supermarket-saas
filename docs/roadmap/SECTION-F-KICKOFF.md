@@ -821,3 +821,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P520 implementation update — 2026-12-04
 - Commerce chargeback evidence can be submitted through the configured provider adapter under P212 governance after completeness/deadline checks. Outcomes are durable and ambiguous submissions are not blindly replayed.
 - GAP-139 remains PARTIAL; provider sandbox acceptance remains open.
+
+
+## P521 implementation update — 2026-12-04
+- Pending/unknown commerce chargeback evidence submissions with provider references can now be reconciled through P212-governed provider reads. Accepted/rejected/pending/unknown results are persisted; no-reference records remain manual review.
+- GAP-139 remains PARTIAL; provider sandbox acceptance remains open.

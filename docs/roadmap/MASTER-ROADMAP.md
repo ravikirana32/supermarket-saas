@@ -1986,3 +1986,7 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 ## P520 — Commerce chargeback provider evidence submission
 - Added durable provider evidence dispatch with P212 outbound-operation governance, payload-bound idempotency, append-only outcomes and Superadmin submission controls. Accepted responses advance dispute state; unknown outcomes are preserved for reconciliation. GAP-139 remains PARTIAL pending provider sandbox/runtime acceptance.
+
+
+## P521 — Commerce chargeback provider evidence reconciliation
+- Added read-only provider status lookup for pending/unknown commerce dispute evidence submissions, exact provider identity checks, P212 outbound governance and append-only outcomes. No-reference unknown submissions remain manual review; no blind resend. GAP-139 remains PARTIAL pending provider sandbox/runtime acceptance.

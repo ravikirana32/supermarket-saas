@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P520
-Latest known commit: P520 — see current main branch head
-Next product phase: P521
+Latest completed product phase at this checkpoint: P521
+Latest known commit: P521 — see current main branch head
+Next product phase: P522
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -490,3 +490,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P520 checkpoint
 - Added provider-facing commerce chargeback evidence submission, P212 outbound governance, payload-bound idempotency, append-only outcome history and Superadmin controls. Provider acceptance advances the dispute state; unknown outcomes remain held for reconciliation.
 - GAP-139 remains PARTIAL; next phase should add provider status reconciliation for pending/unknown submissions.
+
+
+## P521 checkpoint
+- Added read-only provider status reconciliation for pending/unknown commerce chargeback evidence submissions with exact provider identity and P212 provider-read governance. Append-only outcomes are retained; submissions without provider references remain manual review, never blindly resent.
+- GAP-139 remains PARTIAL; next phase continues chargeback provider workflow and settlement evidence convergence.

@@ -2603,3 +2603,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P520 implementation update — Commerce chargeback provider evidence
 - Added provider adapter dispatch for complete, in-deadline evidence with P212 outbound-operation governance, durable idempotency, append-only outcomes and unknown-outcome preservation. Provider acceptance advances the dispute state.
 - GAP-139 remains PARTIAL. No provider certification or gap-count/status promotion is claimed.
+
+
+## P521 implementation update — Commerce chargeback evidence reconciliation
+- Added read-only provider status reconciliation for pending/unknown submissions with exact provider dispute/submission identity, P212 provider-read governance, append-only outcome history and Superadmin controls. No-reference unknown submissions remain manual review; no blind resend.
+- GAP-139 remains PARTIAL. No provider certification or gap-count/status promotion is claimed.
