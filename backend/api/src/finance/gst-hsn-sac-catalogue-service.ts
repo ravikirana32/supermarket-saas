@@ -82,3 +82,28 @@ export async function getGstHsnSacCatalogueValidation(tenantId:string,input:{fro
   return {from:input.from,to:input.to,storeId:input.storeId??null,totals,groups:rows,classification:"tenant_approved_catalogue_match_only_not_official_gst_code_certification"};
  });
 }
+
+export async function getGstPurchaseHsnSacCatalogueValidation(tenantId:string,input:{from:string;to:string}){
+ if(input.to<input.from)throw fail("INVALID_DATE_RANGE",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT COUNT(*)::int AS "lineCount",
+   COUNT(*) FILTER(WHERE hsn_sac_code IS NULL)::int AS "missingCodeCount",
+   COUNT(*) FILTER(WHERE hsn_sac_code IS NOT NULL AND catalogue_id IS NULL)::int AS "unmappedCodeCount",
+   COUNT(*) FILTER(WHERE catalogue_id IS NOT NULL AND catalogue_uqc_code IS NULL)::int AS "catalogueUqcMissingCount",
+   COUNT(*) FILTER(WHERE catalogue_uqc_code IS NOT NULL AND invoice_uqc_code IS NULL)::int AS "invoiceUqcMissingCount",
+   COUNT(*) FILTER(WHERE catalogue_uqc_code IS NOT NULL AND invoice_uqc_code IS NOT NULL AND upper(catalogue_uqc_code)<>upper(invoice_uqc_code))::int AS "uqcMismatchCount",
+   COUNT(*) FILTER(WHERE catalogue_uqc_code IS NOT NULL AND invoice_uqc_code IS NOT NULL AND upper(catalogue_uqc_code)=upper(invoice_uqc_code))::int AS "configuredMatchCount"
+  FROM (
+   SELECT l.hsn_sac_code,l.uqc_code AS invoice_uqc_code,c.id AS catalogue_id,c.uqc_code AS catalogue_uqc_code
+   FROM finance.supplier_invoice_lines l JOIN finance.supplier_invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id
+   LEFT JOIN LATERAL (SELECT c.id,c.uqc_code FROM finance.gst_hsn_sac_catalogue c
+    WHERE c.tenant_id=:tenantId AND c.classification_type IN ('hsn','sac') AND c.code=l.hsn_sac_code AND c.status='approved'
+     AND c.effective_from<=i.invoice_date AND (c.effective_to IS NULL OR c.effective_to>=i.invoice_date)
+    ORDER BY c.effective_from DESC LIMIT 1) c ON true
+   WHERE l.tenant_id=:tenantId AND i.status IN ('posted','partially_paid','paid')
+    AND i.invoice_date BETWEEN CAST(:fromDate AS date) AND CAST(:toDate AS date)
+  ) checked`,
+  {replacements:{tenantId,fromDate:input.from,toDate:input.to},type:QueryTypes.SELECT,transaction:tx});
+  return {from:input.from,to:input.to,totals:rows[0],classification:"tenant_approved_catalogue_match_only_not_official_supplier_code_or_uqc_certification"};
+ });
+}
