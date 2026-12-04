@@ -841,3 +841,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P524 implementation update — 2026-12-04
 - Store staff can inspect accepted exchange return lines with restock/dispose intent and complete only when every requested quantity is accounted for. Superadmin exposes the queue and MFA-protected inspection controls.
 - GAP-211 remains PARTIAL; inventory posting, price-difference collection/refund and replacement fulfilment remain open.
+
+
+## P525 implementation update — 2026-12-04
+- Customer acceptance locks and validates the quote/order, expires stale quotes, and creates one immutable settlement intent for even exchange, customer payment due or customer refund due. Legacy accepted quotes are backfilled; storefront displays settlement state and cancellation is blocked once settlement starts.
+- Provider settlement, replacement inventory and fulfilment remain open. GAP-211 remains PARTIAL.

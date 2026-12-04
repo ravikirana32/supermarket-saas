@@ -2003,3 +2003,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 ## P524 — Ecommerce exchange inspection gate
 - Added store-side accepted exchange queue, per-line restock/dispose inspection, cumulative quantity limits, exact completion attestation and RLS-protected immutable evidence. Cancellation is blocked after inspection starts. GAP-211 remains PARTIAL pending inventory movement and price-difference settlement/fulfilment.
+
+
+## P525 — Ecommerce exchange quote acceptance and settlement intents
+- Added order-customer-scoped quote acceptance with expiry enforcement, idempotent settlement intent creation and immutable settlement identity. Accepted quotes create `settled`, `payment_due` or `refund_due` intents according to the signed quote difference.
+- Legacy accepted quotes are backfilled; cancellation is blocked once settlement has started or settled. Storefront displays settlement state. Provider collection/refund, reconciliation, replacement inventory and fulfilment remain P526+ work. GAP-211 remains PARTIAL.
