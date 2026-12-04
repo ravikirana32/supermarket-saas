@@ -2343,3 +2343,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P592 — Exchange refund event-to-settlement evidence convergence
 - Confirmed exchange refund evidence now requires exact settlement amount/currency, non-empty payload hash and an immutable `refund_confirmed` event matching the refund record's provider reference and payload hash, while preserving correlation to the original confirmed Razorpay payment.
 - GAP-211 remains PARTIAL pending PostgreSQL/RLS, finance and provider acceptance.
+
+
+## P593 — Exchange refund attempt freshness diagnostics
+- Exchange lifecycle reconciliation now flags pending-dispatch, submitted or outcome-unknown refund attempts that have not updated for more than 15 minutes. It returns last update and confirmation timestamps; Store Admin displays stale count and refund timing alongside provider reference, dispatch attempts and last error.
+- This is read-only monitoring; it does not dispatch another refund. GAP-211 remains PARTIAL.

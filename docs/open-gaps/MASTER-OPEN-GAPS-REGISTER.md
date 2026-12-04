@@ -2957,3 +2957,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P592 implementation update — Exchange refund evidence convergence
 - Confirmed exchange refunds now require exact settlement amount/currency and a matching immutable `refund_confirmed` event with the same provider refund reference and payload hash; original confirmed payment identity remains checked.
 - GAP-211 remains PARTIAL. No gap count/status promotion is made.
+
+
+## P593 implementation update — Exchange refund attempt freshness
+- Added read-only stale refund monitoring for pending-dispatch, submitted and outcome-unknown attempts older than 15 minutes; exposes stale count and update/confirmation timestamps in Store Admin.
+- GAP-211 remains PARTIAL. No automatic refund redispatch or global gap-count/status promotion is claimed.

@@ -1183,3 +1183,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P592 implementation update — 2026-12-04
 - Confirmed exchange refund evidence now correlates exact settlement amount and currency with the immutable refund-confirmed event, provider refund reference and payload hash, as well as the original payment reference.
 - GAP-211 remains PARTIAL.
+
+
+## P593 implementation update — 2026-12-04
+- Flags pending-dispatch/submitted/outcome-unknown exchange refunds with no update for 15 minutes; Store Admin shows stale count, last update and confirmation time. Read-only; no automatic refund redispatch.
+- GAP-211 remains PARTIAL.
