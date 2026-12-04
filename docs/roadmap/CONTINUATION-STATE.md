@@ -257,3 +257,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Explicitly non-authoritative tenant reference matching; no official CBIC/GSTN validation or filing is claimed. GAP-203 remains PARTIAL.
 - Contract authored but not executed. TypeScript/build, PostgreSQL/RLS/query plan, API/browser and tax-master acceptance remain owner-deferred.
 - Next phase: P477. Continue from current main without replaying history.
+
+
+## P477 checkpoint
+- Added optional UQC capture to supplier invoice lines, purchase summary grouping and date-bounded purchase HSN/SAC/UQC comparison against approved tenant catalogue. Audited GST pack includes purchase classification review warnings.
+- Supplier-provided values remain unverified; no official GSTN/CBIC validation or ITC eligibility is claimed. GAP-203 remains PARTIAL.
+- Contract authored but not executed. Migration/rollback, build, PostgreSQL/RLS/query plan, API/browser and supplier-data acceptance remain owner-deferred.
+- Next phase: P478. Continue from current main without replaying history.
