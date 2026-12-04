@@ -2551,3 +2551,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Earliest published pickup window anchors first stop; shortest feasible next stop respects every store's window and a 10-minute hand-off dwell. Final pickup-to-customer leg contributes to route total and delivery ETA.
 - Persists route plan, fallback warning, stop sequence, per-leg travel metrics and estimated pickup arrival; carrier dispatch receives the same plan and customer UI displays per-stop estimates.
 - GAP-183 remains PARTIAL for shared slot-capacity reservation and single-courier lifecycle; GAP-198 remains PARTIAL for live provider certification/POD. Local validation remains owner-deferred.
+
+
+## P381 — Migration rollback directory safety correction
+- Moved all 18 rollback SQL scripts previously located in the forward migration root, including P376/P378/P379/P380, under database/migrations/rollback/. The forward migration runners scan root-level .sql files, so this prevents operator-only rollback SQL from being executed as bootstrap migrations.
+- Added a source contract to guard the root/rollback directory boundary. No forward migration checksum or schema change was made.

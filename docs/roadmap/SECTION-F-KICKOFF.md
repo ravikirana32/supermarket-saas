@@ -249,3 +249,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Consolidated delivery routing now uses an OSRM-compatible matrix across every store pickup and the customer destination, optimizing pickup order against published windows with a 10-minute hand-off dwell.
 - Per-store sequence, ETA, road distance/duration, destination ETA and explicit fallback warnings are persisted and exposed to carrier dispatch/customer mobile.
 - GAP-183 remains PARTIAL for shared capacity reservation and complete courier lifecycle; GAP-198 remains PARTIAL for named carrier certification and automated recipient-proof convergence. Local validation remains owner-deferred.
+
+
+## Section F — P381 implementation update — 2026-12-04
+- Relocated all 18 root-level rollback scripts, including P376/P378/P379/P380, into the operator-managed database/migrations/rollback/ directory because automatic migration runners scan root-level SQL files.
+- Added a contract to prevent future rollback scripts from being placed in the forward migration root. No functional gap count changed.
