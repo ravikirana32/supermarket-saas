@@ -3152,3 +3152,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P491 — Seller reserve account-level journal integrity
 - Added exact account/amount validation for reserve hold, confirmed release and historical cash-clearing reclassification journals, with a Superadmin diagnostics view.
 - GAP-182 remains PARTIAL; finance sign-off and runtime/provider acceptance remain outstanding.
+
+
+## P492 — Seller reserve provider transfer evidence integrity
+- Added persisted provider transfer snapshot verification for confirmed reserve releases and Superadmin diagnostics. This is not a live provider verification or sandbox acceptance. GAP-182 remains PARTIAL.

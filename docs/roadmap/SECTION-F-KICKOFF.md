@@ -681,3 +681,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P491 implementation update — 2026-12-04
 - Added account-level journal integrity diagnostics for reserve hold, release and legacy cash-clearing reclassification, validating expected account mapping and amounts rather than balance alone.
 - Read-only only; no journal repair/posting. GAP-182 remains PARTIAL.
+
+
+## P492 implementation update — 2026-12-04
+- Added read-only checks that compare stored confirmed-transfer ID, processed status, source payment, seller recipient, amount and INR currency against the reserve release request. Netted-only releases must not carry a provider transfer ID.
+- Superadmin labels this as stored-evidence verification, not a live provider call. GAP-182 remains PARTIAL.

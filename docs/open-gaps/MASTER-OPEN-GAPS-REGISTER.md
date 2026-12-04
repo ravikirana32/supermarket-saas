@@ -2461,3 +2461,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P491 implementation update — Seller reserve account-level journal integrity
 - Added tenant-filterable read-only checks for exact reserve hold debit/credit mapping, confirmed release reserve/cash/recovery account amounts, and required legacy 1010-to-1020 reclassification amounts. Superadmin exposes flagged reserves and issue codes.
 - GAP-182 remains PARTIAL. No automated repair, finance sign-off or provider certification is claimed; no gap-count/status promotion is made.
+
+
+## P492 implementation update — Seller reserve provider transfer evidence integrity
+- Added read-only validation of persisted confirmed transfer evidence against release identity, provider payment, recipient account, amount and currency; flags missing/mismatched snapshots and unexpected transfer IDs on netted-only releases.
+- This is not live provider verification. GAP-182 remains PARTIAL; no gap count/status promotion is made.

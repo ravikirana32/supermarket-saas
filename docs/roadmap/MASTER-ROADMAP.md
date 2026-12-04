@@ -1844,3 +1844,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P491 — Seller reserve account-level journal integrity
 - Added a bounded, tenant-filterable read-only diagnostic that validates expected hold, confirmed release and historical clearing-reclassification debit/credit accounts and amounts, in addition to journal balance.
 - Superadmin exposes account-level diagnostics and issue codes for hold, release and reclassification mapping mismatches. This does not repair or post entries. GAP-182 remains PARTIAL.
+
+
+## P492 — Seller reserve provider transfer evidence integrity
+- Added a bounded, tenant-filterable read-only check of persisted Razorpay transfer evidence for confirmed reserve releases. It compares transfer ID/status/source/recipient/amount/currency with the release request and flags missing or mismatched snapshots; netted-only releases are checked for absence of a provider transfer.
+- Superadmin exposes the diagnostics and explicitly distinguishes stored-snapshot verification from live provider API verification. GAP-182 remains PARTIAL.

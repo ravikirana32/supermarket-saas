@@ -452,3 +452,22 @@ marketplaceRouteAdminRouter.get("/platform/marketplace/seller-reserve-journal-ac
  return {items:rows,issueCount:rows.length,scope:{tenantId:p.data.tenantId??null,currencyCode:p.data.currencyCode.toUpperCase()},limit:p.data.limit};});
  return res.json({data});}catch(e){return next(e);}
 });
+
+marketplaceRouteAdminRouter.get("/platform/marketplace/seller-reserve-provider-transfer-integrity",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
+ try{const p=z.object({tenantId:z.string().uuid().optional(),limit:z.coerce.number().int().min(1).max(100).default(50)}).safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ const data=await sequelize.transaction(async tx=>{await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+ const rows=await sequelize.query<any>(`SELECT x.id AS "releaseRequestId",x.tenant_id AS "tenantId",x.reserve_id AS "reserveId",x.status,x.amount_minor::text AS "amountMinor",x.provider_transfer_id AS "providerTransferId",
+ x.provider_response->>'id' AS "evidenceTransferId",x.provider_response->>'status' AS "evidenceStatus",x.provider_response->>'source' AS "evidenceSource",x.provider_response->>'recipient' AS "evidenceRecipient",x.provider_response->>'amount' AS "evidenceAmount",x.provider_response->>'currency' AS "evidenceCurrency",
+ ARRAY_REMOVE(ARRAY[
+ CASE WHEN x.status='confirmed' AND x.amount_minor>0 AND x.provider_transfer_id IS NULL THEN 'CONFIRMED_RELEASE_MISSING_PROVIDER_TRANSFER_ID' END,
+ CASE WHEN x.status='confirmed' AND x.amount_minor>0 AND x.provider_response IS NULL THEN 'CONFIRMED_RELEASE_MISSING_PROVIDER_SNAPSHOT' END,
+ CASE WHEN x.status='confirmed' AND x.amount_minor>0 AND x.provider_response IS NOT NULL AND (x.provider_response->>'id' IS DISTINCT FROM x.provider_transfer_id OR lower(COALESCE(x.provider_response->>'status',''))<>'processed' OR x.provider_response->>'source' IS DISTINCT FROM x.provider_payment_id OR x.provider_response->>'recipient' IS DISTINCT FROM x.recipient_account_id OR x.provider_response->>'amount' IS DISTINCT FROM x.amount_minor::text OR upper(COALESCE(x.provider_response->>'currency',''))<>'INR') THEN 'CONFIRMED_RELEASE_PROVIDER_SNAPSHOT_MISMATCH' END,
+ CASE WHEN x.status='confirmed' AND x.amount_minor=0 AND x.provider_transfer_id IS NOT NULL THEN 'NETTED_ONLY_RELEASE_HAS_PROVIDER_TRANSFER' END
+ ],NULL) AS "issueCodes"
+ FROM marketplace.parent_payment_seller_reserve_releases x
+ WHERE (:tenant IS NULL OR x.tenant_id=:tenant)
+ AND ((x.status='confirmed' AND ((x.amount_minor>0 AND (x.provider_transfer_id IS NULL OR x.provider_response IS NULL OR x.provider_response->>'id' IS DISTINCT FROM x.provider_transfer_id OR lower(COALESCE(x.provider_response->>'status',''))<>'processed' OR x.provider_response->>'source' IS DISTINCT FROM x.provider_payment_id OR x.provider_response->>'recipient' IS DISTINCT FROM x.recipient_account_id OR x.provider_response->>'amount' IS DISTINCT FROM x.amount_minor::text OR upper(COALESCE(x.provider_response->>'currency',''))<>'INR')) OR (x.amount_minor=0 AND x.provider_transfer_id IS NOT NULL)))
+ ORDER BY x.updated_at DESC,x.id LIMIT :limit`,{replacements:{tenant:p.data.tenantId??null,limit:p.data.limit},type:QueryTypes.SELECT,transaction:tx});
+ return {items:rows,issueCount:rows.length,limit:p.data.limit,tenantId:p.data.tenantId??null};});
+ return res.json({data});}catch(e){return next(e);}
+});
