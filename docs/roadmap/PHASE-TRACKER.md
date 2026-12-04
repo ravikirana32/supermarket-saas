@@ -3010,3 +3010,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P458 — Audited GST return preparation pack
 - Added a bounded JSON preparation pack combining outward/inward HSN/SAC and tax summaries, input tax exceptions, HSN coverage and RCM review/assessment/journal evidence. SHA-256 and export metadata are recorded in immutable tenant audit; finance-read/recent-MFA download is exposed in Store Admin.
 - Pack is tax-advisor preparation only, not statutory GSTR-1/3B or GSTN validation/submission. GAP-203 remains PARTIAL for statutory formats/adjustments/reconciliation/provider acceptance. Runtime/build/database/browser download acceptance remains owner-deferred.
+
+## P459 — GST component reconciliation
+- Added a date-bounded component reconciliation combining outward and supplier input tax, input tax exceptions, HSN/SAC coverage, RCM assessment components and approved payment evidence; Store Admin exposes preliminary output-vs-input differences and controls.
+- Explicitly not final tax payable or statutory filing. GAP-203 remains PARTIAL for legal ITC/set-off, return adjustments, full RCM treatment, GSTN validation/submission and tax-owner acceptance. Runtime/build/database/browser acceptance remains owner-deferred.
