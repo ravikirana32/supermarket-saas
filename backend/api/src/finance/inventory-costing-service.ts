@@ -328,7 +328,19 @@ export async function listMovingAverageCosts(tenantId:string,input:{warehouseId?
 }
 
 export async function listSupplierInvoiceMatchExceptions(tenantId:string){
- return withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT e.id,e.invoice_id AS \"invoiceId\",i.invoice_number AS \"invoiceNumber\",e.invoice_line_id AS \"invoiceLineId\",l.description,e.match_type AS \"matchType\",e.source_match_id AS \"sourceMatchId\",e.po_line_id AS \"purchaseOrderLineId\",e.receipt_line_id AS \"receiptLineId\",e.currency_code AS \"currencyCode\",e.variance_minor::text AS \"varianceMinor\",e.status,e.opened_by AS \"openedBy\",e.opened_at AS \"openedAt\",e.resolved_by AS \"resolvedBy\",e.resolved_at AS \"resolvedAt\",e.resolution_note AS \"resolutionNote\" FROM finance.supplier_invoice_match_exceptions e JOIN finance.supplier_invoices i ON i.id=e.invoice_id AND i.tenant_id=e.tenant_id JOIN finance.supplier_invoice_lines l ON l.id=e.invoice_line_id AND l.tenant_id=e.tenant_id WHERE e.tenant_id=:tenantId ORDER BY CASE WHEN e.status='pending_review' THEN 0 ELSE 1 END,e.opened_at DESC LIMIT 300",{replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT e.id,e.invoice_id AS "invoiceId",i.invoice_number AS "invoiceNumber",e.invoice_line_id AS "invoiceLineId",l.description,e.match_type AS "matchType",e.source_match_id AS "sourceMatchId",e.po_line_id AS "purchaseOrderLineId",e.receipt_line_id AS "receiptLineId",e.currency_code AS "currencyCode",e.variance_minor::text AS "varianceMinor",e.status,e.opened_by AS "openedBy",e.opened_at AS "openedAt",e.resolved_by AS "resolvedBy",e.resolved_at AS "resolvedAt",e.resolution_note AS "resolutionNote",
+  COALESCE((SELECT json_agg(event_row ORDER BY event_row."createdAt",event_row.id) FROM (
+   SELECT ev.id,ev.actor_user_id AS "actorUserId",ev.event_type AS "eventType",ev.metadata,ev.created_at AS "createdAt"
+   FROM finance.supplier_invoice_match_exception_events ev
+   WHERE ev.tenant_id=e.tenant_id AND ev.exception_id=e.id
+   ORDER BY ev.created_at DESC,ev.id DESC LIMIT 100
+  ) event_row),'[]'::json) AS events
+  FROM finance.supplier_invoice_match_exceptions e
+  JOIN finance.supplier_invoices i ON i.id=e.invoice_id AND i.tenant_id=e.tenant_id
+  JOIN finance.supplier_invoice_lines l ON l.id=e.invoice_line_id AND l.tenant_id=e.tenant_id
+  WHERE e.tenant_id=:tenantId
+  ORDER BY CASE WHEN e.status='pending_review' THEN 0 ELSE 1 END,e.opened_at DESC LIMIT 300`,
+  {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx}));
 }
 export async function resolveSupplierInvoiceMatchException(tenantId:string,userId:string,exceptionId:string,input:{decision:"accepted"|"rejected"|"credit_note_required"|"disputed";note:string}){
  if(input.note.trim().length<5)fail("SUPPLIER_INVOICE_MATCH_EXCEPTION_NOTE_REQUIRED",400);
