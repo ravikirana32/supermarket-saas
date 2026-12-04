@@ -539,3 +539,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P458 implementation update — 2026-12-04
 - Added a bounded GST return preparation JSON pack with outward/inward HSN/SAC summaries, input tax exceptions, classification coverage and RCM evidence; export SHA-256 and immutable audit metadata are recorded. Store Admin exposes recent-MFA download.
 - The pack is not a statutory return, GSTN-validated or submitted. GAP-203 remains PARTIAL for statutory formats, adjustments/reconciliation, provider validation/submission and tax-owner acceptance. Local migration/build/PostgreSQL/RLS/API/browser acceptance remains owner-deferred.
+
+## Section F — P459 implementation update — 2026-12-04
+- Added a date-bounded GST component reconciliation across outward tax, supplier input tax, HSN/SAC coverage, input-tax exceptions and RCM assessments/payments; Store Admin exposes preliminary differences and control indicators.
+- The result is not final tax payable or a statutory return. GAP-203 remains PARTIAL for legal ITC/set-off, return adjustments, full RCM treatment, GSTN validation/submission and tax-owner acceptance. Local build/API/PostgreSQL/RLS/browser acceptance remains owner-deferred.
