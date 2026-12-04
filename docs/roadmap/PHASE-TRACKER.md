@@ -3014,3 +3014,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P459 — GST component reconciliation
 - Added a date-bounded component reconciliation combining outward and supplier input tax, input tax exceptions, HSN/SAC coverage, RCM assessment components and approved payment evidence; Store Admin exposes preliminary output-vs-input differences and controls.
 - Explicitly not final tax payable or statutory filing. GAP-203 remains PARTIAL for legal ITC/set-off, return adjustments, full RCM treatment, GSTN validation/submission and tax-owner acceptance. Runtime/build/database/browser acceptance remains owner-deferred.
+
+## P460 — Supplier TDS challan payment settlement
+- Added outstanding TDS liability balances and challan-referenced payment requests with liability allocations, bank asset validation, independent recent-MFA approval, outstanding-balance revalidation and balanced liability-clearing/bank-credit journal posting. Tenant RLS, immutable allocations and append-only events included; Store Admin exposes workflow.
+- Records external payment only; does not initiate bank transfer, verify Income Tax Department challan/CIN or file Form 26Q/24Q. GAP-204 remains PARTIAL. Runtime/build/database/concurrency/browser acceptance remains owner-deferred.
