@@ -2754,3 +2754,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added a tenant-scoped bank reconciliation ageing endpoint for unmatched statement lines.
 - Returns 0–2, 3–7, 8–30 and over-30-day buckets, total/debit/credit exposure, statement and bank-account references, and oldest-first review items with bounded limit and bucket filters.
 - GAP-216 remains PARTIAL for cash drawer-to-GL matching and automated bank feeds. Runtime reconciliation acceptance remains owner-deferred.
+
+
+## P411 — Tenant custom-domain DNS TXT verification
+- Tenant domain registration now returns a DNS TXT record name (`_supermarket-verify.<domain>`) and exact challenge value.
+- Verification resolves TXT records for the registered domain and only advances pending to verified when an exact token is published. Missing DNS evidence remains pending; repeated verification is idempotent.
+- GAP-223 remains PARTIAL for automated TLS issuance, edge routing and final custom-domain activation. DNS resolver/network and browser acceptance remain owner-deferred.

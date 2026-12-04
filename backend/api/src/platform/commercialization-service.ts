@@ -1,4 +1,5 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { resolveTxt } from "node:dns/promises";
 import { QueryTypes } from "sequelize";
 import { sequelize } from "../db/index.js";
 import { calculatePlatformInvoiceTaxInTransaction, postPlatformInvoiceLedgerInTransaction, postPlatformPaymentLedgerInTransaction, postPlatformCreditNoteLedgerInTransaction, postPlatformRefundSettlementLedgerInTransaction } from "./finance-ledger-service.js";
@@ -245,19 +246,33 @@ export async function verifyProviderSignature(raw:Buffer|undefined,signature:str
 }
 export async function addTenantDomain(tenantId:string,domain:string){
  const normalized=domain.trim().toLowerCase();
- if(normalized.length>253||!/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(normalized))fail("INVALID_DOMAIN",400);
- const token=createHash("sha256").update(`${tenantId}:${normalized}:${Date.now()}`).digest("hex").slice(0,32);
+ if(normalized.length>253||!/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(normalized))fail("INVALID_DOMAIN",400);
+ const token=randomBytes(16).toString("hex");
  const rows=await sequelize.query<any>(`INSERT INTO platform.tenant_domains(tenant_id,domain_name,status,verification_token)
  VALUES(:tenantId,:domain,'pending',:token) RETURNING id,domain_name,status,verification_token`,
  {replacements:{tenantId,domain:normalized,token},type:QueryTypes.SELECT});
- return rows[0];
+ return {...rows[0],verificationRecord:{type:"TXT",name:`_supermarket-verify.${normalized}`,value:token}};
 }
 export async function verifyTenantDomain(tenantId:string,id:string,token:string){
- const rows=await sequelize.query<any>(`UPDATE platform.tenant_domains SET status='verified',verified_at=now()
+ const rows=await sequelize.query<any>(`SELECT id,domain_name,status,verification_token FROM platform.tenant_domains
+ WHERE id=:id AND tenant_id=:tenantId`,{replacements:{id,tenantId},type:QueryTypes.SELECT});
+ if(!rows.length)fail("DOMAIN_VERIFICATION_FAILED",400);
+ const domain=String(rows[0].domain_name).trim().toLowerCase();
+ if(rows[0].status==="verified"||rows[0].status==="active")return {id:rows[0].id,domain_name:domain,status:rows[0].status,verified_at:null,replayed:true};
+ if(rows[0].status!=="pending"||String(rows[0].verification_token)!==token)fail("DOMAIN_VERIFICATION_FAILED",400);
+ const host=`_supermarket-verify.${domain}`;
+ let records:string[][]=[];
+ try{records=await resolveTxt(host);}catch(error:any){
+  if(!["ENODATA","ENOTFOUND","EAI_AGAIN","ETIMEOUT","ESERVFAIL","EREFUSED"].includes(String(error?.code??"")))throw error;
+ }
+ if(!records.some(parts=>parts.join("").trim()===token))fail("DOMAIN_DNS_CHALLENGE_NOT_FOUND",409);
+ const verified=await sequelize.query<any>(`UPDATE platform.tenant_domains SET status='verified',verified_at=now()
  WHERE id=:id AND tenant_id=:tenantId AND verification_token=:token AND status='pending'
  RETURNING id,domain_name,status,verified_at`,{replacements:{id,tenantId,token},type:QueryTypes.SELECT});
- if(!rows.length)fail("DOMAIN_VERIFICATION_FAILED",400);return rows[0];
+ if(!verified.length)fail("DOMAIN_VERIFICATION_STATE_CHANGED",409);
+ return {...verified[0],replayed:false};
 }
+
 export async function setTenantFlag(tenantId:string,flagCode:string,enabled:boolean){
  const known=await sequelize.query<any>(`SELECT flag_code FROM platform.feature_flags WHERE flag_code=:flag`,{replacements:{flag:flagCode},type:QueryTypes.SELECT});
  if(!known.length)fail("FEATURE_FLAG_NOT_FOUND",404);
