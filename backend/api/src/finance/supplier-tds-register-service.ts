@@ -57,6 +57,11 @@ export async function getSupplierTdsFilingReadiness(tenantId:string,input:{fromD
    else if(BigInt(r.tdsBaseMinor??"0")>0n&&r.panStatus!=="accepted")issues.push("SUPPLIER_PAN_PROFILE_NOT_FINANCE_ACCEPTED");
    if(BigInt(r.tdsBaseMinor??"0")>0n&&!r.panHolderType)issues.push("PAN_HOLDER_CLASSIFICATION_MISSING");
    if(BigInt(r.tdsAmountMinor??"0")>0n&&!r.journalEntryId)issues.push("TDS_PAYMENT_JOURNAL_MISSING");
+   if(BigInt(r.tdsAmountMinor??"0")>0n&&!r.tdsAccountId)issues.push("TDS_LIABILITY_ACCOUNT_MISSING");
+   if(BigInt(r.tdsAmountMinor??"0")>0n&&r.tdsAccountId&&(r.tdsAccountType!=="liability"||!r.tdsAccountActive))issues.push("TDS_LIABILITY_ACCOUNT_INVALID");
+   if(r.tdsRuleId&&!r.ruleSectionCode)issues.push("TDS_RULE_NOT_FOUND");
+   if(r.tdsRuleId&&r.ruleSectionCode&&(r.ruleSectionCode!==r.tdsSection||String(r.ruleEffectiveFrom).slice(0,10)>String(r.paymentDate).slice(0,10)||(r.ruleEffectiveTo&&String(r.ruleEffectiveTo).slice(0,10)<String(r.paymentDate).slice(0,10))))issues.push("TDS_RULE_EFFECTIVE_DATE_MISMATCH");
+   if(r.certificateId&&(r.certificateStatus!=="verified"||!r.certificateValidFrom||!r.certificateValidTo||String(r.certificateValidFrom).slice(0,10)>String(r.paymentDate).slice(0,10)||String(r.certificateValidTo).slice(0,10)<String(r.paymentDate).slice(0,10)))issues.push("TDS_CERTIFICATE_NOT_VALID_FOR_PAYMENT");
    return {paymentId:r.paymentId,paymentDate:r.paymentDate,invoiceNumber:r.invoiceNumber,supplierCode:r.supplierCode,supplierName:r.supplierName,tdsSection:r.tdsSection,tdsBaseMinor:r.tdsBaseMinor,tdsAmountMinor:r.tdsAmountMinor,issues};
   });
   const counts:Record<string,number>={};
