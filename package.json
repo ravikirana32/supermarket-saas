@@ -310,7 +310,8 @@
     "test:p403-marketplace-platform-commission-ledger": "node --test scripts/p403-marketplace-platform-commission-ledger-contract.test.mjs",
     "test:p404-moving-average-cost-layer-refresh": "node --test scripts/p404-moving-average-cost-layer-refresh-contract.test.mjs",
     "test:p405-guided-finance-control-tower": "node --test scripts/p405-guided-finance-control-tower-contract.test.mjs",
-    "test:p406-seller-receivable-netting-resolution": "node --test scripts/p406-seller-receivable-netting-resolution-contract.test.mjs"
+    "test:p406-seller-receivable-netting-resolution": "node --test scripts/p406-seller-receivable-netting-resolution-contract.test.mjs",
+    "test:p407-marketplace-fx-settlement-reconciliation": "node --test scripts/p407-marketplace-fx-settlement-reconciliation-contract.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.0",

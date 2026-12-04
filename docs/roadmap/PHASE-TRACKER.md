@@ -2729,3 +2729,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Fixed the P402 netting finalization so a recovery row moves to resolved only when the confirmed reserve offset reduces its remaining shortfall to zero.
 - Partial offsets preserve seller_receivable status and the residual amount. Deterministic provider rejection releases temporary reserved capacity without reducing the underlying debt.
 - Recovery event evidence now includes the remaining shortfall and resulting state. GAP-182 remains PARTIAL for partial reserve release, accounting journal mapping, provider sandbox and finance acceptance.
+
+
+## P407 — Marketplace multi-currency FX settlement reconciliation
+- Added a per-child FX settlement reconciliation record after parent payment capture, marketplace reconciliation and seller-transfer status webhooks.
+- Recomputes settlement gross from local gross and the immutable FX quote, compares child settlement totals with the parent PSP payment, verifies commission/recovery/reserve/transfer arithmetic, and compares expected versus actual seller transfer amounts and status.
+- Added balanced/pending/failed/reversed/variance/missing-FX states, fingerprinted updates, append-only events and a cross-tenant Superadmin exception report.
+- GAP-184 remains PARTIAL for PSP bank-settlement batch matching, provider operational monitoring and finance sign-off; local provider/database/build/browser acceptance remains owner-deferred.

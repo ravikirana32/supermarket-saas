@@ -1688,3 +1688,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P405 | Guided tenant finance control tower | Source delivered - runtime pending | Tenant finance overview metrics and prioritized next actions across AP, approvals, settlements, journals, bank reconciliation, posting outbox, inventory valuation, trial balance and GST |
 
 | P406 | Seller receivable resolution after reserve netting | Source delivered - runtime pending | Mark a dispute receivable resolved only when confirmed matured-reserve offset clears its full shortfall; retain partial receivable and release temporary reservation on deterministic transfer rejection |
+
+| P407 | Marketplace multi-currency FX settlement reconciliation | Source delivered - runtime pending | Per-child local/settlement FX verification, parent payment total checks, seller allocation arithmetic, actual transfer reconciliation and Superadmin exception reporting |

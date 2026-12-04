@@ -408,3 +408,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P406 implementation update — 2026-12-04
 - Corrected reserve-netting recovery state transitions: fully cleared seller-dispute shortfalls now move to resolved, while partially offset shortfalls remain seller_receivable.
 - Deterministic transfer rejection still releases only the temporary reserved amount and does not reduce the debt. GAP-182 remains PARTIAL for partial reserve release, finance journal mapping and external acceptance.
+
+
+## Section F — P407 implementation update — 2026-12-04
+- Added marketplace FX settlement reconciliation across each child store and the parent PSP payment. It validates local-to-settlement conversion, parent payment total, commission/recovery/reserve arithmetic and actual seller transfer amount/status.
+- Reconciliation runs on payment capture, scheduled reconciliation and transfer webhooks; Superadmin exposes FX variance, allocation variance and transfer outcome.
+- GAP-184 remains PARTIAL for PSP bank settlement batch matching, provider operational monitoring and finance sign-off.

@@ -253,14 +253,14 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
     const children=await sequelize.query<any>("SELECT tenant_id,order_id FROM marketplace.parent_order_children WHERE parent_order_id=:p AND user_id=:u",{replacements:{p:parentOrderId,u:userId},type:QueryTypes.SELECT,transaction:tx});
     for(const child of children){await sequelize.query("SELECT set_config('app.tenant_id',:t,true)",{replacements:{t:child.tenant_id},transaction:tx});await sequelize.query("UPDATE commerce.orders SET status='confirmed',payment_status='paid',payment_method='online',expires_at=NULL,updated_at=now() WHERE tenant_id=:t AND id=:o",{replacements:{t:child.tenant_id,o:child.order_id},transaction:tx});}
    }
-   if(!mismatch){await applyMarketplaceSellerRecoveryOffsetsInTransaction(tx,userId,attempt.id,snapshot);await applyMarketplaceSellerReserveHoldsInTransaction(tx,userId,attempt.id,parentOrderId,snapshot);await postMarketplacePlatformCommissionLedgerInTransaction(tx,userId,attempt.id,parentOrderId,snapshot);}
+   if(!mismatch){await applyMarketplaceSellerRecoveryOffsetsInTransaction(tx,userId,attempt.id,snapshot);await applyMarketplaceSellerReserveHoldsInTransaction(tx,userId,attempt.id,parentOrderId,snapshot);await postMarketplacePlatformCommissionLedgerInTransaction(tx,userId,attempt.id,parentOrderId,snapshot);await postMarketplaceFxSettlementReconciliationInTransaction(tx,userId,attempt.id,parentOrderId,snapshot);}
    if(mismatch)await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_attention",m:JSON.stringify({expectedCount:expected.length,actualCount:actual.length,paymentId:entity.id,attemptId:attempt.id})},transaction:tx});
    else await sequelize.query("UPDATE marketplace.parent_order_events SET metadata=metadata||jsonb_build_object('resolved',true,'resolvedAt',now()) WHERE parent_order_id=:p AND user_id=:u AND event_type=:event AND COALESCE(metadata->>'resolved','false')<>'true'",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_attention"},transaction:tx});
    await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:parentOrderId,u:userId,event:"marketplace_partial_capture_recorded",m:JSON.stringify({attemptId:attempt.id,attemptAmount:attempt.amount_minor,capturedTotal:capturedAfter.toString(),parentTotal:parentTotal.toString(),fullyPaid})},transaction:tx});
    return {processed:true,event,capturedAmount:attempt.amount_minor,capturedTotal:capturedAfter.toString(),remainingAmount:(parentTotal-capturedAfter).toString(),parentStatus:fullyPaid?"paid":"partially_paid",transferReconciliation:mismatch?"attention_required":"matched"};
   }
   if(event==="transfer.reversed"||event==="transfer.processed"||event==="transfer.failed"){
-   const transfers=await sequelize.query<any>(`SELECT t.id,t.transfer_id,t.amount_minor::text,t.reversed_minor::text,t.status,t.razorpay_account_id,t.parent_order_id,t.parent_child_id,a.provider_payment_id,c.store_id
+   const transfers=await sequelize.query<any>(`SELECT t.id,t.attempt_id,t.transfer_id,t.amount_minor::text,t.reversed_minor::text,t.status,t.razorpay_account_id,t.parent_order_id,t.parent_child_id,a.provider_payment_id,a.allocation_snapshot,c.store_id
     FROM marketplace.parent_payment_transfers t
     JOIN marketplace.parent_payment_attempts a ON a.id=t.attempt_id AND a.parent_order_id=t.parent_order_id AND a.user_id=t.user_id
     JOIN marketplace.parent_order_children c ON c.id=t.parent_child_id AND c.parent_order_id=t.parent_order_id AND c.user_id=t.user_id
@@ -310,6 +310,8 @@ export async function processMarketplaceRazorpayWebhook(raw:Buffer,signature:str
    }
    if(transition.status==="duplicate"&&snapshot.status==="duplicate")return {processed:true,event,duplicate:true,transferStatus:snapshot.nextStatus};
    await sequelize.query("UPDATE marketplace.parent_payment_transfers SET reversed_minor=GREATEST(reversed_minor,:reversed::bigint),status=:status,updated_at=now() WHERE id=:id",{replacements:{reversed:snapshot.reversedMinor,status:snapshot.nextStatus,id:transfer.id},transaction:tx});
+   const transferAllocation=Array.isArray(transfer.allocation_snapshot)?transfer.allocation_snapshot:JSON.parse(String(transfer.allocation_snapshot??"[]"));
+   await postMarketplaceFxSettlementReconciliationInTransaction(tx,userId,transfer.attempt_id,transfer.parent_order_id,transferAllocation);
    if(snapshot.nextStatus==="failed")await sequelize.query("INSERT INTO marketplace.parent_order_events(parent_order_id,user_id,event_type,metadata) VALUES(:p,:u,:event,CAST(:m AS jsonb))",{replacements:{p:transfer.parent_order_id,u:userId,event:"marketplace_route_transfer_failed",m:JSON.stringify({parentChildId:transfer.parent_child_id,state:"failed"})},transaction:tx});
    return {processed:true,event,transferStatus:snapshot.nextStatus};
   }
@@ -589,6 +591,57 @@ function marketplaceSettlementToLocalMinor(amount:string,rate:string){
  const scaled=marketplaceFxRateScaled(rate),value=BigInt(amount);
  return ((value*100000000n)+(scaled/2n))/scaled;
 }
+function marketplaceLocalToSettlementMinor(amount:string,rate:string){
+ const scaled=marketplaceFxRateScaled(rate),value=BigInt(amount);
+ return ((value*scaled)+50000000n)/100000000n;
+}
+export async function postMarketplaceFxSettlementReconciliationInTransaction(tx:any,userId:string,attemptId:string,parentOrderId:string,snapshot:any[]){
+ const attempts=await sequelize.query<any>("SELECT provider_payment_id AS \"providerPaymentId\",amount_minor::text AS \"paymentAmountMinor\",currency_code AS \"paymentCurrencyCode\" FROM marketplace.parent_payment_attempts WHERE id=:attemptId AND parent_order_id=:parentOrderId AND user_id=:userId",
+  {replacements:{attemptId,parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
+ if(!attempts.length||!attempts[0].providerPaymentId)fail("MARKETPLACE_FX_RECONCILIATION_PAYMENT_MISSING",409);
+ const children=await sequelize.query<any>("SELECT c.id,c.tenant_id AS \"tenantId\",c.store_id AS \"storeId\",c.currency_code AS \"localCurrencyCode\",c.amount_minor::text AS \"localGrossMinor\",c.settlement_amount_minor::text AS \"settlementGrossMinor\",s.settlement_currency_code AS \"settlementCurrencyCode\",s.fx_rate::text AS \"fxRate\",s.fx_source AS \"fxSource\" FROM marketplace.parent_order_children c JOIN marketplace.parent_order_saga_steps s ON s.parent_order_id=c.parent_order_id AND s.user_id=c.user_id AND s.sequence_number=c.sequence_number WHERE c.parent_order_id=:parentOrderId AND c.user_id=:userId ORDER BY c.sequence_number",
+  {replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
+ const transfers=await sequelize.query<any>("SELECT parent_child_id AS \"parentChildId\",amount_minor::text AS \"actualTransferMinor\",transfer_id AS \"providerTransferId\",status AS \"providerTransferStatus\" FROM marketplace.parent_payment_transfers WHERE attempt_id=:attemptId AND user_id=:userId",
+  {replacements:{attemptId,userId},type:QueryTypes.SELECT,transaction:tx});
+ const transferByChild=new Map(transfers.map((x:any)=>[String(x.parentChildId),x]));
+ const snapshotByChild=new Map(snapshot.map((x:any)=>[String(x.parentChildId),x]));
+ const paymentAmount=BigInt(attempts[0].paymentAmountMinor);
+ const totalSettlement=children.reduce((n:any,x:any)=>n+BigInt(x.settlementGrossMinor),0n);
+ const paymentTotalVariance=totalSettlement-paymentAmount;
+ for(const child of children){
+  const item=snapshotByChild.get(String(child.id));if(!item)fail("MARKETPLACE_FX_RECONCILIATION_ALLOCATION_MISSING",409);
+  const gross=BigInt(String(item.gross??child.settlementGrossMinor)),commission=BigInt(String(item.commission??"0"));
+  const recovery=BigInt(String(item.recoveryOffset??"0")),reserve=BigInt(String(item.reserveAmount??"0")),expectedTransfer=BigInt(String(item.amount??"0"));
+  const transfer:any=transferByChild.get(String(child.id));
+  let calculated=0n,fxVariance=0n,status="balanced",rate=String(child.fxRate??"");
+  if(!rate||!child.fxSource||!child.settlementCurrencyCode){status="missing_fx";}
+  else{calculated=marketplaceLocalToSettlementMinor(String(child.localGrossMinor),rate);fxVariance=calculated-BigInt(child.settlementGrossMinor);}
+  const allocationVariance=gross-commission-recovery-reserve-expectedTransfer;
+  const actualTransfer=transfer?BigInt(transfer.actualTransferMinor):null;
+  const actualTransferVariance=actualTransfer===null?null:actualTransfer-expectedTransfer;
+  const currencyMismatch=String(child.settlementCurrencyCode??"")!==String(attempts[0].paymentCurrencyCode??"");
+  if(status!=="missing_fx"&&(fxVariance!==0n||allocationVariance!==0n||paymentTotalVariance!==0n||currencyMismatch||(actualTransferVariance!==null&&actualTransferVariance!==0n)))status="variance";
+  else if(status!=="missing_fx"&&expectedTransfer>0n&&!transfer)status="transfer_pending";
+  else if(status!=="missing_fx"&&transfer&&["failed","attention_required"].includes(String(transfer.providerTransferStatus)))status="transfer_failed";
+  else if(status!=="missing_fx"&&transfer&&["reversed","partially_reversed"].includes(String(transfer.providerTransferStatus)))status="transfer_reversed";
+  else if(status!=="missing_fx"&&transfer&&String(transfer.providerTransferStatus)!=="processed")status="balanced_pending_transfer";
+  const entry={attemptId,parentOrderId,userId,parentChildId:child.id,tenantId:child.tenantId,storeId:child.storeId,
+   providerPaymentId:attempts[0].providerPaymentId,paymentAmountMinor:paymentAmount.toString(),paymentCurrencyCode:attempts[0].paymentCurrencyCode,
+   localCurrencyCode:child.localCurrencyCode,settlementCurrencyCode:child.settlementCurrencyCode,localGrossMinor:child.localGrossMinor,
+   settlementGrossMinor:child.settlementGrossMinor,calculatedSettlementMinor:calculated.toString(),fxVarianceMinor:fxVariance.toString(),
+   allocationVarianceMinor:allocationVariance.toString(),paymentTotalVarianceMinor:paymentTotalVariance.toString(),
+   commissionMinor:commission.toString(),recoveryOffsetMinor:recovery.toString(),reserveAmountMinor:reserve.toString(),
+   expectedTransferMinor:expectedTransfer.toString(),actualTransferMinor:actualTransfer?.toString()??null,
+   actualTransferVarianceMinor:actualTransferVariance?.toString()??null,providerTransferId:transfer?.providerTransferId??null,
+   providerTransferStatus:transfer?.providerTransferStatus??null,fxRate:rate||null,fxSource:child.fxSource??null,status};
+  const fingerprint=createHash("sha256").update(JSON.stringify(entry)).digest("hex");
+  const upsert=await sequelize.query<any>("INSERT INTO marketplace.parent_payment_fx_reconciliations(attempt_id,parent_order_id,user_id,parent_child_id,tenant_id,store_id,provider_payment_id,provider_payment_amount_minor,provider_payment_currency_code,local_currency_code,settlement_currency_code,local_gross_amount_minor,settlement_gross_amount_minor,calculated_settlement_amount_minor,fx_variance_minor,allocation_variance_minor,payment_total_variance_minor,commission_amount_minor,recovery_offset_minor,reserve_amount_minor,expected_transfer_amount_minor,actual_transfer_amount_minor,actual_transfer_variance_minor,provider_transfer_id,provider_transfer_status,fx_rate,fx_source,status,entry_fingerprint) VALUES(:attemptId,:parentOrderId,:userId,:childId,:tenantId,:storeId,:paymentId,:paymentAmount,:paymentCurrency,:localCurrency,:settlementCurrency,:localGross,:settlementGross,:calculated,:fxVariance,:allocationVariance,:paymentTotalVariance,:commission,:recovery,:reserve,:expectedTransfer,:actualTransfer,:actualTransferVariance,:transferId,:transferStatus,:fxRate,:fxSource,:status,:fingerprint) ON CONFLICT(attempt_id,parent_child_id) DO UPDATE SET provider_payment_amount_minor=EXCLUDED.provider_payment_amount_minor,provider_payment_currency_code=EXCLUDED.provider_payment_currency_code,local_gross_amount_minor=EXCLUDED.local_gross_amount_minor,settlement_gross_amount_minor=EXCLUDED.settlement_gross_amount_minor,calculated_settlement_amount_minor=EXCLUDED.calculated_settlement_amount_minor,fx_variance_minor=EXCLUDED.fx_variance_minor,allocation_variance_minor=EXCLUDED.allocation_variance_minor,payment_total_variance_minor=EXCLUDED.payment_total_variance_minor,commission_amount_minor=EXCLUDED.commission_amount_minor,recovery_offset_minor=EXCLUDED.recovery_offset_minor,reserve_amount_minor=EXCLUDED.reserve_amount_minor,expected_transfer_amount_minor=EXCLUDED.expected_transfer_amount_minor,actual_transfer_amount_minor=EXCLUDED.actual_transfer_amount_minor,actual_transfer_variance_minor=EXCLUDED.actual_transfer_variance_minor,provider_transfer_id=EXCLUDED.provider_transfer_id,provider_transfer_status=EXCLUDED.provider_transfer_status,fx_rate=EXCLUDED.fx_rate,fx_source=EXCLUDED.fx_source,status=EXCLUDED.status,entry_fingerprint=EXCLUDED.entry_fingerprint,updated_at=now() RETURNING id",
+   {replacements:{attemptId,parentOrderId,userId,childId:child.id,tenantId:child.tenantId,storeId:child.storeId,paymentId:attempts[0].providerPaymentId,paymentAmount:paymentAmount.toString(),paymentCurrency:attempts[0].paymentCurrencyCode,localCurrency:child.localCurrencyCode,settlementCurrency:child.settlementCurrencyCode,localGross:child.localGrossMinor,settlementGross:child.settlementGrossMinor,calculated:calculated.toString(),fxVariance:fxVariance.toString(),allocationVariance:allocationVariance.toString(),paymentTotalVariance:paymentTotalVariance.toString(),commission:commission.toString(),recovery:recovery.toString(),reserve:reserve.toString(),expectedTransfer:expectedTransfer.toString(),actualTransfer:actualTransfer?.toString()??null,actualTransferVariance:actualTransferVariance?.toString()??null,transferId:transfer?.providerTransferId??null,transferStatus:transfer?.providerTransferStatus??null,fxRate:rate||null,fxSource:child.fxSource??null,status,fingerprint},type:QueryTypes.SELECT,transaction:tx});
+  await sequelize.query("INSERT INTO marketplace.parent_payment_fx_reconciliation_events(reconciliation_id,attempt_id,parent_order_id,user_id,tenant_id,event_key,event_type,metadata) VALUES(:id,:attemptId,:parentId,:userId,:tenantId,:eventKey,'fx_settlement_reconciled',CAST(:metadata AS jsonb)) ON CONFLICT(tenant_id,event_key) DO NOTHING",
+   {replacements:{id:upsert[0].id,attemptId,parentId:parentOrderId,userId,tenantId:child.tenantId,eventKey:"fx-settlement:"+attemptId+":"+child.id+":"+fingerprint,metadata:JSON.stringify({status,fxVarianceMinor:fxVariance.toString(),allocationVarianceMinor:allocationVariance.toString(),paymentTotalVarianceMinor:paymentTotalVariance.toString(),actualTransferVarianceMinor:actualTransferVariance?.toString()??null,providerTransferId:transfer?.providerTransferId??null})},transaction:tx});
+ }
+}
+
 export async function postMarketplacePlatformCommissionLedgerInTransaction(tx:any,userId:string,attemptId:string,parentOrderId:string,snapshot:any[]){
  const attempts=await sequelize.query<any>("SELECT provider_code AS \"providerCode\",provider_payment_id AS \"providerPaymentId\" FROM marketplace.parent_payment_attempts WHERE id=:attemptId AND parent_order_id=:parentOrderId AND user_id=:userId",
   {replacements:{attemptId,parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});

@@ -1,6 +1,6 @@
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
-import {applyMarketplaceSellerReserveHoldsInTransaction,reconcileMarketplaceSellerReserveRelease,postMarketplacePlatformCommissionLedgerInTransaction} from "./razorpay-route-service.js";
+import {applyMarketplaceSellerReserveHoldsInTransaction,reconcileMarketplaceSellerReserveRelease,postMarketplacePlatformCommissionLedgerInTransaction,postMarketplaceFxSettlementReconciliationInTransaction} from "./razorpay-route-service.js";
 import {assessTransferReversalTotal} from "./transfer-reversal-accounting.js";
 import {assessRefundWebhook,matchesMarketplaceRefund} from "./refund-webhook-policy.js";
 import {assessMarketplaceTransferSnapshot,matchesMarketplaceTransfer} from "./transfer-webhook-policy.js";
@@ -163,6 +163,7 @@ export async function reconcileMarketplaceRazorpayOrder(userId:string,parentOrde
    await sequelize.query("UPDATE marketplace.parent_order_events SET metadata=metadata||jsonb_build_object('resolved',true,'resolvedAt',now()) WHERE parent_order_id=:p AND user_id=:u AND event_type=:event AND COALESCE(metadata->>'resolved','false')<>'true'",{replacements:{p:parentOrderId,u:userId,event:"marketplace_route_transfer_attention"},transaction:tx});
    await applyMarketplaceSellerReserveHoldsInTransaction(tx,userId,a.id,parentOrderId,snapshot);
    await postMarketplacePlatformCommissionLedgerInTransaction(tx,userId,a.id,parentOrderId,snapshot);
+   await postMarketplaceFxSettlementReconciliationInTransaction(tx,userId,a.id,parentOrderId,snapshot);
   }
  });
  const reversalUpdates=await reconcileTransferReversals(userId,parentOrderId);

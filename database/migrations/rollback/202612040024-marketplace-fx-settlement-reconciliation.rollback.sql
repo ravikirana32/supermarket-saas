@@ -1,0 +1,6 @@
+BEGIN;
+DROP TRIGGER IF EXISTS parent_payment_fx_reconciliation_events_append_only ON marketplace.parent_payment_fx_reconciliation_events;
+DROP FUNCTION IF EXISTS marketplace.reject_parent_payment_fx_reconciliation_event_mutation_p407();
+DROP TABLE IF EXISTS marketplace.parent_payment_fx_reconciliation_events;
+DROP TABLE IF EXISTS marketplace.parent_payment_fx_reconciliations;
+COMMIT;
