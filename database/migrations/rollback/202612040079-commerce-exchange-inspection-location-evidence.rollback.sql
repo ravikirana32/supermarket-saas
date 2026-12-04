@@ -1,0 +1,8 @@
+BEGIN;
+ALTER TABLE commerce.order_exchange_inspection_lines
+ DROP CONSTRAINT order_exchange_inspection_disposition_location_check,
+ DROP CONSTRAINT order_exchange_inspection_batch_tenant_fk,
+ DROP CONSTRAINT order_exchange_inspection_location_tenant_fk,
+ DROP CONSTRAINT order_exchange_inspection_warehouse_tenant_fk,
+ DROP COLUMN batch_id,DROP COLUMN location_id,DROP COLUMN warehouse_id;
+COMMIT;

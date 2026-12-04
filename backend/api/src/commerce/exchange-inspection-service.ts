@@ -30,7 +30,7 @@ export async function listStoreOrderExchangeInspectionLines(tenantId:string,stor
   return sequelize.query<any>(`SELECT l.order_line_id AS "orderLineId",o.line_number AS "lineNumber",o.sku,o.product_name AS "productName",
    l.quantity::text AS "requestedQuantity",COALESCE(sum(i.quantity),0)::text AS "inspectedQuantity",
    GREATEST(l.quantity-COALESCE(sum(i.quantity),0),0)::text AS "remainingQuantity",
-   COALESCE(jsonb_agg(jsonb_build_object('quantity',i.quantity::text,'disposition',i.disposition,'note',i.note,'createdAt',i.created_at)
+   COALESCE(jsonb_agg(jsonb_build_object('quantity',i.quantity::text,'disposition',i.disposition,'warehouseId',i.warehouse_id,'locationId',i.location_id,'batchId',i.batch_id,'note',i.note,'createdAt',i.created_at)
     ORDER BY i.created_at) FILTER(WHERE i.id IS NOT NULL),'[]'::jsonb) AS inspections
    FROM commerce.order_exchange_quote_return_lines l JOIN commerce.order_lines o ON o.id=l.order_line_id
    LEFT JOIN commerce.order_exchange_inspection_lines i ON i.tenant_id=l.tenant_id AND i.quote_id=l.quote_id AND i.order_line_id=l.order_line_id
@@ -39,11 +39,11 @@ export async function listStoreOrderExchangeInspectionLines(tenantId:string,stor
  });
 }
 export async function inspectOrderExchangeReturnLine(tenantId:string,storeId:string,actorId:string,quoteId:string,input:{
- orderLineId:string;quantity:string;disposition:"restock"|"dispose";idempotencyKey:string;note:string;
+ orderLineId:string;quantity:string;disposition:"restock"|"dispose";idempotencyKey:string;warehouseId?:string|null;locationId?:string|null;batchId?:string|null;note:string;
 }){
  const quantity=canon(input.quantity);
- if(!/^[A-Za-z0-9._:-]{12,120}$/.test(input.idempotencyKey)||input.note.trim().length<5)fail("EXCHANGE_INSPECTION_METADATA_REQUIRED",400);
- const fp=hash({quoteId,orderLineId:input.orderLineId,quantity,disposition:input.disposition,note:input.note.trim()});
+ if(!/^[A-Za-z0-9._:-]{12,120}$/.test(input.idempotencyKey)||input.note.trim().length<5)fail("EXCHANGE_INSPECTION_METADATA_REQUIRED",400);\n if(input.disposition==="restock"&&(!input.warehouseId||!input.locationId))fail("EXCHANGE_INSPECTION_RESTOCK_LOCATION_REQUIRED",400);\n if(input.disposition==="dispose"&&(input.warehouseId||input.locationId||input.batchId))fail("EXCHANGE_INSPECTION_DISPOSE_LOCATION_FORBIDDEN",400);
+ const fp=hash({quoteId,orderLineId:input.orderLineId,quantity,disposition:input.disposition,warehouseId:input.warehouseId??null,locationId:input.locationId??null,batchId:input.batchId??null,note:input.note.trim()});
  return withTenantTransaction(tenantId,async tx=>{
   const q=await sequelize.query<any>(`SELECT id,status FROM commerce.order_exchange_quotes WHERE tenant_id=:tenantId AND store_id=:storeId AND id=:quoteId FOR UPDATE`,
    {replacements:{tenantId,storeId,quoteId},type:QueryTypes.SELECT,transaction:tx});
@@ -63,7 +63,7 @@ export async function inspectOrderExchangeReturnLine(tenantId:string,storeId:str
   const rows=await sequelize.query<any>(`INSERT INTO commerce.order_exchange_inspection_lines
    (tenant_id,quote_id,order_line_id,quantity,disposition,idempotency_key,request_fingerprint,note,inspected_by)
    VALUES(:tenantId,:quoteId,:lineId,:quantity,:disposition,:key,:fp,:note,:actor) RETURNING id,quantity::text AS quantity,disposition`,
-   {replacements:{tenantId,quoteId,lineId:input.orderLineId,quantity,disposition:input.disposition,key:input.idempotencyKey,fp,note:input.note.trim(),actor:actorId},type:QueryTypes.SELECT,transaction:tx});
+   {replacements:{tenantId,quoteId,lineId:input.orderLineId,quantity,disposition:input.disposition,warehouseId:input.warehouseId??null,locationId:input.locationId??null,batchId:input.batchId??null,key:input.idempotencyKey,fp,note:input.note.trim(),actor:actorId},type:QueryTypes.SELECT,transaction:tx});
   await sequelize.query(`INSERT INTO commerce.order_exchange_quote_events(tenant_id,quote_id,event_type,actor_user_id,metadata)
    VALUES(:tenantId,:quoteId,'inspection_line_recorded',:actor,CAST(:metadata AS jsonb))`,
    {replacements:{tenantId,quoteId,actor:actorId,metadata:JSON.stringify({inspectionLineId:rows[0].id,orderLineId:input.orderLineId,quantity,disposition:input.disposition})},transaction:tx});

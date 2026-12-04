@@ -3317,3 +3317,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P528 — Exchange replacement reservation compensation recovery
 - Added explicit compensation retry for exchange replacement inventory batches with unresolved partial stock holds. The action is store-scoped, MFA-protected and retains exception state until all active reservations are released.
 - GAP-211 remains PARTIAL.
+
+
+## P529 — Exchange return inspection location evidence
+- Added tenant-correlated warehouse/location/batch provenance to exchange inspection, with required destinations for new restock entries and destination-free disposal records. Legacy rows remain compatible.
+- GAP-211 remains PARTIAL; stock movement and disposal accounting are not yet delivered.

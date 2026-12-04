@@ -861,3 +861,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P528 implementation update — 2026-12-04
 - Store operators can retry compensation for exchange replacement reservation batches marked `compensation_required`. The service discovers all quote-linked active holds, retries idempotent release and retains the exception until none remain.
 - GAP-211 remains PARTIAL.
+
+
+## P529 implementation update — 2026-12-04
+- Store inspection captures warehouse/location/batch for restock disposition; destination is required for new restock writes and forbidden for disposal. Destination identity is part of idempotency and database tenant constraints.
+- Legacy records remain readable. Actual stock movement/COGS accounting remains open; GAP-211 remains PARTIAL.

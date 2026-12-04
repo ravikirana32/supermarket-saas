@@ -2023,3 +2023,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P528 — Exchange replacement reservation compensation recovery
 - Added an MFA-protected operator recovery action for `compensation_required` exchange stock batches. It discovers all active quote-linked inventory reservations, retries idempotent releases and only clears the exception after no active holds remain.
 - GAP-211 remains PARTIAL; exchange payment/refund collection and replacement fulfilment/COGS convergence remain open.
+
+
+## P529 — Exchange return inspection location evidence
+- Exchange restock inspection now records explicit warehouse/location and optional batch provenance. New restock writes require a destination; disposal records cannot specify one. Idempotency includes destination fields and tenant-correlated foreign keys validate location ownership.
+- Legacy rows without destination remain readable. Actual inventory movements and disposal COGS posting remain subsequent work. GAP-211 remains PARTIAL.
