@@ -43,3 +43,9 @@ Next product phase: P443
 ## Current checkpoint
 P442 — Supplier invoice exception audit history visibility.
 Implementation and documentation commits are recorded in the P442 phase history. Latest source checkpoint: see the current main branch head.
+
+
+## P443 checkpoint
+- P443 adds supplier PAN holder classification to the TDS withholding preview and audited CSV register; masked PAN remains the only PAN representation in reporting.
+- Contract authored but not executed. Local build, PostgreSQL/RLS and browser acceptance remain owner-deferred. GAP-204 remains PARTIAL for government issuer verification and official eTDS/FVU filing.
+- Next phase: P444. Continue from current main; do not replay historical phases.
