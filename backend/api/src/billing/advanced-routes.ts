@@ -389,6 +389,27 @@ billingAdvancedRouter.post("/billing/refund-disputes/:disputeId/evidence/submit"
  }catch(e){return next(e);}
 });
 
+billingAdvancedRouter.get("/billing/refund-disputes/evidence/submissions/reconciliation-queue",
+ requireTenantPermission("billing.refund.dispute.evidence.submission.read"),async(req,res,next)=>{
+ try{const limit=z.coerce.number().int().min(1).max(25).optional().parse(req.query.limit)??25;
+ return res.json({data:await listStaleRefundDisputeEvidenceSubmissions(req.tenant!.tenantId,undefined,limit)});}
+ catch(e){return next(e);}
+});
+billingAdvancedRouter.post("/billing/refund-disputes/evidence/submissions/reconcile-stale",requireRecentMfa,
+ requireTenantPermission("billing.refund.dispute.evidence.submission.reconcile"),async(req,res,next)=>{
+ try{
+  const p=z.object({note:z.string().trim().min(8).max(500),limit:z.number().int().min(1).max(25).default(10)}).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const due=await listStaleRefundDisputeEvidenceSubmissions(req.tenant!.tenantId,undefined,p.data.limit);
+  const items=[];
+  for(const submission of due){
+   try{const result=await reconcileRefundDisputeEvidenceSubmission(req.tenant!.tenantId,req.auth!.userId,submission.disputeId,submission.id,p.data.note);items.push({submissionId:submission.id,disputeId:submission.disputeId,result});}
+   catch(error){items.push({submissionId:submission.id,disputeId:submission.disputeId,error:error instanceof Error?error.message:"RECONCILIATION_FAILED"});}
+  }
+  return res.json({data:{selected:due.length,completed:items.filter(x=>x.result).length,failed:items.filter(x=>x.error).length,items}});
+ }catch(e){return next(e);}
+});
+
 billingAdvancedRouter.post("/billing/refund-disputes/:disputeId/evidence/submissions/reconcile-stale",requireRecentMfa,
  requireTenantPermission("billing.refund.dispute.evidence.submission.reconcile"),async(req,res,next)=>{
  try{

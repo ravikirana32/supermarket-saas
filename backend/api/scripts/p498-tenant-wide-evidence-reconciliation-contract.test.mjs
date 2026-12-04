@@ -1,0 +1,7 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/billing/refund-dispute-evidence-submission.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../src/billing/advanced-routes.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../../apps/superadmin/src/RefundDisputesPanel.tsx",import.meta.url),"utf8");
+test("P498 tenant-wide stale evidence queue is tenant scoped, age bounded and returns dispute/provider identity",()=>{assert.match(service,/disputeId:string\|undefined/);assert.match(service,/s\.tenant_id=:tenantId/);assert.match(service,/s\.updated_at<=now\(\)-interval '5 minutes'/);assert.match(service,/d\.provider_dispute_id AS "providerDisputeId"/);assert.match(service,/LIMIT :take/);});
+test("P498 tenant-wide reconciliation is MFA and permission gated and batch bounded",()=>{assert.match(routes,/evidence\/submissions\/reconciliation-queue/);assert.match(routes,/evidence\/submissions\/reconcile-stale/);assert.match(routes,/requireRecentMfa/);assert.match(routes,/billing\.refund\.dispute\.evidence\.submission\.reconcile/);assert.match(routes,/max\(25\)/);});
+test("P498 RefundDisputes UI shows cross-dispute queue and controlled batch action",()=>{assert.match(ui,/Tenant-wide aged evidence reconciliation/);assert.match(ui,/Load tenant reconciliation queue/);assert.match(ui,/Reconcile tenant queue \(up to 25\)/);});

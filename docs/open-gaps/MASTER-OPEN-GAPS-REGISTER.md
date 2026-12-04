@@ -2491,3 +2491,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P497 — Superadmin chargeback posting execution control
 - Added a Superadmin action to process up to 100 due internal chargeback ledger postings using the existing MFA-protected finance endpoint, with outcome totals and refreshed queue state.
 - This does not invoke external provider chargeback APIs. GAP-139 remains PARTIAL; no gap-count/status promotion.
+
+
+### P498 — tenant-wide aged evidence reconciliation
+- Extended aged provider evidence discovery and reconciliation across the active tenant, not only a selected dispute. The queue returns dispute/provider identity; the UI previews records and allows a bounded batch of up to 25. Each item is reconciled against its own dispute identity with isolated results.
+- Recent MFA and existing reconciliation permission are required. No blind resend or financial mutation. GAP-102 remains PARTIAL pending provider-specific certification and runtime acceptance. No global gap-count/status promotion.

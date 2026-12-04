@@ -381,16 +381,18 @@ export async function reconcileRefundDisputeEvidenceSubmission(
 /** Return only aged provider-ambiguous submissions that have a provider reference.
  * A five-minute quiet period avoids racing an in-flight synchronous provider request.
  */
-export async function listStaleRefundDisputeEvidenceSubmissions(tenantId:string,disputeId:string,limit=25){
+export async function listStaleRefundDisputeEvidenceSubmissions(tenantId:string,disputeId:string|undefined,limit=25){
  const take=Number.isInteger(limit)?Math.max(1,Math.min(25,limit)):25;
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
-  SELECT id,dispute_id AS "disputeId",status,provider_submission_id AS "providerSubmissionId",
-    updated_at AS "updatedAt"
-  FROM billing.refund_dispute_evidence_submissions
-  WHERE tenant_id=:tenantId AND dispute_id=:disputeId
-    AND status IN ('outcome_unknown','submitting','provider_processing')
-    AND provider_submission_id IS NOT NULL
-    AND updated_at<=now()-interval '5 minutes'
-  ORDER BY updated_at,id LIMIT :take`,
-  {replacements:{tenantId,disputeId,take},type:QueryTypes.SELECT,transaction:tx}));
+  SELECT s.id,s.dispute_id AS "disputeId",d.provider_code AS "providerCode",
+    d.provider_dispute_id AS "providerDisputeId",s.status,
+    s.provider_submission_id AS "providerSubmissionId",s.updated_at AS "updatedAt"
+  FROM billing.refund_dispute_evidence_submissions s
+  JOIN billing.refund_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
+  WHERE s.tenant_id=:tenantId AND (:disputeId IS NULL OR s.dispute_id=:disputeId)
+    AND s.status IN ('outcome_unknown','submitting','provider_processing')
+    AND s.provider_submission_id IS NOT NULL
+    AND s.updated_at<=now()-interval '5 minutes'
+  ORDER BY s.updated_at,s.id LIMIT :take`,
+  {replacements:{tenantId,disputeId:disputeId??null,take},type:QueryTypes.SELECT,transaction:tx}));
 }

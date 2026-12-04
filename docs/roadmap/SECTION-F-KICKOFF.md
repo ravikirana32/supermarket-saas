@@ -711,3 +711,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P497 implementation update — 2026-12-04
 - Superadmin chargeback posting queue now exposes a due-posting execution control (up to 100) backed by the existing finance journal-management + recent-MFA endpoint, with examined/posted/blocked/failed totals and queue refresh.
 - GAP-139 remains PARTIAL because external provider chargeback automation and runtime/provider acceptance are not supplied by internal ledger posting.
+
+
+## P498 implementation update — 2026-12-04
+- Extended aged evidence submission reconciliation to a tenant-wide queue with provider/dispute identity, preview and bounded batch processing across disputes. Every item uses its own dispute ID and the existing identity-checked provider lookup; per-item failures remain isolated.
+- Recent MFA and existing reconciliation permission remain required. GAP-102 remains PARTIAL.

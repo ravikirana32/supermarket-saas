@@ -33,9 +33,13 @@ export default function RefundDisputesPanel({ request, setError, setNotice }: Pr
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [submissionNote, setSubmissionNote] = useState("");
   const [staleBatchNote,setStaleBatchNote]=useState("");
+  const [tenantStaleQueue,setTenantStaleQueue]=useState<Row[]>([]);
+  const [tenantStaleNote,setTenantStaleNote]=useState("");
   const [reconcileNotes, setReconcileNotes] = useState<Record<string, string>>({});
   const [ackNotes, setAckNotes] = useState<Record<string, string>>({});
 
+  const loadTenantStaleQueue=async()=>{setBusy(true);setError("");try{const data=await request("/billing/refund-disputes/evidence/submissions/reconciliation-queue?limit=25") as Row[];setTenantStaleQueue(data);setNotice(`Loaded ${data.length} aged provider evidence submissions across this tenant.`);}catch(error){setError(error instanceof Error?error.message:"Unable to load tenant evidence reconciliation queue");}finally{setBusy(false);}};
+  const reconcileTenantStaleQueue=async()=>{if(tenantStaleNote.trim().length<8)return;setBusy(true);setError("");try{const result=await request("/billing/refund-disputes/evidence/submissions/reconcile-stale","POST",{note:tenantStaleNote.trim(),limit:25}) as Row;setNotice(`Tenant evidence reconciliation: ${text(result.completed,"0")} completed, ${text(result.failed,"0")} failed.`);const data=await request("/billing/refund-disputes/evidence/submissions/reconciliation-queue?limit=25") as Row[];setTenantStaleQueue(data);const refreshed=await refresh();if(selected){const current=refreshed.find(row=>String(row.id)===String(selected.id))??selected;await refreshSelected(current);}}catch(error){setError(error instanceof Error?error.message:"Tenant evidence reconciliation failed");}finally{setBusy(false);}};
   const refresh = useCallback(async () => {
     setBusy(true); setError("");
     try {
@@ -196,6 +200,14 @@ export default function RefundDisputesPanel({ request, setError, setNotice }: Pr
     <section className="panel">
       <h2>Refund dispute operations</h2>
       <p>Manage provider disputes, evidence files, submission status, provider synchronization and response deadlines. Provider evidence acceptance does not mean the dispute was won or a refund was financially confirmed.</p>
+      <section aria-label="Tenant-wide aged evidence reconciliation">
+        <h3>Aged provider evidence submissions across this tenant</h3>
+        <p>Only submissions at least five minutes old with a provider reference are listed. Batch reconciliation checks provider status; it never resends evidence automatically.</p>
+        <div className="actions"><button className="secondary" disabled={busy} onClick={loadTenantStaleQueue}>Load tenant reconciliation queue</button></div>
+        {tenantStaleQueue.length>0&&<div className="table-wrap"><table><thead><tr><th>Dispute</th><th>Provider</th><th>Submission</th><th>Status</th><th>Last updated</th></tr></thead><tbody>{tenantStaleQueue.map(row=><tr key={String(row.id)}><td>{text(row.providerDisputeId)}<small>{text(row.disputeId)}</small></td><td>{text(row.providerCode)}</td><td><code>{text(row.providerSubmissionId)}</code></td><td>{text(row.status)}</td><td>{localDateTime(String(row.updatedAt??""))}</td></tr>)}</tbody></table></div>}
+        <label>Tenant batch reconciliation note<textarea rows={2} value={tenantStaleNote} onChange={event=>setTenantStaleNote(event.target.value)} placeholder="Document why aged provider submissions are being reconciled"/></label>
+        <button disabled={busy||tenantStaleNote.trim().length<8} onClick={reconcileTenantStaleQueue}>Reconcile tenant queue (up to 25)</button>
+      </section>
       <div className="fields">
         <label>Dispute status<select value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{["open", "evidence_submitted", "won", "lost", "closed"].map(value => <option key={value}>{value}</option>)}</select></label>
         <label>Deadline alerts<select value={alertStatus} onChange={event => setAlertStatus(event.target.value)}><option value="open">Open alerts</option><option value="acknowledged">Acknowledged alerts</option><option value="">All alerts</option></select></label>

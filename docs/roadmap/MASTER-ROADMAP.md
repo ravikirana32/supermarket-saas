@@ -1874,3 +1874,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P497 — Superadmin chargeback posting execution control
 - Exposed the existing bounded finance chargeback posting reconciliation worker directly in the Superadmin dispute workspace. Operators with finance journal-management permission and recent MFA can process up to 100 due outbox entries and see examined/posted/blocked/failed totals, then refresh the queue.
 - This executes internal accounting postings only; it does not call an external PSP chargeback API. GAP-139 remains PARTIAL for provider-native dispute automation and runtime/provider acceptance.
+
+
+## P498 — Tenant-wide aged evidence reconciliation
+- Expanded aged provider evidence submission discovery from one dispute to the active tenant, returning provider/dispute identity and bounded records. Added a tenant-wide queue preview and batch reconcile action in RefundDisputes, capped at 25 and gated by recent MFA plus existing reconciliation permission.
+- Each item remains correlated to its dispute and uses the existing provider identity-checked lookup and append-only event history. GAP-102 remains PARTIAL pending provider-specific certification and runtime acceptance.
