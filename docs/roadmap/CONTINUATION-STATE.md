@@ -271,3 +271,10 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - Opening credit ledger is user-entered; this remains preliminary internal calculation, not statutory set-off or GSTN filing. GAP-203 remains PARTIAL.
 - Contract authored but not executed. Migration/rollback, build, PostgreSQL/RLS/concurrency, API/browser and tax-advisor acceptance remain owner-deferred.
 - Next phase: P479. Continue from current main without replaying history.
+
+
+## P479 checkpoint
+- Added tenant-scoped opening electronic cash ledger and opening tax liability evidence by return period, with functional-currency checks, idempotency, independent MFA review and append-only audit.
+- Approved evidence is included in GST pack; missing evidence is warned. Portal balances are manually transcribed and not verified. GAP-203 remains PARTIAL.
+- Contract authored but not executed. Migration/rollback, build, PostgreSQL/RLS/concurrency, API/browser and tax-advisor acceptance remain owner-deferred.
+- Next phase: P480. Continue from current main without replaying history.
