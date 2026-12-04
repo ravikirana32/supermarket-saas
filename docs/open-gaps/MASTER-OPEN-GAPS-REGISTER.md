@@ -2272,3 +2272,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P444 implementation update — Supplier TDS filing data-readiness
 - Added a finance-MFA-protected tenant-scoped preflight and Store Admin summary for missing TDS section, supplier PAN profile/manual review, PAN holder classification and payment journal evidence. The bounded scan returns no PAN material and is explicitly not a statutory validation or filing service.
 - GAP-204 remains PARTIAL: government issuer verification, official eTDS/FVU file generation/validation/submission and statutory acceptance remain dependent on an authorized integration and external evidence. No count/status promotion.
+
+## P445 implementation update — Outward GST rate-wise summary
+- Added tenant-scoped rate-component aggregation for POS and completed paid/refunded ecommerce outward lines, exposed in Store Admin with line count, taxable value and CGST/SGST/IGST/cess totals.
+- GAP-203 remains PARTIAL: HSN/SAC statutory classification, full return adjustments/reconciliation, reverse charge and official GSTR filing remain. No count/status promotion; local runtime validation remains owner-deferred.
