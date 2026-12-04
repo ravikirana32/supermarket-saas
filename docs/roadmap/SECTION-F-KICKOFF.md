@@ -649,5 +649,5 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - GAP-182 remains PARTIAL for accounting journal mapping, provider sandbox acceptance, finance sign-off and runtime validation. Contract authored, not executed; migration/rollback, PostgreSQL/concurrency, build and browser acceptance owner-deferred.
 
 ## Section F — P485 implementation update — 2026-12-04
-- Corrected live seller reserve cash-clearing journal account mapping to `1010-PAYMENT-CLEARING`, matching established platform payment posting and P484 historical backfill. Seller payable, reserve payable and recovery receivable mappings remain intact.
-- Added source contract coverage. GAP-182 remains PARTIAL for finance sign-off, provider sandbox and runtime accounting acceptance; local PostgreSQL/build/concurrency/Superadmin acceptance remains owner-deferred.
+- Bound Superadmin reserve hold/release journal references and accounting exception joins to the reserve tenant. Added a bounded latest-100 exception detail list to the authorized platform response.
+- Preserved P484's dedicated marketplace seller cash-clearing account. GAP-182 remains PARTIAL for finance sign-off, provider sandbox and runtime accounting acceptance; local PostgreSQL/RLS/build/query-performance/Superadmin acceptance remains owner-deferred.
