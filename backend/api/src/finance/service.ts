@@ -198,7 +198,7 @@ export async function closeFiscalPeriod(tenantId:string,userId:string,periodId:s
      WHERE l.tenant_id=r.tenant_id AND l.journal_entry_id=j.id) gl ON true
     WHERE r.tenant_id=:tenantId AND r.method='cash' AND r.status='confirmed'
      AND r.created_at::date BETWEEN :start::date AND :end::date
-    HAVING j.id IS NULL OR j.status<>'posted' OR gl.line_count<>1 OR gl.cash_credit<>r.amount_minor
+     AND (j.id IS NULL OR j.status<>'posted' OR gl.line_count<>1 OR gl.cash_credit<>r.amount_minor)
    ) unmatched) AS pos_cash_refunds_unmatched`,
    {replacements:{tenantId,start:p.starts_on,end:p.ends_on},type:QueryTypes.SELECT,transaction:tx});
   const blockers=[{code:"BANK_STATEMENT_LINES_UNMATCHED",count:Number(reconciliation[0].bank_unmatched)},

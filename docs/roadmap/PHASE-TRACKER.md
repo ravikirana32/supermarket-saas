@@ -2815,3 +2815,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Extended fiscal period close blockers to include confirmed POS cash bills without a posted `pos_bill` journal whose account-1000 debit exactly matches cash tenders, and confirmed cash refunds without a posted `pos_refund` journal whose account-1000 credit exactly matches the refund.
 - The gate reports separate unmatched sale and refund counts and preserves the existing reconciliation blockers.
 - GAP-210 remains PARTIAL for operational bank-feed automation and local finance acceptance. PostgreSQL/query-plan, RLS, build and API validation remain owner-deferred.
+
+
+## P421 — POS refund fiscal-close query correction
+- Corrected the P420 cash refund mismatch query to use row-level `WHERE` predicates rather than `HAVING` on a non-grouped query.
+- Added a focused regression contract. PostgreSQL execution and fiscal-close API acceptance remain owner-deferred.
