@@ -15,6 +15,7 @@ import {createSupplierInvoiceRcmPaymentRequest,reviewSupplierInvoiceRcmPaymentRe
 import {exportGstReturnPreparationPack} from "./gst-return-preparation-pack-service.js";
 import {createSupplierTdsPaymentRequest,reviewSupplierTdsPaymentRequest,listSupplierTdsPaymentRequests,listOutstandingSupplierTdsLiabilityAccounts} from "./supplier-tds-payment-service.js";
 import {getGstComponentReconciliation} from "./gst-component-reconciliation-service.js";
+import {exportSupplierTdsCompliancePack} from "./supplier-tds-compliance-pack-service.js";
 import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
 import {z} from "zod";
 import {createAccountingExport,listAccountingExportRuns} from "./accounting-export-service.js";
@@ -372,6 +373,18 @@ financeRouter.get("/finance/reports/gst-component-reconciliation",requireTenantP
  try{const p=z.object({from:z.string().date(),to:z.string().date()}).strict().safeParse(req.query);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await getGstComponentReconciliation(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.get("/finance/reports/supplier-tds-compliance-pack",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({from:z.string().date(),to:z.string().date()}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const result=await exportSupplierTdsCompliancePack(req.tenant!.tenantId,req.auth!.userId,p.data);
+  res.setHeader("content-type","application/json; charset=utf-8");
+  res.setHeader("content-disposition",`attachment; filename="${result.fileName}"`);
+  res.setHeader("x-export-sha256",result.sha256);
+  res.setHeader("x-export-id",result.exportId);
+  res.setHeader("x-export-row-count",String(result.rowCount));
+  return res.status(200).send(result.content);
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/reports/financial-summary",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
