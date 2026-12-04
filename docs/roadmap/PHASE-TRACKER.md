@@ -2651,3 +2651,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Recovery verifies the Razorpay transfer's source payment, seller account, amount, currency and parent/child metadata before issuing an idempotent transfer reversal. Provider reversal history and cumulative `amount_reversed` are checked before marking recovery confirmed.
 - Pending and ambiguous outcomes are persisted with the same stable idempotency key; failed/unavailable recovery is recorded as a seller-receivable shortfall instead of silently dropping the loss.
 - Added tenant/customer-scoped recovery rows, append-only recovery events, RLS and rollback migration. GAP-182 remains PARTIAL for platform reserve/future-payout netting, monitoring UI and provider sandbox acceptance.
+
+
+## P395 — Seller-receivable future-payout netting
+- Marketplace split-payout preparation now reserves eligible seller-receivable shortfalls, oldest first, against the same store's future INR seller net proceeds after commission. The Razorpay split amount is reduced by the reserved offset and the allocation snapshot carries the recovery rows.
+- Reservations remain outstanding until the parent payment capture and transfer reconciliation succeed. Successful capture atomically reduces both the receivable and reservation; retries cannot reserve the same amount twice. Failed/ambiguous payment attempts retain reservations for reconciliation rather than prematurely clearing debt.
+- `parent_payment_transfers.recovery_offset_minor` records the deduction for completed transfers; immutable recovery events record reservation and application. GAP-182 remains PARTIAL for platform-wide reserve controls and finance monitoring UI; provider sandbox/runtime acceptance remains owner-deferred.

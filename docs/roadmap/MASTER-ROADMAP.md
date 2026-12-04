@@ -1666,3 +1666,4 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 | P393 | Live-traffic marketplace delivery rerouting | Source delivered - runtime pending | Signed carrier location ingestion, throttled Google Routes TRAFFIC_AWARE rerouting, traffic/static duration comparison, per-store ETA updates and append-only route revision history |
 | P394 | Lost-dispute seller transfer recovery | Source delivered - runtime pending | Idempotent Razorpay transfer reversals for lost parent disputes, provider identity and cumulative reversal verification, ambiguous-outcome protection and durable seller-receivable shortfall ledger |
+| P395 | Seller-receivable future-payout netting | Source delivered - runtime pending | Reserve seller recovery shortfalls against future Razorpay split payouts, preserve retry safety, finalize only after captured transfer reconciliation and record the offset in transfer snapshots |

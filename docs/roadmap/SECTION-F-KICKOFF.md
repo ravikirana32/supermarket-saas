@@ -334,3 +334,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Lost marketplace disputes now trigger idempotent seller transfer reversal attempts against the original Razorpay transfer. Provider transfer identity, amount, recipient and cumulative reversal totals are verified.
 - Ambiguous provider outcomes remain reserved as `outcome_unknown` for same-key reconciliation. Unrecoverable balances become explicit seller-receivable shortfalls with append-only evidence.
 - GAP-182 remains PARTIAL for platform reserve/future-payout netting, finance monitoring UI and provider sandbox acceptance. Local migration/RLS/build/provider acceptance remains owner-deferred.
+
+
+## Section F — P395 implementation update — 2026-12-04
+- Future Razorpay seller payouts now reserve existing seller-receivable shortfalls from the same store before transfer instructions are generated. Commission remains separate; the seller transfer amount is reduced by the recovery offset.
+- Reservation is recorded in the payment allocation snapshot and recovery event log. It is finalized only after payment capture and transfer reconciliation; ambiguous attempts retain the reservation for safe reconciliation.
+- Added `recovery_offset_minor` to transfer ledger rows and rollback migration. GAP-182 remains PARTIAL for platform-wide reserve controls and finance monitoring UI. Local database/provider acceptance remains owner-deferred.

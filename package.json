@@ -299,7 +299,8 @@
     "test:p389-moving-average-cost-contract": "node --test scripts/p389-moving-average-cost-contract.test.mjs",
     "test:p391-journal-reversal-governance": "node --test scripts/p391-journal-reversal-governance.test.mjs",
     "test:p392-marketplace-dispute-convergence": "node --test scripts/p392-marketplace-dispute-convergence.test.mjs",
-    "test:p394-marketplace-dispute-transfer-recovery": "node --test scripts/p394-marketplace-dispute-transfer-recovery.test.mjs"
+    "test:p394-marketplace-dispute-transfer-recovery": "node --test scripts/p394-marketplace-dispute-transfer-recovery.test.mjs",
+    "test:p395-marketplace-seller-recovery-netting": "node --test scripts/p395-marketplace-seller-recovery-netting.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.0",
