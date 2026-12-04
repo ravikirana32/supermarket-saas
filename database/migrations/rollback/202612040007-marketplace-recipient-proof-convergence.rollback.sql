@@ -1,0 +1,11 @@
+BEGIN;
+ALTER TABLE delivery.deliveries DROP CONSTRAINT IF EXISTS deliveries_external_parent_leg_fk;
+DROP INDEX IF EXISTS delivery.deliveries_external_parent_leg_idx;
+ALTER TABLE delivery.deliveries DROP CONSTRAINT IF EXISTS deliveries_external_parent_link_pair_ck;
+ALTER TABLE delivery.deliveries DROP COLUMN IF EXISTS external_carrier_parent_leg_id,DROP COLUMN IF EXISTS external_carrier_parent_user_id;
+ALTER TABLE marketplace.parent_order_delivery_legs DROP COLUMN IF EXISTS proof_confirmed_by,DROP COLUMN IF EXISTS proof_confirmed_at;
+UPDATE marketplace.parent_order_delivery_legs SET leg_status='awaiting_recipient_proof' WHERE leg_status='delivered';
+ALTER TABLE marketplace.parent_order_delivery_legs DROP CONSTRAINT IF EXISTS parent_order_delivery_legs_leg_status_check;
+ALTER TABLE marketplace.parent_order_delivery_legs ADD CONSTRAINT parent_order_delivery_legs_leg_status_check CHECK(leg_status IN ('queued','picked_up','in_transit','awaiting_recipient_proof','attention_required'));
+ALTER TABLE marketplace.parent_order_delivery_legs DROP CONSTRAINT IF EXISTS parent_order_delivery_legs_id_user_uq;
+COMMIT;

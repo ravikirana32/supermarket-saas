@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const marketplace=fs.readFileSync(new URL("../marketplace/parent-delivery-service.ts",import.meta.url),"utf8");
+const delivery=fs.readFileSync(new URL("./service.ts",import.meta.url),"utf8");
+const app=fs.readFileSync(new URL("../../../../apps/customer-mobile/App.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../../database/migrations/202612040007-marketplace-recipient-proof-convergence.sql",import.meta.url),"utf8");
+test("P384 signed carrier mirror binds each child delivery to its parent run and leg",()=>{assert.match(marketplace,/external_carrier_parent_user_id=:parentUserId/);assert.match(marketplace,/external_carrier_parent_leg_id=:parentLegId/);assert.match(migration,/UPDATE delivery\.deliveries d SET external_carrier_parent_user_id/);});
+test("P384 native OTP proof atomically confirms parent leg and recalculates parent run status",()=>{assert.match(delivery,/external_carrier_parent_leg_id AS "parentLegId"/);assert.match(delivery,/set_config\('app\.user_id',:parentUserId,true\)/);assert.match(delivery,/recipient_proof_confirmed/);assert.match(delivery,/total\.delivered===total\.total\?"delivered"/);});
+test("P384 carrier delivered remains proof-pending until native OTP/signature/photo",()=>{assert.match(marketplace,/mapped==="delivered"\?"awaiting_recipient_proof"/);assert.match(delivery,/OTP-verified proof of delivery captured/);});
+test("P384 exposes proof confirmation time in customer marketplace tracking",()=>{assert.match(marketplace,/proof_confirmed_at AS "proofConfirmedAt"/);assert.match(app,/Recipient proof confirmed/);});
+test("P384 persists proof actor/time and supports delivered leg state",()=>{assert.match(migration,/proof_confirmed_at TIMESTAMPTZ/);assert.match(migration,/proof_confirmed_by UUID/);assert.match(migration,/leg_status IN \('queued'.*'delivered'\)/);});

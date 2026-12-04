@@ -563,7 +563,7 @@ export async function issueDeliveryProofOtp(t:string,u:string,d:string){
 export async function submitDeliveryProof(t:string,u:string,d:string,i:{recipientName:string;signatureText:string;otpCode:string;photoDataUrl?:string|null}){
  const photo=i.photoDataUrl?parseDeliveryPhotoDataUrl(i.photoDataUrl):null,hashSecret=process.env.DELIVERY_OTP_HASH_SECRET;if(!hashSecret)throw fail("DELIVERY_OTP_HASH_SECRET_NOT_CONFIGURED",503);
  const result=await withTenantTransaction(t,async tx=>{
-  const r=await sequelize.query<any>("SELECT order_id,status FROM delivery.deliveries WHERE tenant_id=:t AND id=:d AND assigned_driver_user_id=:u FOR UPDATE",{replacements:{t,d,u},type:QueryTypes.SELECT,transaction:tx});
+  const r=await sequelize.query<any>("SELECT order_id,status,external_carrier_run_id AS \"parentRunId\",external_carrier_parent_user_id AS \"parentUserId\",external_carrier_parent_leg_id AS \"parentLegId\" FROM delivery.deliveries WHERE tenant_id=:t AND id=:d AND assigned_driver_user_id=:u FOR UPDATE",{replacements:{t,d,u},type:QueryTypes.SELECT,transaction:tx});
   if(!r.length)throw fail("DELIVERY_NOT_ASSIGNED_TO_DRIVER",403);if(r[0].status!=="in_transit")throw fail("DELIVERY_MUST_BE_IN_TRANSIT_FOR_PROOF",409);
   const c=await sequelize.query<any>("SELECT id,code_hash,attempt_count,status FROM delivery.delivery_proof_challenges WHERE tenant_id=:t AND delivery_id=:d AND driver_user_id=:u AND status IN ('sent','locked') AND expires_at>now() ORDER BY sent_at DESC LIMIT 1 FOR UPDATE",{replacements:{t,d,u},type:QueryTypes.SELECT,transaction:tx});
   if(!c.length)return {error:"DELIVERY_OTP_REQUIRED_OR_EXPIRED"};if(c[0].status==="locked"||c[0].attempt_count>=5)return {error:"DELIVERY_OTP_ATTEMPTS_EXCEEDED"};
@@ -574,7 +574,29 @@ export async function submitDeliveryProof(t:string,u:string,d:string,i:{recipien
   await sequelize.query("INSERT INTO delivery.delivery_proofs(tenant_id,delivery_id,driver_user_id,recipient_name,signature_text,photo_mime,photo_bytes) VALUES(:t,:d,:u,:r,:s,:m,:b)",{replacements:{t,d,u,r:i.recipientName.trim(),s:i.signatureText.trim(),m:photo?.mimeType??null,b:photo?.bytes??null},transaction:tx});
   await sequelize.query("UPDATE delivery.deliveries SET status='delivered',delivered_at=now(),updated_at=now() WHERE tenant_id=:t AND id=:d",{replacements:{t,d},transaction:tx});
   await sequelize.query("INSERT INTO delivery.delivery_events(tenant_id,delivery_id,event_type,from_status,to_status,note,actor_user_id) VALUES(:t,:d,'delivery_proof_submitted','in_transit','delivered','OTP-verified proof of delivery captured',:u)",{replacements:{t,d,u},transaction:tx});
-  return {deliveryId:d,status:"delivered",photoIncluded:Boolean(photo),otpVerified:true};
+  let parentDeliverySync:any=null;
+  if(r[0].parentRunId&&r[0].parentUserId&&r[0].parentLegId){
+   await sequelize.query("SELECT set_config('app.user_id',:parentUserId,true)",{replacements:{parentUserId:r[0].parentUserId},transaction:tx});
+   const parentLeg=await sequelize.query<any>(\`SELECT id,run_id AS "runId",parent_order_id AS "parentOrderId",leg_status AS "legStatus" FROM marketplace.parent_order_delivery_legs
+    WHERE id=:parentLegId AND run_id=:runId AND user_id=:parentUserId AND tenant_id=:tenantId AND delivery_id=:deliveryId FOR UPDATE\`,
+    {replacements:{parentLegId:r[0].parentLegId,runId:r[0].parentRunId,parentUserId:r[0].parentUserId,tenantId:t,deliveryId:d},type:QueryTypes.SELECT,transaction:tx});
+   if(!parentLeg.length)throw fail("MARKETPLACE_PARENT_DELIVERY_LEG_LINK_INVALID",409);
+   if(parentLeg[0].legStatus!=="delivered"){
+    await sequelize.query(\`UPDATE marketplace.parent_order_delivery_legs SET leg_status='delivered',carrier_status='recipient_proof_confirmed',proof_confirmed_at=now(),proof_confirmed_by=:driverUserId,updated_at=now()
+     WHERE id=:parentLegId AND run_id=:runId AND user_id=:parentUserId\`,
+     {replacements:{driverUserId:u,parentLegId:r[0].parentLegId,runId:r[0].parentRunId,parentUserId:r[0].parentUserId},transaction:tx});
+    const totals=await sequelize.query<any>(\`SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE leg_status='delivered')::int AS delivered,COUNT(*) FILTER(WHERE leg_status='attention_required')::int AS attention,COUNT(*) FILTER(WHERE leg_status='awaiting_recipient_proof')::int AS proofPending,COUNT(*) FILTER(WHERE leg_status IN ('picked_up','in_transit'))::int AS moving
+     FROM marketplace.parent_order_delivery_legs WHERE run_id=:runId AND user_id=:parentUserId\`,
+     {replacements:{runId:r[0].parentRunId,parentUserId:r[0].parentUserId},type:QueryTypes.SELECT,transaction:tx});
+    const total=totals[0],runStatus=total.delivered===total.total?"delivered":total.attention>0||total.proofPending>0?"attention_required":total.moving>0?"in_transit":"dispatched";
+    await sequelize.query("UPDATE marketplace.parent_order_delivery_runs SET status=:status,last_error=CASE WHEN :status='delivered' THEN NULL ELSE last_error END,updated_at=now() WHERE id=:runId AND user_id=:parentUserId",
+     {replacements:{status:runStatus,runId:r[0].parentRunId,parentUserId:r[0].parentUserId},transaction:tx});
+    await sequelize.query("INSERT INTO marketplace.parent_order_delivery_run_events(run_id,parent_order_id,user_id,event_type,metadata) VALUES(:runId,:parentOrderId,:parentUserId,'recipient_proof_confirmed',CAST(:metadata AS jsonb))",
+     {replacements:{runId:r[0].parentRunId,parentOrderId:parentLeg[0].parentOrderId,parentUserId:r[0].parentUserId,metadata:JSON.stringify({parentLegId:r[0].parentLegId,tenantId:t,deliveryId:d,driverUserId:u,proofMethod:"otp_signature_photo",runStatus})},transaction:tx});
+    parentDeliverySync={runId:r[0].parentRunId,legId:r[0].parentLegId,status:"delivered",runStatus};
+   }else parentDeliverySync={runId:r[0].parentRunId,legId:r[0].parentLegId,status:"delivered",duplicate:true};
+  }
+  return {deliveryId:d,status:"delivered",photoIncluded:Boolean(photo),otpVerified:true,parentDeliverySync};
  });
  if("error" in result)throw fail(result.error,400);return result;
 }

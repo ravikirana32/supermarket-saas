@@ -2569,3 +2569,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Export includes masked PAN, taxpayer class, taxable base, rate, TDS amount, certificate reference and posted journal ID; nil-rate certificate taxable bases are included.
 - Added formula-injection protection, SHA-256 digest and append-only tenant audit. This is an accountant register, not an official eTDS/FVU filing file.
 - GAP-204 remains PARTIAL for issuer verification, secure document storage, official statutory filing and three-way exception resolution. Local validation remains owner-deferred.
+
+
+## P384 — Native recipient proof convergence for marketplace delivery runs
+- Signed carrier webhook synchronization now persists parent user/leg mapping on each child delivery; migration backfills existing linked deliveries.
+- Successful native OTP/signature/photo proof updates child delivery and parent leg in the same PostgreSQL transaction under tenant and parent-user RLS contexts.
+- Parent run is marked delivered only when all store legs have native recipient proof. Carrier-reported delivered remains proof-pending. Customer tracking displays per-store proof confirmation time.
+- GAP-198 remains PARTIAL for named carrier qualification, automated exception recovery and provider acceptance. Local validation remains owner-deferred.

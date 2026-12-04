@@ -265,3 +265,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added a bounded, finance-MFA-protected supplier TDS register CSV with masked PAN, legal entity, taxable base, effective rate, withheld amount, certificate and journal references.
 - The export includes nil-rate certificate taxable bases, blocks formula injection, returns a SHA-256 digest and records an immutable tenant audit row. It is not an official eTDS/FVU filing file.
 - GAP-204 remains PARTIAL for issuer verification, secure document storage, official statutory filing and three-way exception resolution. Local validation remains owner-deferred.
+
+
+## Section F — P384 implementation update — 2026-12-04
+- Added durable child delivery to parent run/leg mapping during signed carrier webhook sync, including a backfill for already-linked rows.
+- Native OTP/signature/photo proof now atomically marks the child delivery and corresponding parent leg delivered; parent run becomes delivered only when every store leg has proof. Customer tracking shows proof confirmation time.
+- GAP-198 remains PARTIAL for named carrier qualification, provider acceptance and automated exception recovery. Local validation remains owner-deferred.
