@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P510
-Latest known commit: P510 — see current main branch head
-Next product phase: P511
+Latest completed product phase at this checkpoint: P511
+Latest known commit: P511 — see current main branch head
+Next product phase: P512
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -440,3 +440,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P510 checkpoint
 - Added amount-aware exchange settlement reconciliation: exact expected customer due/refund values are compared with confirmed tender/refund totals; pending amounts and signed variances are exposed in the receipt. Partial amounts remain pending; over-settlement and ambiguous provider outcomes require reconciliation.
 - GAP-211 remains PARTIAL for broader exchange price-difference and return lifecycle convergence.
+
+
+## P511 checkpoint
+- Added exchange receipt journal integrity evidence: per-journal debit/credit totals, minimum line count and balance; expected posted source journals for the return, posted replacement bill and confirmed refunds are checked for missing entries. The projection is read-only.
+- GAP-211 remains PARTIAL for remaining exchange price-difference and lifecycle functionality.

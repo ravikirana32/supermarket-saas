@@ -772,3 +772,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P510 implementation update — 2026-12-04
 - Exchange receipt settlement recovery now reports expected due/refund, confirmed and pending tender/refund totals, and remaining variance. Exact confirmed amount is required for settled status; underpayment/partial refund remains pending and overpayment/over-refund requires reconciliation.
 - GAP-211 remains PARTIAL.
+
+
+## P511 implementation update — 2026-12-04
+- Exchange receipt now reports journal debit/credit totals, line count and balanced flag, and flags missing posted journals expected for the return, posted replacement bill and confirmed refund sources. Read-only; no finance repair. GAP-211 remains PARTIAL.

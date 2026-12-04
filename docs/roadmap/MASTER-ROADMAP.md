@@ -1936,3 +1936,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 ## P510 — Exchange settlement amount reconciliation
 - Exchange receipt now compares expected customer due/refund amounts with confirmed tender/refund amounts, exposes pending amounts and signed variances, and derives settled status only when the exact expected external amount is confirmed. Over-settlement and ambiguous outcomes require reconciliation; partial refunds remain refund-pending. GAP-211 remains PARTIAL for remaining exchange lifecycle and price-difference workflows.
+
+
+## P511 — Exchange receipt journal integrity evidence
+- Exchange receipt now exposes each linked journal's debit/credit totals, line count and balance status. It derives expected posted source journals for the return, a posted replacement bill and confirmed refunds, and reports missing or unbalanced evidence as attention_required without mutating finance state.
+- GAP-211 remains PARTIAL for broader exchange workflow and price-difference completion.

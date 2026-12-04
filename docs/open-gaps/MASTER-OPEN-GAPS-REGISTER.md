@@ -2554,3 +2554,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P510 — exchange settlement amount reconciliation
 - Exchange receipt now exposes expected due/refund, confirmed and pending tender/refund totals, and signed variance. Settlement status requires exact confirmed amount; underpayment/partial refund remains pending and over-settlement/ambiguous provider evidence requires reconciliation.
 - GAP-211 remains PARTIAL; no global gap-count/status promotion.
+
+
+### P511 — exchange receipt journal integrity evidence
+- Added read-only exchange receipt diagnostics for each linked journal's debit/credit totals, line count and balance, plus expected-source completeness for return, posted replacement bill and confirmed refund journals. Missing/unbalanced evidence is surfaced as attention_required.
+- GAP-211 remains PARTIAL; no global gap-count/status promotion.

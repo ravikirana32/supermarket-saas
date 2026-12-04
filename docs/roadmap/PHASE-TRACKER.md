@@ -3238,3 +3238,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P510 — Exchange settlement amount reconciliation
 - Added exact amount-based settlement derivation and receipt progress totals/variances for customer-due and customer-refund exchanges. GAP-211 remains PARTIAL.
+
+
+## P511 — Exchange receipt journal integrity evidence
+- Added receipt-level journal balance and expected-source completeness diagnostics for exchange return, posted replacement bill and confirmed refund journals. GAP-211 remains PARTIAL.

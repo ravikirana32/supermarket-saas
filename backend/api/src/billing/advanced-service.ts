@@ -164,7 +164,11 @@ export async function getExchangeReceipt(tenantId:string,exchangeId:string){
    COALESCE((SELECT jsonb_agg(jsonb_build_object('id',r.id,'method',r.method,'amountMinor',r.amount_minor::text,
     'status',r.status,'providerReference',r.provider_reference,'createdAt',r.created_at) ORDER BY r.created_at)
     FROM billing.refund_intents r WHERE r.tenant_id=e.tenant_id AND r.adjustment_id=e.adjustment_id),'[]'::jsonb) AS refunds,
-   (SELECT jsonb_agg(jsonb_build_object('id',j.id,'journalNumber',j.journal_number,'sourceType',j.source_type,'status',j.status)
+   (SELECT jsonb_agg(jsonb_build_object('id',j.id,'journalNumber',j.journal_number,'sourceType',j.source_type,'sourceId',j.source_id,'status',j.status,
+     'debitMinor',(SELECT COALESCE(SUM(l.debit_minor),0)::text FROM finance.journal_lines l WHERE l.tenant_id=j.tenant_id AND l.journal_entry_id=j.id),
+     'creditMinor',(SELECT COALESCE(SUM(l.credit_minor),0)::text FROM finance.journal_lines l WHERE l.tenant_id=j.tenant_id AND l.journal_entry_id=j.id),
+     'lineCount',(SELECT count(*)::int FROM finance.journal_lines l WHERE l.tenant_id=j.tenant_id AND l.journal_entry_id=j.id),
+     'balanced',(SELECT count(*)>=2 AND COALESCE(SUM(l.debit_minor),0)=COALESCE(SUM(l.credit_minor),0) FROM finance.journal_lines l WHERE l.tenant_id=j.tenant_id AND l.journal_entry_id=j.id))
     ORDER BY j.created_at) FROM finance.journal_entries j WHERE j.tenant_id=e.tenant_id AND
     ((j.source_type='pos_exchange_return' AND j.source_id=e.adjustment_id::text) OR
      (j.source_type='pos_bill' AND j.source_id=e.replacement_bill_id::text) OR
@@ -197,6 +201,13 @@ export async function getExchangeReceipt(tenantId:string,exchangeId:string){
    WHERE j.tenant_id=:tenantId AND r.adjustment_id=:adjustmentId ORDER BY j.attempt_no`,
    {replacements:{tenantId,adjustmentId:rows[0].adjustment_id},type:QueryTypes.SELECT,transaction:tx});
   const refundItems=Array.isArray(rows[0].refunds)?rows[0].refunds:[];
+  const journalItems=Array.isArray(rows[0].journals)?rows[0].journals:[];
+  const expectedJournalSources=[{sourceType:"pos_exchange_return",sourceId:String(rows[0].adjustment_id)}];
+  if(rows[0].replacement_bill_status==="posted")expectedJournalSources.push({sourceType:"pos_bill",sourceId:String(rows[0].replacement_bill_id)});
+  for(const refund of refundItems)if(String(refund.status)==="confirmed")expectedJournalSources.push({sourceType:"pos_refund",sourceId:String(refund.id)});
+  const missingJournalSources=expectedJournalSources.filter(expected=>!journalItems.some((journal:any)=>String(journal.sourceType)===expected.sourceType&&String(journal.sourceId)===expected.sourceId&&String(journal.status)==="posted"));
+  const unbalancedJournals=journalItems.filter((journal:any)=>journal.balanced!==true);
+  const journalIntegrity={status:missingJournalSources.length||unbalancedJournals.length?"attention_required":"consistent",missingSources:missingJournalSources,unbalancedJournalIds:unbalancedJournals.map((journal:any)=>journal.id)};
   const retryStatuses=retryRows.flatMap((job:any)=>[
    String(job.status),...(job.providerReferenceConflict?["provider_reference_conflict"] : [])
   ]);
@@ -222,7 +233,7 @@ export async function getExchangeReceipt(tenantId:string,exchangeId:string){
    tenderVarianceMinor:(BigInt(expectedCustomerDueMinor)-BigInt(confirmedTenderMinor)).toString(),
    expectedCustomerRefundMinor,confirmedRefundMinor,pendingRefundMinor,
    refundVarianceMinor:(BigInt(expectedCustomerRefundMinor)-BigInt(confirmedRefundMinor)).toString(),
-   tenders,paymentReconciliationCases:paymentCases,refundRetryJobs:retryRows
+   tenders,paymentReconciliationCases:paymentCases,refundRetryJobs:retryRows,journalIntegrity,journals:journalItems
   }};
  });
  const [originalBill,replacementBill]=await Promise.all([
