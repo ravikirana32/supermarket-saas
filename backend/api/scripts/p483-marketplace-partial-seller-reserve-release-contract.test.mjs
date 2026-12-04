@@ -4,6 +4,7 @@ import fs from "node:fs";
 const service=fs.readFileSync(new URL("../src/marketplace/razorpay-route-service.ts",import.meta.url),"utf8");
 const routes=fs.readFileSync(new URL("../src/marketplace/razorpay-route-admin-routes.ts",import.meta.url),"utf8");
 const migration=fs.readFileSync(new URL("../../../database/migrations/202612040065-marketplace-partial-seller-reserve-release.sql",import.meta.url),"utf8");
+const basePolicyMigration=fs.readFileSync(new URL("../../../database/migrations/202612040020-marketplace-seller-reserve-release-approval.sql",import.meta.url),"utf8");
 const ui=fs.readFileSync(new URL("../../../apps/superadmin/src/MarketplaceDisputeRecoveryPanel.tsx",import.meta.url),"utf8");
 test("P483 allows multiple idempotent partial release requests bounded by released and pending amounts",()=>{
  assert.match(service,/releaseAmountMinor/);
@@ -28,8 +29,8 @@ test("P483 definitive failure and independent rejection release pending reservat
  assert.match(service,/releaseMarketplaceSellerReserveReceivableOffsets\(tx,request,actorId\)/);
  assert.match(service,/provider_transfer_failed/);
  assert.match(migration,/cancelled_at/);
- assert.match(migration,/parent_payment_seller_reserves_platform_manage/);
- assert.match(migration,/parent_payment_seller_reserve_events_platform_insert/);
+ assert.match(basePolicyMigration,/parent_payment_seller_reserves_platform_manage/);
+ assert.match(basePolicyMigration,/parent_payment_seller_reserve_events_platform_insert/);
  assert.match(migration,/status IN \('requested','approved','dispatching','outcome_unknown','pending','confirmed','failed','attention_required','cancelled'\)/);
 });
 test("P483 Superadmin routes require recent MFA and expose request, approve, reject and reconcile",()=>{
