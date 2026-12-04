@@ -1752,3 +1752,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P450 | HSN/SAC quantity and unit-wise outward GST summary | Source delivered - runtime pending | Aggregate HSN/SAC, catalogue unit quantity, source and tax-rate components for POS/ecommerce outward sales without claiming statutory UQC certification |
 
 | P451 | Supplier invoice HSN/SAC classification and purchase summary | Source delivered - migration/runtime pending | Capture optional supplier invoice HSN/SAC, include it in GST purchase export and aggregate supplier input tax by classification with unclassified differences |
+
+| P452 | Supplier invoice reverse-charge classification | Source delivered - migration/runtime pending | Capture supplier-document reverse-charge indicator per invoice line and expose it in GST purchase exports and HSN summaries without assuming statutory RCM treatment |
