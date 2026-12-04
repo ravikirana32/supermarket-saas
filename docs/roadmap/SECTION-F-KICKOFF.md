@@ -945,3 +945,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P545 implementation update — 2026-12-04
 - Added a continuously polling exchange accounting worker with tenant membership scoping, bounded batch/poll settings, one-shot execution, graceful shutdown, package command, environment template and runbook.
 - GAP-211 remains PARTIAL; worker rollout and runtime/finance acceptance remain outstanding.
+
+
+## P546 implementation update — 2026-12-04
+- Exchange accounting orchestration now uses durable due-time backoff, dead-letters after eight failures and supports audited finance/MFA manual retry. Worker skips not-yet-due and dead-lettered records.
+- GAP-211 remains PARTIAL.

@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P546
+Next product phase: P547
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -615,3 +615,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P545 checkpoint
 - Added exchange accounting background worker with active-tenant service-user membership scoping, bounded poll/batch, one-shot mode, graceful shutdown and package command. Runbook documents configuration/monitoring/acceptance.
 - GAP-211 remains PARTIAL. Next work: guest exchange lifecycle, provider evidence convergence and reconciliation remediation.
+
+
+## P546 checkpoint
+- Added durable retry/backoff and dead-letter governance for exchange accounting worker. Eight failures dead-letter; due-only retries use capped exponential backoff; finance/MFA manual retry is available after review.
+- GAP-211 remains PARTIAL. Next work: remaining guest exchange support and operational reconciliation exception workflows.

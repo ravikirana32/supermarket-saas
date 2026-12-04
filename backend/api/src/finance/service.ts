@@ -2224,7 +2224,7 @@ export async function postExchangeAccountingBundle(tenantId:string,userId:string
    VALUES(:tenantId,:quoteId,'processing',1,now(),now())
    ON CONFLICT(tenant_id,quote_id) DO UPDATE SET status='processing',attempts=finance.exchange_accounting_orchestrations.attempts+1,
    last_error=NULL,started_at=now(),updated_at=now()
-   WHERE finance.exchange_accounting_orchestrations.status IN ('failed','cogs_posted')
+   WHERE (finance.exchange_accounting_orchestrations.status IN ('failed','cogs_posted') AND finance.exchange_accounting_orchestrations.next_attempt_at<=now())
     OR (finance.exchange_accounting_orchestrations.status='processing' AND finance.exchange_accounting_orchestrations.started_at<now()-interval '15 minutes')
    RETURNING status,attempts,cogs_posted_at,sales_posted_at`,
    {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
@@ -2243,7 +2243,10 @@ export async function postExchangeAccountingBundle(tenantId:string,userId:string
   return {quoteId,status:"completed",replayed:false,cogs,salesJournal:sale};
  }catch(error){
   const code=error instanceof Error?error.message:"EXCHANGE_ACCOUNTING_BUNDLE_FAILED";
-  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE finance.exchange_accounting_orchestrations SET status='failed',last_error=:error,updated_at=now() WHERE tenant_id=:tenantId AND quote_id=:quoteId",{replacements:{tenantId,quoteId,error:code.slice(0,180)},transaction:tx}));
+  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE finance.exchange_accounting_orchestrations SET status=CASE WHEN attempts>=8 THEN 'dead_lettered' ELSE 'failed' END,
+   last_error=:error,dead_lettered_at=CASE WHEN attempts>=8 THEN now() ELSE NULL END,
+   next_attempt_at=CASE WHEN attempts>=8 THEN NULL ELSE now()+(LEAST(3600,30*power(2,LEAST(attempts,7)))::int*interval '1 second') END,
+   updated_at=now() WHERE tenant_id=:tenantId AND quote_id=:quoteId",{replacements:{tenantId,quoteId,error:code.slice(0,180)},transaction:tx}));
   throw error;
  }
 }
@@ -2315,7 +2318,7 @@ export async function processExchangeAccountingBacklog(tenantId:string,userId:st
  AND (s.sales_journal_entry_id IS NULL OR EXISTS(SELECT 1 FROM commerce.order_exchange_inspection_lines il
   JOIN commerce.order_exchange_inspection_inventory_effects e ON e.tenant_id=il.tenant_id AND e.inspection_line_id=il.id
   WHERE il.tenant_id=q.tenant_id AND il.quote_id=q.id AND e.accounting_status<>'posted'))
- AND (o.quote_id IS NULL OR o.status IN ('failed','cogs_posted') OR (o.status='processing' AND o.started_at<now()-interval '15 minutes'))
+ AND (o.quote_id IS NULL OR (o.status IN ('failed','cogs_posted') AND o.next_attempt_at<=now()) OR (o.status='processing' AND o.started_at<now()-interval '15 minutes'))
  ORDER BY q.updated_at,q.id LIMIT :limit`,
  {replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
  const results:any[]=[];
@@ -2323,4 +2326,16 @@ export async function processExchangeAccountingBacklog(tenantId:string,userId:st
   catch(error){results.push({quoteId:candidate.id,status:"failed",error:error instanceof Error?error.message:"EXCHANGE_ACCOUNTING_BUNDLE_FAILED"});}}
  return {candidateCount:candidates.length,completedCount:results.filter(x=>x.status==="completed").length,
   failedCount:results.filter(x=>x.status==="failed").length,items:results};
+}
+
+export async function retryDeadLetteredExchangeAccounting(tenantId:string,userId:string,quoteId:string){
+ await withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>("SELECT status FROM finance.exchange_accounting_orchestrations WHERE tenant_id=:tenantId AND quote_id=:quoteId FOR UPDATE",
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("EXCHANGE_ACCOUNTING_ORCHESTRATION_NOT_FOUND",404);
+  if(rows[0].status!=="dead_lettered")throw fail("EXCHANGE_ACCOUNTING_ORCHESTRATION_NOT_DEAD_LETTERED",409);
+  await sequelize.query("UPDATE finance.exchange_accounting_orchestrations SET status='failed',attempts=0,next_attempt_at=now(),dead_lettered_at=NULL,last_error=NULL,updated_at=now() WHERE tenant_id=:tenantId AND quote_id=:quoteId",
+   {replacements:{tenantId,quoteId},transaction:tx});
+ });
+ return postExchangeAccountingBundle(tenantId,userId,quoteId);
 }

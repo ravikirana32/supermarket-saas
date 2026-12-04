@@ -41,3 +41,11 @@ npm run commerce:exchange-accounting-worker -- --once
 
 ## Acceptance still required
 Execute the worker in a staging environment with PostgreSQL/RLS and provider test data, verify graceful shutdown and restart recovery, inspect journal balances, and obtain finance-owner sign-off before production enablement.
+
+
+## Retry governance (P546)
+- Failed orchestration retries are scheduled with capped exponential backoff: 30-second base, maximum one hour.
+- After eight failed attempts the orchestration is dead-lettered and the background worker will not automatically retry it.
+- Review the orchestration error and lifecycle reconciliation issues before manual retry.
+- Manual retry endpoint: `POST /finance/commerce-exchange-quotes/:quoteId/retry-accounting`; requires `finance.journal.manage` and recent MFA.
+- Manual retry resets the attempt budget and resumes using existing journal idempotency. Never edit posted journals to force a retry.

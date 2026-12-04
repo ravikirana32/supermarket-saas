@@ -2108,3 +2108,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P545 — Exchange accounting orchestration worker
 - Added a dedicated worker to poll active tenants and process eligible exchange accounting backlog using the recoverable P541–P544 bundle. Requires a configured tenant service user with active membership, bounded polling/batch settings, one-shot mode and graceful shutdown.
 - Added package command, environment examples and operational runbook. GAP-211 remains PARTIAL; worker deployment and finance/runtime acceptance remain outstanding.
+
+
+## P546 — Exchange accounting retry governance
+- Added due-time retry scheduling, capped exponential backoff (30 seconds base, one-hour cap), dead-letter after eight failures, due-only worker selection and finance/MFA-protected manual retry. Stale processing lease recovery remains.
+- GAP-211 remains PARTIAL; operational retry/dead-letter acceptance and remaining guest exchange/lifecycle gaps remain open.

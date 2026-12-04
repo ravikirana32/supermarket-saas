@@ -2727,3 +2727,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P545 implementation update — Exchange accounting background processing
 - Added a dedicated polling worker for settled exchange accounting bundles, configured service-user membership checks, bounded batch/poll settings, graceful shutdown, package script and runbook.
 - GAP-211 remains PARTIAL; no production deployment, finance acceptance or gap-count/status promotion is claimed.
+
+
+## P546 implementation update — Exchange accounting retry governance
+- Added durable next-attempt scheduling, capped exponential backoff, dead-letter after eight failures, due-only worker selection and MFA/finance-protected manual retry.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made.

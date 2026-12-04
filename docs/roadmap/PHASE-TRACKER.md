@@ -3400,3 +3400,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P545 — Exchange accounting orchestration worker
 - Added polling worker, dedicated tenant service-user identity, bounded processing settings, graceful shutdown, package command and runbook.
 - GAP-211 remains PARTIAL; deployment and runtime/finance acceptance remain open.
+
+
+## P546 — Exchange accounting retry governance
+- Added exponential retry scheduling, dead-letter after eight attempts, due-only worker selection and finance/MFA-protected manual retry.
+- GAP-211 remains PARTIAL; runtime/worker acceptance remains outstanding.
