@@ -1,0 +1,161 @@
+import {createHash} from "node:crypto";
+import {QueryTypes} from "sequelize";
+import {sequelize} from "../db/index.js";
+import {withTenantTransaction} from "../tenancy/context.js";
+import {quotePrice} from "../pricing/service.js";
+import {calculateCumulativeReturnValueMinor} from "./return-value-contract.js";
+
+const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};
+const quantityPattern=/^\d{1,12}(\.\d{1,3})?$/;
+const quantityMilli=(value:string)=>{if(!quantityPattern.test(value))fail("EXCHANGE_QUANTITY_INVALID",400);const [whole,fraction=""]=value.split(".");return BigInt(whole)*1000n+BigInt((fraction+"000").slice(0,3));};
+const canonicalQuantity=(value:string)=>{const milli=quantityMilli(value);if(milli<=0n)fail("EXCHANGE_QUANTITY_INVALID",400);const whole=milli/1000n,fraction=(milli%1000n).toString().padStart(3,"0").replace(/0+$/,"");return fraction?whole.toString()+"."+fraction:whole.toString();};
+const hash=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
+export async function createOrderExchangeQuote(tenantId:string,userId:string,orderId:string,input:{
+ idempotencyKey:string;reason:string;returnLines:Array<{orderLineId:string;quantity:string}>;
+ replacementLines:Array<{variantId:string;quantity:string}>;
+}){
+ if(input.reason.trim().length<5||input.idempotencyKey.trim().length<12)fail("EXCHANGE_QUOTE_INPUT_INVALID",400);
+ if(!input.returnLines.length||input.returnLines.length>100||!input.replacementLines.length||input.replacementLines.length>100)fail("EXCHANGE_QUOTE_LINES_REQUIRED",400);
+ const returnLines=input.returnLines.map(x=>({orderLineId:x.orderLineId,quantity:canonicalQuantity(x.quantity)})).sort((a,b)=>a.orderLineId.localeCompare(b.orderLineId));
+ const replacementLines=input.replacementLines.map(x=>({variantId:x.variantId,quantity:canonicalQuantity(x.quantity)})).sort((a,b)=>a.variantId.localeCompare(b.variantId));
+ if(new Set(returnLines.map(x=>x.orderLineId)).size!==returnLines.length||new Set(replacementLines.map(x=>x.variantId)).size!==replacementLines.length)fail("EXCHANGE_QUOTE_DUPLICATE_LINE",400);
+ const fingerprint=hash({orderId,reason:input.reason.trim(),returnLines,replacementLines});
+ const orderRows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT o.id,o.store_id AS "storeId",o.customer_id AS "customerId",o.status,o.payment_status AS "paymentStatus",
+  o.currency_code AS "currencyCode",o.address_snapshot,o.fulfilment_method AS "fulfilmentMethod"
+  FROM commerce.orders o JOIN commerce.customers c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id
+  WHERE o.tenant_id=:tenantId AND o.id=:orderId AND c.user_id=:userId`,
+  {replacements:{tenantId,orderId,userId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!orderRows.length)fail("EXCHANGE_ORDER_NOT_FOUND",404);
+ const order=orderRows[0];
+ if(order.status!=="completed"||order.paymentStatus!=="paid")fail("EXCHANGE_REQUIRES_COMPLETED_PAID_ORDER",409);
+ const existing=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,request_fingerprint AS fingerprint,status,expires_at AS "expiresAt",
+  currency_code AS "currencyCode",returned_value_minor::text AS "returnedValueMinor",replacement_value_minor::text AS "replacementValueMinor",
+  difference_minor::text AS "differenceMinor",settlement_type AS "settlementType",quote_snapshot AS "quoteSnapshot"
+  FROM commerce.order_exchange_quotes WHERE tenant_id=:tenantId AND idempotency_key=:key`,
+  {replacements:{tenantId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx}));
+ if(existing.length){if(existing[0].fingerprint!==fingerprint)fail("EXCHANGE_QUOTE_IDEMPOTENCY_CONFLICT",409);return {...existing[0],replayed:true};}
+ const lineIds=returnLines.map(x=>x.orderLineId);
+ const activeReturnRequests=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT 1 FROM commerce.order_return_requested_lines s
+  JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
+  WHERE s.tenant_id=:tenantId AND s.order_id=:orderId AND s.order_line_id IN (:lineIds)
+   AND r.request_type='return' AND r.status IN ('requested','approved','refund_pending','manual_refund_review') LIMIT 1`,
+  {replacements:{tenantId,orderId,lineIds},type:QueryTypes.SELECT,transaction:tx}));
+ const activeExchangeQuotes=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT 1 FROM commerce.order_exchange_quote_return_lines l
+  JOIN commerce.order_exchange_quotes q ON q.id=l.quote_id AND q.tenant_id=l.tenant_id
+  WHERE l.tenant_id=:tenantId AND q.order_id=:orderId AND l.order_line_id IN (:lineIds)
+   AND (q.status='accepted' OR (q.status='quoted' AND q.expires_at>now())) LIMIT 1`,
+  {replacements:{tenantId,orderId,lineIds},type:QueryTypes.SELECT,transaction:tx}));
+ if(activeReturnRequests.length||activeExchangeQuotes.length)fail("EXCHANGE_RETURN_LINE_ALREADY_RESERVED",409);
+ const originalLines=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT ol.id,ol.sku,ol.product_name AS "productName",
+  ol.quantity::text AS "orderedQuantity",ol.total_minor::text AS "lineTotalMinor",
+  COALESCE((SELECT sum(s.quantity)::text FROM commerce.order_return_requested_lines s
+   JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
+   WHERE s.tenant_id=ol.tenant_id AND s.order_id=ol.order_id AND s.order_line_id=ol.id AND r.request_type='return' AND r.status<>'rejected'), '0')
+  AS "previousReturnedQuantity",
+  COALESCE((SELECT sum(l.quantity)::text FROM commerce.order_exchange_quote_return_lines l
+   JOIN commerce.order_exchange_quotes q ON q.id=l.quote_id AND q.tenant_id=l.tenant_id
+   WHERE l.tenant_id=ol.tenant_id AND q.order_id=ol.order_id AND l.order_line_id=ol.id AND q.status IN ('accepted','fulfilled')), '0')
+  AS "previousExchangeQuantity"
+  FROM commerce.order_lines ol WHERE ol.tenant_id=:tenantId AND ol.order_id=:orderId AND ol.id IN (:lineIds)`,
+  {replacements:{tenantId,orderId,lineIds},type:QueryTypes.SELECT,transaction:tx}));
+ if(originalLines.length!==returnLines.length)fail("EXCHANGE_RETURN_LINE_NOT_IN_ORDER",400);
+ const returnValueLines=returnLines.map(line=>{
+  const original=originalLines.find((x:any)=>x.id===line.orderLineId);
+  const previous=(BigInt(quantityMilli(String(original.previousReturnedQuantity))+quantityMilli(String(original.previousExchangeQuantity)))).toString();
+  const returnValue=calculateCumulativeReturnValueMinor({lineTotalMinor:String(original.lineTotalMinor),orderedQuantity:String(original.orderedQuantity),
+   previousReturnedQuantity:(BigInt(previous)/1000n).toString()+"."+((BigInt(previous)%1000n).toString().padStart(3,"0")),
+   requestedQuantity:line.quantity});
+  if(BigInt(previous)+quantityMilli(line.quantity)>quantityMilli(String(original.orderedQuantity)))fail("EXCHANGE_RETURN_QUANTITY_EXCEEDS_REMAINING",409);
+  return {...line,sku:original.sku,productName:original.productName,orderedQuantity:original.orderedQuantity,
+   previousReturnedQuantity:original.previousReturnedQuantity,previousExchangeQuantity:original.previousExchangeQuantity,returnedValueMinor:returnValue};
+ });
+ let stateCode:any;
+ const address=typeof order.address_snapshot==="string"?JSON.parse(order.address_snapshot):order.address_snapshot??{};
+ stateCode=address.stateCode??address.state_code??null;
+ if(!stateCode){
+  const states=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT pricing.normalize_gst_state_code(state_code) AS "stateCode"
+   FROM store.store_addresses WHERE tenant_id=:tenantId AND store_id=:storeId AND address_type='registered' ORDER BY created_at LIMIT 1`,
+   {replacements:{tenantId,storeId:order.storeId},type:QueryTypes.SELECT,transaction:tx}));
+  stateCode=states[0]?.stateCode;
+ }
+ if(!stateCode)fail("EXCHANGE_TAX_JURISDICTION_NOT_CONFIGURED",409);
+ const replacementQuotes:any[]=[];
+ for(const line of replacementLines){
+  const quote=await quotePrice(tenantId,{variantId:line.variantId,quantity:line.quantity,channel:"ecommerce",storeId:order.storeId,stateCode});
+  if(quote.currency_code!==order.currencyCode)fail("EXCHANGE_CURRENCY_MISMATCH",409);
+  replacementQuotes.push({variantId:line.variantId,quantity:line.quantity,sku:quote.sku,productName:quote.product_name,
+   unitPriceMinor:String(quote.selling_price_minor),taxableMinor:String(quote.taxable_minor),taxMinor:String(quote.tax_minor),
+   totalMinor:String(quote.total_minor),currencyCode:quote.currency_code,taxSnapshot:{taxCode:quote.tax_code??null,
+    taxCode:quote.tax_code??null,cgstBps:quote.cgst_bps,sgstBps:quote.sgst_bps,igstBps:quote.igst_bps,cessBps:quote.cess_bps,
+    cgstMinor:quote.cgst_minor,sgstMinor:quote.sgst_minor,igstMinor:quote.igst_minor,cessMinor:quote.cess_minor}});
+ }
+ const returnedValue=returnValueLines.reduce((sum,line)=>sum+BigInt(line.returnedValueMinor),0n);
+ const replacementValue=replacementQuotes.reduce((sum,line)=>sum+BigInt(line.totalMinor),0n);
+ const difference=replacementValue-returnedValue;
+ const settlementType=difference===0n?"even":difference>0n?"customer_due":"customer_refund";
+ const expiresAt=new Date(Date.now()+15*60_000).toISOString();
+ const snapshot={version:1,orderId,storeId:order.storeId,currencyCode:order.currencyCode,stateCode,
+  priceAsOf:new Date().toISOString().slice(0,10),reason:input.reason.trim(),returnLines:returnValueLines,replacementLines:replacementQuotes,
+  returnedValueMinor:returnedValue.toString(),replacementValueMinor:replacementValue.toString(),differenceMinor:difference.toString(),settlementType};
+ return withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",{replacements:{key:"order-exchange-quote:"+tenantId+":"+input.idempotencyKey},transaction:tx});
+  for(const line of returnLines)await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
+   {replacements:{key:"order-return-scope:"+tenantId+":"+orderId+":"+line.orderLineId},transaction:tx});
+  const activeReturn=await sequelize.query<any>(`SELECT 1 FROM commerce.order_return_requested_lines s
+   JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
+   WHERE s.tenant_id=:tenantId AND s.order_id=:orderId AND s.order_line_id IN (:lineIds)
+    AND r.request_type='return' AND r.status IN ('requested','approved','refund_pending','manual_refund_review') LIMIT 1`,
+   {replacements:{tenantId,orderId,lineIds},type:QueryTypes.SELECT,transaction:tx});
+  const activeQuotes=await sequelize.query<any>(`SELECT 1 FROM commerce.order_exchange_quote_return_lines l
+   JOIN commerce.order_exchange_quotes q ON q.id=l.quote_id AND q.tenant_id=l.tenant_id
+   WHERE l.tenant_id=:tenantId AND q.order_id=:orderId AND l.order_line_id IN (:lineIds)
+    AND (q.status='accepted' OR (q.status='quoted' AND q.expires_at>now())) LIMIT 1`,
+   {replacements:{tenantId,orderId,lineIds},type:QueryTypes.SELECT,transaction:tx});
+  if(activeReturn.length||activeQuotes.length)fail("EXCHANGE_RETURN_LINE_ALREADY_RESERVED",409);
+  const currentPrior=await sequelize.query<any>(`SELECT ol.id,ol.quantity::text AS "orderedQuantity",
+   (COALESCE((SELECT sum(s.quantity) FROM commerce.order_return_requested_lines s
+    JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
+    WHERE s.tenant_id=ol.tenant_id AND s.order_id=ol.order_id AND s.order_line_id=ol.id AND r.request_type='return' AND r.status<>'rejected'),0)
+    +COALESCE((SELECT sum(x.quantity) FROM commerce.order_exchange_quote_return_lines x
+     JOIN commerce.order_exchange_quotes q ON q.id=x.quote_id AND q.tenant_id=x.tenant_id
+     WHERE x.tenant_id=ol.tenant_id AND q.order_id=ol.order_id AND x.order_line_id=ol.id AND q.status IN ('accepted','fulfilled')),0))::text AS "previousQuantity"
+   FROM commerce.order_lines ol WHERE ol.tenant_id=:tenantId AND ol.order_id=:orderId AND ol.id IN (:lineIds)`,
+   {replacements:{tenantId,orderId,lineIds},type:QueryTypes.SELECT,transaction:tx});
+  if(currentPrior.length!==returnLines.length)fail("EXCHANGE_RETURN_SCOPE_CHANGED",409);
+  for(const line of returnLines){
+   const current=currentPrior.find((x:any)=>x.id===line.orderLineId);
+   const priorValue=quantityMilli(String(current.previousQuantity));
+   const quoted=originalLines.find((x:any)=>x.id===line.orderLineId);
+   const quotedPrior=quantityMilli(String(quoted.previousReturnedQuantity))+quantityMilli(String(quoted.previousExchangeQuantity));
+   if(priorValue!==quotedPrior||priorValue+quantityMilli(line.quantity)>quantityMilli(String(current.orderedQuantity)))
+    fail("EXCHANGE_RETURN_SCOPE_CHANGED",409);
+  }
+  const prior=await sequelize.query<any>("SELECT id,request_fingerprint AS fingerprint,status FROM commerce.order_exchange_quotes WHERE tenant_id=:tenantId AND idempotency_key=:key FOR UPDATE",
+   {replacements:{tenantId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){if(prior[0].fingerprint!==fingerprint)fail("EXCHANGE_QUOTE_IDEMPOTENCY_CONFLICT",409);return {id:prior[0].id,status:prior[0].status,replayed:true};}
+  const rows=await sequelize.query<any>(`INSERT INTO commerce.order_exchange_quotes
+   (tenant_id,order_id,store_id,customer_id,idempotency_key,request_fingerprint,currency_code,returned_value_minor,
+    replacement_value_minor,difference_minor,settlement_type,quote_snapshot,expires_at)
+   VALUES(:tenantId,:orderId,:storeId,:customerId,:key,:fingerprint,:currency,:returned,:replacement,:difference,:settlement,
+    CAST(:snapshot AS jsonb),:expiresAt)
+   RETURNING id,status,expires_at AS "expiresAt",currency_code AS "currencyCode",returned_value_minor::text AS "returnedValueMinor",
+    replacement_value_minor::text AS "replacementValueMinor",difference_minor::text AS "differenceMinor",settlement_type AS "settlementType"`,
+   {replacements:{tenantId,orderId,storeId:order.storeId,customerId:order.customerId,key:input.idempotencyKey,fingerprint,
+    currency:order.currencyCode,returned:returnedValue.toString(),replacement:replacementValue.toString(),difference:difference.toString(),
+    settlement:settlementType,snapshot:JSON.stringify(snapshot),expiresAt},type:QueryTypes.SELECT,transaction:tx});
+  const quote=rows[0];
+  for(const line of returnValueLines)await sequelize.query(`INSERT INTO commerce.order_exchange_quote_return_lines
+   (tenant_id,quote_id,order_line_id,quantity,returned_value_minor) VALUES(:tenantId,:quoteId,:lineId,:quantity,:value)`,
+   {replacements:{tenantId,quoteId:quote.id,lineId:line.orderLineId,quantity:line.quantity,value:line.returnedValueMinor},transaction:tx});
+  for(const line of replacementQuotes)await sequelize.query(`INSERT INTO commerce.order_exchange_quote_replacement_lines
+   (tenant_id,quote_id,variant_id,quantity,sku,product_name,unit_price_minor,taxable_minor,tax_minor,total_minor,currency_code,tax_snapshot)
+   VALUES(:tenantId,:quoteId,:variantId,:quantity,:sku,:name,:unit,:taxable,:tax,:total,:currency,CAST(:snapshot AS jsonb))`,
+   {replacements:{tenantId,quoteId:quote.id,variantId:line.variantId,quantity:line.quantity,sku:line.sku,name:line.productName,
+    unit:line.unitPriceMinor,taxable:line.taxableMinor,tax:line.taxMinor,total:line.totalMinor,currency:line.currencyCode,snapshot:JSON.stringify(line.taxSnapshot)},transaction:tx});
+  await sequelize.query(`INSERT INTO commerce.order_exchange_quote_events(tenant_id,quote_id,event_type,actor_user_id,metadata)
+   VALUES(:tenantId,:quoteId,'quoted',:actor,CAST(:metadata AS jsonb))`,
+   {replacements:{tenantId,quoteId:quote.id,actor:userId,metadata:JSON.stringify({settlementType,differenceMinor:difference.toString(),expiresAt})},transaction:tx});
+  return {...quote,quoteSnapshot:snapshot,replayed:false};
+ });
+}

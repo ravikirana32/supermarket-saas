@@ -1,0 +1,10 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const exchange=fs.readFileSync(new URL("../src/commerce/exchange-service.ts",import.meta.url),"utf8");
+const cancellations=fs.readFileSync(new URL("../src/commerce/cancellation-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../src/commerce/routes.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../database/migrations/202612040074-commerce-ecommerce-exchange-quotes.sql",import.meta.url),"utf8");
+test("P522 exchange quote prices replacement lines using active ecommerce store price and tax",()=>{assert.match(exchange,/quotePrice\(tenantId/);assert.match(exchange,/channel:"ecommerce"/);assert.match(exchange,/EXCHANGE_CURRENCY_MISMATCH/);});
+test("P522 exchange quote calculates return value and customer due/refund difference",()=>{assert.match(exchange,/calculateCumulativeReturnValueMinor/);assert.match(exchange,/customer_due/);assert.match(exchange,/customer_refund/);assert.match(exchange,/differenceMinor/);});
+test("P522 quote idempotency, expiry and return-line reservation are persisted",()=>{assert.match(exchange,/EXCHANGE_QUOTE_IDEMPOTENCY_CONFLICT/);assert.match(exchange,/expiresAt/);assert.match(exchange,/order-return-scope:/);assert.match(cancellations,/order_exchange_quote_return_lines/);});
+test("P522 customer exchange quote endpoint validates both return and replacement scopes",()=>{assert.match(routes,/commerce\/orders\/:orderId\/exchange-quotes/);assert.match(routes,/createOrderExchangeQuote/);assert.match(routes,/replacementLines:z\.array/);});
+test("P522 quote and line snapshots are tenant-RLS protected and immutable",()=>{assert.match(migration,/ENABLE ROW LEVEL SECURITY/);assert.match(migration,/guard_order_exchange_quote_snapshot/);assert.match(migration,/order_exchange_quote_return_lines_immutable/);});

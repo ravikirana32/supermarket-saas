@@ -3286,3 +3286,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P521 — Commerce chargeback provider evidence reconciliation
 - Added exact-identity provider status reconciliation for pending/unknown evidence submissions, with MFA-protected controls and append-only outcome history. GAP-139 remains PARTIAL.
+
+
+## P522 — Ecommerce exchange quote and price-difference model
+- Added ecommerce exchange quote API, price/tax snapshots, signed settlement difference, idempotency/expiry and shared return-line reservations. GAP-211 remains PARTIAL; collection/refund and replacement fulfilment remain open.

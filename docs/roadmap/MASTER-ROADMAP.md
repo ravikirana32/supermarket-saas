@@ -1990,3 +1990,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 ## P521 — Commerce chargeback provider evidence reconciliation
 - Added read-only provider status lookup for pending/unknown commerce dispute evidence submissions, exact provider identity checks, P212 outbound governance and append-only outcomes. No-reference unknown submissions remain manual review; no blind resend. GAP-139 remains PARTIAL pending provider sandbox/runtime acceptance.
+
+
+## P522 — Ecommerce exchange quote and price-difference model
+- Added immutable tenant-scoped exchange quote snapshots and normalized return/replacement lines. Return value is based on original line total and cumulative quantity rounding; replacement value is based on the existing ecommerce price/tax engine and store GST jurisdiction.
+- Quotes capture even/customer-due/customer-refund settlement, expire after 15 minutes, and reserve return quantities under shared advisory locks with normal returns. P523+ will implement collection/refund, inspection, replacement stock reservation and fulfilment. GAP-211 remains PARTIAL.

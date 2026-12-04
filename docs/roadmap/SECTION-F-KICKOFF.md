@@ -826,3 +826,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P521 implementation update — 2026-12-04
 - Pending/unknown commerce chargeback evidence submissions with provider references can now be reconciled through P212-governed provider reads. Accepted/rejected/pending/unknown results are persisted; no-reference records remain manual review.
 - GAP-139 remains PARTIAL; provider sandbox acceptance remains open.
+
+
+## P522 implementation update — 2026-12-04
+- Added exchange quotes for return-line quantities against replacement variants. Quote engine snapshots original return value, replacement ecommerce price/tax, GST jurisdiction and customer due/refund difference. Quotes expire after 15 minutes and reserve return lines against concurrent return/exchange requests.
+- GAP-211 remains PARTIAL; payment settlement, replacement inventory and fulfilment remain open.

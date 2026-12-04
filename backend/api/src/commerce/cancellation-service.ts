@@ -50,19 +50,30 @@ export async function createOrderCancellationRequest(tenantId:string,userId:stri
     if(returnQuantityMilli(line.quantity)>returnQuantityMilli(String(source.quantity)))fail("RETURN_REQUEST_QUANTITY_EXCEEDS_ORDERED",400);
     return {orderLineId:line.orderLineId,quantity:line.quantity};
    });
+   for(const line of requestedReturnLines)await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
+    {replacements:{key:"order-return-scope:"+tenantId+":"+orderId+":"+line.orderLineId},transaction:tx});
    const openScope=await sequelize.query<any>(`SELECT s.order_line_id FROM commerce.order_return_requested_lines s
     JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
     WHERE s.tenant_id=:tenantId AND s.order_id=:orderId AND r.idempotency_key<>:key
      AND r.request_type='return' AND r.status IN ('requested','approved','refund_pending','manual_refund_review')
      AND s.order_line_id IN (:lineIds) LIMIT 1`,
     {replacements:{tenantId,orderId,key:input.idempotencyKey,lineIds:requestedReturnLines.map(line=>line.orderLineId)},type:QueryTypes.SELECT,transaction:tx});
-   if(openScope.length)fail("RETURN_REQUEST_ALREADY_OPEN_FOR_LINE",409);
-   const existingScope=await sequelize.query<any>(`SELECT s.order_line_id AS "orderLineId",COALESCE(sum(s.quantity),0)::text AS "reservedQuantity"
+   const openExchangeScope=await sequelize.query<any>(`SELECT 1 FROM commerce.order_exchange_quote_return_lines l
+    JOIN commerce.order_exchange_quotes q ON q.id=l.quote_id AND q.tenant_id=l.tenant_id
+    WHERE l.tenant_id=:tenantId AND q.order_id=:orderId AND l.order_line_id IN (:lineIds)
+     AND (q.status='accepted' OR (q.status='quoted' AND q.expires_at>now())) LIMIT 1`,
+    {replacements:{tenantId,orderId,lineIds:requestedReturnLines.map(line=>line.orderLineId)},type:QueryTypes.SELECT,transaction:tx});
+   if(openScope.length||openExchangeScope.length)fail("RETURN_REQUEST_ALREADY_OPEN_FOR_LINE",409);
+   const existingScope=await sequelize.query<any>(`SELECT s.order_line_id AS "orderLineId",
+     (COALESCE(sum(s.quantity),0)+COALESCE((SELECT sum(x.quantity) FROM commerce.order_exchange_quote_return_lines x
+       JOIN commerce.order_exchange_quotes q ON q.id=x.quote_id AND q.tenant_id=x.tenant_id
+       WHERE x.tenant_id=s.tenant_id AND q.order_id=s.order_id AND x.order_line_id=s.order_line_id
+        AND (q.status IN ('accepted','fulfilled') OR (q.status='quoted' AND q.expires_at>now()))),0))::text AS "reservedQuantity"
     FROM commerce.order_return_requested_lines s
     JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
     WHERE s.tenant_id=:tenantId AND s.order_id=:orderId AND r.idempotency_key<>:key
      AND r.request_type='return' AND r.status<>'rejected'
-    GROUP BY s.order_line_id`,
+    GROUP BY s.order_line_id,s.tenant_id,s.order_id`,
     {replacements:{tenantId,orderId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
    const reservedByLine=new Map(existingScope.map((row:any)=>[String(row.orderLineId),String(row.reservedQuantity)]));
    for(const line of requestedReturnLines){
@@ -128,10 +139,15 @@ export async function listCustomerReturnableLines(tenantId:string,userId:string,
   if(!orders.length)fail("RETURNABLE_ORDER_NOT_FOUND",404);
   return sequelize.query<any>(`SELECT ol.id AS "orderLineId",ol.line_number AS "lineNumber",ol.sku,
    ol.product_name AS "productName",ol.quantity::text AS "orderedQuantity",
-   GREATEST(ol.quantity-COALESCE((SELECT sum(s.quantity) FROM commerce.order_return_requested_lines s
-    JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
-    WHERE s.tenant_id=ol.tenant_id AND s.order_id=ol.order_id AND s.order_line_id=ol.id
-     AND r.request_type='return' AND r.status<>'rejected'),0),0)::text AS "remainingQuantity"
+   GREATEST(ol.quantity
+    -COALESCE((SELECT sum(s.quantity) FROM commerce.order_return_requested_lines s
+      JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
+      WHERE s.tenant_id=ol.tenant_id AND s.order_id=ol.order_id AND s.order_line_id=ol.id
+       AND r.request_type='return' AND r.status<>'rejected'),0)
+    -COALESCE((SELECT sum(x.quantity) FROM commerce.order_exchange_quote_return_lines x
+      JOIN commerce.order_exchange_quotes q ON q.id=x.quote_id AND q.tenant_id=x.tenant_id
+      WHERE x.tenant_id=ol.tenant_id AND q.order_id=ol.order_id AND x.order_line_id=ol.id
+       AND (q.status IN ('accepted','fulfilled') OR (q.status='quoted' AND q.expires_at>now()))),0),0)::text AS "remainingQuantity"
    FROM commerce.order_lines ol WHERE ol.tenant_id=:tenantId AND ol.order_id=:orderId
    ORDER BY ol.line_number,ol.id`,
    {replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
@@ -303,19 +319,33 @@ export async function reviewOrderCancellationRequest(tenantId:string,storeId:str
    const orderTotal=BigInt(request.total_minor);
    let calculatedReturnValue=orderTotal;
    if(request.request_type==="return"){
+    const reviewScope=await sequelize.query<any>("SELECT order_line_id AS id FROM commerce.order_return_requested_lines WHERE tenant_id=:tenantId AND request_id=:requestId",
+     {replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
+    for(const line of reviewScope)await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
+     {replacements:{key:"order-return-scope:"+tenantId+":"+request.order_id+":"+line.id},transaction:tx});
     const activeLines=await sequelize.query<any>(`SELECT 1 FROM commerce.order_return_requested_lines s
      JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
      WHERE s.tenant_id=:tenantId AND s.order_id=:orderId AND r.id<>:requestId AND r.request_type='return'
       AND r.status IN ('requested','approved','refund_pending','manual_refund_review')
       AND s.order_line_id IN (SELECT order_line_id FROM commerce.order_return_requested_lines WHERE tenant_id=:tenantId AND request_id=:requestId)
      LIMIT 1`,{replacements:{tenantId,orderId:request.order_id,requestId},type:QueryTypes.SELECT,transaction:tx});
-    if(activeLines.length)fail("RETURN_REQUEST_ALREADY_OPEN_FOR_LINE",409);
+    const activeExchangeLines=await sequelize.query<any>(`SELECT 1 FROM commerce.order_exchange_quote_return_lines l
+     JOIN commerce.order_exchange_quotes q ON q.id=l.quote_id AND q.tenant_id=l.tenant_id
+     WHERE l.tenant_id=:tenantId AND q.order_id=:orderId
+      AND l.order_line_id IN (SELECT order_line_id FROM commerce.order_return_requested_lines WHERE tenant_id=:tenantId AND request_id=:requestId)
+      AND (q.status='accepted' OR (q.status='quoted' AND q.expires_at>now())) LIMIT 1`,
+     {replacements:{tenantId,orderId:request.order_id,requestId},type:QueryTypes.SELECT,transaction:tx});
+    if(activeLines.length||activeExchangeLines.length)fail("RETURN_REQUEST_ALREADY_OPEN_FOR_LINE",409);
     const scope=await sequelize.query<any>(`SELECT s.order_line_id,s.quantity::text AS requested_quantity,
      ol.quantity::text AS ordered_quantity,ol.total_minor::text AS line_total_minor,
-     COALESCE((SELECT sum(ps.quantity)::text FROM commerce.order_return_requested_lines ps
+     (COALESCE((SELECT sum(ps.quantity) FROM commerce.order_return_requested_lines ps
       JOIN commerce.order_cancellation_requests pr ON pr.id=ps.request_id AND pr.tenant_id=ps.tenant_id
       WHERE ps.tenant_id=s.tenant_id AND ps.order_id=s.order_id AND ps.order_line_id=s.order_line_id
-       AND pr.request_type='return' AND pr.id<>:requestId AND pr.status<>'rejected'),'0') AS previous_returned_quantity
+       AND pr.request_type='return' AND pr.id<>:requestId AND pr.status<>'rejected'),0)
+      +COALESCE((SELECT sum(x.quantity) FROM commerce.order_exchange_quote_return_lines x
+       JOIN commerce.order_exchange_quotes q ON q.id=x.quote_id AND q.tenant_id=x.tenant_id
+       WHERE x.tenant_id=s.tenant_id AND q.order_id=s.order_id AND x.order_line_id=s.order_line_id
+        AND q.status IN ('accepted','fulfilled')),0))::text AS previous_returned_quantity
      FROM commerce.order_return_requested_lines s JOIN commerce.order_lines ol
       ON ol.id=s.order_line_id AND ol.tenant_id=s.tenant_id
      WHERE s.tenant_id=:tenantId AND s.request_id=:requestId ORDER BY ol.line_number`,

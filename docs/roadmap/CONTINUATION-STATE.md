@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P521
 Latest known commit: P521 — see current main branch head
-Next product phase: P522
+Next product phase: P523
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -495,3 +495,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P521 checkpoint
 - Added read-only provider status reconciliation for pending/unknown commerce chargeback evidence submissions with exact provider identity and P212 provider-read governance. Append-only outcomes are retained; submissions without provider references remain manual review, never blindly resent.
 - GAP-139 remains PARTIAL; next phase continues chargeback provider workflow and settlement evidence convergence.
+
+
+## P522 checkpoint
+- Added ecommerce exchange quote API and immutable tenant-scoped quote/line/event records. Return value uses cumulative original line allocation; replacement value uses ecommerce price/tax quote. Signed difference is classified as even, customer due or customer refund. Quotes expire after 15 minutes and share advisory locks with returns.
+- Migration/rollback and source contract authored, not executed. GAP-211 remains PARTIAL; settlement and replacement fulfilment are next.

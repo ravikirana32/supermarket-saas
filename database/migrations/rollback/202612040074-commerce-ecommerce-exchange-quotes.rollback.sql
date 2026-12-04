@@ -1,0 +1,12 @@
+BEGIN;
+DROP TRIGGER IF EXISTS order_exchange_quote_events_immutable ON commerce.order_exchange_quote_events;
+DROP TRIGGER IF EXISTS order_exchange_quote_replacement_lines_immutable ON commerce.order_exchange_quote_replacement_lines;
+DROP TRIGGER IF EXISTS order_exchange_quote_return_lines_immutable ON commerce.order_exchange_quote_return_lines;
+DROP TRIGGER IF EXISTS order_exchange_quote_snapshot_immutable ON commerce.order_exchange_quotes;
+DROP FUNCTION IF EXISTS commerce.reject_order_exchange_quote_child_mutation();
+DROP FUNCTION IF EXISTS commerce.guard_order_exchange_quote_snapshot();
+DROP TABLE IF EXISTS commerce.order_exchange_quote_events;
+DROP TABLE IF EXISTS commerce.order_exchange_quote_replacement_lines;
+DROP TABLE IF EXISTS commerce.order_exchange_quote_return_lines;
+DROP TABLE IF EXISTS commerce.order_exchange_quotes;
+COMMIT;

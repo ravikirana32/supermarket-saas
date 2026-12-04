@@ -20,6 +20,7 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
  getCustomerPreferences,updateCustomerPreferences,createCommercePaymentSession} from "./service.js";
 import {createOrderCancellationRequest,listCustomerCancellationRequests,listCustomerReturnableLines,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
+import {createOrderExchangeQuote} from "./exchange-service.js";
 import {verifyRazorpayPaymentLinkCallback,verifyRazorpayPaymentLinkWebhook} from "./razorpay-payment-service.js";
 import {verifyRazorpayRefundWebhook} from "../billing/razorpay-refund-adapter.js";
 
@@ -279,6 +280,16 @@ commerceRouter.get("/commerce/orders/:orderId",requireTenantPermission("commerce
 commerceRouter.get("/commerce/orders/:orderId/disputes",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
  try{return res.json({data:await listCustomerOrderDisputes(req.tenant!.tenantId,req.auth!.userId,req.params.orderId)});}
  catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/orders/:orderId/exchange-quotes",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({idempotencyKey:z.string().min(12).max(120),reason:z.string().trim().min(5).max(500),
+   returnLines:z.array(z.object({orderLineId:z.string().uuid(),quantity:z.string().regex(/^\d{1,12}(\.\d{1,3})?$/)})).min(1).max(100),
+   replacementLines:z.array(z.object({variantId:z.string().uuid(),quantity:z.string().regex(/^\d{1,12}(\.\d{1,3})?$/)})).min(1).max(100)
+  }).strict().safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.status(201).json({data:await createOrderExchangeQuote(req.tenant!.tenantId,req.auth!.userId,req.params.orderId,p.data)});
+ }catch(e){return next(e);}
 });
 commerceRouter.post("/commerce/orders/:orderId/cancellation-requests",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
  try{
