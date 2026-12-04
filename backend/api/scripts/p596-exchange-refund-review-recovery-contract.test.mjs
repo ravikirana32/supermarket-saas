@@ -1,0 +1,11 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/commerce/exchange-settlement-payment-service.ts",import.meta.url),"utf8");
+const finance=fs.readFileSync(new URL("../src/finance/service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../src/finance/routes.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../../apps/store-admin/src/main.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../database/migrations/202612040095-exchange-refund-review-recovery.sql",import.meta.url),"utf8");
+test("P596 repairs payment attempt SQL quoting and exports the finance exchange wrappers",()=>{assert.match(service,/AS "dispatchAttempts" FROM commerce\.order_exchange_settlement_refunds/);assert.match(finance,/reconcileExchangeSettlementPaymentForFinance/);assert.match(finance,/dispatchOrReconcileExchangeSettlementRefundForFinance/);});
+test("P596 manual refund review reopens only into outcome-unknown and preserves prior attempts in immutable evidence",()=>{assert.match(service,/reopenOrderExchangeSettlementRefundAfterReview/);assert.match(service,/prior_dispatch_attempts/);assert.match(service,/status='outcome_unknown',dispatch_attempts=0/);});
+test("P596 reopening requires finance journal permission and recent MFA",()=>{assert.match(routes,/reopen-refund-after-review/);assert.match(routes,/requireTenantPermission\("finance\.journal\.manage"\),requireRecentMfa/);});
+test("P596 Store Admin exposes explicit finance-reviewed reopen action",()=>{assert.match(ui,/Reopen after finance review/);assert.match(ui,/reopen-refund-after-review/);});
+test("P596 review event table is tenant-scoped and append-only",()=>{assert.match(migration,/FORCE ROW LEVEL SECURITY/);assert.match(migration,/EXCHANGE_SETTLEMENT_REFUND_REVIEW_EVENT_IMMUTABLE/);});

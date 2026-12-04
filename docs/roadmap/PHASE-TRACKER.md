@@ -3650,3 +3650,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P595 — Exchange refund retry governance
 - Added durable retry schedule, capped exponential backoff, ten-attempt manual-review ceiling, worker due-time filtering and finance workbench retry timestamps.
 - GAP-211 remains PARTIAL; source contract authored, not executed.
+
+
+## P596 — Finance-reviewed exchange refund recovery
+- Added MFA/finance-permission-protected manual-review reopen workflow with append-only evidence and forced provider reconciliation before possible redispatch. Added finance wrappers and corrected malformed SQL quoting.
+- GAP-211 remains PARTIAL; source contract authored, not executed.

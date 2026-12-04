@@ -2358,3 +2358,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P595 — Exchange refund retry governance
 - Added durable next-attempt and last-attempt timestamps plus retry-policy version for exchange refunds. Worker honors the due schedule; dispatch uses capped exponential backoff and moves a refund to manual review after ten provider dispatch attempts or a definitive rejection. Store Admin shows next retry and last attempt.
 - GAP-211 remains PARTIAL pending PostgreSQL/worker/provider acceptance and finance-reviewed recovery procedure.
+
+
+## P596 — Finance-reviewed exchange refund recovery
+- Added an explicit finance/MFA-gated action to reopen a refund in manual review for provider reconciliation. It requires a review note, records prior dispatch-attempt count in an immutable tenant-scoped review event, resets the retry counter only after that evidence is stored, and returns the refund to outcome_unknown so provider reconciliation runs before any new dispatch.
+- Added missing finance service wrappers consumed by existing finance routes and repaired the malformed dispatch-attempt SELECT string quoting. GAP-211 remains PARTIAL pending runtime/provider/finance acceptance.

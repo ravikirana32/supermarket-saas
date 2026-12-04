@@ -209,7 +209,7 @@ export async function dispatchOrderExchangeSettlementRefund(tenantId:string,stor
   const x=rows[0];if(x.settlementType!=="customer_refund"||!["refund_due","refund_pending"].includes(x.settlementStatus))fail("EXCHANGE_CUSTOMER_REFUND_NOT_DUE",409);
   if(!x.paymentReference||String(x.paymentCurrency).trim().toUpperCase()!=="INR"||String(x.currencyCode).trim().toUpperCase()!=="INR"||BigInt(x.amountMinor)<100n)fail("EXCHANGE_REFUND_PAYMENT_SOURCE_NOT_SUPPORTED",409);
   if(BigInt(x.amountMinor)>BigInt(x.paymentAmount))fail("EXCHANGE_REFUND_EXCEEDS_ORIGINAL_PAYMENT",409);
-  let refs=await sequelize.query<any>("SELECT id,status,original_payment_reference AS payment,amount_minor::text AS amount,dispatch_attempts AS "dispatchAttempts" FROM commerce.order_exchange_settlement_refunds WHERE tenant_id=:tenantId AND settlement_id=:settlementId FOR UPDATE",
+  let refs=await sequelize.query<any>(`SELECT id,status,original_payment_reference AS payment,amount_minor::text AS amount,dispatch_attempts AS "dispatchAttempts" FROM commerce.order_exchange_settlement_refunds WHERE tenant_id=:tenantId AND settlement_id=:settlementId FOR UPDATE`,
    {replacements:{tenantId,settlementId:x.settlementId},type:QueryTypes.SELECT,transaction:tx});
   if(!refs.length){
    const prior=await sequelize.query<any>(`SELECT COALESCE(sum(amount_minor),0)::text AS amount FROM commerce.order_refunds WHERE tenant_id=:tenantId AND order_id=:orderId AND status IN ('pending_dispatch','submitted','outcome_unknown','confirmed')`,
@@ -270,4 +270,29 @@ export async function dispatchOrderExchangeSettlementRefund(tenantId:string,stor
    WHERE tenant_id=:tenantId AND settlement_id=:settlementId AND lease_token=:token`,
    {replacements:{tenantId,settlementId:claim.settlementId,token:claim.leaseToken},transaction:tx}));
  }
+}
+
+export async function reopenOrderExchangeSettlementRefundAfterReview(tenantId:string,actorId:string,quoteId:string,note:string){
+ if(note.trim().length<8)fail("EXCHANGE_REFUND_REVIEW_NOTE_REQUIRED",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT s.id AS "settlementId",s.status AS "settlementStatus",r.id AS "refundId",r.status AS "refundStatus",r.dispatch_attempts AS "dispatchAttempts"
+   FROM commerce.order_exchange_settlements s JOIN commerce.order_exchange_quotes q ON q.id=s.quote_id AND q.tenant_id=s.tenant_id
+   JOIN commerce.order_exchange_settlement_refunds r ON r.tenant_id=s.tenant_id AND r.settlement_id=s.id
+   WHERE s.tenant_id=:tenantId AND q.id=:quoteId AND s.settlement_type='customer_refund' FOR UPDATE OF s,r`,
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("EXCHANGE_REFUND_NOT_FOUND",404);
+  const x=rows[0];
+  if(x.settlementStatus!=="manual_review"||x.refundStatus!=="manual_review")fail("EXCHANGE_REFUND_NOT_IN_MANUAL_REVIEW",409);
+  await sequelize.query(`INSERT INTO commerce.order_exchange_settlement_refund_review_events
+   (tenant_id,refund_id,action,note,prior_dispatch_attempts,actor_user_id)
+   VALUES(:tenantId,:refundId,'reopen_for_reconciliation',:note,:attempts,:actor)`,
+   {replacements:{tenantId,refundId:x.refundId,note:note.trim(),attempts:x.dispatchAttempts,actor:actorId},transaction:tx});
+  await sequelize.query(`UPDATE commerce.order_exchange_settlement_refunds SET status='outcome_unknown',dispatch_attempts=0,
+   next_attempt_at=now(),last_error=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:refundId AND status='manual_review'`,
+   {replacements:{tenantId,refundId:x.refundId},transaction:tx});
+  await sequelize.query(`UPDATE commerce.order_exchange_settlements SET status='refund_pending',updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:settlementId AND status='manual_review'`,
+   {replacements:{tenantId,settlementId:x.settlementId},transaction:tx});
+  return {quoteId,refundId:x.refundId,status:"outcome_unknown",priorDispatchAttempts:x.dispatchAttempts,reconciliationRequired:true};
+ });
 }

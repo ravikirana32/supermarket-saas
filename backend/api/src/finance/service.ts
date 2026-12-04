@@ -3,6 +3,7 @@ import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {calculateCommissionMinor,calculateValuationMinor,quantityToMilli,assertBalancedJournal} from "./calculations.js";
+import {reconcileOrderExchangeSettlementPayment,dispatchOrderExchangeSettlementRefund,reopenOrderExchangeSettlementRefundAfterReview} from "../commerce/exchange-settlement-payment-service.js";
 import {evaluatePosSettlementJournal} from "./pos-settlement-journal-contract.js";
 
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
@@ -2400,4 +2401,20 @@ export async function retryDeadLetteredExchangeAccounting(tenantId:string,userId
    {replacements:{tenantId,quoteId},transaction:tx});
  });
  return postExchangeAccountingBundle(tenantId,userId,quoteId);
+}
+
+export async function reconcileExchangeSettlementPaymentForFinance(tenantId:string,userId:string,quoteId:string){
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT order_id AS \"orderId\" FROM commerce.order_exchange_quotes WHERE tenant_id=:tenantId AND id=:quoteId",
+  {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)throw fail("ORDER_EXCHANGE_QUOTE_NOT_FOUND",404);
+ return reconcileOrderExchangeSettlementPayment(tenantId,userId,quoteId,rows[0].orderId);
+}
+export async function dispatchOrReconcileExchangeSettlementRefundForFinance(tenantId:string,userId:string,quoteId:string){
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT store_id AS \"storeId\" FROM commerce.order_exchange_quotes WHERE tenant_id=:tenantId AND id=:quoteId",
+  {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)throw fail("ORDER_EXCHANGE_QUOTE_NOT_FOUND",404);
+ return dispatchOrderExchangeSettlementRefund(tenantId,rows[0].storeId,userId,quoteId);
+}
+export async function reopenExchangeSettlementRefundAfterReviewForFinance(tenantId:string,userId:string,quoteId:string,note:string){
+ return reopenOrderExchangeSettlementRefundAfterReview(tenantId,userId,quoteId,note);
 }

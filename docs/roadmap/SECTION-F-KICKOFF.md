@@ -1198,3 +1198,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P595 implementation update — 2026-12-04
 - Exchange refund worker now honors durable next-attempt time; dispatch applies capped exponential backoff and moves ten-attempt failures/definitive rejection to manual review. Store Admin shows next retry and last attempt timestamps.
 - GAP-211 remains PARTIAL.
+
+
+## P596 implementation update — 2026-12-04
+- Store Admin now offers a finance-reviewed reopen action for manual-review exchange refunds. It requires a reason, records prior attempts immutably, and reopens to outcome_unknown so provider status is reconciled before another dispatch. API requires finance journal-management permission and recent MFA.
+- GAP-211 remains PARTIAL.
