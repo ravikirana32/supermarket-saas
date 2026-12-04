@@ -1778,3 +1778,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P463 | Supplier TDS filing-readiness controls | Source delivered - runtime pending | Validate rule/certificate/account snapshots and report outstanding TDS liabilities plus bank-unmatched challan payments in filing-readiness workspace |
 
 | P464 | Supplier invoice ITC eligibility review | Source delivered - migration/runtime pending | Add evidence-backed independent eligible/ineligible/blocked ITC decisions and expose classification in GST purchase summaries and preparation pack |
+
+| P465 | Supplier invoice ITC reversal workflow | Source delivered - migration/runtime pending | Capture evidence-backed component-level ITC reversal requests with balance caps, independent approval and net eligible ITC reporting |
