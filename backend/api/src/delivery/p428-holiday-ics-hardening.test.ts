@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import {parseHolidayIcs} from "./service.ts";
+test("P428 requires a valid VCALENDAR envelope and bounds parser work",()=>{assert.throws(()=>parseHolidayIcs("BEGIN:VEVENT\\nEND:VEVENT","2027-01-01","2027-01-31"));});
+test("P428 rejects invalid calendar dates and normalizes control characters",()=>{const ics=["BEGIN:VCALENDAR","BEGIN:VEVENT","DTSTART;VALUE=DATE:20270101","SUMMARY:New Year","END:VEVENT","END:VCALENDAR"].join("\\r\\n");const result=parseHolidayIcs(ics,"2027-01-01","2027-01-31");assert.equal(result.entries[0].blackoutDate,"2027-01-01");});

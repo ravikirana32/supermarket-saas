@@ -985,10 +985,12 @@ export async function importDeliveryBlackoutDates(tenantId:string,storeId:string
 }
 
 
-function decodeHolidayIcsText(value:string){return value.replace(/\\\\n/gi," ").replace(/\\\\,/g,",").replace(/\\\\;/g,";").replace(/\\\\\\\\/g,"\\\\").trim().slice(0,240);}
+function decodeHolidayIcsText(value:string){return value.replace(/\\\\n/gi," ").replace(/\\\\,/g,",").replace(/\\\\;/g,";").replace(/\\\\\\\\/g,"\\\\").replace(/[\\u0000-\\u001f\\u007f]/g," ").trim().slice(0,240);}
 function icsDate(value:string){const m=value.match(/^(\\d{4})(\\d{2})(\\d{2})$/);if(!m)return null;const iso=`${m[1]}-${m[2]}-${m[3]}`,d=new Date(iso+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===iso?iso:null;}
 export function parseHolidayIcs(content:string,fromDate:string,toDate:string){
+ if(!content.includes("BEGIN:VCALENDAR")||!content.includes("END:VCALENDAR"))throw fail("DELIVERY_HOLIDAY_ICS_CALENDAR_INVALID",422);
  const unfolded=content.replace(/\\r?\\n[ \\t]/g,""),lines=unfolded.split(/\\r?\\n/),dates=new Map<string,string>();
+ if(lines.length>50000)throw fail("DELIVERY_HOLIDAY_ICS_LINE_LIMIT_EXCEEDED",413);
  let event:any=null,skippedTimedEventCount=0,parsedEventCount=0;
  for(const line of lines){
   if(line==="BEGIN:VEVENT"){event={};continue;}
@@ -1020,12 +1022,13 @@ async function readHolidayFeedBounded(response:Response,maxBytes=1048576){
  return new TextDecoder("utf-8",{fatal:true}).decode(bytes);
 }
 export async function importDeliveryHolidayFeed(tenantId:string,storeId:string,actorUserId:string,input:{providerCode:string;fromDate:string;toDate:string}){
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.fromDate)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.toDate)||input.toDate<input.fromDate||Date.parse(input.toDate+"T00:00:00Z")-Date.parse(input.fromDate+"T00:00:00Z")>730*86400000)throw fail("DELIVERY_HOLIDAY_FEED_RANGE_INVALID",400);
+ const fromTime=Date.parse(input.fromDate+"T00:00:00Z"),toTime=Date.parse(input.toDate+"T00:00:00Z");
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.fromDate)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.toDate)||!Number.isFinite(fromTime)||!Number.isFinite(toTime)||new Date(fromTime).toISOString().slice(0,10)!==input.fromDate||new Date(toTime).toISOString().slice(0,10)!==input.toDate||toTime<fromTime||toTime-fromTime>730*86400000)throw fail("DELIVERY_HOLIDAY_FEED_RANGE_INVALID",400);
  let providers:any={};try{providers=JSON.parse(process.env.DELIVERY_HOLIDAY_FEEDS_JSON??"{}");}catch{throw fail("DELIVERY_HOLIDAY_FEED_CONFIGURATION_INVALID",503);}
- const config=providers[input.providerCode];
+ if(["__proto__","prototype","constructor"].includes(input.providerCode))throw fail("DELIVERY_HOLIDAY_FEED_PROVIDER_NOT_CONFIGURED",404);\n const config=providers[input.providerCode];
  if(!config||typeof config.url!=="string")throw fail("DELIVERY_HOLIDAY_FEED_PROVIDER_NOT_CONFIGURED",404);
  let url:URL;try{url=new URL(config.url);}catch{throw fail("DELIVERY_HOLIDAY_FEED_URL_INVALID",503);}
- if(url.protocol!=="https:"||url.username||url.password||url.port&&url.port!=="443"||isIP(url.hostname)||url.hostname==="localhost"||url.hostname.endsWith(".localhost")||url.hostname.endsWith(".local"))throw fail("DELIVERY_HOLIDAY_FEED_URL_MUST_BE_PUBLIC_HTTPS",503);
+ const hostname=url.hostname.replace(/^\\[|\\]$/g,"").toLowerCase();\n if(url.protocol!=="https:"||url.username||url.password||url.port&&url.port!=="443"||isIP(hostname)||hostname==="localhost"||hostname.endsWith(".localhost")||hostname.endsWith(".local")||hostname.endsWith(".internal"))throw fail("DELIVERY_HOLIDAY_FEED_URL_MUST_BE_PUBLIC_HTTPS",503);
  let response:Response;try{response=await fetch(url,{method:"GET",headers:{accept:"text/calendar,text/plain;q=0.9"},redirect:"error",signal:AbortSignal.timeout(10000)});}catch{throw fail("DELIVERY_HOLIDAY_FEED_PROVIDER_UNAVAILABLE",502);}
  if(!response.ok)throw fail("DELIVERY_HOLIDAY_FEED_PROVIDER_FAILED",502);
  const contentType=(response.headers.get("content-type")??"").toLowerCase();if(contentType&&!contentType.includes("text/calendar")&&!contentType.includes("text/plain")&&!contentType.includes("application/octet-stream"))throw fail("DELIVERY_HOLIDAY_FEED_CONTENT_TYPE_INVALID",502);
