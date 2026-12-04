@@ -21,7 +21,7 @@ test("P483 finalization consumes only the requested portion and keeps the reserv
  assert.match(service,/finalizeMarketplaceSellerReserveReleasePortion/);
  assert.match(service,/released_amount_minor=released_amount_minor\+:amount::bigint/);
  assert.match(service,/pending_release_amount_minor=pending_release_amount_minor-:amount::bigint/);
- assert.match(service,/reserve_partially_released/);
+ assert.match(service,/reserve_partial_release/);
  assert.match(service,/releaseMarketplaceSellerReservePendingPortion/);
 });
 test("P483 definitive failure and independent rejection release pending reservation and recovery offsets",()=>{
