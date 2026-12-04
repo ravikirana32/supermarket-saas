@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const service=fs.readFileSync(new URL("./parent-delivery-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("./routes.ts",import.meta.url),"utf8");
+const app=fs.readFileSync(new URL("../../../../apps/customer-mobile/App.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../../database/migrations/202612040014-marketplace-live-traffic-routing.sql",import.meta.url),"utf8");
+test("P393 ingests bounded signed carrier location and refreshes route only for newer fresh positions",()=>{assert.match(service,/input\.location/);assert.match(service,/locationTime\.getTime\(\)>=Date\.now\(\)-900000/);assert.match(service,/last_driver_location_at<=:locationTime/);});
+test("P393 uses Google Routes traffic-aware routing with explicit field mask and server API key",()=>{assert.match(service,/GOOGLE_MAPS_ROUTES_API_KEY/);assert.match(service,/routingPreference:"TRAFFIC_AWARE"/);assert.match(service,/x-goog-fieldmask/);assert.match(service,/staticDuration/);});
+test("P393 persists immutable route revisions and updates per-store ETAs",()=>{assert.match(service,/parent_order_delivery_route_revisions/);assert.match(service,/traffic_route_revision=traffic_route_revision\+1/);assert.match(service,/estimated_arrival_at=:eta/);assert.match(migration,/parent_delivery_route_revisions_no_update_delete/);});
+test("P393 exposes authenticated refresh and customer live traffic comparison",()=>{assert.match(routes,/delivery-consolidation\/route-refresh/);assert.match(app,/Live traffic route #/);});

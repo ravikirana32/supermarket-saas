@@ -2637,3 +2637,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Persists immutable provider-event history and a parent dispute allocation with original amount/currency, the child's checkout FX snapshot, settlement-currency impact, store identity and evidence deadline.
 - Added a customer-authenticated parent-order disputes endpoint and customer-mobile cross-store dispute visibility. Replayed provider events remain idempotent.
 - GAP-182 remains PARTIAL: seller transfer reversal/recovery, platform reserve/chargeback settlement convergence and provider sandbox acceptance remain. Local migration/RLS/API/mobile validation is owner-deferred.
+
+
+## P393 — Live-traffic marketplace delivery rerouting
+- Signed carrier webhooks can provide bounded, fresh driver coordinates. Only newer locations are accepted; stale and duplicate positions are ignored.
+- Added server-side Google Routes DRIVE/TRAFFIC_AWARE route refresh, throttled to one refresh per run every three minutes. The remaining store-stop sequence is preserved while traffic-aware path/duration and per-store/final ETAs are recalculated.
+- Traffic and static durations plus immutable per-run route revisions are persisted. Customer mobile displays traffic-aware vs typical duration.
+- GAP-185 is RESOLVED at source level. Google API key enablement and runtime acceptance remain owner-deferred. Current Section F status: 0 OPEN, 41 PARTIAL, 14 RESOLVED, 4 DEFERRED (59 total).

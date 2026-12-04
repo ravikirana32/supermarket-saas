@@ -92,7 +92,7 @@ export async function createMarketplaceDeliveryConsolidation(userId:string,paren
 }
 export async function getMarketplaceDeliveryConsolidation(userId:string,parentOrderId:string){
  return withUserTransaction(userId,async tx=>{
-  const runs=await sequelize.query<any>("SELECT id,status,provider_code AS \"providerCode\",provider_run_id AS \"providerRunId\",tracking_code AS \"trackingCode\",route_source AS \"routeSource\",route_distance_meters AS \"routeDistanceMeters\",route_duration_seconds AS \"routeDurationSeconds\",estimated_delivery_at AS \"estimatedDeliveryAt\",route_warning AS \"routeWarning\",route_plan AS \"routePlan\",created_at AS \"createdAt\" FROM marketplace.parent_order_delivery_runs WHERE parent_order_id=:parentOrderId AND user_id=:userId",
+  const runs=await sequelize.query<any>("SELECT id,status,provider_code AS \"providerCode\",provider_run_id AS \"providerRunId\",tracking_code AS \"trackingCode\",route_source AS \"routeSource\",route_distance_meters AS \"routeDistanceMeters\",route_duration_seconds AS \"routeDurationSeconds\",estimated_delivery_at AS \"estimatedDeliveryAt\",route_warning AS \"routeWarning\",traffic_route_revision AS \"trafficRouteRevision\",traffic_route_source AS \"trafficRouteSource\",traffic_route_duration_seconds AS \"trafficRouteDurationSeconds\",traffic_route_static_duration_seconds AS \"trafficRouteStaticDurationSeconds\",traffic_route_refreshed_at AS \"trafficRouteRefreshedAt\",route_plan AS \"routePlan\",created_at AS \"createdAt\" FROM marketplace.parent_order_delivery_runs WHERE parent_order_id=:parentOrderId AND user_id=:userId",
    {replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
   if(!runs.length)return null;
   const legs=await sequelize.query<any>("SELECT sequence_number AS \"sequenceNumber\",tenant_id AS \"tenantId\",store_id AS \"storeId\",child_order_id AS \"orderId\",delivery_id AS \"deliveryId\",store_name AS \"storeName\",pickup_address AS \"pickupAddress\",slot_starts_at AS \"slotStartsAt\",slot_ends_at AS \"slotEndsAt\",pickup_slot_id AS \"pickupSlotId\",capacity_reservation_status AS \"capacityReservationStatus\",leg_status AS \"legStatus\",carrier_status AS \"carrierStatus\",travel_distance_meters AS \"travelDistanceMeters\",travel_duration_seconds AS \"travelDurationSeconds\",estimated_arrival_at AS \"estimatedArrivalAt\",proof_confirmed_at AS \"proofConfirmedAt\",proof_confirmed_by AS \"proofConfirmedBy\" FROM marketplace.parent_order_delivery_legs WHERE run_id=:runId AND user_id=:userId ORDER BY sequence_number",
@@ -112,6 +112,58 @@ async function readCarrierBody(response:Response){
  if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw fail("MARKETPLACE_CARRIER_RESPONSE_INVALID_OBJECT",502);
  return parsed;
 }
+function googleDurationSeconds(value:any){if(typeof value!=="string")return null;const match=value.match(/^([0-9]+(?:\.[0-9]+)?)s$/);if(!match)return null;const seconds=Number(match[1]);return Number.isFinite(seconds)&&seconds>=0?seconds:null;}
+export async function refreshMarketplaceDeliveryRoute(userId:string,parentOrderId:string){
+ const apiKey=(process.env.GOOGLE_MAPS_ROUTES_API_KEY??"").trim();
+ if(!apiKey)return {status:"not_configured"};
+ const snapshot=await withUserTransaction(userId,async tx=>{
+  const runs=await sequelize.query<any>("SELECT id,status,destination_address AS destination,last_driver_latitude AS \\"latitude\\",last_driver_longitude AS \\"longitude\\",last_driver_location_at AS \\"locationAt\\",traffic_route_refreshed_at AS \\"refreshedAt\\",traffic_route_revision AS \\"revision\\" FROM marketplace.parent_order_delivery_runs WHERE parent_order_id=:parentOrderId AND user_id=:userId FOR UPDATE",
+   {replacements:{parentOrderId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!runs.length)throw fail("MARKETPLACE_DELIVERY_CONSOLIDATION_NOT_FOUND",404);
+  const run=runs[0];
+  if(!["dispatched","in_transit","attention_required"].includes(run.status))return {run,stopped:"run_not_active",legs:[]};
+  if(run.latitude===null||run.longitude===null||!run.locationAt)return {run,stopped:"location_unavailable",legs:[]};
+  const locationAge=Date.now()-new Date(run.locationAt).getTime();
+  if(locationAge<0||locationAge>900000)return {run,stopped:"location_stale",legs:[]};
+  if(run.refreshedAt&&Date.now()-new Date(run.refreshedAt).getTime()<180000)return {run,stopped:"throttled",legs:[]};
+  const destination=typeof run.destination==="string"?JSON.parse(run.destination):run.destination;
+  if(!Number.isFinite(Number(destination?.latitude))||!Number.isFinite(Number(destination?.longitude)))return {run,stopped:"destination_coordinates_missing",legs:[]};
+  const legs=await sequelize.query<any>("SELECT id,sequence_number AS \\"sequenceNumber\\",store_name AS \\"storeName\\",pickup_address AS address,slot_ends_at AS \\"slotEndsAt\\" FROM marketplace.parent_order_delivery_legs WHERE run_id=:runId AND user_id=:userId AND leg_status IN ('queued','attention_required') ORDER BY sequence_number",
+   {replacements:{runId:run.id,userId},type:QueryTypes.SELECT,transaction:tx});
+  return {run,stopped:null,legs};
+ });
+ if(snapshot.stopped)return {status:snapshot.stopped,revision:snapshot.run.revision??0};
+ const destination=typeof snapshot.run.destination==="string"?JSON.parse(snapshot.run.destination):snapshot.run.destination;
+ const stops=snapshot.legs.map((leg:any)=>{const address=typeof leg.address==="string"?JSON.parse(leg.address):leg.address;return {...leg,latitude:Number(address?.latitude),longitude:Number(address?.longitude)};});
+ if(stops.some((x:any)=>!Number.isFinite(x.latitude)||!Number.isFinite(x.longitude)||Math.abs(x.latitude)>90||Math.abs(x.longitude)>180))return {status:"pickup_coordinates_missing"};
+ const endpoint=(process.env.GOOGLE_ROUTES_COMPUTE_URL??"https://routes.googleapis.com/directions/v2:computeRoutes").trim();
+ let url:URL;try{url=new URL(endpoint);}catch{throw fail("GOOGLE_ROUTES_ENDPOINT_INVALID",503);}
+ if(url.protocol!=="https:"||url.hostname!=="routes.googleapis.com"||url.pathname!=="/directions/v2:computeRoutes")throw fail("GOOGLE_ROUTES_ENDPOINT_NOT_ALLOWED",503);
+ const body={origin:{location:{latLng:{latitude:Number(snapshot.run.latitude),longitude:Number(snapshot.run.longitude)}}},destination:{location:{latLng:{latitude:Number(destination.latitude),longitude:Number(destination.longitude)}}},intermediates:stops.map((x:any)=>({location:{latLng:{latitude:x.latitude,longitude:x.longitude}}})),travelMode:"DRIVE",routingPreference:"TRAFFIC_AWARE",departureTime:new Date().toISOString(),computeAlternativeRoutes:false};
+ let response:Response,providerBody:any;
+ try{response=await fetch(url,{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":apiKey,"x-goog-fieldmask":"routes.distanceMeters,routes.duration,routes.staticDuration,routes.legs.distanceMeters,routes.legs.duration,routes.legs.staticDuration"},body:JSON.stringify(body),signal:AbortSignal.timeout(12000),redirect:"error"});providerBody=await readCarrierBody(response);}
+ catch(error:any){throw fail("GOOGLE_ROUTES_PROVIDER_UNAVAILABLE",502);}
+ if(!response.ok)throw fail("GOOGLE_ROUTES_PROVIDER_FAILED",502);
+ const route=providerBody?.routes?.[0],duration=googleDurationSeconds(route?.duration),staticDuration=googleDurationSeconds(route?.staticDuration);
+ if(!route||!Number.isInteger(route.distanceMeters)||route.distanceMeters<0||duration===null||staticDuration===null||!Array.isArray(route.legs)||route.legs.length!==stops.length+1)throw fail("GOOGLE_ROUTES_RESPONSE_INVALID",502);
+ const segments=route.legs.map((leg:any)=>({distanceMeters:leg.distanceMeters,trafficDurationSeconds:googleDurationSeconds(leg.duration),staticDurationSeconds:googleDurationSeconds(leg.staticDuration)}));
+ if(segments.some((x:any)=>!Number.isInteger(x.distanceMeters)||x.distanceMeters<0||x.trafficDurationSeconds===null||x.staticDurationSeconds===null))throw fail("GOOGLE_ROUTES_LEG_RESPONSE_INVALID",502);
+ const now=Date.now();let elapsed=0;
+ const stopPlans=stops.map((stop:any,index:number)=>{const segment=segments[index];elapsed+=segment.trafficDurationSeconds;const eta=new Date(now+elapsed*1000).toISOString();return {legId:stop.id,sequenceNumber:stop.sequenceNumber,storeName:stop.storeName,distanceMeters:segment.distanceMeters,trafficDurationSeconds:segment.trafficDurationSeconds,staticDurationSeconds:segment.staticDurationSeconds,estimatedArrivalAt:eta,windowMissed:Boolean(stop.slotEndsAt&&new Date(eta).getTime()>new Date(stop.slotEndsAt).getTime())};});
+ const eta=new Date(now+duration*1000).toISOString(),plan={source:"google_routes_traffic_aware",revision:Number(snapshot.run.revision??0)+1,trafficAware:true,trafficDurationSeconds:duration,staticDurationSeconds:staticDuration,distanceMeters:route.distanceMeters,estimatedDeliveryAt:eta,stops:stopPlans,destinationLeg:segments[segments.length-1]};
+ return withUserTransaction(userId,async tx=>{
+  const runs=await sequelize.query<any>("UPDATE marketplace.parent_order_delivery_runs SET route_source='traffic_aware_reoptimized',route_distance_meters=:distance,route_duration_seconds=:duration,estimated_delivery_at=:eta,traffic_route_revision=traffic_route_revision+1,traffic_route_source='google_routes_traffic_aware',traffic_route_duration_seconds=:duration,traffic_route_static_duration_seconds=:staticDuration,traffic_route_refreshed_at=now(),traffic_route_plan=CAST(:plan AS jsonb),route_plan=CAST(:plan AS jsonb),updated_at=now() WHERE id=:runId AND user_id=:userId RETURNING traffic_route_revision AS \\"revision\\"",
+   {replacements:{distance:route.distanceMeters,duration:Math.round(duration),eta,staticDuration:Math.round(staticDuration),plan:JSON.stringify(plan),runId:snapshot.run.id,userId},type:QueryTypes.SELECT,transaction:tx});
+  for(const stop of stopPlans)await sequelize.query("UPDATE marketplace.parent_order_delivery_legs SET travel_distance_meters=:distance,travel_duration_seconds=:duration,estimated_arrival_at=:eta,updated_at=now() WHERE id=:legId AND run_id=:runId AND user_id=:userId",
+   {replacements:{distance:stop.distanceMeters,duration:Math.round(stop.trafficDurationSeconds),eta:stop.estimatedArrivalAt,legId:stop.legId,runId:snapshot.run.id,userId},transaction:tx});
+  await sequelize.query("INSERT INTO marketplace.parent_order_delivery_route_revisions(run_id,parent_order_id,user_id,revision,provider_code,distance_meters,traffic_duration_seconds,static_duration_seconds,estimated_delivery_at,route_plan) VALUES(:runId,:parentOrderId,:userId,:revision,'google_routes_traffic_aware',:distance,:duration,:staticDuration,:eta,CAST(:plan AS jsonb))",
+   {replacements:{runId:snapshot.run.id,parentOrderId,userId,revision:runs[0].revision,distance:route.distanceMeters,duration:Math.round(duration),staticDuration:Math.round(staticDuration),eta,plan:JSON.stringify(plan)},transaction:tx});
+  await sequelize.query("INSERT INTO marketplace.parent_order_delivery_run_events(run_id,parent_order_id,user_id,event_type,metadata) VALUES(:runId,:parentOrderId,:userId,'traffic_route_refreshed',CAST(:metadata AS jsonb))",
+   {replacements:{runId:snapshot.run.id,parentOrderId,userId,metadata:JSON.stringify({revision:runs[0].revision,distanceMeters:route.distanceMeters,trafficDurationSeconds:Math.round(duration),staticDurationSeconds:Math.round(staticDuration),estimatedDeliveryAt:eta,remainingStops:stops.length})},transaction:tx});
+  return {status:"refreshed",revision:runs[0].revision,source:"google_routes_traffic_aware",distanceMeters:route.distanceMeters,trafficDurationSeconds:Math.round(duration),staticDurationSeconds:Math.round(staticDuration),estimatedDeliveryAt:eta,stops:stopPlans};
+ });
+}
+
 export async function dispatchMarketplaceDeliveryRun(userId:string,parentOrderId:string,carrierCode:string){
  const configSet:any=(()=>{try{return JSON.parse(process.env.MARKETPLACE_MULTI_PICKUP_CARRIERS_JSON??"{}");}catch{throw fail("MARKETPLACE_MULTI_PICKUP_CARRIER_CONFIG_INVALID",503);}})();
  const config=configSet[carrierCode];
@@ -305,7 +357,7 @@ export async function reconcileMarketplaceDeliveryRun(userId:string,parentOrderI
  return {runId:snapshot.run.id,status:mapped,providerStatus,providerRunId,trackingCode,estimatedDeliveryAt:eta?.toISOString()??null,recipientProofRequired:providerStatus==="delivered",reconciled:true};
 }
 
-export async function applyMarketplaceCarrierWebhook(carrierCode:string,input:{runId:string;userId:string;eventId:string;trackingCode:string;providerRunId?:string|null;status:string;pickupReference?:string|null;note?:string|null;occurredAt?:string|null}){
+export async function applyMarketplaceCarrierWebhook(carrierCode:string,input:{runId:string;userId:string;eventId:string;trackingCode:string;providerRunId?:string|null;status:string;pickupReference?:string|null;note?:string|null;occurredAt?:string|null;location?:{latitude:number;longitude:number;capturedAt?:string|null}|null}){
  if(!/^[A-Za-z0-9._:/-]{1,180}$/.test(input.eventId)||input.eventId.trim()!==input.eventId)throw fail("MARKETPLACE_CARRIER_EVENT_ID_INVALID",400);
  const rawStatus=input.status.trim().toLowerCase(),mapped=({"created":"dispatched","accepted":"dispatched","booked":"dispatched","picked_up":"picked_up","collected":"picked_up","in_transit":"in_transit","out_for_delivery":"in_transit","delivered":"delivered","failed":"attention_required","cancelled":"attention_required","returned":"attention_required"} as Record<string,string>)[rawStatus];
  if(!mapped)throw fail("MARKETPLACE_CARRIER_STATUS_UNSUPPORTED",422);
@@ -345,9 +397,19 @@ export async function applyMarketplaceCarrierWebhook(carrierCode:string,input:{r
    await sequelize.query("INSERT INTO marketplace.parent_order_delivery_run_events(run_id,parent_order_id,user_id,event_type,metadata) VALUES(:runId,:parentOrderId,:userId,'carrier_webhook_applied',CAST(:metadata AS jsonb))",
     {replacements:{runId:run.id,parentOrderId:run.parentOrderId,userId:input.userId,metadata:JSON.stringify({carrierCode,eventId:input.eventId,providerStatus:rawStatus,normalizedStatus:legStatus,nextStatus,recipientProofRequired:mapped==="delivered"})},transaction:tx});
   }
+let locationUpdated=false;
+  if(!duplicate&&input.location){
+   const latitude=Number(input.location.latitude),longitude=Number(input.location.longitude),locationTime=input.location.capturedAt?new Date(input.location.capturedAt):eventTime;
+   if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180||!Number.isFinite(locationTime.getTime())||locationTime.getTime()>Date.now()+120000)throw fail("MARKETPLACE_CARRIER_LOCATION_INVALID",400);
+   if(locationTime.getTime()>=Date.now()-900000){
+    const updated=await sequelize.query<any>("UPDATE marketplace.parent_order_delivery_runs SET last_driver_latitude=:latitude,last_driver_longitude=:longitude,last_driver_location_at=:locationTime,updated_at=now() WHERE id=:runId AND user_id=:userId AND (last_driver_location_at IS NULL OR last_driver_location_at<=:locationTime) RETURNING id",
+     {replacements:{latitude,longitude,locationTime:locationTime.toISOString(),runId:run.id,userId:input.userId},type:QueryTypes.SELECT,transaction:tx});
+    locationUpdated=updated.length>0;
+   }
+  }
   const legs=await sequelize.query<any>("SELECT id AS \"parentLegId\",user_id AS \"parentUserId\",tenant_id AS \"tenantId\",store_id AS \"storeId\",child_order_id AS \"orderId\",delivery_id AS \"deliveryId\",leg_status AS \"legStatus\" FROM marketplace.parent_order_delivery_legs WHERE run_id=:runId AND user_id=:userId AND leg_status<>'queued'",
    {replacements:{runId:run.id,userId:input.userId},type:QueryTypes.SELECT,transaction:tx});
-  return {runId:run.id,status:nextStatus,duplicate,occurredAt:occurredAt.toISOString(),legs};
+  return {runId:run.id,parentOrderId:run.parentOrderId,status:nextStatus,duplicate,occurredAt:occurredAt.toISOString(),locationUpdated,legs};
  });
  const occurredAt=new Date(central.occurredAt);
  for(const leg of central.legs){
@@ -368,5 +430,7 @@ export async function applyMarketplaceCarrierWebhook(carrierCode:string,input:{r
     {replacements:{tenantId:leg.tenantId,deliveryId:leg.deliveryId,note:("External carrier "+leg.legStatus+" · "+input.trackingCode).slice(0,500)},transaction:tx});
   });
  }
- return {runId:central.runId,status:central.status,duplicate:central.duplicate,legsSynchronized:central.legs.length,recipientProofRequired:mapped==="delivered"};
+ let trafficRouteRefresh:any=null;
+ if(central.locationUpdated){try{trafficRouteRefresh=await refreshMarketplaceDeliveryRoute(input.userId,central.parentOrderId);}catch(error:any){trafficRouteRefresh={status:"unavailable",reason:String(error?.message??"traffic_route_refresh_failed").slice(0,200)};await withUserTransaction(input.userId,tx=>sequelize.query("INSERT INTO marketplace.parent_order_delivery_run_events(run_id,parent_order_id,user_id,event_type,metadata) VALUES(:runId,:parentOrderId,:userId,'traffic_route_refresh_failed',CAST(:metadata AS jsonb))",{replacements:{runId:central.runId,parentOrderId:central.parentOrderId,userId:input.userId,metadata:JSON.stringify({reason:trafficRouteRefresh.reason})},transaction:tx}));}}
+ return {runId:central.runId,status:central.status,duplicate:central.duplicate,legsSynchronized:central.legs.length,recipientProofRequired:mapped==="delivered",trafficRouteRefresh};
 }

@@ -3,7 +3,7 @@ import {createHmac,timingSafeEqual} from "node:crypto";
 import {z} from "zod";
 import {requireAuth} from "../auth/middleware.js";
 import {createMarketplaceCart,addMarketplaceCartLine,removeMarketplaceCartLine,createMarketplaceOrder,listMarketplaceOrders,getMarketplaceOrder,requestMarketplaceCancellation} from "./service.js";
-import {createMarketplaceDeliveryConsolidation,getMarketplaceDeliveryConsolidation,dispatchMarketplaceDeliveryRun,cancelMarketplaceDeliveryRun,reconcileMarketplaceDeliveryRun,applyMarketplaceCarrierWebhook} from "./parent-delivery-service.js";
+import {createMarketplaceDeliveryConsolidation,getMarketplaceDeliveryConsolidation,dispatchMarketplaceDeliveryRun,cancelMarketplaceDeliveryRun,refreshMarketplaceDeliveryRoute,reconcileMarketplaceDeliveryRun,applyMarketplaceCarrierWebhook} from "./parent-delivery-service.js";
 import {getMarketplaceParentDisputes} from "./parent-dispute-service.js";
 import {createMarketplacePickupConsolidation,getMarketplacePickupConsolidation,cancelMarketplacePickupConsolidation} from "./parent-pickup-service.js";
 import {getMarketplacePickupAvailability} from "../commerce/store-pickup-availability-service.js";
@@ -29,8 +29,9 @@ marketplaceRouter.post("/marketplace/carriers/:carrierCode/webhooks",async(req,r
   const secret=secrets[carrierCode];if(typeof secret!=="string"||!secret)return res.status(401).json({error:"MARKETPLACE_CARRIER_WEBHOOK_NOT_CONFIGURED"});
   const expected=createHmac("sha256",secret).update(raw).digest(),given=Buffer.from(sig,"hex");if(expected.length!==given.length||!timingSafeEqual(expected,given))return res.status(401).json({error:"INVALID_MARKETPLACE_CARRIER_SIGNATURE"});
   const map=configs[carrierCode]?.webhookFieldMap??{},field=(name:string,fallback:string)=>{const key=map[name]??fallback;return String(key).split(".").reduce((v:any,k:string)=>v&&typeof v==="object"?v[k]:undefined,req.body);};
-  const parsed=z.object({runId:z.string().uuid(),userId:z.string().uuid(),eventId:z.string().min(1).max(180),trackingCode:z.string().min(1).max(100),providerRunId:z.string().max(180).nullable().optional(),status:z.string().min(1).max(80),pickupReference:z.string().uuid().nullable().optional(),note:z.string().max(500).nullable().optional(),occurredAt:z.string().datetime().nullable().optional()}).strict().safeParse({
-   runId:field("runId","reference"),userId:field("userId","ownerUserId"),eventId:field("eventId","eventId"),trackingCode:field("trackingCode","trackingCode"),providerRunId:field("providerRunId","shipmentId")||null,status:field("status","status"),pickupReference:field("pickupReference","pickupReference")||null,note:field("note","note")||null,occurredAt:field("occurredAt","occurredAt")||null
+  const rawField=(name:string,fallback:string)=>{const key=map[name]??fallback;return String(key).split(".").reduce((v:any,k:string)=>v&&typeof v==="object"?v[k]:undefined,req.body);};
+  const parsed=z.object({runId:z.string().uuid(),userId:z.string().uuid(),eventId:z.string().min(1).max(180),trackingCode:z.string().min(1).max(100),providerRunId:z.string().max(180).nullable().optional(),status:z.string().min(1).max(80),pickupReference:z.string().uuid().nullable().optional(),note:z.string().max(500).nullable().optional(),occurredAt:z.string().datetime().nullable().optional(),location:z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),capturedAt:z.string().datetime().nullable().optional()}).strict().nullable().optional()}).strict().safeParse({
+   runId:field("runId","reference"),userId:field("userId","ownerUserId"),eventId:field("eventId","eventId"),trackingCode:field("trackingCode","trackingCode"),providerRunId:field("providerRunId","shipmentId")||null,status:field("status","status"),pickupReference:field("pickupReference","pickupReference")||null,note:field("note","note")||null,occurredAt:field("occurredAt","occurredAt")||null,location:rawField("location","location")??null
   });
   if(!parsed.success)return res.status(400).json({error:"INVALID_MARKETPLACE_CARRIER_WEBHOOK",details:parsed.error.flatten()});
   return res.json({data:await applyMarketplaceCarrierWebhook(carrierCode,parsed.data)});
@@ -118,6 +119,9 @@ marketplaceRouter.post("/marketplace/orders/:parentOrderId/delivery-consolidatio
  }catch(e){return next(e);}
 });
 
+marketplaceRouter.post("/marketplace/orders/:parentOrderId/delivery-consolidation/route-refresh",async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.parentOrderId);if(!id.success)return res.status(400).json({error:"INVALID_MARKETPLACE_ORDER_ID"});return res.json({data:await refreshMarketplaceDeliveryRoute(req.auth!.userId,id.data)});}catch(e){return next(e);}
+});
 marketplaceRouter.post("/marketplace/orders/:parentOrderId/delivery-consolidation/cancel",async(req,res,next)=>{
  try{const id=z.string().uuid().safeParse(req.params.parentOrderId),p=z.object({reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.json({data:await cancelMarketplaceDeliveryRun(req.auth!.userId,id.data,p.data.reason)});}catch(e){return next(e);}
 });

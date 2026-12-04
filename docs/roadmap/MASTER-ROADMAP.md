@@ -1663,3 +1663,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P391 | Maker-checker journal reversal governance | Source delivered - runtime pending | Idempotent reversal requests, controlled reason codes, distinct MFA approver, open-period posting gate, append-only review evidence and reversal-of-reversal prevention |
 | P392 | Marketplace parent-order dispute correlation | Source delivered - runtime pending | Link child-tenant PSP disputes to parent marketplace orders, snapshot child-to-settlement FX impact, preserve idempotent event history and expose cross-store dispute status in customer mobile |
 | P388 | Consolidated multi-store customer loyalty wallet | Source delivered - runtime pending | Tenant-wide wallet view across active store programmes, per-store non-fungible balances, expiring points, clawback debt and cross-store ledger in customer mobile |
+
+| P393 | Live-traffic marketplace delivery rerouting | Source delivered - runtime pending | Signed carrier location ingestion, throttled Google Routes TRAFFIC_AWARE rerouting, traffic/static duration comparison, per-store ETA updates and append-only route revision history |

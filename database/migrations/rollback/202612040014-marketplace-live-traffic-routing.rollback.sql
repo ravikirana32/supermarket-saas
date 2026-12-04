@@ -1,0 +1,11 @@
+BEGIN;
+DROP TRIGGER IF EXISTS parent_delivery_route_revisions_no_update_delete ON marketplace.parent_order_delivery_route_revisions;
+DROP FUNCTION IF EXISTS marketplace.reject_parent_delivery_route_revision_mutation();
+DROP TABLE IF EXISTS marketplace.parent_order_delivery_route_revisions;
+UPDATE marketplace.parent_order_delivery_runs SET route_source='road_route_preview' WHERE route_source='traffic_aware_reoptimized';
+ALTER TABLE marketplace.parent_order_delivery_runs DROP CONSTRAINT IF EXISTS parent_order_delivery_runs_route_source_check;
+ALTER TABLE marketplace.parent_order_delivery_runs ADD CONSTRAINT parent_order_delivery_runs_route_source_check CHECK(route_source IN ('slot_sequence','road_route_preview'));
+ALTER TABLE marketplace.parent_order_delivery_runs DROP CONSTRAINT IF EXISTS parent_delivery_run_driver_location_pair_ck;
+ALTER TABLE marketplace.parent_order_delivery_runs DROP CONSTRAINT IF EXISTS parent_order_delivery_runs_identity_uq;
+ALTER TABLE marketplace.parent_order_delivery_runs DROP COLUMN IF EXISTS traffic_route_plan,DROP COLUMN IF EXISTS traffic_route_refreshed_at,DROP COLUMN IF EXISTS traffic_route_static_duration_seconds,DROP COLUMN IF EXISTS traffic_route_duration_seconds,DROP COLUMN IF EXISTS traffic_route_source,DROP COLUMN IF EXISTS traffic_route_revision,DROP COLUMN IF EXISTS last_driver_location_at,DROP COLUMN IF EXISTS last_driver_longitude,DROP COLUMN IF EXISTS last_driver_latitude;
+COMMIT;

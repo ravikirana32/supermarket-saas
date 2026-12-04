@@ -323,3 +323,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Child-tenant PSP dispute webhooks now link to the marketplace parent order and preserve the child store's settlement FX snapshot. Parent dispute events are idempotent and append-only.
 - Customer mobile marketplace order details show disputes across child stores with provider reference, local amount, settlement impact, FX rate and evidence deadline.
 - GAP-182 remains PARTIAL for seller transfer reversal/recovery and platform reserve/chargeback settlement convergence. Local runtime/database/mobile acceptance remains owner-deferred.
+
+
+## Section F — P393 implementation update — 2026-12-04
+- Added fresh carrier location ingestion and traffic-aware Google Routes re-evaluation. Each refresh updates remaining per-store ETAs and final ETA, records traffic versus static duration, and appends an immutable revision.
+- Customer mobile shows the traffic-aware ETA comparison. GAP-185 is RESOLVED at source level; provider credentials and local runtime acceptance remain deferred.
