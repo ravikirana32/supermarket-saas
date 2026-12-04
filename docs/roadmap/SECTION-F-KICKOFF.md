@@ -910,3 +910,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P538 implementation update — 2026-12-04
 - Customer can request a delivery OTP and confirm exchange replacement delivery with recipient name/signature. OTP is rate-limited, expires after five minutes and is timing-safe verified; successful proof completes the exchange.
 - Photo evidence and guest proof remain open. GAP-211 remains PARTIAL.
+
+
+## P539 implementation update — 2026-12-04
+- Exchange recipient proof can include a validated JPEG/PNG photo. Content signature and size are checked; SHA-256 is stored and verified when the customer retrieves the image privately.
+- Guest proof remains open. GAP-211 remains PARTIAL.

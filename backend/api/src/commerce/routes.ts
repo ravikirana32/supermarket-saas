@@ -21,7 +21,7 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
 import {createOrderCancellationRequest,listCustomerCancellationRequests,listCustomerReturnableLines,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
 import {createOrderExchangeSettlementPaymentSession,confirmOrderExchangeSettlementPayment,reconcileOrderExchangeSettlementPayment,dispatchOrderExchangeSettlementRefund,confirmOrderExchangeSettlementRefund} from "./exchange-settlement-payment-service.js";
-import {createOrderExchangeReplacementFulfilment,dispatchOrderExchangeReplacementFulfilment,getOrderExchangeReplacementFulfilment,assignOrderExchangeReplacementTracking,issueExchangeReplacementDeliveryProofOtp,submitExchangeReplacementDeliveryProof} from "./exchange-replacement-fulfilment-service.js";
+import {createOrderExchangeReplacementFulfilment,dispatchOrderExchangeReplacementFulfilment,getOrderExchangeReplacementFulfilment,assignOrderExchangeReplacementTracking,issueExchangeReplacementDeliveryProofOtp,submitExchangeReplacementDeliveryProof,getExchangeReplacementDeliveryProofPhoto} from "./exchange-replacement-fulfilment-service.js";
 import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes} from "./exchange-service.js";
 import {reserveOrderExchangeReplacementStock,listOrderExchangeReplacementReservations,recoverOrderExchangeReplacementStockReservation,compensateOrderExchangeReplacementStockReservation} from "./exchange-replacement-reservation-service.js";
 import {processOrderExchangeInspectionInventoryEffects} from "./exchange-inspection-service.js";
@@ -580,8 +580,14 @@ commerceRouter.post("/commerce/customer/exchange-quotes/:quoteId/request-deliver
  try{return res.json({data:await issueExchangeReplacementDeliveryProofOtp(req.tenant!.tenantId,req.auth!.userId,req.params.quoteId)});}catch(e){return next(e);}
 });
 commerceRouter.post("/commerce/customer/exchange-quotes/:quoteId/confirm-delivery-proof",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
- try{const p=z.object({challengeId:z.string().uuid(),recipientName:z.string().trim().min(2).max(180),signatureText:z.string().trim().min(3).max(500),otpCode:z.string().regex(/^\\d{6}$/)}).strict().safeParse(req.body);
+ try{const p=z.object({challengeId:z.string().uuid(),recipientName:z.string().trim().min(2).max(180),signatureText:z.string().trim().min(3).max(500),otpCode:z.string().regex(/^\\d{6}$/),photoDataUrl:z.string().max(820000).nullable().optional()}).strict().safeParse(req.body);
  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
  return res.json({data:await submitExchangeReplacementDeliveryProof(req.tenant!.tenantId,req.auth!.userId,req.params.quoteId,p.data)});
+ }catch(e){return next(e);}
+});
+
+commerceRouter.get("/commerce/customer/exchange-quotes/:quoteId/delivery-proof-photo",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
+ try{const photo=await getExchangeReplacementDeliveryProofPhoto(req.tenant!.tenantId,req.auth!.userId,req.params.quoteId);
+ return res.type(photo.mimeType).set("cache-control","private, no-store").send(photo.bytes);
  }catch(e){return next(e);}
 });

@@ -1,5 +1,5 @@
 import {QueryTypes} from "sequelize";
-import {createHmac,randomInt,timingSafeEqual} from "node:crypto";
+import {createHash,createHmac,randomInt,timingSafeEqual} from "node:crypto";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {fulfillReservation} from "../inventory/service.js";
@@ -152,9 +152,22 @@ export async function issueExchangeReplacementDeliveryProofOtp(tenantId:string,u
   {replacements:{tenantId,id:challenge.id},transaction:tx}));
  return {challengeId:challenge.id,expiresInSeconds:300,recipientPhoneMasked:challenge.phone.replace(/.(?=.{4})/g,"*")};
 }
-export async function submitExchangeReplacementDeliveryProof(tenantId:string,userId:string,quoteId:string,input:{challengeId:string;recipientName:string;signatureText:string;otpCode:string}){
+
+function parseExchangeDeliveryPhoto(value:string){
+ const m=/^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(value);
+ if(!m)fail("EXCHANGE_DELIVERY_PHOTO_INVALID_FORMAT",400);
+ const bytes=Buffer.from(m![2],"base64");
+ if(!bytes.length||bytes.length>614400)fail("EXCHANGE_DELIVERY_PHOTO_SIZE_LIMIT_EXCEEDED",413);
+ const jpeg=bytes.length>=3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff;
+ const png=bytes.length>=8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+ if((m![1]==="jpeg"&&!jpeg)||(m![1]==="png"&&!png))fail("EXCHANGE_DELIVERY_PHOTO_CONTENT_MISMATCH",400);
+ return {mime:m![1]==="jpeg"?"image/jpeg":"image/png",bytes,sha256:createHash("sha256").update(bytes).digest("hex")};
+}
+
+export async function submitExchangeReplacementDeliveryProof(tenantId:string,userId:string,quoteId:string,input:{challengeId:string;recipientName:string;signatureText:string;otpCode:string;photoDataUrl?:string|null}){
  if(!/^\d{6}$/.test(input.otpCode)||input.recipientName.trim().length<2||input.signatureText.trim().length<3)fail("EXCHANGE_DELIVERY_PROOF_INPUT_INVALID",400);
  const secret=process.env.DELIVERY_OTP_HASH_SECRET;if(!secret)fail("DELIVERY_OTP_HASH_SECRET_NOT_CONFIGURED",503);
+ const photo=input.photoDataUrl?parseExchangeDeliveryPhoto(input.photoDataUrl):null;
  const result=await withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`SELECT f.id,f.status,c.user_id AS "customerUserId",q.id AS "quoteId"
    FROM commerce.order_exchange_replacement_fulfilments f JOIN commerce.order_exchange_quotes q ON q.id=f.quote_id AND q.tenant_id=f.tenant_id
@@ -178,7 +191,7 @@ export async function submitExchangeReplacementDeliveryProof(tenantId:string,use
    {replacements:{tenantId,id:input.challengeId},transaction:tx});
   await sequelize.query(`INSERT INTO commerce.order_exchange_replacement_delivery_proofs(tenant_id,fulfilment_id,challenge_id,recipient_name,signature_text,verified_at)
    VALUES(:tenantId,:fulfilmentId,:challengeId,:name,:signature,now())`,
-   {replacements:{tenantId,fulfilmentId:rows[0].id,challengeId:input.challengeId,name:input.recipientName.trim(),signature:input.signatureText.trim()},transaction:tx});
+   {replacements:{tenantId,fulfilmentId:rows[0].id,challengeId:input.challengeId,name:input.recipientName.trim(),signature:input.signatureText.trim(),mime:photo?.mime??null,photo:photo?.bytes??null,sha:photo?.sha256??null},transaction:tx});
   await sequelize.query("UPDATE commerce.order_exchange_replacement_fulfilments SET status='delivered',delivered_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND status='awaiting_recipient_proof'",
    {replacements:{tenantId,id:rows[0].id},transaction:tx});
   await sequelize.query("UPDATE commerce.order_exchange_quotes SET status='fulfilled',updated_at=now() WHERE tenant_id=:tenantId AND id=:quoteId AND status='inspection_complete'",
@@ -190,4 +203,19 @@ export async function submitExchangeReplacementDeliveryProof(tenantId:string,use
  });
  if(result.invalid)fail("EXCHANGE_DELIVERY_OTP_INVALID",400);
  return result;
+}
+
+export async function getExchangeReplacementDeliveryProofPhoto(tenantId:string,userId:string,quoteId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT p.photo_mime AS "mimeType",p.photo_bytes AS bytes,p.photo_sha256 AS sha256
+   FROM commerce.order_exchange_replacement_delivery_proofs p
+   JOIN commerce.order_exchange_replacement_fulfilments f ON f.id=p.fulfilment_id AND f.tenant_id=p.tenant_id
+   JOIN commerce.order_exchange_quotes q ON q.id=f.quote_id AND q.tenant_id=f.tenant_id
+   JOIN commerce.customers c ON c.id=q.customer_id AND c.tenant_id=q.tenant_id
+   WHERE p.tenant_id=:tenantId AND q.id=:quoteId AND c.user_id=:userId AND p.photo_bytes IS NOT NULL`,
+   {replacements:{tenantId,quoteId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("EXCHANGE_DELIVERY_PROOF_PHOTO_NOT_FOUND",404);
+  const bytes=Buffer.from(rows[0].bytes);if(createHash("sha256").update(bytes).digest("hex")!==String(rows[0].sha256))fail("EXCHANGE_DELIVERY_PROOF_PHOTO_INTEGRITY_MISMATCH",409);
+  return {...rows[0],bytes};
+ });
 }

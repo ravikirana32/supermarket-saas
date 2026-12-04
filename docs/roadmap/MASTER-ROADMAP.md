@@ -2073,3 +2073,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P538 — Exchange replacement recipient proof of delivery
 - Added authenticated-customer OTP and signature proof for exchange replacement deliveries. OTP is rate-limited, short-lived and HMAC/timing-safe verified; valid proof is append-only and transitions fulfilment/quote to delivered/fulfilled.
 - Photo evidence and guest customer proof remain open. GAP-211 remains PARTIAL.
+
+
+## P539 — Exchange replacement delivery proof photo evidence
+- Extended exchange delivery proof with optional JPEG/PNG photos, strict content-signature checks, 600 KiB limit, SHA-256 storage and integrity-checked customer-owned private retrieval.
+- Guest proof remains open. GAP-211 remains PARTIAL.

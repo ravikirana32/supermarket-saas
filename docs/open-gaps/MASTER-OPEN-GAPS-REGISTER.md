@@ -2692,3 +2692,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P538 implementation update — Exchange replacement delivery proof
 - Added customer-authenticated OTP and signature proof to complete exchange replacement delivery. Challenge issuance is rate-limited and short-lived; invalid attempts lock the challenge; proof is immutable and tenant-RLS protected.
 - Photo evidence and guest proof remain open. GAP-211 remains PARTIAL; no SMS/runtime acceptance or global gap-count promotion is claimed.
+
+
+## P539 implementation update — Exchange delivery photo evidence
+- Added optional JPEG/PNG photo proof with signature validation, byte-size cap, SHA-256 storage and private customer-only retrieval with integrity check. Proof remains append-only and tenant-scoped.
+- Guest proof remains open. GAP-211 remains PARTIAL; no runtime acceptance or global gap-count promotion is claimed.
