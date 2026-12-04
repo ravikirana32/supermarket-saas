@@ -487,3 +487,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P445 implementation update — 2026-12-04
 - Added tenant-scoped date-bounded outward GST rate summary for posted POS and completed paid/refunded ecommerce lines, grouped by source and CGST/SGST/IGST/cess basis-point components. Store Admin exposes the report.
 - GAP-203 remains PARTIAL for HSN/SAC classification, full statutory return adjustments/reconciliation and official filing. The report is not a statutory return. Local build/API/PostgreSQL/RLS/browser acceptance remains owner-deferred.
+
+## Section F — P446 implementation update — 2026-12-04
+- Added a bounded tenant/date-scoped supplier invoice tax-component discrepancy report and Store Admin review action for tax amounts that do not equal CGST/SGST/IGST/cess components.
+- GAP-203 remains PARTIAL; HSN/SAC classification, statutory ITC eligibility/adjustments, reverse charge and official filing remain outstanding. This source reconciliation report does not make statutory eligibility decisions. Local acceptance remains owner-deferred.
