@@ -846,3 +846,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P525 implementation update — 2026-12-04
 - Customer acceptance locks and validates the quote/order, expires stale quotes, and creates one immutable settlement intent for even exchange, customer payment due or customer refund due. Legacy accepted quotes are backfilled; storefront displays settlement state and cancellation is blocked once settlement starts.
 - Provider settlement, replacement inventory and fulfilment remain open. GAP-211 remains PARTIAL.
+
+
+## P526 implementation update — 2026-12-04
+- Store staff can reserve every replacement quote line against explicitly selected warehouse/location only after inspection completion and price-difference settlement. Reservations are idempotently linked to the exchange; partial failures compensate earlier reservations and expose compensation-required state.
+- GAP-211 remains PARTIAL; payment/refund provider processing and replacement fulfilment remain open.

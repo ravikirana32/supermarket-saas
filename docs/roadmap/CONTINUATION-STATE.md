@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P526
+Next product phase: P527
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -515,3 +515,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P525 checkpoint
 - Added authenticated order-customer quote acceptance and durable settlement intents. Even exchanges settle at zero; positive difference creates payment due; negative difference creates refund due. Stale quotes expire with evidence, and acceptance is idempotent. Legacy accepted quotes are backfilled; storefront shows settlement status and quote cancellation cannot reverse a settled/in-progress settlement.
 - Migration/rollback and source contract authored, not executed. GAP-211 remains PARTIAL; provider collection/refund, replacement stock and fulfilment remain outstanding.
+
+
+## P526 checkpoint
+- Added store-controlled replacement inventory reservations for inspected, settled exchanges. Exact quote-line coverage, explicit warehouse/location selection, tenant-scoped reservation evidence and compensation for partial failure are implemented.
+- GAP-211 remains PARTIAL. Next work: settlement collection/refund execution and recovery for interrupted/compensation-required reservation batches.

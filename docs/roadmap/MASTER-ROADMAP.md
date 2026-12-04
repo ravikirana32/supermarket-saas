@@ -2008,3 +2008,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P525 — Ecommerce exchange quote acceptance and settlement intents
 - Added order-customer-scoped quote acceptance with expiry enforcement, idempotent settlement intent creation and immutable settlement identity. Accepted quotes create `settled`, `payment_due` or `refund_due` intents according to the signed quote difference.
 - Legacy accepted quotes are backfilled; cancellation is blocked once settlement has started or settled. Storefront displays settlement state. Provider collection/refund, reconciliation, replacement inventory and fulfilment remain P526+ work. GAP-211 remains PARTIAL.
+
+
+## P526 — Ecommerce exchange replacement stock reservation
+- Added a store-scoped replacement stock reservation workflow gated by completed exchange inspection and settled price difference. Each immutable replacement quote line requires an explicit warehouse/location and is reserved through inventory's stock reservation service.
+- Durable tenant-scoped reservation links and compensation handling cover multi-line failures; unresolved compensation is marked explicitly. GAP-211 remains PARTIAL; payment/refund collection, replacement fulfilment and COGS/ledger convergence remain open.

@@ -21,6 +21,7 @@ import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,qu
 import {createOrderCancellationRequest,listCustomerCancellationRequests,listCustomerReturnableLines,listStoreCancellationRequests,reviewOrderCancellationRequest,completeOrderReturnInspection,confirmCommerceOrderRefund,confirmManualCommerceOrderRefund,reconcileRazorpayCommerceOrderRefund,retryRazorpayCommerceOrderRefund} from "./cancellation-service.js";
 import {listReturnInspectionLines,inspectOrderReturnLine} from "./return-service.js";
 import {createOrderExchangeQuote,acceptOrderExchangeQuote,cancelOrderExchangeQuote,listCustomerOrderExchangeQuotes} from "./exchange-service.js";
+import {reserveOrderExchangeReplacementStock,listOrderExchangeReplacementReservations} from "./exchange-replacement-reservation-service.js";
 import {listStoreOrderExchangeQuotes,listStoreOrderExchangeInspectionLines,inspectOrderExchangeReturnLine,completeOrderExchangeInspection} from "./exchange-inspection-service.js";
 import {verifyRazorpayPaymentLinkCallback,verifyRazorpayPaymentLinkWebhook} from "./razorpay-payment-service.js";
 import {verifyRazorpayRefundWebhook} from "../billing/razorpay-refund-adapter.js";
@@ -496,5 +497,15 @@ commerceRouter.patch("/commerce/stores/:storeId/orders/:orderId/status",resolveS
   const p=z.object({status:z.enum(["processing","ready_for_pickup","out_for_delivery","completed","cancelled"])}).safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await transitionStoreOrder(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.orderId,p.data.status)});
+ }catch(e){return next(e);}
+});
+
+commerceRouter.get("/commerce/stores/:storeId/exchange-quotes/:quoteId/replacement-reservations",resolveStoreContext,requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
+ try{return res.json({data:await listOrderExchangeReplacementReservations(req.tenant!.tenantId,req.store!.id,req.params.quoteId)});}catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/reserve-replacements",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({idempotencyKey:z.string().min(12).max(120),lines:z.array(z.object({replacementLineId:z.string().uuid(),warehouseId:z.string().uuid(),locationId:z.string().uuid()}).strict()).min(1).max(100)}).strict().safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.status(202).json({data:await reserveOrderExchangeReplacementStock(req.tenant!.tenantId,req.store!.id,req.auth!.userId,req.params.quoteId,p.data)});
  }catch(e){return next(e);}
 });

@@ -1,0 +1,5 @@
+BEGIN;
+DROP TABLE commerce.order_exchange_replacement_reservations;
+DROP TABLE commerce.order_exchange_replacement_reservation_requests;
+ALTER TABLE commerce.order_exchange_quote_replacement_lines DROP CONSTRAINT order_exchange_quote_replacement_lines_id_tenant_unique;
+COMMIT;
