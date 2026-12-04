@@ -742,6 +742,13 @@ async function finalizeMarketplaceSellerReserveReleasePortion(tx:any,request:any
   RETURNING id,tenant_id,reserve_amount_minor::text AS "reserveAmountMinor",released_amount_minor::text AS "releasedAmountMinor",pending_release_amount_minor::text AS "pendingReleaseAmountMinor",status`,
   {replacements:{amount,reserveId:request.reserve_id,userId:request.user_id,reason},type:QueryTypes.SELECT,transaction:tx});
  if(!reserve.length)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_FINALIZATION_CONFLICT",409);
+ const transferMinor=BigInt(String(request.amount_minor??"0")),recoveryMinor=BigInt(String(request.recovery_offset_minor??"0"));
+ if(BigInt(amount)!==transferMinor+recoveryMinor)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_ACCOUNTING_AMOUNT_MISMATCH",409);
+ const journalLines:Array<{accountCode:string;debitMinor:string;creditMinor:string}>=[{accountCode:"2110-SELLER-RESERVE-PAYABLE",debitMinor:amount,creditMinor:"0"}];
+ if(transferMinor>0n)journalLines.push({accountCode:"1010-PAYMENT-CLEARING",debitMinor:"0",creditMinor:transferMinor.toString()});
+ if(recoveryMinor>0n)journalLines.push({accountCode:"1210-SELLER-DISPUTE-RECOVERY-RECEIVABLE",debitMinor:"0",creditMinor:recoveryMinor.toString()});
+ await postMarketplaceSellerReserveJournalInTransaction(tx,{sourceType:"marketplace_seller_reserve_release",sourceId:request.id,tenantId:request.tenant_id,currencyCode:String(request.currency_code??"INR"),memo:"Marketplace seller reserve portion settlement",actorUserId,
+  lines:journalLines});
  const full=reserve[0].status==="released";
  await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_events(reserve_id,attempt_id,parent_order_id,user_id,tenant_id,event_key,event_type,metadata) VALUES(:reserveId,:attemptId,:parentId,:userId,:tenantId,:eventKey,:eventType,CAST(:metadata AS jsonb)) ON CONFLICT(tenant_id,event_key) DO NOTHING",
   {replacements:{reserveId:request.reserve_id,attemptId:request.attempt_id,parentId:request.parent_order_id,userId:request.user_id,tenantId:request.tenant_id,eventKey:"seller-reserve-release-portion:"+request.id,eventType:full?"reserve_released":"reserve_partial_release",metadata:JSON.stringify({releaseRequestId:request.id,releaseAmountMinor:amount,reserveAmountMinor:reserve[0].reserveAmountMinor,releasedAmountMinor:reserve[0].releasedAmountMinor,pendingReleaseAmountMinor:reserve[0].pendingReleaseAmountMinor,providerTransferId,recoveryOffsetMinor:request.recovery_offset_minor??"0",reason,actorId})},transaction:tx});
