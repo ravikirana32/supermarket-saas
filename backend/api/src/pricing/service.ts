@@ -133,7 +133,7 @@ export async function quotePrice(tenantId: string, input: {
       tax_minor: string; total_minor: string;
     }>(
       `WITH selected_price AS (
-         SELECT v.id AS variant_id, v.sku, p.name AS product_name, p.tax_code,
+         SELECT v.id AS variant_id, v.sku, p.name AS product_name, p.tax_code, p.hsn_sac_code,
                 :quantity::numeric AS quantity, i.mrp_minor, i.selling_price_minor,
                 i.is_tax_inclusive, pl.currency_code,
                 COALESCE(tr.cgst_bps,0) AS cgst_bps,
@@ -180,7 +180,7 @@ export async function quotePrice(tenantId: string, input: {
              ELSE ROUND(a.gross_or_base * a.total_bps / 10000, 0) END AS tax_minor
          FROM amounts a
        )
-       SELECT variant_id, sku, product_name, tax_code, quantity::text,
+       SELECT variant_id, sku, product_name, tax_code, hsn_sac_code, quantity::text,
               mrp_minor::text, selling_price_minor::text, is_tax_inclusive, currency_code,
               cgst_bps, sgst_bps, igst_bps, cess_bps, taxable_minor::text, tax_minor::text,
               CASE WHEN :supplyInterstate THEN '0' ELSE ROUND(taxable_minor * cgst_bps / 10000,0)::text END AS cgst_minor,
