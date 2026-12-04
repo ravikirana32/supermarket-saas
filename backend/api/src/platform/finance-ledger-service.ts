@@ -437,3 +437,13 @@ export async function platformGstr3bSummary(from:Date,to:Date){
   inputTaxCredit:{status:"NOT_TRACKED_IN_PLATFORM_FINANCE",amountMinor:null},
   readiness:{status:"PREPARATION_ONLY",missing:["input tax credit and purchase-side GST source records","reverse-charge, exempt/zero-rated and non-GST classifications","GSTN filing acknowledgement and reconciliation"]}};
 }
+
+export async function postMarketplaceSellerReserveJournalInTransaction(transaction:Transaction,input:{
+ sourceType:"marketplace_seller_payout_accrual"|"marketplace_seller_reserve_hold"|"marketplace_seller_reserve_release";
+ sourceId:string;tenantId:string;currencyCode:string;memo:string;actorUserId:string|null;
+ lines:Array<{accountCode:string;debitMinor:string;creditMinor:string}>;
+}){
+ if(!/^[A-Z]{3}$/.test(input.currencyCode)||input.memo.trim().length<3)fail("INVALID_MARKETPLACE_RESERVE_JOURNAL_INPUT",400);
+ const lines=input.lines.map(line=>({account:line.accountCode,debit:amount(line.debitMinor),credit:amount(line.creditMinor)}));
+ return insertJournal(transaction,{sourceType:input.sourceType,sourceId:input.sourceId,tenantId:input.tenantId,currencyCode:input.currencyCode,memo:input.memo.trim(),actorUserId:input.actorUserId,lines});
+}
