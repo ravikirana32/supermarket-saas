@@ -2597,3 +2597,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Network/ambiguous HTTP outcomes remain outcome_unknown and use provider lookup reconciliation; deterministic rejection retains claims.
 - Provider lookup cancelled/canceled/voided states use the same finalizer. Named carrier sandbox acceptance and manual exception release remain owner-deferred.
 - GAP-198 remains PARTIAL for named carrier qualification and external provider acceptance.
+
+
+## P388 — Consolidated multi-store customer loyalty wallet
+- Added a tenant-scoped customer wallet read model across active store loyalty programmes, returning per-store available/expiring points, redemption policy, lifetime totals, clawback debt and a recent consolidated ledger.
+- Added a signed-in customer API endpoint and a customer-mobile wallet view accessible from the cart.
+- Points remain isolated to their issuing store; this is consolidated visibility, not cross-store transfer or fungible redemption. Local API/database/mobile acceptance remains owner-deferred.

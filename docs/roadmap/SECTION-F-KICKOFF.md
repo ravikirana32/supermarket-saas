@@ -288,3 +288,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added idempotent carrier cancellation with explicit per-carrier capability and same-origin HTTPS cancel endpoint configuration. Cancellation is blocked once any store pickup or proof stage has begun.
 - Confirmed cancellation releases all child carrier claims in one transaction; ambiguous outcomes remain reconcilable through provider lookup. Store-level fulfilment can resume after confirmed cancellation.
 - GAP-198 remains PARTIAL for named carrier qualification, provider sandbox acceptance and manual exception release.
+
+
+## Section F — P388 implementation update — 2026-12-04
+- Added a tenant-wide customer loyalty wallet read model for all active store programmes, preserving each store's separate point balance and redemption policy.
+- Customer mobile can view per-store available points, 30-day expiry totals, lifetime earned/redeemed, campaign clawback debt and a recent cross-store ledger.
+- GAP-237 remains PARTIAL because points are not transferable or fungible across stores; local runtime/database/mobile acceptance remains owner-deferred.

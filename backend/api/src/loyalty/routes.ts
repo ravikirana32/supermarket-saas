@@ -5,7 +5,7 @@ import {resolveTenantContext} from "../tenancy/context.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
 import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
-import {adjustCustomerLoyalty,applyCustomerReferralCode,getCustomerLoyalty,getCustomerLoyaltyRedemptionQuote,getCustomerRetentionAnalytics,getLoyaltyCampaignAnalytics,getLoyaltyProgram,getOrCreateCustomerReferralCode,listLoyaltyCampaigns,previewLoyaltyCampaignAudience,upsertLoyaltyCampaign,upsertLoyaltyProgram} from "./service.js";
+import {adjustCustomerLoyalty,applyCustomerReferralCode,getCustomerLoyalty,getCustomerLoyaltyWallet,getCustomerLoyaltyRedemptionQuote,getCustomerRetentionAnalytics,getLoyaltyCampaignAnalytics,getLoyaltyProgram,getOrCreateCustomerReferralCode,listLoyaltyCampaigns,previewLoyaltyCampaignAudience,upsertLoyaltyCampaign,upsertLoyaltyProgram} from "./service.js";
 export const loyaltyRouter=Router();
 
 const programSchema=z.object({
@@ -46,6 +46,10 @@ loyaltyRouter.put("/stores/:storeId/loyalty/program",requireAuth,resolveTenantCo
  requireStorePermission("storefront.manage"),async(req,res,next)=>{
  try{const p=programSchema.safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
  return res.json({data:await upsertLoyaltyProgram(req.tenant!.tenantId,req.store!.id,p.data)});}catch(e){return next(e);}
+});
+loyaltyRouter.get("/commerce/customer/loyalty/wallet",requireAuth,resolveTenantContext,
+ requireTenantPermission("commerce.customer.profile.manage"),async(req,res,next)=>{
+ try{return res.json({data:await getCustomerLoyaltyWallet(req.tenant!.tenantId,req.auth!.userId)});}catch(e){return next(e);}
 });
 loyaltyRouter.get("/commerce/customer/loyalty",requireAuth,resolveTenantContext,
  requireTenantPermission("commerce.customer.profile.manage"),async(req,res,next)=>{

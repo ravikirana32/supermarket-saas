@@ -139,6 +139,40 @@ export async function previewLoyaltyCampaignAudience(tenantId:string,storeId:str
  });
 }
 
+export async function getCustomerLoyaltyWallet(tenantId:string,userId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const customers=await sequelize.query<any>(`SELECT id FROM commerce.customers WHERE tenant_id=:tenantId AND user_id=:userId AND status='active' ORDER BY created_at LIMIT 1`,
+   {replacements:{tenantId,userId},type:QueryTypes.SELECT,transaction:tx});
+  if(!customers.length)return {stores:[],totalAvailablePoints:"0",totalLifetimeEarned:"0",totalLifetimeRedeemed:"0",pointsAreStoreSpecific:true,ledger:[]};
+  const customerId=customers[0].id;
+  const stores=await sequelize.query<any>(`SELECT s.id AS "storeId",s.name AS "storeName",s.currency_code AS "currencyCode",
+   p.id AS "programId",p.name AS "programName",p.active AS "programActive",
+   p.redemption_value_minor_per_point::text AS "redemptionValueMinorPerPoint",
+   p.minimum_redemption_points AS "minimumRedemptionPoints",p.maximum_redemption_points AS "maximumRedemptionPoints",
+   a.id AS "accountId",COALESCE(a.points_balance,0)::text AS "ledgerBalancePoints",
+   COALESCE(a.campaign_clawback_debt_points,0)::text AS "campaignClawbackDebtPoints",
+   COALESCE(a.lifetime_earned,0)::text AS "lifetimeEarned",COALESCE(a.lifetime_redeemed,0)::text AS "lifetimeRedeemed",
+   COALESCE(l.available_points,0)::text AS "availablePoints",COALESCE(l.expiring_points,0)::text AS "expiringPoints"
+   FROM commerce.loyalty_programs p JOIN store.stores s ON s.id=p.store_id AND s.tenant_id=p.tenant_id
+   LEFT JOIN commerce.loyalty_accounts a ON a.tenant_id=p.tenant_id AND a.store_id=p.store_id AND a.customer_id=:customerId
+   LEFT JOIN LATERAL(SELECT SUM(remaining_points) FILTER(WHERE expires_at IS NULL OR expires_at>now()) AS available_points,
+    SUM(remaining_points) FILTER(WHERE expires_at>now() AND expires_at<=now()+interval '30 days') AS expiring_points
+    FROM commerce.loyalty_point_lots WHERE tenant_id=p.tenant_id AND store_id=p.store_id AND customer_id=:customerId AND remaining_points>0) l ON true
+   WHERE p.tenant_id=:tenantId AND s.status='active' ORDER BY s.name,s.id`,
+   {replacements:{tenantId,customerId},type:QueryTypes.SELECT,transaction:tx});
+  const ledger=await sequelize.query<any>(`SELECT l.id,l.store_id AS "storeId",s.name AS "storeName",
+   l.entry_type AS "entryType",l.points_delta::text AS "pointsDelta",l.reference_type AS "referenceType",
+   l.reference_id AS "referenceId",l.note,l.created_at AS "createdAt"
+   FROM commerce.loyalty_ledger l JOIN store.stores s ON s.id=l.store_id AND s.tenant_id=l.tenant_id
+   WHERE l.tenant_id=:tenantId AND l.customer_id=:customerId ORDER BY l.created_at DESC,l.id DESC LIMIT 100`,
+   {replacements:{tenantId,customerId},type:QueryTypes.SELECT,transaction:tx});
+  const sum=(field:string)=>stores.reduce((total:any,row:any)=>total+BigInt(String(row[field]??"0")),0n).toString();
+  return {stores,totalAvailablePoints:sum("availablePoints"),totalLifetimeEarned:sum("lifetimeEarned"),
+   totalLifetimeRedeemed:sum("lifetimeRedeemed"),pointsAreStoreSpecific:true,
+   redemptionNote:"Points remain in their issuing store wallet. Balances are consolidated for visibility only; redemption value and eligibility are governed by each store's programme.",ledger};
+ });
+}
+
 export async function getCustomerLoyalty(tenantId:string,userId:string,storeId:string){
  return withTenantTransaction(tenantId,async tx=>{
   const customers=await sequelize.query<any>(`SELECT id FROM commerce.customers WHERE tenant_id=:tenantId AND user_id=:userId AND status='active'`,

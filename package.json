@@ -294,7 +294,8 @@
     "finance:posting-outbox-worker": "pnpm --dir backend/api worker:finance-posting-outbox",
     "test:p272-finance-outbox-contract": "node scripts/p272-finance-posting-outbox-contract.test.mjs",
     "test:p273-inventory-costing-contract": "node --test scripts/p273-inventory-costing-contract.test.mjs",
-    "test:p374-pickup-route-ui": "node apps/customer-mobile/scripts/p374-pickup-route-ui-contract.mjs"
+    "test:p374-pickup-route-ui": "node apps/customer-mobile/scripts/p374-pickup-route-ui-contract.mjs",
+    "test:p388-loyalty-wallet-contract": "node --test scripts/p388-loyalty-wallet-contract.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.0",
