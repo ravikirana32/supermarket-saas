@@ -271,3 +271,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added durable child delivery to parent run/leg mapping during signed carrier webhook sync, including a backfill for already-linked rows.
 - Native OTP/signature/photo proof now atomically marks the child delivery and corresponding parent leg delivered; parent run becomes delivered only when every store leg has proof. Customer tracking shows proof confirmation time.
 - GAP-198 remains PARTIAL for named carrier qualification, provider acceptance and automated exception recovery. Local validation remains owner-deferred.
+
+
+## Section F — P385 implementation update — 2026-12-04
+- GAP-218 and GAP-226 are DEFERRED for owner-local runtime, integration and browser acceptance, consistent with the project validation policy.
+- GAP-228 is DEFERRED pending owner-authorized pnpm lockfile generation, registry/provenance review and frozen-install evidence. No generated lockfile or test result is invented.
+- Current Section F status: 0 OPEN, 44 PARTIAL, 11 RESOLVED, 4 DEFERRED. Functional PARTIAL gaps remain active; Section F is not complete.

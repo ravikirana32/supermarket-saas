@@ -459,7 +459,7 @@ P28 delivery checkout requires an enabled store delivery profile and an active m
 | GAP-215 | Medium | PARTIAL | Outward POS and ecommerce GST summary now includes HSN/SAC, effective tax component rates, reverse-charge/treatment flags and supplier/place-of-supply states; input tax, statutory GSTR reconciliation and delivery-fee aggregation remain | GR-12 |
 | GAP-216 | High | PARTIAL | Tenant-scoped bank statement import, line history, auto-match and manual match APIs/UI are implemented; cash/shift reconciliation evidence is available in POS. Automated bank feeds, cash drawer-to-GL matching, unreconciled-item ageing and runtime reconciliation acceptance remain. | P29 / P30 |
 | GAP-217 | Critical | PARTIAL | P273 captures GRN PO unit cost into tenant-scoped FIFO layers, consumes non-batch layers for issue/write-off/transfer-out, carries cost across transfers, and posts POS/ecommerce COGS only when issue quantities have complete same-currency cost evidence. Weighted-average roll-up, landed-cost/supplier-invoice variance, opening-stock intake/backfill, return COGS reversal and runtime acceptance remain | P29/P273 |
-| GAP-218 | High | OPEN | Backend semantic typecheck, PostgreSQL migration/RLS/trigger tests, journal and source posting concurrency, supplier/settlement/valuation/commission API integration and finance E2E have not been run | CI / release gate |
+| GAP-218 | High | DEFERRED | Section F source finance functionality is implemented; backend semantic typecheck, PostgreSQL migration/RLS/trigger tests, journal/source-posting concurrency, supplier/settlement/valuation/commission API integration and finance E2E are owner-deferred for local validation. No runtime acceptance is claimed | Owner local validation |
 
 P29 enforces one tenant functional currency. Stores and source transactions in another currency cannot be posted until FX support is implemented. Non-zero delivery fees now require a service tax code and effective destination-state service GST rate; existing stores must configure this before fee-bearing delivery checkout is used. P29 source posting is explicit/API initiated and does not claim automatic posting or live statutory compliance.
 
@@ -475,7 +475,7 @@ P29 enforces one tenant functional currency. Stores and source transactions in a
 | GAP-223 | Medium | PARTIAL | Tenant domain registration and token verification APIs exist; DNS challenge automation, TLS issuance, routing and custom-domain activation remain | P30 |
 | GAP-224 | High | RESOLVED | P293 completes the Superadmin SaaS administration workspace with tenant listing and lifecycle controls, subscription plan changes, tenant usage/entitlement visibility, platform invoice/finance and billing operations, and notification/on-call operational panels. Local browser/API/database acceptance remains separately deferred. | P30 / P293 |
 | GAP-225 | Critical | PARTIAL | P274 adds a platform-owned immutable GL, invoice/payment/credit-note/refund settlement journals, effective-dated SAC GST snapshots, place-of-supply CGST/SGST/IGST, GSTR-1 detail exports and an IRP/GSP submission queue with signed-result callbacks. P277 adds signed refund failure callbacks, failure audit and provider event/payload/entity replay protection. Live IRP/GSP/refund-provider connectivity, statutory filing/acceptance, e-invoice cancellation and final tax/legal sign-off remain | P274 / P277 / Finance / compliance |
-| GAP-226 | High | OPEN | Subscription lifecycle, webhook, invoice, quota concurrency, PostgreSQL migration and superadmin browser workflows have not been runtime tested | CI / release gate |
+| GAP-226 | High | DEFERRED | Subscription lifecycle, webhook, invoice, quota concurrency, PostgreSQL migration and Superadmin browser runtime acceptance are owner-deferred for local validation. Source delivery is tracked separately; no runtime acceptance is claimed | Owner local validation |
 | GAP-227 | Medium | PARTIAL | P275 queues idempotent transactional email notices for renewal invoices, due reminders, overdue/grace/suspension, trial expiry and reactivation through the existing notification outbox. Live email-provider delivery, template localization and runtime acceptance remain pending | P275 / notifications |
 
 
@@ -483,7 +483,7 @@ P29 enforces one tenant functional currency. Stores and source transactions in a
 
 | ID | Severity | Status | Gap | Target |
 |---|---|---|---|---|
-| GAP-228 | High | OPEN | Workspace declares pnpm but has no committed pnpm lockfile; dependency resolution is not fully reproducible and CI currently must install without frozen lockfile | CI / release gate |
+| GAP-228 | High | DEFERRED | Committed pnpm lockfile generation is blocked on owner-approved dependency resolution, pinned registry/provenance and frozen-install evidence under the existing GR-07 governance. Do not fabricate a lockfile; owner-authorized local generation and verification are deferred | Owner approval / local dependency workflow |
 
 The RH-01 source review corrected the P30 platform plan permission inheritance, repaired the payment-adapter secret example formatting, and aligned CI with pnpm 10 while adding API tests, documentation and static release-preflight steps. Runtime migration/API verification remains blocked until a PostgreSQL/Redis environment and dependencies are available.
 

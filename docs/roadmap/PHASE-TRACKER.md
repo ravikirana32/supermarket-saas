@@ -2576,3 +2576,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Successful native OTP/signature/photo proof updates child delivery and parent leg in the same PostgreSQL transaction under tenant and parent-user RLS contexts.
 - Parent run is marked delivered only when all store legs have native recipient proof. Carrier-reported delivered remains proof-pending. Customer tracking displays per-store proof confirmation time.
 - GAP-198 remains PARTIAL for named carrier qualification, automated exception recovery and provider acceptance. Local validation remains owner-deferred.
+
+
+## P385 — Owner-deferred release-gate classification
+- Reclassified GAP-218 finance runtime/integration acceptance and GAP-226 subscription runtime/browser acceptance to DEFERRED because their remaining work is local validation, not missing source functionality.
+- Reclassified GAP-228 lockfile generation/provenance to DEFERRED pending owner-approved dependency resolution, pinned registry and frozen-install receipts. No lockfile is fabricated and no approval is presumed.
+- Section F register now reports 0 OPEN, 44 PARTIAL, 11 RESOLVED and 4 DEFERRED (59 total). Deferred items are not counted as completed or production-certified.
