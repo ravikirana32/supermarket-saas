@@ -1834,3 +1834,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Serialized proposals by locking the tenant-owned exception row. A pending or approved disposition prevents a second proposal; rejected proposals may be resubmitted with fresh evidence.
 - Idempotency replay now compares exception, action, rationale, evidence reference and correction journal; reusing a key for different content returns a conflict instead of returning an unrelated request.
 - GAP-182 remains PARTIAL. Source contract extended; runtime/concurrency acceptance remains owner-deferred.
+
+
+## P490 — Seller reserve exception disposition monitoring
+- Added a permission-gated, tenant-filterable disposition summary for reserve accounting exceptions. It reports unreviewed, pending review, rejected, escalated, accepted-with-rationale and corrected states derived from immutable exception/request/decision evidence.
+- Superadmin displays the disposition counts beside the detailed exception queue. This is monitoring only; it does not post accounting entries or treat an escalated/accepted rationale as an accounting correction. GAP-182 remains PARTIAL.

@@ -3142,3 +3142,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P489 — Seller reserve exception lifecycle hardening
 - Added row-locked exception proposal sequencing, pending/approved disposition gate, rejected-request resubmission and payload-bound idempotency replay conflict handling.
 - GAP-182 remains PARTIAL; source contract extended but not executed.
+
+
+## P490 — Seller reserve exception disposition monitoring
+- Added tenant-filterable status aggregation and Superadmin queue summary across unreviewed, pending, rejected, escalated, accepted-with-rationale and corrected exception dispositions.
+- GAP-182 remains PARTIAL; no global count or status promotion is claimed.

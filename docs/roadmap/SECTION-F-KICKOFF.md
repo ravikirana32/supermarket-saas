@@ -671,3 +671,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P489 implementation update — 2026-12-04
 - Hardened exception proposal lifecycle against concurrent submissions and idempotency-key reuse with changed payloads. Pending/approved dispositions block duplicate proposals; rejected requests can be resubmitted.
 - GAP-182 remains PARTIAL; no gap-count or status promotion is claimed.
+
+
+## P490 implementation update — 2026-12-04
+- Added a tenant-filterable exception disposition summary derived from immutable proposal and reviewer evidence, with Superadmin counts alongside the queue.
+- Monitoring does not alter exceptions or journals and does not treat escalation/accepted rationale as proof of accounting correction. GAP-182 remains PARTIAL.

@@ -388,3 +388,22 @@ marketplaceRouteAdminRouter.post("/platform/marketplace/seller-reserve-exception
 marketplaceRouteAdminRouter.post("/platform/marketplace/seller-reserve-exception-resolutions/:requestId/decision",requireRecentMfa,requirePlatformPermission("platform.marketplace.route.manage"),async(req,res,next)=>{
  try{const id=z.string().uuid().safeParse(req.params.requestId),p=z.object({decision:z.enum(["approved","rejected"]),reviewerNote:z.string().trim().min(10).max(1000)}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});const data=await sequelize.transaction(async tx=>{await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});const q=await sequelize.query<any>("SELECT tenant_id AS tenant,proposed_by AS proposer FROM marketplace.seller_reserve_exception_resolution_requests WHERE id=:id",{replacements:{id:id.data},type:QueryTypes.SELECT,transaction:tx});if(!q.length)throw Object.assign(new Error("SELLER_RESERVE_RESOLUTION_REQUEST_NOT_FOUND"),{status:404});if(q[0].proposer===req.auth!.userId)throw Object.assign(new Error("SELLER_RESERVE_RESOLUTION_SELF_APPROVAL_FORBIDDEN"),{status:403});const d=await sequelize.query<any>("INSERT INTO marketplace.seller_reserve_exception_resolution_decisions(request_id,tenant_id,decision,reviewer_note,reviewed_by) VALUES(:id,:tenant,:decision,:note,:actor) ON CONFLICT(request_id) DO NOTHING RETURNING id",{replacements:{id:id.data,tenant:q[0].tenant,decision:p.data.decision,note:p.data.reviewerNote,actor:req.auth!.userId},type:QueryTypes.SELECT,transaction:tx});if(!d.length)throw Object.assign(new Error("SELLER_RESERVE_RESOLUTION_ALREADY_DECIDED"),{status:409});return {id:d[0].id,decision:p.data.decision};});return res.status(202).json({data});}catch(e){return next(e);}
 });
+
+marketplaceRouteAdminRouter.get("/platform/marketplace/seller-reserve-exception-disposition-summary",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
+ try{const p=z.object({tenantId:z.string().uuid().optional()}).safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+ const data=await sequelize.transaction(async tx=>{await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+ return sequelize.query<any>(`WITH latest AS (
+ SELECT e.id,e.tenant_id,q.id AS request_id,q.action,d.decision,
+ CASE WHEN d.decision='approved' AND q.action='corrected' THEN 'corrected'
+ WHEN d.decision='approved' AND q.action='accepted_with_rationale' THEN 'accepted_with_rationale'
+ WHEN d.decision='approved' AND q.action='escalated' THEN 'escalated'
+ WHEN d.decision='rejected' THEN 'rejected'
+ WHEN q.id IS NOT NULL THEN 'pending_review' ELSE 'unreviewed' END AS disposition_status
+ FROM marketplace.seller_reserve_journal_exceptions e
+ LEFT JOIN LATERAL(SELECT * FROM marketplace.seller_reserve_exception_resolution_requests x WHERE x.exception_id=e.id AND x.tenant_id=e.tenant_id ORDER BY x.created_at DESC,x.id DESC LIMIT 1) q ON true
+ LEFT JOIN LATERAL(SELECT * FROM marketplace.seller_reserve_exception_resolution_decisions y WHERE y.request_id=q.id AND y.tenant_id=q.tenant_id ORDER BY y.created_at DESC,y.id DESC LIMIT 1) d ON true
+ WHERE (:tenant IS NULL OR e.tenant_id=:tenant))
+ SELECT disposition_status AS "status",count(*)::int AS "count" FROM latest GROUP BY disposition_status ORDER BY disposition_status`,
+ {replacements:{tenant:p.data.tenantId??null},type:QueryTypes.SELECT,transaction:tx});});
+ return res.json({data});}catch(e){return next(e);}
+});

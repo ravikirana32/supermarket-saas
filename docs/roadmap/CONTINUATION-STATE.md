@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P489
-Latest known commit: P489 — see current main branch head
-Next product phase: P490
+Latest completed product phase at this checkpoint: P490
+Latest known commit: P490 — see current main branch head
+Next product phase: P491
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -335,3 +335,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P489 checkpoint
 - Serialized reserve exception proposal lifecycle and added content-bound idempotency replay checks. Pending/approved decisions block a second proposal; rejected decisions allow a new proposal.
 - GAP-182 remains PARTIAL; runtime/concurrency acceptance remains owner-deferred.
+
+
+## P490 checkpoint
+- Added a tenant-filterable reserve exception disposition summary and Superadmin counts. States are derived from append-only exception, proposal and reviewer records; no accounting rows are modified.
+- GAP-182 remains PARTIAL. Continue finance/provider settlement verification and actual exception closure controls.
