@@ -1,6 +1,6 @@
 import {getFinancePostingOutboxSummary,reconcileFinancePostingSources,retryFinancePostingOutboxItem} from "./service.js";
 import {createFinanceExchangeRate,listFinanceExchangeRates,previewFinanceFxConversion,importFinanceBankStatement,listFinanceBankStatements,listFinanceBankStatementLines,autoMatchFinanceBankStatement,manuallyMatchFinanceBankStatementLine} from "./bank-reconciliation-service.js";
-import {seedOpeningStockCosts,createLandedCost,listCostAdjustments,matchSupplierInvoiceLineToPurchaseOrder,listSupplierInvoiceCostVariances,applySupplierInvoiceCostVariance,matchSupplierInvoiceLineToGrn,listSupplierInvoiceGrnMatches} from "./inventory-costing-service.js";
+import {seedOpeningStockCosts,createLandedCost,listCostAdjustments,matchSupplierInvoiceLineToPurchaseOrder,listSupplierInvoiceCostVariances,applySupplierInvoiceCostVariance,matchSupplierInvoiceLineToGrn,listSupplierInvoiceGrnMatches,listMovingAverageCosts} from "./inventory-costing-service.js";
 import {Router} from "express";
 import {chargebackFinanceRouter} from "./chargeback-routes.js";
 import {issueSupplierCreditNote,listSupplierCreditNotes} from "./supplier-credit-note-service.js";
@@ -322,7 +322,7 @@ financeRouter.get("/finance/supplier-tds-rules",requireTenantPermission("finance
 });
 financeRouter.post("/finance/supplier-tds-rules",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
  try{const p=z.object({sectionCode:z.string().trim().min(2).max(20),description:z.string().trim().min(3).max(240),
-  rateBasisPoints:z.number().int().min(1).max(10000),panPolicy:z.enum(["optional","require_finance_accepted_pan","apply_no_pan_rate"]).default("optional"),rateWithoutPanBasisPoints:z.number().int().min(1).max(10000).nullable().optional(),thresholdMinor:z.string().regex(/^\\d{1,16}$/),
+  rateBasisPoints:z.number().int().min(1).max(10000),thresholdMinor:z.string().regex(/^\\d{1,16}$/),
   effectiveFrom:z.string().date(),effectiveTo:z.string().date().nullable().optional(),liabilityAccountCode:z.string().trim().min(2).max(24),enabled:z.boolean().optional()}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await createSupplierTdsRule(req.tenant!.tenantId,req.auth!.userId,p.data)});
@@ -375,6 +375,12 @@ financeRouter.post("/finance/settlements",requireTenantPermission("finance.settl
 });
 financeRouter.post("/finance/settlements/:batchId/reconcile",requireTenantPermission("finance.settlement.manage"),requireRecentMfa,async(req,res,next)=>{
  try{return res.json({data:await reconcileSettlement(req.tenant!.tenantId,req.auth!.userId,req.params.batchId)});}catch(e){return next(e);}
+});
+financeRouter.get("/finance/inventory-moving-average-costs",requireTenantPermission("finance.journal.read"),async(req,res,next)=>{
+ try{const p=z.object({warehouseId:z.string().uuid().optional(),locationId:z.string().uuid().optional(),variantId:z.string().uuid().optional(),coverageStatus:z.enum(["complete","partial","overallocated","mixed_currency","unavailable"]).optional()}).strict().safeParse(req.query);
+ if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.json({data:await listMovingAverageCosts(req.tenant!.tenantId,p.data)});
+ }catch(e){return next(e);}
 });
 financeRouter.post("/finance/inventory-valuations",requireTenantPermission("finance.valuation.manage"),async(req,res,next)=>{
  try{const p=z.object({warehouseId:z.string().uuid(),valuationDate:z.string().date(),

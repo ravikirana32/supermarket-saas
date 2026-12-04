@@ -289,3 +289,21 @@ export async function listSupplierInvoiceGrnMatches(tenantId:string,invoiceLineI
   ORDER BY m.created_at,m.id`,
   {replacements:{tenantId,invoiceLineId},type:QueryTypes.SELECT,transaction:tx}));
 }
+
+export async function listMovingAverageCosts(tenantId:string,input:{warehouseId?:string;locationId?:string;variantId?:string;coverageStatus?:"complete"|"partial"|"overallocated"|"mixed_currency"|"unavailable"}){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT b.warehouse_id AS "warehouseId",w.name AS "warehouseName",
+  b.location_id AS "locationId",l.name AS "locationName",b.variant_id AS "variantId",
+  v.sku,b.currency_code AS "currencyCode",b.on_hand_quantity::text AS "onHandQuantity",
+  b.costed_quantity::text AS "costedQuantity",b.inventory_value_minor::text AS "inventoryValueMinor",
+  b.average_unit_cost_minor::text AS "averageUnitCostMinor",b.coverage_status AS "coverageStatus",
+  b.updated_at AS "updatedAt"
+  FROM inventory.moving_average_cost_balances b
+  JOIN store.warehouses w ON w.id=b.warehouse_id AND w.tenant_id=b.tenant_id
+  JOIN inventory.stock_locations l ON l.id=b.location_id AND l.tenant_id=b.tenant_id
+  JOIN catalogue.product_variants v ON v.id=b.variant_id AND v.tenant_id=b.tenant_id
+  WHERE b.tenant_id=:tenantId AND (:warehouseId IS NULL OR b.warehouse_id=:warehouseId)
+   AND (:locationId IS NULL OR b.location_id=:locationId) AND (:variantId IS NULL OR b.variant_id=:variantId)
+   AND (:coverageStatus IS NULL OR b.coverage_status=:coverageStatus)
+  ORDER BY w.name,l.name,v.sku,b.currency_code LIMIT 2000`,
+  {replacements:{tenantId,warehouseId:input.warehouseId??null,locationId:input.locationId??null,variantId:input.variantId??null,coverageStatus:input.coverageStatus??null},type:QueryTypes.SELECT,transaction:tx}));
+}

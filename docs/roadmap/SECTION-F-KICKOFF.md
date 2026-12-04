@@ -300,3 +300,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added configurable supplier PAN policy on TDS rules: optional, require finance-accepted PAN, or use a separately configured no-PAN rate. Preview and payment approval share the same policy calculation and persist effective-rate evidence.
 - Lower/nil certificate application is gated on a finance-accepted PAN profile. Existing rules retain the optional default to avoid changing current payment behavior without tenant finance configuration.
 - GAP-204 remains PARTIAL for government issuer verification, document storage, foreign supplier identity and official statutory filing.
+
+
+## Section F — P389 implementation update — 2026-12-04
+- Added a perpetual moving-average valuation read model refreshed after stock movement cost triggers. It includes GRN, transfer, batch, return, landed-cost and supplier-variance adjustments already present in the underlying cost layers.
+- Balances remain currency-bucketed; mixed-currency and incomplete quantity coverage are explicit rather than silently merged. Append-only movement snapshots and a current-layer backfill were added.
+- FIFO COGS remains the posting method; no historical FIFO journals are rewritten. GAP-206 remains PARTIAL for historical uncosted movement remediation and stock-cost reconciliation. Local migration/RLS/build/test/accounting acceptance remains owner-deferred.

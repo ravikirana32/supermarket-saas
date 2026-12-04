@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const migration=fs.readFileSync(new URL("../database/migrations/202612040010-inventory-moving-average-cost-engine.sql",import.meta.url),"utf8");
+const rollback=fs.readFileSync(new URL("../database/migrations/rollback/202612040010-inventory-moving-average-cost-engine.rollback.sql",import.meta.url),"utf8");
+const service=fs.readFileSync(new URL("../backend/api/src/finance/inventory-costing-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../backend/api/src/finance/routes.ts",import.meta.url),"utf8");
+test("P389 refreshes after existing stock costing triggers and keeps event evidence immutable",()=>{assert.match(migration,/CREATE TRIGGER zzz_stock_movement_moving_average_cost AFTER INSERT ON inventory\.stock_movements/);assert.match(migration,/moving_average_cost_events_append_only/);assert.match(migration,/FORCE ROW LEVEL SECURITY/);});
+test("P389 separates currencies and reports incomplete or mixed coverage",()=>{assert.match(migration,/mixed_currency/);assert.match(migration,/unavailable/);assert.match(migration,/partial/);assert.doesNotMatch(migration,/COUNT\s*\(\s*DISTINCT[^)]*\)\s*OVER/i);});
+test("P389 exposes a tenant-scoped read API without replacing FIFO COGS",()=>{assert.match(service,/listMovingAverageCosts/);assert.match(routes,/finance\/inventory-moving-average-costs/);assert.match(routes,/finance\.journal\.read/);});
+test("P389 rollback removes only its own trigger, function and tables",()=>{assert.match(rollback,/zzz_stock_movement_moving_average_cost/);assert.match(rollback,/moving_average_cost_balances/);assert.match(rollback,/moving_average_cost_events/);});

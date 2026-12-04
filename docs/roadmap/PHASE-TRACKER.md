@@ -2610,3 +2610,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - TDS preview and payment approval use the same tenant-scoped PAN profile status; pending/rejected/missing PAN profiles either use the configured no-PAN rate or fail when policy requires acceptance.
 - Lower/nil-rate certificate application requires a finance-accepted PAN profile. Payment approval snapshots policy, masked PAN, status, legal entity and effective rate.
 - GAP-204 remains PARTIAL for government issuer verification, document storage, foreign supplier tax identity, official eTDS/FVU filing and three-way exception resolution. Local validation remains owner-deferred.
+
+
+## P389 — Perpetual moving-average inventory cost engine
+- Added tenant-scoped moving-average cost balance buckets by warehouse/location/variant/currency. The refresh trigger runs after existing stock-cost layer/consumption/return triggers and recomputes current value from remaining FIFO/batch layers plus remaining landed-cost and supplier-variance adjustments.
+- Coverage is explicit (`complete`, `partial`, `overallocated`, `mixed_currency`, `unavailable`); mixed-currency layers are never combined into a fictitious single-currency average.
+- Added append-only per-movement snapshots, current-state backfill from existing layers, RLS and a finance read API. Existing FIFO COGS posting remains authoritative and unchanged.
+- GAP-206 remains PARTIAL for historical uncosted movement remediation and stock-cost reconciliation. Migration/typecheck/API and accounting acceptance remain owner-deferred.
