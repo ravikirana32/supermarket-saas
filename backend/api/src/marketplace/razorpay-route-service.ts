@@ -913,3 +913,20 @@ async function applyMarketplaceSellerRecoveryOffsetsInTransaction(tx:any,userId:
   }
  }
 }
+
+export async function rejectMarketplaceSellerReserveRelease(actorId:string,releaseRequestId:string,reason:string){
+ const note=reason.trim();if(note.length<5||note.length>500)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_REJECTION_NOTE_INVALID",400);
+ return userTx(actorId,async tx=>{
+  const rows=await sequelize.query<any>("SELECT * FROM marketplace.parent_payment_seller_reserve_releases WHERE id=:id FOR UPDATE",{replacements:{id:releaseRequestId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_NOT_FOUND",404);
+  const request=rows[0];
+  if(request.status!=="requested")fail("MARKETPLACE_SELLER_RESERVE_RELEASE_NOT_PENDING_APPROVAL",409);
+  if(String(request.requested_by)===actorId)fail("MARKETPLACE_SELLER_RESERVE_RELEASE_SELF_REJECTION_FORBIDDEN",403);
+  await releaseMarketplaceSellerReservePendingPortion(tx,request,"operator_rejected");
+  await sequelize.query("UPDATE marketplace.parent_payment_seller_reserve_releases SET status='cancelled',cancelled_at=now(),cancelled_by=:actor,cancellation_reason=:reason,failure_code='OPERATOR_REJECTED',updated_at=now() WHERE id=:id AND status='requested'",
+   {replacements:{actor:actorId,reason:note,id:releaseRequestId},transaction:tx});
+  await sequelize.query("INSERT INTO marketplace.parent_payment_seller_reserve_release_events(release_request_id,reserve_id,attempt_id,parent_order_id,user_id,tenant_id,actor_user_id,event_key,event_type,metadata) VALUES(:requestId,:reserveId,:attemptId,:parentId,:userId,:tenantId,:actor,:eventKey,'release_rejected',CAST(:metadata AS jsonb))",
+   {replacements:{requestId:request.id,reserveId:request.reserve_id,attemptId:request.attempt_id,parentId:request.parent_order_id,userId:request.user_id,tenantId:request.tenant_id,actor:actorId,eventKey:"release-rejected:"+request.id,metadata:JSON.stringify({reason:note,releaseAmountMinor:request.reserve_amount_minor})},transaction:tx});
+  return {id:request.id,status:"cancelled"};
+ });
+}
