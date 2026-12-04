@@ -535,3 +535,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P457 implementation update — 2026-12-04
 - Extended automatic and manual bank statement reconciliation to approved RCM payment requests, validating account, amount, date, approval and posted journal; challan reference supports external-reference matching.
 - GAP-203 remains PARTIAL. Bank statement matching is not government challan/CIN verification or statutory filing. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
+
+## Section F — P458 implementation update — 2026-12-04
+- Added a bounded GST return preparation JSON pack with outward/inward HSN/SAC summaries, input tax exceptions, classification coverage and RCM evidence; export SHA-256 and immutable audit metadata are recorded. Store Admin exposes recent-MFA download.
+- The pack is not a statutory return, GSTN-validated or submitted. GAP-203 remains PARTIAL for statutory formats, adjustments/reconciliation, provider validation/submission and tax-owner acceptance. Local migration/build/PostgreSQL/RLS/API/browser acceptance remains owner-deferred.
