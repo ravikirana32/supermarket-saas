@@ -2523,3 +2523,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Requires order out_for_delivery and sequential native transitions. Carrier delivered is retained as proof-pending and cannot mark native delivery delivered.
 - Added tenant-RLS, append-only, unique transition evidence plus customer delivery event/notification.
 - GAP-198 is reduced but remains PARTIAL for named carrier qualification and automated recipient-proof lifecycle convergence. Local validation remains owner-deferred.
+
+
+## P377 — Supplier TDS certificate payment snapshot correction
+- Fixed a source defect where verified certificate metadata was overwritten by the base rule snapshot before payment request persistence. The missing certificate ID caused cumulative certificate-cap usage to be undercounted.
+- The final immutable snapshot now retains rule and certificate identity, certificate cap usage, configured rule rate, effective certificate rate and recalculated TDS amount.
+- Nil-rate certificates now produce zero TDS and do not pass a liability account into the posting service; lower-rate certificates use their authorized effective rate.
+- GAP-204 remains PARTIAL for supplier document upload/issuer verification, taxpayer/PAN classification and statutory catalogue/reporting. Local validation remains owner-deferred.
