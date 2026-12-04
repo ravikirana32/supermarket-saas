@@ -49,3 +49,9 @@ Implementation and documentation commits are recorded in the P442 phase history.
 - P443 adds supplier PAN holder classification to the TDS withholding preview and audited CSV register; masked PAN remains the only PAN representation in reporting.
 - Contract authored but not executed. Local build, PostgreSQL/RLS and browser acceptance remain owner-deferred. GAP-204 remains PARTIAL for government issuer verification and official eTDS/FVU filing.
 - Next phase: P444. Continue from current main; do not replay historical phases.
+
+
+## P444 checkpoint
+- Added a finance-permission/recent-MFA, tenant-scoped and 5,000-row-bounded supplier TDS filing data-readiness preflight. It identifies missing TDS section, missing/unaccepted PAN profile, missing PAN holder classification and missing TDS payment journal; Store Admin shows summary and bounded exception rows without PAN material.
+- Explicitly internal completeness diagnostics only; not statutory validation or government filing. GAP-204 remains PARTIAL. Contract authored, not executed; local build/API/PostgreSQL/RLS/browser acceptance owner-deferred.
+- Next phase: P445. Continue from current main without replaying history.
