@@ -3,7 +3,7 @@ import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {calculateCommissionMinor,calculateValuationMinor,quantityToMilli,assertBalancedJournal} from "./calculations.js";
-import {reconcileOrderExchangeSettlementPayment,dispatchOrderExchangeSettlementRefund,reopenOrderExchangeSettlementRefundAfterReview,listExchangeSettlementRefundReopenRequests,reviewExchangeSettlementRefundReopenRequest} from "../commerce/exchange-settlement-payment-service.js";
+import {reconcileOrderExchangeSettlementPayment,dispatchOrderExchangeSettlementRefund,reopenOrderExchangeSettlementRefundAfterReview,listExchangeSettlementRefundReopenRequests,listExchangeSettlementRefundReopenHistory,reviewExchangeSettlementRefundReopenRequest} from "../commerce/exchange-settlement-payment-service.js";
 import {evaluatePosSettlementJournal} from "./pos-settlement-journal-contract.js";
 
 const fail=(message:string,statusCode=409)=>Object.assign(new Error(message),{statusCode});
@@ -2443,3 +2443,5 @@ export async function reopenExchangeSettlementRefundAfterReviewForFinance(tenant
 
 export async function listExchangeSettlementRefundReopenRequestsForFinance(tenantId:string){return listExchangeSettlementRefundReopenRequests(tenantId);}
 export async function reviewExchangeSettlementRefundReopenRequestForFinance(tenantId:string,userId:string,requestId:string,input:{decision:"approved"|"rejected";note:string}){return reviewExchangeSettlementRefundReopenRequest(tenantId,userId,requestId,input);}
+
+export async function listExchangeSettlementRefundReopenHistoryForFinance(tenantId:string,quoteId:string){return listExchangeSettlementRefundReopenHistory(tenantId,quoteId);}

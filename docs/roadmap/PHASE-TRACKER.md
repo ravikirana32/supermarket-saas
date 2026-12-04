@@ -3681,3 +3681,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added immutable exchange refund reopen requests and independent review decisions, with tenant RLS, append-only enforcement, self-approval prevention and MFA-protected finance endpoints.
 - Approval revalidates manual-review state and dispatch-attempt count before reopening to outcome_unknown. Store Admin exposes pending requests and approve/reject actions.
 - GAP-211 remains PARTIAL; contract authored, not executed, and migration/RLS/build/browser/finance/provider acceptance remain deferred.
+
+
+## Section F — P602 implementation update — 2026-12-04
+- Added a tenant-scoped bounded latest-ten history endpoint for exchange refund reopen requests and independent decisions. Store Admin now shows request/reviewer, request and decision notes, timestamps, prior dispatch attempts and pending/approved/rejected state.
+- GAP-211 remains PARTIAL; source contract authored, not executed. PostgreSQL/RLS/query plan, TypeScript/build, browser, finance and Razorpay sandbox acceptance remain deferred.

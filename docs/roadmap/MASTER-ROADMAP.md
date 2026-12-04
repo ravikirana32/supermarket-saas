@@ -2390,3 +2390,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Replaced one-step refund reopen with immutable review requests and independent approval/rejection decisions. Requester self-approval is blocked.
 - Approval requires current manual-review state and unchanged dispatch-attempt count; only approved requests return the refund to outcome_unknown for provider reconciliation. Store Admin includes the pending review queue.
 - GAP-211 remains PARTIAL pending finance/provider/runtime acceptance.
+
+
+## P602 — Exchange refund reopen decision history
+- Added tenant-scoped bounded latest-ten history for maker-checker reopen requests and decisions, including requester/reviewer identity, notes, timestamps, decision and dispatch-attempt snapshot.
+- Store Admin exposes the complete request/decision timeline, including pending and rejected requests, alongside the exchange refund reconciliation workbench.
+- GAP-211 remains PARTIAL pending finance/provider/runtime acceptance.

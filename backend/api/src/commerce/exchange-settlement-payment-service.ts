@@ -344,3 +344,18 @@ export async function reviewExchangeSettlementRefundReopenRequest(tenantId:strin
   return {requestId,decision:input.decision,status:input.decision==="approved"?"outcome_unknown":"manual_review",reconciliationRequired:input.decision==="approved"};
  });
 }
+
+export async function listExchangeSettlementRefundReopenHistory(tenantId:string,quoteId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const quote=await sequelize.query<any>("SELECT id FROM commerce.order_exchange_quotes WHERE tenant_id=:tenantId AND id=:quoteId",{replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!quote.length)fail("ORDER_EXCHANGE_QUOTE_NOT_FOUND",404);
+  const events=await sequelize.query<any>(`SELECT q.id AS "requestId",q.note AS "requestNote",q.requested_by AS "requestedBy",q.created_at AS "requestedAt",
+   q.prior_dispatch_attempts AS "priorDispatchAttempts",d.decision,d.note AS "decisionNote",d.reviewed_by AS "reviewedBy",d.reviewed_at AS "reviewedAt"
+   FROM commerce.order_exchange_settlement_refund_review_requests q
+   LEFT JOIN commerce.order_exchange_settlement_refund_review_decisions d ON d.request_id=q.id AND d.tenant_id=q.tenant_id
+   WHERE q.tenant_id=:tenantId AND q.quote_id=:quoteId
+   ORDER BY q.created_at DESC,q.id DESC LIMIT 10`,
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  return {quoteId,items:events.reverse(),limit:10};
+ });
+}

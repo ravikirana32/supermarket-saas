@@ -1235,3 +1235,11 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Approval checks refund and settlement remain in manual_review and dispatch-attempt count has not changed.
 - Store Admin lists pending requests and exposes approve/reject actions.
 - GAP-211 remains PARTIAL pending local and provider acceptance.
+
+
+## P602 delivered scope
+- Bounded latest-ten history API for exchange refund maker-checker requests and decisions.
+- Tenant correlation across quote, request and decision records.
+- Store Admin history display includes requester, reviewer, decision, request/decision notes, timestamps and prior dispatch-attempt snapshot.
+- Pending and rejected requests remain visible; no financial state mutation occurs in this read-only history surface.
+- GAP-211 remains PARTIAL pending local and provider acceptance.

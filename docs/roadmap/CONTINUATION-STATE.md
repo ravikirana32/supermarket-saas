@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P601
-Latest known commit: P601 — see current main branch head
-Next product phase: P602
+Latest completed product phase at this checkpoint: P602
+Latest known commit: P602 — see current main branch head
+Next product phase: P603
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -944,3 +944,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Approval revalidates that refund and settlement remain in manual_review and that dispatch-attempt count is unchanged before returning the refund to outcome_unknown for provider reconciliation. Store Admin lists pending requests and provides approve/reject actions.
 - GAP-211 remains PARTIAL. Contract authored, not executed; migration/RLS, API/build/browser, finance and Razorpay sandbox acceptance remain deferred.
 - Next phase: P602. Continue from current main without replaying earlier phases.
+
+
+## P602 checkpoint
+- Added a bounded latest-ten maker-checker history API for exchange refund reopen requests. Store Admin now displays requester, request note, prior dispatch attempts, decision, reviewer, decision time and reviewer note, including rejected and still-pending requests.
+- GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS/query plan, TypeScript/build, browser, finance and Razorpay sandbox acceptance remain deferred.
+- Next phase: P603. Continue from current main without replaying earlier phases.

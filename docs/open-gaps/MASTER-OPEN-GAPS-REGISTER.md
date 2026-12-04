@@ -3002,3 +3002,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P601 implementation update — Exchange refund maker-checker review
 - Added tenant-isolated immutable reopen requests and decisions, self-approval prevention, recent-MFA reviewer endpoint and Store Admin review queue. Approval revalidates manual-review state and unchanged prior dispatch attempts before reopening provider reconciliation.
 - GAP-211 remains PARTIAL. No gap count/status promotion is made; runtime, finance and Razorpay sandbox acceptance remain outstanding.
+
+
+## P602 implementation update — Exchange refund maker-checker history
+- Added a tenant-scoped latest-ten history query and Store Admin timeline for immutable reopen requests and decisions, including rejected/pending states, actor identities, evidence notes and prior attempt counts.
+- GAP-211 remains PARTIAL. No gap count/status promotion is made; local runtime, finance and Razorpay sandbox acceptance remain outstanding.
