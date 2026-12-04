@@ -1718,3 +1718,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P431 | Automated driver shift reminders | Source delivered - runtime pending | Durable 24-hour and 2-hour reminder jobs for active generated driver shifts, skip-locked worker processing and idempotent driver email outbox delivery |
 | P432 | Driver shift reminder tenant FK correction | Source delivered - runtime pending | Add referenced availability-window composite tenant key before creating reminder-job FK and remove it safely on rollback |
 | P433 | Section F GAP-191 functional closeout | Source delivered - runtime pending | Reconcile driver onboarding, availability, geofences, recurring shift templates, leave exceptions and automated shift reminder delivery; resolve GAP-191 for source functionality |
+
+| P434 | FX-aware PSP settlement reconciliation | Source delivered - runtime pending | Date-effective tenant FX snapshot, foreign-currency statement reconciliation, functional-currency GL posting and explicit realized FX balancing |

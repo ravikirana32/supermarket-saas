@@ -2893,3 +2893,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P433 — Section F GAP-191 functional closeout
 - Updated GAP-191 from PARTIAL to RESOLVED after P430 shift exceptions and P431 automated shift reminders completed the remaining source-level driver scheduling and notification capabilities.
 - Runtime/provider/mobile operational acceptance remains owner-deferred; RESOLVED denotes source functionality, not production certification.
+
+
+## P434 — FX-aware PSP settlement reconciliation
+- Extended provider settlement reconciliation to accept foreign-currency PSP statements against a tenant functional-currency ledger using the latest effective-dated tenant FX rate.
+- Preserves original provider statement currency and source allocations; records immutable FX rate identity/source and functional-currency converted totals on the provider batch.
+- Posts the finance journal in functional currency and balances independent minor-unit rounding through explicit realized FX gain/loss lines.
+- Missing FX rates fail closed. Provider operational monitoring and finance sign-off remain GAP-184 partial scope; local database/build/concurrency/accounting acceptance remains owner-deferred.

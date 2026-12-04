@@ -425,3 +425,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P409 implementation update — 2026-12-04
 - Added bulk import of up to 500 full-day delivery holiday/closure dates per store, with strict validation, duplicate rejection and idempotent upsert.
 - Store Admin now provides a JSON import workbench; recurring slot generation automatically skips imported closure dates. GAP-197 remains PARTIAL for partial-day/special-hours/recurring exceptions and external holiday feeds.
+
+
+## Section F — P434 implementation update — 2026-12-04
+- Added date-effective FX conversion for PSP settlement statements whose currency differs from tenant functional currency.
+- Persisted the selected FX rate identity/source and functional totals; posted the settlement journal in functional currency with explicit realized FX gain/loss balancing.
+- GAP-184 remains PARTIAL for provider operational monitoring and finance sign-off; automated bank feeds remain outside this phase.
+- Local TypeScript, PostgreSQL/RLS, concurrency and accounting acceptance remain owner-deferred.

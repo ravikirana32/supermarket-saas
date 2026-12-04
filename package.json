@@ -313,7 +313,8 @@
     "test:p406-seller-receivable-netting-resolution": "node --test scripts/p406-seller-receivable-netting-resolution-contract.test.mjs",
     "test:p407-marketplace-fx-settlement-reconciliation": "node --test scripts/p407-marketplace-fx-settlement-reconciliation-contract.test.mjs",
     "test:p408-partial-opening-stock-cost-backfill": "node --test scripts/p408-partial-opening-stock-cost-backfill-contract.test.mjs",
-    "test:p409-delivery-holiday-import": "node --test scripts/p409-delivery-holiday-import-contract.test.mjs"
+    "test:p409-delivery-holiday-import": "node --test scripts/p409-delivery-holiday-import-contract.test.mjs",
+    "test:p434-provider-settlement-fx": "node --test backend/api/scripts/p434-provider-settlement-fx-contract.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.0",

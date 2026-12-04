@@ -1340,7 +1340,26 @@ export async function reconcileProviderStatementBatch(tenantId:string,userId:str
    throw fail("BANK_AND_PROVIDER_PAYOUT_MUST_MATCH_CALCULATED_NET",409);
   const settings=await sequelize.query<any>(`SELECT functional_currency_code FROM finance.tenant_settings WHERE tenant_id=:tenantId`,
    {replacements:{tenantId},type:QueryTypes.SELECT,transaction:tx});
-  if(!settings.length||String(settings[0].functional_currency_code).trim().toUpperCase()!==currencyCode)throw fail("SETTLEMENT_CURRENCY_MUST_MATCH_FUNCTIONAL_CURRENCY",409);
+  if(!settings.length)throw fail("FINANCE_NOT_INITIALIZED",409);
+  const functionalCurrencyCode=String(settings[0].functional_currency_code).trim().toUpperCase();
+  let fxRate="1",fxRateId:string|null=null,fxSource="identity";
+  if(currencyCode!==functionalCurrencyCode){
+   const rates=await sequelize.query<any>(`SELECT id,rate::text,source FROM finance.exchange_rates
+    WHERE tenant_id=:tenantId AND base_currency_code=:base AND quote_currency_code=:quote
+     AND effective_on<=:date::date ORDER BY effective_on DESC,created_at DESC LIMIT 1`,
+    {replacements:{tenantId,base:currencyCode,quote:functionalCurrencyCode,date:input.settlementDate},type:QueryTypes.SELECT,transaction:tx});
+   if(!rates.length)throw fail("SETTLEMENT_FX_RATE_NOT_FOUND_FOR_DATE",409);
+   fxRate=String(rates[0].rate);fxRateId=String(rates[0].id);fxSource=String(rates[0].source);
+  }
+  const functionalGross=BigInt(convertMinor283(gross.toString(),fxRate));
+  const functionalRefunds=BigInt(convertMinor283(refunds.toString(),fxRate));
+  const functionalFee=BigInt(convertMinor283(fee.toString(),fxRate));
+  const functionalFeeTax=BigInt(convertMinor283(feeTax.toString(),fxRate));
+  const functionalBank=BigInt(convertMinor283(input.bankDepositAmountMinor,fxRate));
+  const functionalClearing=functionalGross-functionalRefunds;
+  if(functionalClearing<=0n||functionalBank<=0n)throw fail("SETTLEMENT_FUNCTIONAL_NET_MUST_BE_POSITIVE",409);
+  // Balance independent minor-unit rounding explicitly through realized FX gain/loss.
+  const functionalFxAdjustment=functionalClearing-(functionalBank+functionalFee+functionalFeeTax);
   const map=await accountMap(tx,tenantId),bank=map.get(input.bankAccountCode);if(!bank)throw fail("BANK_ACCOUNT_NOT_FOUND",404);
   const bankRows=await sequelize.query<any>(`SELECT account_type,code FROM finance.accounts WHERE tenant_id=:tenantId AND id=:id`,
    {replacements:{tenantId,id:bank},type:QueryTypes.SELECT,transaction:tx});
@@ -1358,11 +1377,12 @@ export async function reconcileProviderStatementBatch(tenantId:string,userId:str
    if(expected.length!==actual.length||expected.some((x,i)=>x!==actual[i]))throw fail("SETTLEMENT_REFERENCE_ALREADY_USED",409);
    financeBatchId=b.id;
    if(b.status==="reconciled"){
-    await sequelize.query(`UPDATE billing.provider_settlement_batches SET reconciliation_status='reconciled',settlement_date=:date,
+    if(currencyCode!==functionalCurrencyCode)throw fail("SETTLEMENT_REFERENCE_ALREADY_RECONCILED_WITHOUT_FX_SNAPSHOT",409);
+    await sequelize.query(`UPDATE billing.provider_settlement_batches SET functional_currency_code=:functionalCurrency,fx_rate=:fxRate,fx_rate_id=:fxRateId,fx_source=:fxSource,functional_gross_minor=:functionalGross,functional_refund_minor=:functionalRefunds,functional_fee_minor=:functionalFee,functional_fee_tax_minor=:functionalFeeTax,functional_net_minor=:functionalNet,functional_fx_adjustment_minor=:functionalFxAdjustment,reconciliation_status='reconciled',settlement_date=:date,
      bank_account_code=:bankCode,bank_deposit_reference=:deposit,reported_net_payout_minor=:reported,bank_deposit_amount_minor=:bankAmount,calculated_net_payout_minor=:calculated,
      fee_minor=:fee,fee_tax_minor=:feeTax,finance_settlement_batch_id=:financeBatch,reconciled_by=:actor,reconciled_at=now()
      WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,id:batchId,date:input.settlementDate,bankCode:input.bankAccountCode,
-      deposit:input.bankDepositReference,reported:input.reportedNetPayoutMinor,bankAmount:input.bankDepositAmountMinor,calculated:net.toString(),fee:fee.toString(),feeTax:feeTax.toString(),financeBatch:financeBatchId,actor:userId},transaction:tx});
+      deposit:input.bankDepositReference,reported:input.reportedNetPayoutMinor,bankAmount:input.bankDepositAmountMinor,calculated:net.toString(),fee:fee.toString(),feeTax:feeTax.toString(),functionalCurrency:functionalCurrencyCode,fxRate,fxRateId,fxSource,functionalGross:functionalGross.toString(),functionalRefunds:functionalRefunds.toString(),functionalFee:functionalFee.toString(),functionalFeeTax:functionalFeeTax.toString(),functionalNet:functionalBank.toString(),functionalFxAdjustment:functionalFxAdjustment.toString(),financeBatch:financeBatchId,actor:userId},transaction:tx});
     return {batchId,financeSettlementBatchId:financeBatchId,status:"reconciled",netMinor:net.toString(),replayed:true};
    }
   }else{
@@ -1376,20 +1396,22 @@ export async function reconcileProviderStatementBatch(tenantId:string,userId:str
     (tenant_id,batch_id,source_type,source_id,gross_minor,provider_reference)
     VALUES(:tenantId,:batch,:type,:source,:amount,:reference)`,{replacements:{tenantId,batch:financeBatchId,type:a.sourceType,source:a.sourceId,amount:a.amount,reference:a.reference},transaction:tx});
   }
-  const lines:JournalLine[]=[{accountCode:input.bankAccountCode,debitMinor:net.toString(),creditMinor:"0",description:"Verified net provider bank payout"}];
-  if(fee>0n)lines.push({accountCode:"5200",debitMinor:fee.toString(),creditMinor:"0",description:"Provider processing fee"});
-  if(feeTax>0n)lines.push({accountCode:"1300",debitMinor:feeTax.toString(),creditMinor:"0",description:"GST on provider processing fee"});
-  lines.push({accountCode:"1020",debitMinor:"0",creditMinor:clearing.toString(),description:"Clear PSP receivable net of confirmed refunds"});
+  const lines:JournalLine[]=[{accountCode:input.bankAccountCode,debitMinor:functionalBank.toString(),creditMinor:"0",description:"Verified net provider bank payout in functional currency"}];
+  if(functionalFee>0n)lines.push({accountCode:"5200",debitMinor:functionalFee.toString(),creditMinor:"0",description:"Provider processing fee in functional currency"});
+  if(functionalFeeTax>0n)lines.push({accountCode:"1300",debitMinor:functionalFeeTax.toString(),creditMinor:"0",description:"GST on provider processing fee in functional currency"});
+  if(functionalFxAdjustment>0n)lines.push({accountCode:"5700",debitMinor:functionalFxAdjustment.toString(),creditMinor:"0",description:"Realized FX loss on provider settlement rounding"});
+  if(functionalFxAdjustment<0n)lines.push({accountCode:"4210",debitMinor:"0",creditMinor:(-functionalFxAdjustment).toString(),description:"Realized FX gain on provider settlement rounding"});
+  lines.push({accountCode:"1020",debitMinor:"0",creditMinor:functionalClearing.toString(),description:"Clear PSP receivable net of confirmed refunds"});
   const journal=await createJournalInTransaction(tx,tenantId,userId,{entryDate:input.settlementDate,
    description:`Provider settlement ${sourceBatch.provider_code} ${sourceBatch.statement_reference}`,reference:sourceBatch.statement_reference,
-   sourceType:"settlement",sourceId:financeBatchId,currencyCode,lines,post:true});
+   sourceType:"settlement",sourceId:financeBatchId,currencyCode:functionalCurrencyCode,lines,post:true});
   await sequelize.query(`UPDATE finance.settlement_batches SET status='reconciled',journal_entry_id=:journal WHERE tenant_id=:tenantId AND id=:id`,
    {replacements:{tenantId,journal:journal.id,id:financeBatchId},transaction:tx});
-  await sequelize.query(`UPDATE billing.provider_settlement_batches SET reconciliation_status='reconciled',settlement_date=:date,
+  await sequelize.query(`UPDATE billing.provider_settlement_batches SET functional_currency_code=:functionalCurrency,fx_rate=:fxRate,fx_rate_id=:fxRateId,fx_source=:fxSource,functional_gross_minor=:functionalGross,functional_refund_minor=:functionalRefunds,functional_fee_minor=:functionalFee,functional_fee_tax_minor=:functionalFeeTax,functional_net_minor=:functionalNet,functional_fx_adjustment_minor=:functionalFxAdjustment,reconciliation_status='reconciled',settlement_date=:date,
    bank_account_code=:bankCode,bank_deposit_reference=:deposit,reported_net_payout_minor=:reported,bank_deposit_amount_minor=:bankAmount,calculated_net_payout_minor=:calculated,
    fee_minor=:fee,fee_tax_minor=:feeTax,finance_settlement_batch_id=:financeBatch,reconciled_by=:actor,reconciled_at=now()
    WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,id:batchId,date:input.settlementDate,bankCode:input.bankAccountCode,
-    deposit:input.bankDepositReference,reported:input.reportedNetPayoutMinor,bankAmount:input.bankDepositAmountMinor,calculated:net.toString(),fee:fee.toString(),feeTax:feeTax.toString(),financeBatch:financeBatchId,actor:userId},transaction:tx});
+    deposit:input.bankDepositReference,reported:input.reportedNetPayoutMinor,bankAmount:input.bankDepositAmountMinor,calculated:net.toString(),fee:fee.toString(),feeTax:feeTax.toString(),functionalCurrency:functionalCurrencyCode,fxRate,fxRateId,fxSource,functionalGross:functionalGross.toString(),functionalRefunds:functionalRefunds.toString(),functionalFee:functionalFee.toString(),functionalFeeTax:functionalFeeTax.toString(),functionalNet:functionalBank.toString(),functionalFxAdjustment:functionalFxAdjustment.toString(),financeBatch:financeBatchId,actor:userId},transaction:tx});
   return {batchId,financeSettlementBatchId:financeBatchId,status:"reconciled",netMinor:net.toString(),currencyCode,journal,replayed:false,
    bankEvidence:"operator_attested_reference"};
  });
