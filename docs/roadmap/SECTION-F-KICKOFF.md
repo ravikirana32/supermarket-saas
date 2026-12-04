@@ -303,6 +303,6 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 
 
 ## Section F — P389 implementation update — 2026-12-04
-- Added a perpetual moving-average valuation read model refreshed after stock movement cost triggers. It includes GRN, transfer, batch, return, landed-cost and supplier-variance adjustments already present in the underlying cost layers.
-- Balances remain currency-bucketed; mixed-currency and incomplete quantity coverage are explicit rather than silently merged. Append-only movement snapshots and a current-layer backfill were added.
-- FIFO COGS remains the posting method; no historical FIFO journals are rewritten. GAP-206 remains PARTIAL for historical uncosted movement remediation and stock-cost reconciliation. Local migration/RLS/build/test/accounting acceptance remains owner-deferred.
+- Store Admin TDS rule workbench now exposes PAN policy and no-PAN rate configuration with statutory-use guidance.
+- Added a date-bounded supplier TDS CSV download control with SHA-256 audit feedback, using the finance endpoint's existing permission/MFA controls.
+- GAP-204 remains PARTIAL for government issuer verification, secure evidence storage, foreign supplier tax identity and official eTDS/FVU filing.

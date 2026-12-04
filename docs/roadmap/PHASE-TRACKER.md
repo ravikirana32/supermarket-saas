@@ -2612,8 +2612,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - GAP-204 remains PARTIAL for government issuer verification, document storage, foreign supplier tax identity, official eTDS/FVU filing and three-way exception resolution. Local validation remains owner-deferred.
 
 
-## P389 — Perpetual moving-average inventory cost engine
-- Added tenant-scoped moving-average cost balance buckets by warehouse/location/variant/currency. The refresh trigger runs after existing stock-cost layer/consumption/return triggers and recomputes current value from remaining FIFO/batch layers plus remaining landed-cost and supplier-variance adjustments.
-- Coverage is explicit (`complete`, `partial`, `overallocated`, `mixed_currency`, `unavailable`); mixed-currency layers are never combined into a fictitious single-currency average.
-- Added append-only per-movement snapshots, current-state backfill from existing layers, RLS and a finance read API. Existing FIFO COGS posting remains authoritative and unchanged.
-- GAP-206 remains PARTIAL for historical uncosted movement remediation and stock-cost reconciliation. Migration/typecheck/API and accounting acceptance remain owner-deferred.
+## P389 — Store Admin supplier TDS policy and register workspace
+- Updated the Store Admin supplier TDS rule workbench defaults/help to expose the backward-compatible PAN policy and optional no-PAN basis-point rate.
+- Added date-bounded TDS withholding CSV download from the audited finance endpoint, with SHA-256 digest feedback and finance MFA inherited from the authenticated session.
+- GAP-204 remains PARTIAL for government issuer verification, secure evidence storage, foreign supplier tax identity and official eTDS/FVU filing. Local browser/build acceptance remains owner-deferred.
