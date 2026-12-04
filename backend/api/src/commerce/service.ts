@@ -528,11 +528,11 @@ export async function checkoutCart(tenantId:string,userId:string,input:{
   for(let i=0;i<priced.length;i++){
    const {line,quote}=priced[i];
    await sequelize.query(`INSERT INTO commerce.order_lines(tenant_id,order_id,line_number,variant_id,sku,product_name,
-    quantity,unit_price_minor,discount_minor,hsn_sac_code,taxable_minor,cgst_bps,sgst_bps,igst_bps,cess_bps,cgst_minor,sgst_minor,igst_minor,cess_minor,tax_minor,total_minor)
-    VALUES(:tenantId,:orderId,:number,:variantId,:sku,:name,:quantity,:unit,:discount,:hsnSacCode,:taxable,:cgstBps,:sgstBps,:igstBps,:cessBps,
+    quantity,unit_price_minor,discount_minor,hsn_sac_code,hsn_sac_source,taxable_minor,cgst_bps,sgst_bps,igst_bps,cess_bps,cgst_minor,sgst_minor,igst_minor,cess_minor,tax_minor,total_minor)
+    VALUES(:tenantId,:orderId,:number,:variantId,:sku,:name,:quantity,:unit,:discount,:hsnSacCode,:hsnSacSource,:taxable,:cgstBps,:sgstBps,:igstBps,:cessBps,
     :cgst,:sgst,:igst,:cess,:tax,:total)`,
     {replacements:{tenantId,orderId:created.id,number:i+1,variantId:line.variantId,sku:quote.sku,name:quote.product_name,
-     quantity:line.quantity,unit:quote.selling_price_minor,discount:lineTaxableDiscounts[i].toString(),hsnSacCode:quote.hsn_sac_code??null,taxable:quote.taxable_minor,cgstBps:quote.cgst_bps,
+     quantity:line.quantity,unit:quote.selling_price_minor,discount:lineTaxableDiscounts[i].toString(),hsnSacCode:quote.hsn_sac_code??null,hsnSacSource:quote.hsn_sac_code?"catalogue_snapshot":"unclassified",taxable:quote.taxable_minor,cgstBps:quote.cgst_bps,
      sgstBps:quote.sgst_bps,igstBps:quote.igst_bps,cessBps:quote.cess_bps,cgst:quote.cgst_minor,
      sgst:quote.sgst_minor,igst:quote.igst_minor,cess:quote.cess_minor,tax:quote.tax_minor,total:quote.total_minor},transaction:tx});
    const reserved=await sequelize.query<any>(`UPDATE inventory.stock_balances
