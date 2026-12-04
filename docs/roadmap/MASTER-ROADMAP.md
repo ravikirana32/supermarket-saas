@@ -1740,3 +1740,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P444 | Supplier TDS filing data-readiness preflight | Source delivered - runtime pending | Add tenant-scoped, MFA-protected, bounded checks for missing supplier tax identity/classification, TDS section and posting evidence, surfaced in Store Admin without exposing PAN |
 
 | P445 | Outward GST rate-wise management summary | Source delivered - runtime pending | Aggregate POS/ecommerce outward taxable values and CGST/SGST/IGST/cess by rate components and expose in Store Admin with clear statutory limitations |
+
+| P446 | Supplier input GST component exception review | Source delivered - runtime pending | Detect supplier invoice input tax totals that do not reconcile to CGST/SGST/IGST/cess components and expose bounded source evidence for finance review |
