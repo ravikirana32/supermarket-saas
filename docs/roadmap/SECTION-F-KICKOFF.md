@@ -1203,3 +1203,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P596 implementation update — 2026-12-04
 - Store Admin now offers a finance-reviewed reopen action for manual-review exchange refunds. It requires a reason, records prior attempts immutably, and reopens to outcome_unknown so provider status is reconciled before another dispatch. API requires finance journal-management permission and recent MFA.
 - GAP-211 remains PARTIAL.
+
+
+## P597 implementation update — 2026-12-04
+- Store Admin now displays immutable exchange refund review event count, latest reviewer, timestamp, reason and prior dispatch-attempt count in the lifecycle reconciliation view.
+- GAP-211 remains PARTIAL.

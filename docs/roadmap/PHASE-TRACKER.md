@@ -3655,3 +3655,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P596 — Finance-reviewed exchange refund recovery
 - Added MFA/finance-permission-protected manual-review reopen workflow with append-only evidence and forced provider reconciliation before possible redispatch. Added finance wrappers and corrected malformed SQL quoting.
 - GAP-211 remains PARTIAL; source contract authored, not executed.
+
+
+## P597 — Exchange refund review audit visibility
+- Added tenant-correlated immutable refund review history to lifecycle reconciliation and Store Admin, including actor, timestamp, reason and pre-reopen attempt count.
+- GAP-211 remains PARTIAL; source contract authored, not executed.

@@ -2363,3 +2363,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P596 — Finance-reviewed exchange refund recovery
 - Added an explicit finance/MFA-gated action to reopen a refund in manual review for provider reconciliation. It requires a review note, records prior dispatch-attempt count in an immutable tenant-scoped review event, resets the retry counter only after that evidence is stored, and returns the refund to outcome_unknown so provider reconciliation runs before any new dispatch.
 - Added missing finance service wrappers consumed by existing finance routes and repaired the malformed dispatch-attempt SELECT string quoting. GAP-211 remains PARTIAL pending runtime/provider/finance acceptance.
+
+
+## P597 — Exchange refund review audit visibility
+- Finance exchange lifecycle reconciliation now includes immutable refund review-event count, latest reviewer actor/time/note and the dispatch-attempt count before reopening. Store Admin displays this audit evidence beside refund retry and provider diagnostics.
+- The view is read-only and does not alter refund state. GAP-211 remains PARTIAL.

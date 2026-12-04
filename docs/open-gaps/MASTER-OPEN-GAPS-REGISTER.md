@@ -2977,3 +2977,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P596 implementation update — Exchange refund finance recovery
 - Added finance/MFA-gated manual-review reopen with required reason and append-only tenant-scoped review event recording prior attempt count. Reopened refunds enter outcome_unknown, requiring provider reconciliation before any possible redispatch. Added finance service wrappers used by existing routes and fixed malformed SQL string quoting.
 - GAP-211 remains PARTIAL. No finance/runtime/provider acceptance or global gap-count/status promotion is claimed.
+
+
+## P597 implementation update — Exchange refund review audit visibility
+- Added read-only tenant-correlated review-event summary to exchange reconciliation and Store Admin, preserving audit visibility for manual-review reopen actions and prior retry counts.
+- GAP-211 remains PARTIAL. No gap-count/status promotion is made.

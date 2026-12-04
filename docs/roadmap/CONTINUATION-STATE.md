@@ -879,7 +879,7 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P591 checkpoint
 - Added tenant-scoped provider refund reference uniqueness using advisory-lock serialization and a partial unique index. Migration preflights historical duplicate references without rewriting them.
 - GAP-211 remains PARTIAL. Contract authored, not executed; migration/rollback, PostgreSQL concurrency, finance and Razorpay sandbox acceptance remain deferred.
-- Next phase: P596. Continue from current main without replaying earlier phases.
+- Next phase: P598. Continue from current main without replaying earlier phases.
 
 
 ## P592 checkpoint
@@ -910,3 +910,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added finance/MFA-gated manual-review reopen for exchange refunds, immutable review evidence with prior dispatch count, and reset to outcome_unknown to force provider reconciliation before any new dispatch. Added missing finance wrappers and fixed malformed dispatch-attempt SQL quoting.
 - GAP-211 remains PARTIAL. Contract authored, not executed; migration/RLS, TypeScript/build, browser, finance and Razorpay sandbox acceptance remain deferred.
 - Next phase: P597. Continue from current main without replaying earlier phases.
+
+
+## P597 checkpoint
+- Added read-only exchange refund review audit visibility: review count, latest actor/time/note and prior dispatch attempts are returned by finance reconciliation and shown in Store Admin.
+- GAP-211 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS/query plan, build/browser, finance and provider acceptance remain deferred.
+- Next phase: P598. Continue from current main without replaying earlier phases.
