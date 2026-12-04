@@ -1,0 +1,11 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const cancellations=fs.readFileSync(new URL("../src/commerce/cancellation-service.ts",import.meta.url),"utf8");
+const returns=fs.readFileSync(new URL("../src/commerce/return-service.ts",import.meta.url),"utf8");
+const routes=fs.readFileSync(new URL("../src/commerce/routes.ts",import.meta.url),"utf8");
+const ui=fs.readFileSync(new URL("../../../apps/superadmin/src/CommerceCancellationsPanel.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../database/migrations/202612040071-commerce-order-return-requested-lines.sql",import.meta.url),"utf8");
+test("P513 customer return request captures an exact per-line scope and defaults storefront submissions to all lines",()=>{assert.match(cancellations,/input\.returnLines\?\?orderLines\.map/);assert.match(cancellations,/returnLines:requestedReturnLines/);assert.match(cancellations,/order_return_requested_lines/);assert.match(cancellations,/RETURN_REQUEST_QUANTITY_ALREADY_RESERVED/);});
+test("P513 inspection is restricted to requested order lines and exact approved quantities",()=>{assert.match(returns,/RETURN_LINE_NOT_IN_APPROVED_SCOPE/);assert.match(returns,/RETURN_QUANTITY_EXCEEDS_APPROVED_SCOPE/);assert.match(returns,/s\.quantity::text AS "requestedQuantity"/);});
+test("P513 completion requires exact inspection quantity for every requested line",()=>{assert.match(cancellations,/inspected_quantity=requested_quantity/);assert.match(cancellations,/incomplete_line_count/);});
+test("P513 requested line scope is immutable and tenant-RLS protected",()=>{assert.match(migration,/ENABLE ROW LEVEL SECURITY/);assert.match(migration,/BEFORE UPDATE OR DELETE/);assert.match(migration,/UNIQUE\(tenant_id,request_id,order_line_id\)/);});
+test("P513 store review surface displays approved return quantities",()=>{assert.match(routes,/returnLines:z\.array/);assert.match(ui,/Requested return scope/);assert.match(ui,/requestedReturnLines/);});

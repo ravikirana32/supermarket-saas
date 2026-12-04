@@ -329,7 +329,7 @@ export function StorefrontApp(){
    const body={idempotencyKey:crypto.randomUUID().replace(/-/g,""),reason:reason.trim()};
    if(guestToken&&!accessToken)await guestApiRequest(guestPath("orders/"+orderId+"/cancellation-requests"),{method:"POST",body:JSON.stringify(body)});
    else await apiRequest("/commerce/orders/"+orderId+"/cancellation-requests",{method:"POST",body:JSON.stringify(body)});
-   setNotice("Cancellation/return request sent to the store for review. A refund is not confirmed until the store and payment provider complete it.");
+   setNotice("Cancellation/return request sent to the store for review. This storefront currently requests all order lines; supported clients can specify a partial line scope. A paid return refund is held until the requested quantities are inspected.");
    if(guestToken&&!accessToken)await loadGuestOrders(guestToken);else await loadOrders(accessToken);
   }catch(e){setError("Cancellation/return request failed: "+String(e));}
  }

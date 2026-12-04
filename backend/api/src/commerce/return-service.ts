@@ -7,22 +7,24 @@ import {receiveStock} from "../inventory/service.js";
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode})};
 const hash=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const quantityPattern=/^\d{1,12}(\.\d{1,3})?$/;
+const quantityMilli=(value:string)=>{const [whole,fraction=""]=value.split(".");return BigInt(whole)*1000n+BigInt((fraction+"000").slice(0,3));};
 
 export async function listReturnInspectionLines(tenantId:string,storeId:string,requestId:string){
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
   SELECT ol.id AS "orderLineId",ol.line_number AS "lineNumber",ol.variant_id AS "variantId",
-   ol.sku,ol.product_name AS "productName",ol.quantity::text AS "orderedQuantity",
-   GREATEST(ol.quantity-COALESCE(SUM(rl.quantity) FILTER(WHERE rl.status IN ('processing','restocked','disposed')),0),0)::text AS "remainingQuantity",
+   ol.sku,ol.product_name AS "productName",ol.quantity::text AS "orderedQuantity",s.quantity::text AS "requestedQuantity",
+   GREATEST(s.quantity-COALESCE(SUM(rl.quantity) FILTER(WHERE rl.status IN ('processing','restocked','disposed')),0),0)::text AS "remainingQuantity",
    COALESCE(json_agg(json_build_object('id',rl.id,'quantity',rl.quantity::text,'disposition',rl.disposition,
     'status',rl.status,'warehouseId',rl.warehouse_id,'locationId',rl.location_id,'batchId',rl.batch_id,
     'stockMovementId',rl.stock_movement_id,'note',rl.note,'createdAt',rl.created_at))
     FILTER(WHERE rl.id IS NOT NULL),'[]'::json) AS inspections
   FROM commerce.order_cancellation_requests r
   JOIN commerce.orders o ON o.id=r.order_id AND o.tenant_id=r.tenant_id
-  JOIN commerce.order_lines ol ON ol.order_id=o.id AND ol.tenant_id=o.tenant_id
+  JOIN commerce.order_return_requested_lines s ON s.tenant_id=r.tenant_id AND s.request_id=r.id
+  JOIN commerce.order_lines ol ON ol.id=s.order_line_id AND ol.tenant_id=s.tenant_id
   LEFT JOIN commerce.order_return_lines rl ON rl.tenant_id=r.tenant_id AND rl.request_id=r.id AND rl.order_line_id=ol.id
   WHERE r.tenant_id=:tenantId AND r.store_id=:storeId AND r.id=:requestId AND r.request_type='return'
-  GROUP BY ol.id,ol.line_number,ol.variant_id,ol.sku,ol.product_name,ol.quantity
+  GROUP BY ol.id,ol.line_number,ol.variant_id,ol.sku,ol.product_name,ol.quantity,s.quantity
   ORDER BY ol.line_number`,
   {replacements:{tenantId,storeId,requestId},type:QueryTypes.SELECT,transaction:tx}));
 }
@@ -52,10 +54,11 @@ export async function inspectOrderReturnLine(tenantId:string,storeId:string,acto
   if(request.orderStatus!=="completed")fail("RETURN_REQUEST_REQUIRES_COMPLETED_ORDER");
   if(!["approved","refund_pending","manual_refund_review","refunded"].includes(request.status))
    fail("RETURN_REQUEST_NOT_APPROVED");
-  const lines=await sequelize.query<any>(`SELECT id,variant_id AS "variantId",quantity::text
-   FROM commerce.order_lines WHERE tenant_id=:tenantId AND order_id=:orderId AND id=:lineId FOR UPDATE`,
-   {replacements:{tenantId,orderId:request.orderId,lineId:input.orderLineId},type:QueryTypes.SELECT,transaction:tx});
-  if(!lines.length)fail("RETURN_ORDER_LINE_NOT_FOUND",404);
+  const lines=await sequelize.query<any>(`SELECT ol.id,ol.variant_id AS "variantId",ol.quantity::text AS "orderedQuantity",s.quantity::text AS "requestedQuantity"
+   FROM commerce.order_lines ol JOIN commerce.order_return_requested_lines s ON s.order_line_id=ol.id AND s.tenant_id=ol.tenant_id
+   WHERE ol.tenant_id=:tenantId AND ol.order_id=:orderId AND ol.id=:lineId AND s.request_id=:requestId FOR UPDATE OF ol,s`,
+   {replacements:{tenantId,orderId:request.orderId,requestId,lineId:input.orderLineId},type:QueryTypes.SELECT,transaction:tx});
+  if(!lines.length)fail("RETURN_LINE_NOT_IN_APPROVED_SCOPE",404);
   await sequelize.query(`INSERT INTO commerce.order_return_lines
    (tenant_id,request_id,order_id,order_line_id,variant_id,quantity,disposition,status,idempotency_key,
     request_fingerprint,warehouse_id,location_id,batch_id,note,inspected_by)
@@ -79,7 +82,7 @@ export async function inspectOrderReturnLine(tenantId:string,storeId:string,acto
    FROM commerce.order_return_lines WHERE tenant_id=:tenantId AND request_id=:requestId
     AND order_line_id=:lineId AND id<>:id AND status IN ('processing','restocked','disposed')`,
    {replacements:{tenantId,requestId,lineId:input.orderLineId,id:row.id},type:QueryTypes.SELECT,transaction:tx});
-  if(Number(sums[0].accepted)+Number(input.quantity)>Number(lines[0].quantity))fail("RETURN_QUANTITY_EXCEEDS_REMAINING",409);
+  if(quantityMilli(String(sums[0].accepted))+quantityMilli(input.quantity)>quantityMilli(String(lines[0].requestedQuantity)))fail("RETURN_QUANTITY_EXCEEDS_APPROVED_SCOPE",409);
   await sequelize.query(`UPDATE commerce.order_return_lines SET status='processing',updated_at=now()
    WHERE tenant_id=:tenantId AND id=:id AND status='failed'`,
    {replacements:{tenantId,id:row.id},transaction:tx});

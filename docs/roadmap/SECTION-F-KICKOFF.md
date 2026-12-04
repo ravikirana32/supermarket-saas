@@ -781,3 +781,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P512 implementation update — 2026-12-04
 - Paid return approvals now reserve the approved refund amount without dispatching it. Store completion requires all recorded return lines to be restocked or disposed, captures an immutable attestation and only then creates/dispatches the refund. Superadmin exposes the completion action.
 - The note is an operator attestation for all goods in the return scope; exact line-level approved quantity/value and full POD coupling remain open. GAP-211 remains PARTIAL.
+
+
+## P513 implementation update — 2026-12-04
+- Return requests persist exact requested order-line quantities. The existing storefront defaults to full-order returns; supported clients may submit partial lines. Store inspection is limited to approved line scope and cannot exceed quantity. Completion requires exact quantity for every requested line.
+- Requested scope is immutable and tenant-RLS protected. GAP-211 remains PARTIAL.

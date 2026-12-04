@@ -281,7 +281,8 @@ commerceRouter.get("/commerce/orders/:orderId/disputes",requireTenantPermission(
 });
 commerceRouter.post("/commerce/orders/:orderId/cancellation-requests",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
  try{
-  const p=z.object({idempotencyKey:z.string().min(12).max(120),reason:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
+  const p=z.object({idempotencyKey:z.string().min(12).max(120),reason:z.string().trim().min(5).max(500),
+   returnLines:z.array(z.object({orderLineId:z.string().uuid(),quantity:z.string().regex(/^\d{1,12}(\.\d{1,3})?$/)})).min(1).max(100).optional()}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await createOrderCancellationRequest(req.tenant!.tenantId,req.auth!.userId,req.params.orderId,p.data)});
  }catch(e){return next(e);}

@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P511
 Latest known commit: P511 — see current main branch head
-Next product phase: P512
+Next product phase: P514
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -450,3 +450,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P512 checkpoint
 - Added inspection-gated return refund lifecycle: paid return approval records a reserved refund amount, and refund creation/dispatch is deferred until all recorded inspection lines are final and an immutable completion attestation is written. Store endpoint requires recent MFA; Superadmin includes the completion action and status.
 - Migration, rollback and focused contract authored, not executed. GAP-211 remains PARTIAL; line-level return valuation, exchange price-difference settlement and complete POD lifecycle remain open.
+
+
+## P513 checkpoint
+- Added immutable requested return line scope/quantities. Legacy storefront request payloads default to all order lines; supported API clients may submit partial quantities. Inspection is constrained to approved scope and completion requires exact quantity for each requested line.
+- Migration/rollback and source contract authored, not executed. GAP-211 remains PARTIAL; refund valuation and POD convergence remain outstanding.

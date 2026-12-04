@@ -3247,3 +3247,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P512 — Inspection-gated ecommerce return refunds
 - Deferred paid return refund creation until store inspection completion. Added immutable inspection-completion evidence, line-state gate, refund creation after completion, tenant-scoped RLS and MFA-protected store endpoint/Superadmin control.
 - GAP-211 remains PARTIAL for return valuation, exchange price-difference accounting and end-to-end POD convergence.
+
+
+## P513 — Exact per-line ecommerce return scope
+- Added immutable tenant-scoped requested return line quantities, exact inspection quantity enforcement and completion checks requiring every requested line to be fully inspected. Store review UI displays the approved scope.
+- GAP-211 remains PARTIAL; refund amount valuation and end-to-end POD convergence remain open.

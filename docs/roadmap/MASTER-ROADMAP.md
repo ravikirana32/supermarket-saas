@@ -1946,3 +1946,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P512 — Inspection-gated ecommerce return refunds
 - Paid return approval now reserves the approved refund amount without creating or dispatching a refund. Store staff must inspect and disposition return lines, then submit an MFA-protected completion attestation. Only after all recorded lines are restocked/disposed is the refund created and dispatched; completion evidence is immutable and tenant-isolated.
 - This prevents provider refund dispatch before physical return inspection is complete. The operator attestation confirms all return items in scope were inspected; quantity/amount valuation and full POD integration remain separate gaps. GAP-211 remains PARTIAL.
+
+
+## P513 — Exact per-line ecommerce return scope
+- Customer return requests now persist an immutable requested line scope and quantity. Existing storefront submissions without explicit line selection default to every order line at its full ordered quantity; supported API clients may submit a partial line scope.
+- Inspection can only be recorded for a requested line and cannot exceed its approved quantity. Return completion now requires exact inspected quantity for every requested line, with all inspection records in final restocked/disposed states. Store queue exposes the approved scope.
+- GAP-211 remains PARTIAL for amount valuation, exchange price-difference settlement and complete POD integration.

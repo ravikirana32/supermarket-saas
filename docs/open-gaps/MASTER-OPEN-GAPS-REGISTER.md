@@ -2564,3 +2564,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ### P512 — inspection-gated ecommerce return refunds
 - Paid return approval no longer creates/dispatches refund immediately. It stores a reserved refund amount; store staff must complete restock/disposal inspection for all recorded return lines and provide a completion attestation before a refund is created and dispatched. Completion evidence is immutable and tenant-RLS protected; endpoint requires recent MFA.
 - This does not yet enforce a customer-declared per-line return quantity/value or complete POD state correlation. GAP-211 remains PARTIAL; no global gap-count/status promotion.
+
+
+### P513 — exact per-line ecommerce return scope
+- Return requests persist immutable tenant-scoped requested order-line quantities. Store inspection can only process those lines and cannot exceed approved quantity; completion requires exact inspected quantity for every requested line and terminal restocked/disposed status.
+- Existing storefront without a partial-return selector defaults to the full order; API accepts explicit partial scope. GAP-211 remains PARTIAL; no global gap-count/status promotion.

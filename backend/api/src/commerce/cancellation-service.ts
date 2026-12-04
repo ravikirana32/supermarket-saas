@@ -12,8 +12,10 @@ import {dispatchRazorpayRefund,reconcileRazorpayRefund} from "../billing/razorpa
 
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode})};
 const fingerprint=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const returnQuantityPattern=/^\d{1,12}(\.\d{1,3})?$/;
+const returnQuantityMilli=(value:string)=>{const [whole,fraction=""]=value.split(".");return BigInt(whole)*1000n+BigInt((fraction+"000").slice(0,3));};
 
-export async function createOrderCancellationRequest(tenantId:string,userId:string,orderId:string,input:{idempotencyKey:string;reason:string},storeId?:string){
+export async function createOrderCancellationRequest(tenantId:string,userId:string,orderId:string,input:{idempotencyKey:string;reason:string;returnLines?:Array<{orderLineId:string;quantity:string}>},storeId?:string){
  if(!/^[A-Za-z0-9._:-]{12,120}$/.test(input.idempotencyKey))fail("INVALID_CANCELLATION_IDEMPOTENCY_KEY",400);
  const reason=input.reason.trim();if(reason.length<5)fail("CANCELLATION_REASON_REQUIRED",400);
  return withTenantTransaction(tenantId,async tx=>{
@@ -31,7 +33,38 @@ export async function createOrderCancellationRequest(tenantId:string,userId:stri
   const requestType=order.status==="completed"?"return":"cancellation";
   if(requestType==="cancellation"&&!["confirmed","processing","ready_for_pickup","out_for_delivery"].includes(order.status))
    fail("ORDER_NOT_ELIGIBLE_FOR_CANCELLATION_REQUEST");
-  const requestFingerprint=fingerprint({orderId,requestType,reason});
+  let requestedReturnLines:Array<{orderLineId:string;quantity:string}>=[];
+  if(requestType==="return"){
+   const orderLines=await sequelize.query<any>(`SELECT id,quantity::text AS quantity
+    FROM commerce.order_lines WHERE tenant_id=:tenantId AND order_id=:orderId ORDER BY line_number,id`,
+    {replacements:{tenantId,orderId},type:QueryTypes.SELECT,transaction:tx});
+   if(!orderLines.length)fail("RETURN_ORDER_LINES_NOT_FOUND",409);
+   const selected=input.returnLines??orderLines.map((line:any)=>({orderLineId:String(line.id),quantity:String(line.quantity)}));
+   if(!selected.length||selected.length>100||new Set(selected.map(line=>line.orderLineId)).size!==selected.length)
+    fail("INVALID_RETURN_REQUEST_LINE_SCOPE",400);
+   const byId=new Map(orderLines.map((line:any)=>[String(line.id),line]));
+   requestedReturnLines=selected.map(line=>{
+    if(!returnQuantityPattern.test(line.quantity)||returnQuantityMilli(line.quantity)<=0n)fail("INVALID_RETURN_REQUEST_QUANTITY",400);
+    const source=byId.get(line.orderLineId);if(!source)fail("RETURN_REQUEST_LINE_NOT_IN_ORDER",400);
+    if(returnQuantityMilli(line.quantity)>returnQuantityMilli(String(source.quantity)))fail("RETURN_REQUEST_QUANTITY_EXCEEDS_ORDERED",400);
+    return {orderLineId:line.orderLineId,quantity:line.quantity};
+   });
+   const existingScope=await sequelize.query<any>(`SELECT s.order_line_id AS "orderLineId",COALESCE(sum(s.quantity),0)::text AS "reservedQuantity"
+    FROM commerce.order_return_requested_lines s
+    JOIN commerce.order_cancellation_requests r ON r.id=s.request_id AND r.tenant_id=s.tenant_id
+    WHERE s.tenant_id=:tenantId AND s.order_id=:orderId AND r.idempotency_key<>:key
+     AND r.request_type='return' AND r.status NOT IN ('rejected','closed')
+    GROUP BY s.order_line_id`,
+    {replacements:{tenantId,orderId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+   const reservedByLine=new Map(existingScope.map((row:any)=>[String(row.orderLineId),String(row.reservedQuantity)]));
+   for(const line of requestedReturnLines){
+    const source=byId.get(line.orderLineId)!;
+    const reserved=returnQuantityMilli(reservedByLine.get(line.orderLineId)??"0");
+    if(reserved+returnQuantityMilli(line.quantity)>returnQuantityMilli(String(source.quantity)))
+     fail("RETURN_REQUEST_QUANTITY_ALREADY_RESERVED",409);
+   }
+  }else if(input.returnLines?.length)fail("CANCELLATION_REQUEST_CANNOT_INCLUDE_RETURN_LINES",400);
+  const requestFingerprint=fingerprint({orderId,requestType,reason,returnLines:requestedReturnLines});
   const inserted=await sequelize.query<any>(`
    INSERT INTO commerce.order_cancellation_requests
     (tenant_id,order_id,customer_id,store_id,request_type,reason,status,idempotency_key,request_fingerprint)
@@ -46,6 +79,12 @@ export async function createOrderCancellationRequest(tenantId:string,userId:stri
    if(!prior.length||prior[0].request_fingerprint!==requestFingerprint)fail("CANCELLATION_IDEMPOTENCY_CONFLICT");
    return {...prior[0],replayed:true};
   }
+  if(requestedReturnLines.length){
+   for(const line of requestedReturnLines)await sequelize.query(`INSERT INTO commerce.order_return_requested_lines
+    (tenant_id,request_id,order_id,order_line_id,quantity)
+    VALUES(:tenantId,:requestId,:orderId,:lineId,:quantity)`,
+    {replacements:{tenantId,requestId:inserted[0].id,orderId,lineId:line.orderLineId,quantity:line.quantity},transaction:tx});
+  }
   await sequelize.query(`INSERT INTO commerce.order_events(tenant_id,order_id,event_type,from_status,to_status,actor_user_id,metadata)
    VALUES(:tenantId,:orderId,:eventType,:status,:status,:userId,:metadata)`,
    {replacements:{tenantId,orderId,eventType:requestType==="return"?"return_requested":"cancellation_requested",status:order.status,userId,
@@ -58,7 +97,9 @@ export async function listCustomerCancellationRequests(tenantId:string,userId:st
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
   SELECT r.id,r.request_type AS "requestType",r.reason,r.status,r.resolution_note AS "resolutionNote",
    r.created_at AS "createdAt",r.reviewed_at AS "reviewedAt",r.refund_id AS "refundId",
-   f.status AS "refundStatus",f.amount_minor::text AS "refundAmountMinor",f.method AS "refundMethod"
+   f.status AS "refundStatus",f.amount_minor::text AS "refundAmountMinor",f.method AS "refundMethod",
+   COALESCE((SELECT jsonb_agg(jsonb_build_object('orderLineId',s.order_line_id,'quantity',s.quantity::text) ORDER BY s.created_at)
+    FROM commerce.order_return_requested_lines s WHERE s.tenant_id=r.tenant_id AND s.request_id=r.id),'[]'::jsonb) AS "returnLines"
   FROM commerce.order_cancellation_requests r
   LEFT JOIN commerce.order_refunds f ON f.tenant_id=r.tenant_id AND f.id=r.refund_id
   JOIN commerce.orders o ON o.id=r.order_id AND o.tenant_id=r.tenant_id
@@ -77,7 +118,9 @@ export async function listStoreCancellationRequests(tenantId:string,storeId:stri
    o.payment_method AS "paymentMethod",o.total_minor::text AS "totalMinor",o.currency_code AS "currencyCode",
    f.id AS "refundId",f.status AS "refundStatus",f.amount_minor::text AS "refundAmountMinor",f.method AS "refundMethod",f.provider_refund_reference AS "providerRefundReference",f.last_dispatch_error AS "refundDispatchError",
    r.approved_refund_amount_minor::text AS "approvedRefundAmountMinor",ic.id AS "inspectionCompletionId",ic.completed_at AS "inspectionCompletedAt",
-   ic.inspected_line_count AS "inspectedLineCount",ic.inspected_quantity::text AS "inspectedQuantity"
+   ic.inspected_line_count AS "inspectedLineCount",ic.inspected_quantity::text AS "inspectedQuantity",
+   COALESCE((SELECT jsonb_agg(jsonb_build_object('orderLineId',s.order_line_id,'quantity',s.quantity::text) ORDER BY s.created_at)
+    FROM commerce.order_return_requested_lines s WHERE s.tenant_id=r.tenant_id AND s.request_id=r.id),'[]'::jsonb) AS "requestedReturnLines"
   FROM commerce.order_cancellation_requests r
   JOIN commerce.orders o ON o.id=r.order_id AND o.tenant_id=r.tenant_id
   JOIN commerce.customers c ON c.id=r.customer_id AND c.tenant_id=r.tenant_id
@@ -296,11 +339,18 @@ export async function completeOrderReturnInspection(tenantId:string,storeId:stri
   if(!requests.length)fail("RETURN_REQUEST_NOT_FOUND",404);
   const request=requests[0];
   if(request.request_type!=="return"||request.order_status!=="completed"||request.status!=="approved")fail("RETURN_INSPECTION_COMPLETION_NOT_ALLOWED");
-  const stats=await sequelize.query<any>(`SELECT count(*)::int AS line_count,
-   count(*) FILTER(WHERE status IN ('restocked','disposed'))::int AS completed_line_count,
-   count(*) FILTER(WHERE status IN ('processing','failed'))::int AS incomplete_line_count,
-   COALESCE(sum(quantity),0)::text AS inspected_quantity
-   FROM commerce.order_return_lines WHERE tenant_id=:tenantId AND request_id=:requestId`,
+  const stats=await sequelize.query<any>(`WITH per_line AS(
+   SELECT s.order_line_id,s.quantity AS requested_quantity,
+    COALESCE(sum(rl.quantity) FILTER(WHERE rl.status IN ('restocked','disposed')),0) AS inspected_quantity,
+    count(rl.id) FILTER(WHERE rl.status IN ('restocked','disposed'))::int AS final_count,
+    count(rl.id) FILTER(WHERE rl.status='processing')::int AS incomplete_count
+   FROM commerce.order_return_requested_lines s
+   LEFT JOIN commerce.order_return_lines rl ON rl.tenant_id=s.tenant_id AND rl.request_id=s.request_id AND rl.order_line_id=s.order_line_id
+   WHERE s.tenant_id=:tenantId AND s.request_id=:requestId GROUP BY s.order_line_id,s.quantity)
+   SELECT count(*)::int AS line_count,
+    count(*) FILTER(WHERE inspected_quantity=requested_quantity AND final_count>0 AND incomplete_count=0)::int AS completed_line_count,
+    count(*) FILTER(WHERE inspected_quantity<>requested_quantity OR final_count=0 OR incomplete_count>0)::int AS incomplete_line_count,
+    COALESCE(sum(inspected_quantity),0)::text AS inspected_quantity FROM per_line`,
    {replacements:{tenantId,requestId},type:QueryTypes.SELECT,transaction:tx});
   const summary=stats[0];
   if(Number(summary.line_count)<1||Number(summary.completed_line_count)!==Number(summary.line_count)||Number(summary.incomplete_line_count)>0)
