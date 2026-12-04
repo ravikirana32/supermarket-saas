@@ -2388,3 +2388,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P473 implementation update — Governed GST GSP connector and submission lifecycle
 - Added tenant-isolated encrypted connector configuration, recent-MFA independent maker-checker approval/rejection and disable governance. Added source-readiness-gated GSTR-1/GSTR-3B immutable snapshots with SHA-256, idempotency and a review queue.
 - Submission approval is explicitly waiting for transport. Outbound GSP/GSTN calls, provider protocol, GSTN validation/acknowledgement and statutory filing are not implemented. GAP-203 remains PARTIAL; no status/count promotion.
+
+## P474 implementation update — GST provider receipt evidence
+- Added an idempotent, tenant-scoped manual provider receipt evidence lifecycle linked to approved-waiting-transport submissions. Provider status and acknowledgement details are stored with response SHA-256 and evidence reference, then independently reviewed as `recorded_unverified` or rejected.
+- No provider callback signature or GSTN acknowledgement is verified, and no filing status is advanced. GAP-203 remains PARTIAL; no gap-count/status promotion.
