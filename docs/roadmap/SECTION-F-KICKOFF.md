@@ -721,3 +721,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P499 implementation update — 2026-12-04
 - Provider-rejected evidence submissions now observe capped exponential retry scheduling and dead-letter after ten attempts. Pre-dispatch failures are immediately retryable; outcome_unknown/provider_processing remain reconciliation-only. The UI displays the next retry time.
 - GAP-102 remains PARTIAL. No blind resend for ambiguous outcomes.
+
+
+## P500 implementation update — 2026-12-04
+- Corrected P499 artifact payload integrity: restored complete source text for the evidence retry migration/rollback, submission service, RefundDisputes UI and regression contract. P499 retry logic is now present as source rather than SHA text. Runtime acceptance remains unverified.

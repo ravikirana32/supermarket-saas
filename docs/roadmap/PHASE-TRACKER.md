@@ -3191,3 +3191,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P499 — Provider evidence submission retry governance
 - Added durable retry scheduling, capped exponential backoff, ten-attempt dead-lettering for definitive provider rejections and safe immediate retry for pre-dispatch failures. Ambiguous outcomes remain reconciliation-only.
 - GAP-102 remains PARTIAL; provider certification/runtime acceptance remain outstanding.
+
+
+## P500 — P499 source artifact restoration
+- Restored the full P499 evidence retry migration/rollback, service implementation, UI and contract source payloads where literal blob identifiers had been committed instead of source text. No functional scope promotion; GAP-102 remains PARTIAL.

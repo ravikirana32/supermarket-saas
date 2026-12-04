@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P499
-Latest known commit: P499 — see current main branch head
-Next product phase: P500
+Latest completed product phase at this checkpoint: P500
+Latest known commit: P500 — see current main branch head
+Next product phase: P501
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -385,3 +385,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P499 checkpoint
 - Added durable provider evidence submission retry governance: definitive rejections receive capped exponential backoff and dead-letter after ten attempts; pre-dispatch failures can be retried immediately; ambiguous/in-progress submissions require provider reconciliation and are never blindly resent. UI exposes next retry time.
 - GAP-102 remains PARTIAL; provider-specific certification and runtime acceptance remain outstanding.
+
+
+## P500 checkpoint
+- Restored the intended P499 source files after detecting the prior commit contained literal blob SHA strings in place of source payloads. Full migration/rollback, retry service, UI and contract content are now restored in this correction commit.
+- P499 retry behavior is source-delivered but not executed. GAP-102 remains PARTIAL; PostgreSQL/provider/API/build/browser acceptance remains owner-deferred.

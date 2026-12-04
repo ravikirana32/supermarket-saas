@@ -1884,3 +1884,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P499 — Provider evidence submission retry governance
 - Added durable next-attempt/last-attempt/dead-letter timestamps for provider evidence submissions. Definitive provider rejection retries use capped exponential backoff and dead-letter after ten attempts; pre-dispatch preparation failures remain immediately retryable because no provider request was sent. Ambiguous/in-progress outcomes remain reconciliation-only and are never blindly resent.
 - RefundDisputes displays the next retry time. GAP-102 remains PARTIAL pending provider-specific certification and runtime acceptance.
+
+
+## P500 — P499 artifact restoration and source verification
+- Restored the full P499 migration, rollback, evidence-submission service, RefundDisputes UI and regression contract source files after detecting that their blob identifiers had been committed as literal file contents. No P499 functional design was changed; this phase restores the intended source payloads so subsequent phases build on real implementation files.
+- GAP-102 remains PARTIAL. P499 source contracts remain authored, not executed; migration/runtime/provider acceptance remains owner-deferred.
