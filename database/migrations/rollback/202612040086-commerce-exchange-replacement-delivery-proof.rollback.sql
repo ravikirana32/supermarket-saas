@@ -1,0 +1,4 @@
+BEGIN;
+DROP TABLE commerce.order_exchange_replacement_delivery_proofs;
+DROP TABLE commerce.order_exchange_replacement_proof_challenges;
+COMMIT;

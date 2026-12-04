@@ -3361,3 +3361,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P537 — Exchange replacement carrier tracking
 - Added tenant-unique carrier tracking assignment and webhook status updates for exchange replacement fulfilments, preserving the recipient-proof gate before delivery completion.
 - GAP-211 remains PARTIAL; carrier booking and POD remain open.
+
+
+## P538 — Exchange replacement recipient proof of delivery
+- Added customer OTP challenge, signature proof, abuse limits and immutable proof records for exchange replacement fulfilment. Completion requires valid OTP and recipient signature.
+- GAP-211 remains PARTIAL; photo and guest proof remain open.

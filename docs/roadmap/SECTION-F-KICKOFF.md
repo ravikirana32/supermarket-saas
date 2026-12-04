@@ -905,3 +905,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P537 implementation update — 2026-12-04
 - Store staff can assign carrier/tracking details to an inventory-issued exchange replacement. Existing carrier webhooks now update exchange shipment state; a delivered carrier event only sets `awaiting_recipient_proof`.
 - Carrier booking and proof-of-delivery remain open. GAP-211 remains PARTIAL.
+
+
+## P538 implementation update — 2026-12-04
+- Customer can request a delivery OTP and confirm exchange replacement delivery with recipient name/signature. OTP is rate-limited, expires after five minutes and is timing-safe verified; successful proof completes the exchange.
+- Photo evidence and guest proof remain open. GAP-211 remains PARTIAL.

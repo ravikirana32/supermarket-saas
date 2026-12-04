@@ -1,4 +1,5 @@
 import {QueryTypes} from "sequelize";
+import {createHmac,randomInt,timingSafeEqual} from "node:crypto";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {fulfillReservation} from "../inventory/service.js";
@@ -115,4 +116,78 @@ export async function assignOrderExchangeReplacementTracking(tenantId:string,sto
    {replacements:{tenantId,id:rows[0].id,from:rows[0].status,carrier:carrierCode,tracking:trackingCode,note:input.note.trim()},transaction:tx});
   return {fulfilmentId:rows[0].id,status:"shipped",carrierCode,trackingCode};
  });
+}
+
+export async function issueExchangeReplacementDeliveryProofOtp(tenantId:string,userId:string,quoteId:string){
+ const secret=process.env.DELIVERY_OTP_HASH_SECRET;if(!secret)fail("DELIVERY_OTP_HASH_SECRET_NOT_CONFIGURED",503);
+ let cfg:any={};try{cfg=JSON.parse(process.env.DELIVERY_OTP_SMS_ADAPTER_JSON??"{}");}catch{fail("DELIVERY_OTP_SMS_CONFIGURATION_INVALID",503);}
+ const adapter=cfg[tenantId];if(!adapter?.endpoint||!adapter?.apiKey||!String(adapter.endpoint).startsWith("https://"))fail("DELIVERY_OTP_SMS_PROVIDER_NOT_CONFIGURED",503);
+ const code=String(randomInt(0,1000000)).padStart(6,"0"),digest=createHmac("sha256",secret).update(tenantId+":"+quoteId+":"+code).digest("hex");
+ const challenge=await withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT f.id,f.status,f.shipping_address_snapshot AS address,c.user_id AS "customerUserId"
+   FROM commerce.order_exchange_replacement_fulfilments f JOIN commerce.order_exchange_quotes q ON q.id=f.quote_id AND q.tenant_id=f.tenant_id
+   JOIN commerce.customers c ON c.id=q.customer_id AND c.tenant_id=q.tenant_id
+   WHERE f.tenant_id=:tenantId AND q.id=:quoteId FOR UPDATE OF f,q`,
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length||rows[0].customerUserId!==userId)fail("EXCHANGE_REPLACEMENT_FULFILMENT_NOT_FOUND",404);
+  if(rows[0].status!=="awaiting_recipient_proof")fail("EXCHANGE_DELIVERY_PROOF_NOT_AWAITED",409);
+  const phone=String(rows[0].address?.phone??rows[0].address?.recipientPhone??"").trim();if(phone.length<7)fail("EXCHANGE_RECIPIENT_PHONE_MISSING",422);
+  const quota=await sequelize.query<any>("SELECT count(*)::int AS n,EXTRACT(EPOCH FROM(now()-max(created_at)))::int AS elapsed FROM commerce.order_exchange_replacement_proof_challenges WHERE tenant_id=:tenantId AND fulfilment_id=:id AND created_at>=now()-interval '1 hour'",
+   {replacements:{tenantId,id:rows[0].id},type:QueryTypes.SELECT,transaction:tx});
+  if(Number(quota[0]?.n??0)>=5)fail("EXCHANGE_DELIVERY_OTP_HOURLY_LIMIT",429);
+  if(quota[0]?.elapsed!=null&&Number(quota[0].elapsed)<60)fail("EXCHANGE_DELIVERY_OTP_COOLDOWN",429);
+  await sequelize.query("UPDATE commerce.order_exchange_replacement_proof_challenges SET status='expired',updated_at=now() WHERE tenant_id=:tenantId AND fulfilment_id=:id AND status IN ('sent','sending')",
+   {replacements:{tenantId,id:rows[0].id},transaction:tx});
+  const inserted=await sequelize.query<any>(`INSERT INTO commerce.order_exchange_replacement_proof_challenges
+   (tenant_id,fulfilment_id,code_hash,status,expires_at) VALUES(:tenantId,:id,:hash,'sending',now()+interval '5 minutes') RETURNING id`,
+   {replacements:{tenantId,id:rows[0].id,hash:digest},type:QueryTypes.SELECT,transaction:tx});
+  return {id:inserted[0].id,fulfilmentId:rows[0].id,phone};
+ });
+ try{const response=await fetch(adapter.endpoint,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+adapter.apiKey},
+  body:JSON.stringify({to:challenge.phone,template:"delivery-proof-otp",variables:{code,minutes:5}}),signal:AbortSignal.timeout(10000)});
+  if(!response.ok)throw new Error("SMS_PROVIDER_HTTP_"+response.status);
+ }catch{await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_replacement_proof_challenges SET status='failed',updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND status='sending'",
+  {replacements:{tenantId,id:challenge.id},transaction:tx}));fail("EXCHANGE_DELIVERY_OTP_SEND_FAILED",502);}
+ await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE commerce.order_exchange_replacement_proof_challenges SET status='sent',sent_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND status='sending'",
+  {replacements:{tenantId,id:challenge.id},transaction:tx}));
+ return {challengeId:challenge.id,expiresInSeconds:300,recipientPhoneMasked:challenge.phone.replace(/.(?=.{4})/g,"*")};
+}
+export async function submitExchangeReplacementDeliveryProof(tenantId:string,userId:string,quoteId:string,input:{challengeId:string;recipientName:string;signatureText:string;otpCode:string}){
+ if(!/^\d{6}$/.test(input.otpCode)||input.recipientName.trim().length<2||input.signatureText.trim().length<3)fail("EXCHANGE_DELIVERY_PROOF_INPUT_INVALID",400);
+ const secret=process.env.DELIVERY_OTP_HASH_SECRET;if(!secret)fail("DELIVERY_OTP_HASH_SECRET_NOT_CONFIGURED",503);
+ const result=await withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT f.id,f.status,c.user_id AS "customerUserId",q.id AS "quoteId"
+   FROM commerce.order_exchange_replacement_fulfilments f JOIN commerce.order_exchange_quotes q ON q.id=f.quote_id AND q.tenant_id=f.tenant_id
+   JOIN commerce.customers c ON c.id=q.customer_id AND c.tenant_id=q.tenant_id
+   WHERE f.tenant_id=:tenantId AND q.id=:quoteId FOR UPDATE OF f,q`,
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length||rows[0].customerUserId!==userId)fail("EXCHANGE_REPLACEMENT_FULFILMENT_NOT_FOUND",404);
+  if(rows[0].status==="delivered")return {delivered:true,replayed:true,fulfilmentId:rows[0].id};
+  if(rows[0].status!=="awaiting_recipient_proof")fail("EXCHANGE_DELIVERY_PROOF_NOT_AWAITED",409);
+  const challenges=await sequelize.query<any>("SELECT id,code_hash,status,expires_at,attempts FROM commerce.order_exchange_replacement_proof_challenges WHERE tenant_id=:tenantId AND fulfilment_id=:id AND id=:challengeId FOR UPDATE",
+   {replacements:{tenantId,id:rows[0].id,challengeId:input.challengeId},type:QueryTypes.SELECT,transaction:tx});
+  if(!challenges.length||challenges[0].status!=="sent"||new Date(challenges[0].expires_at).getTime()<=Date.now())fail("EXCHANGE_DELIVERY_OTP_INVALID_OR_EXPIRED",400);
+  const expected=Buffer.from(String(challenges[0].code_hash),"hex"),actual=createHmac("sha256",secret).update(tenantId+":"+quoteId+":"+input.otpCode).digest();
+  if(expected.length!==actual.length||!timingSafeEqual(expected,actual)){
+   const attempts=Number(challenges[0].attempts)+1;
+   await sequelize.query("UPDATE commerce.order_exchange_replacement_proof_challenges SET attempts=:attempts,status=CASE WHEN :attempts>=5 THEN 'locked' ELSE status END,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+    {replacements:{tenantId,id:input.challengeId,attempts},transaction:tx});
+   return {invalid:true,attemptsRemaining:Math.max(0,5-attempts)};
+  }
+  await sequelize.query("UPDATE commerce.order_exchange_replacement_proof_challenges SET status='consumed',consumed_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id:input.challengeId},transaction:tx});
+  await sequelize.query(`INSERT INTO commerce.order_exchange_replacement_delivery_proofs(tenant_id,fulfilment_id,challenge_id,recipient_name,signature_text,verified_at)
+   VALUES(:tenantId,:fulfilmentId,:challengeId,:name,:signature,now())`,
+   {replacements:{tenantId,fulfilmentId:rows[0].id,challengeId:input.challengeId,name:input.recipientName.trim(),signature:input.signatureText.trim()},transaction:tx});
+  await sequelize.query("UPDATE commerce.order_exchange_replacement_fulfilments SET status='delivered',delivered_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND status='awaiting_recipient_proof'",
+   {replacements:{tenantId,id:rows[0].id},transaction:tx});
+  await sequelize.query("UPDATE commerce.order_exchange_quotes SET status='fulfilled',updated_at=now() WHERE tenant_id=:tenantId AND id=:quoteId AND status='inspection_complete'",
+   {replacements:{tenantId,quoteId},transaction:tx});
+  await sequelize.query(`INSERT INTO commerce.order_exchange_replacement_fulfilment_events(tenant_id,fulfilment_id,event_type,from_status,to_status,note)
+   VALUES(:tenantId,:id,'recipient_proof_verified','awaiting_recipient_proof','delivered','Customer OTP and signature verified')`,
+   {replacements:{tenantId,id:rows[0].id},transaction:tx});
+  return {delivered:true,replayed:false,fulfilmentId:rows[0].id};
+ });
+ if(result.invalid)fail("EXCHANGE_DELIVERY_OTP_INVALID",400);
+ return result;
 }

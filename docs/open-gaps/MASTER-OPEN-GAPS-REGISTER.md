@@ -2687,3 +2687,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P537 implementation update — Exchange replacement carrier tracking
 - Added store-controlled carrier/tracking assignment and connected carrier webhook events to exchange replacement fulfilments. Events are idempotent and immutable; carrier-delivered status cannot bypass recipient proof.
 - Carrier booking and proof-of-delivery remain outstanding. GAP-211 remains PARTIAL; no runtime validation or global gap-count promotion is claimed.
+
+
+## P538 implementation update — Exchange replacement delivery proof
+- Added customer-authenticated OTP and signature proof to complete exchange replacement delivery. Challenge issuance is rate-limited and short-lived; invalid attempts lock the challenge; proof is immutable and tenant-RLS protected.
+- Photo evidence and guest proof remain open. GAP-211 remains PARTIAL; no SMS/runtime acceptance or global gap-count promotion is claimed.

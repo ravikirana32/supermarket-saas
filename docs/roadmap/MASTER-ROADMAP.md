@@ -2068,3 +2068,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P537 — Exchange replacement carrier tracking
 - Added carrier/tracking assignment for inventory-issued exchange replacement fulfilments and integrated the existing carrier webhook processor with exchange tracking. Carrier events are payload-hash idempotent and append-only; delivered updates stop at `awaiting_recipient_proof`.
 - Carrier booking and recipient proof remain open. GAP-211 remains PARTIAL.
+
+
+## P538 — Exchange replacement recipient proof of delivery
+- Added authenticated-customer OTP and signature proof for exchange replacement deliveries. OTP is rate-limited, short-lived and HMAC/timing-safe verified; valid proof is append-only and transitions fulfilment/quote to delivered/fulfilled.
+- Photo evidence and guest customer proof remain open. GAP-211 remains PARTIAL.
