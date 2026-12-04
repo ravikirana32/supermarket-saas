@@ -2348,3 +2348,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P463 implementation update — TDS filing readiness
 - Added liability-account, effective-dated rule and certificate validity checks to TDS readiness, plus outstanding TDS liability and approved-but-unmatched challan visibility.
 - GAP-204 remains PARTIAL; internal readiness is not government issuer/challan verification or Form 24Q/26Q/eTDS/FVU filing. No count/status promotion.
+
+## P464 implementation update — Supplier invoice ITC review
+- Added evidence-backed independent ITC eligible/ineligible/blocked review for supplier invoice lines, with reverse-charge assessment prerequisite for eligible RCM ITC; summaries and GST preparation pack now include ITC treatment.
+- GAP-203 remains PARTIAL; internal review does not certify legal ITC eligibility or GSTN filing. Statutory blocked-credit rules, reversals/adjustments and external acceptance remain. No count/status promotion.
