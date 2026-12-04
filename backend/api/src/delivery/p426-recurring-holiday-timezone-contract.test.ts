@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const source=fs.readFileSync(new URL("./service.ts",import.meta.url),"utf8");
+test("P426 manual slot generation has a scoped store timezone for recurring holidays",()=>{assert.match(source,/SELECT :tenantId,:storeId,:from,:to,:capacity FROM store\.stores st/);assert.match(source,/EXTRACT\(MONTH FROM \(:from AT TIME ZONE st\.timezone\)::date\)/);});
+test("P426 availability and checkout recurring holiday predicates use an outer store alias",()=>{assert.match(source,/JOIN store\.stores st ON st\.id=ds\.store_id AND st\.tenant_id=ds\.tenant_id/);assert.match(source,/ds\.starts_at AT TIME ZONE st\.timezone/);assert.doesNotMatch(source,/EXTRACT\(MONTH FROM \(ds\.starts_at AT TIME ZONE ss\.timezone\)::date\)/);});

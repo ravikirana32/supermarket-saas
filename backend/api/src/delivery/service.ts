@@ -197,7 +197,8 @@ export async function createDeliverySlots(tenantId:string,storeId:string,input:{
   for(let i=0;i<input.count;i++){
    const from=new Date(start.getTime()+i*duration*60000),to=new Date(from.getTime()+duration*60000);
    const inserted=await sequelize.query<any>(`INSERT INTO delivery.delivery_slots(tenant_id,store_id,starts_at,ends_at,capacity)
-    SELECT :tenantId,:storeId,:from,:to,:capacity WHERE :from>now()+make_interval(mins=>:cutoff)
+    SELECT :tenantId,:storeId,:from,:to,:capacity FROM store.stores st WHERE st.tenant_id=:tenantId AND st.id=:storeId AND st.status='active'
+     AND :from>now()+make_interval(mins=>:cutoff)
      AND NOT EXISTS(SELECT 1 FROM delivery.slot_blackout_dates b JOIN store.stores s ON s.id=b.store_id AND s.tenant_id=b.tenant_id
       WHERE b.tenant_id=:tenantId AND b.store_id=:storeId AND b.blackout_date=(:from AT TIME ZONE s.timezone)::date
        AND (b.starts_at IS NULL OR ((:from AT TIME ZONE s.timezone)::time<b.ends_at AND (:to AT TIME ZONE s.timezone)::time>b.starts_at)))
@@ -206,11 +207,11 @@ export async function createDeliverySlots(tenantId:string,storeId:string,input:{
        AND (sh.is_closed OR (:from AT TIME ZONE s.timezone)::time<sh.opens_at OR (:to AT TIME ZONE s.timezone)::time>sh.closes_at))
      AND NOT EXISTS(SELECT 1 FROM delivery.slot_recurring_holiday_templates h
       WHERE h.tenant_id=:tenantId AND h.store_id=:storeId AND h.active=true
-       AND h.month=EXTRACT(MONTH FROM (:from AT TIME ZONE s.timezone)::date)::int
-       AND ((h.rule_type='fixed_date' AND h.day=EXTRACT(DAY FROM (:from AT TIME ZONE s.timezone)::date)::int)
-        OR (h.rule_type='nth_weekday' AND h.weekday=EXTRACT(DOW FROM (:from AT TIME ZONE s.timezone)::date)::int
-         AND ((h.ordinal=-1 AND EXTRACT(MONTH FROM ((:from AT TIME ZONE s.timezone)::date+interval '7 days'))::int<>h.month)
-          OR (h.ordinal>0 AND ((EXTRACT(DAY FROM (:from AT TIME ZONE s.timezone)::date)::int-1)/7+1)=h.ordinal))))
+       AND h.month=EXTRACT(MONTH FROM (:from AT TIME ZONE st.timezone)::date)::int
+       AND ((h.rule_type='fixed_date' AND h.day=EXTRACT(DAY FROM (:from AT TIME ZONE st.timezone)::date)::int)
+        OR (h.rule_type='nth_weekday' AND h.weekday=EXTRACT(DOW FROM (:from AT TIME ZONE st.timezone)::date)::int
+         AND ((h.ordinal=-1 AND EXTRACT(MONTH FROM ((:from AT TIME ZONE st.timezone)::date+interval '7 days'))::int<>h.month)
+          OR (h.ordinal>0 AND ((EXTRACT(DAY FROM (:from AT TIME ZONE st.timezone)::date)::int-1)/7+1)=h.ordinal))))
     ON CONFLICT(tenant_id,store_id,starts_at) DO NOTHING RETURNING id,starts_at AS "startsAt",ends_at AS "endsAt",capacity,reserved_count AS "reservedCount"`,
     {replacements:{tenantId,storeId,from:from.toISOString(),to:to.toISOString(),capacity,cutoff:Number(profiles[0].slot_cutoff_minutes??0)},type:QueryTypes.SELECT,transaction:tx});
    if(inserted[0])rows.push(inserted[0]);
@@ -242,21 +243,21 @@ export async function listStoreDrivers(tenantId:string,storeId:string){
 export async function listAvailableDeliverySlots(tenantId:string,storeId:string,from:string,to:string){
  return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,starts_at AS "startsAt",ends_at AS "endsAt",
   capacity,reserved_count AS "reservedCount",capacity-reserved_count AS "remainingCapacity"
-  FROM delivery.delivery_slots ds WHERE ds.tenant_id=:tenantId AND ds.store_id=:storeId AND ds.status='open'
+  FROM delivery.delivery_slots ds JOIN store.stores st ON st.id=ds.store_id AND st.tenant_id=ds.tenant_id WHERE ds.tenant_id=:tenantId AND ds.store_id=:storeId AND ds.status='open'
    AND ds.starts_at>=:from AND ds.starts_at<:to AND ds.starts_at>now()+make_interval(mins=>COALESCE((SELECT slot_cutoff_minutes FROM delivery.store_delivery_profiles WHERE tenant_id=:tenantId AND store_id=:storeId),0)) AND ds.reserved_count<ds.capacity
    AND NOT EXISTS(SELECT 1 FROM delivery.slot_blackout_dates b JOIN store.stores s ON s.id=b.store_id AND s.tenant_id=b.tenant_id
     WHERE b.tenant_id=ds.tenant_id AND b.store_id=ds.store_id AND b.blackout_date=(ds.starts_at AT TIME ZONE s.timezone)::date
      AND (b.starts_at IS NULL OR ((ds.starts_at AT TIME ZONE s.timezone)::time<b.ends_at AND (ds.ends_at AT TIME ZONE s.timezone)::time>b.starts_at)))
    AND NOT EXISTS(SELECT 1 FROM delivery.slot_special_hours sh JOIN store.stores ss ON ss.id=sh.store_id AND ss.tenant_id=sh.tenant_id
-    WHERE sh.tenant_id=ds.tenant_id AND sh.store_id=ds.store_id AND sh.special_date=(ds.starts_at AT TIME ZONE ss.timezone)::date
-     AND (sh.is_closed OR (ds.starts_at AT TIME ZONE ss.timezone)::time<sh.opens_at OR (ds.ends_at AT TIME ZONE ss.timezone)::time>sh.closes_at))
+    WHERE sh.tenant_id=ds.tenant_id AND sh.store_id=ds.store_id AND sh.special_date=(ds.starts_at AT TIME ZONE st.timezone)::date
+     AND (sh.is_closed OR (ds.starts_at AT TIME ZONE st.timezone)::time<sh.opens_at OR (ds.ends_at AT TIME ZONE st.timezone)::time>sh.closes_at))
    AND NOT EXISTS(SELECT 1 FROM delivery.slot_recurring_holiday_templates h
       WHERE h.tenant_id=:tenantId AND h.store_id=:storeId AND h.active=true
-       AND h.month=EXTRACT(MONTH FROM (ds.starts_at AT TIME ZONE ss.timezone)::date)::int
-       AND ((h.rule_type='fixed_date' AND h.day=EXTRACT(DAY FROM (ds.starts_at AT TIME ZONE ss.timezone)::date)::int)
-        OR (h.rule_type='nth_weekday' AND h.weekday=EXTRACT(DOW FROM (ds.starts_at AT TIME ZONE ss.timezone)::date)::int
-         AND ((h.ordinal=-1 AND EXTRACT(MONTH FROM ((ds.starts_at AT TIME ZONE ss.timezone)::date+interval '7 days'))::int<>h.month)
-          OR (h.ordinal>0 AND ((EXTRACT(DAY FROM (ds.starts_at AT TIME ZONE ss.timezone)::date)::int-1)/7+1)=h.ordinal))))
+       AND h.month=EXTRACT(MONTH FROM (ds.starts_at AT TIME ZONE st.timezone)::date)::int
+       AND ((h.rule_type='fixed_date' AND h.day=EXTRACT(DAY FROM (ds.starts_at AT TIME ZONE st.timezone)::date)::int)
+        OR (h.rule_type='nth_weekday' AND h.weekday=EXTRACT(DOW FROM (ds.starts_at AT TIME ZONE st.timezone)::date)::int
+         AND ((h.ordinal=-1 AND EXTRACT(MONTH FROM ((ds.starts_at AT TIME ZONE st.timezone)::date+interval '7 days'))::int<>h.month)
+          OR (h.ordinal>0 AND ((EXTRACT(DAY FROM (ds.starts_at AT TIME ZONE st.timezone)::date)::int-1)/7+1)=h.ordinal))))
    ORDER BY ds.starts_at LIMIT 100`,
   {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}));
 }
@@ -280,15 +281,15 @@ export async function quoteDelivery(tenantId:string,storeId:string,address:Addre
      WHERE b.tenant_id=ds.tenant_id AND b.store_id=ds.store_id AND b.blackout_date=(ds.starts_at AT TIME ZONE s.timezone)::date
       AND (b.starts_at IS NULL OR ((ds.starts_at AT TIME ZONE s.timezone)::time<b.ends_at AND (ds.ends_at AT TIME ZONE s.timezone)::time>b.starts_at)))
      AND NOT EXISTS(SELECT 1 FROM delivery.slot_special_hours sh JOIN store.stores ss ON ss.id=sh.store_id AND ss.tenant_id=sh.tenant_id
-      WHERE sh.tenant_id=ds.tenant_id AND sh.store_id=ds.store_id AND sh.special_date=(ds.starts_at AT TIME ZONE ss.timezone)::date
-       AND (sh.is_closed OR (ds.starts_at AT TIME ZONE ss.timezone)::time<sh.opens_at OR (ds.ends_at AT TIME ZONE ss.timezone)::time>sh.closes_at))
+      WHERE sh.tenant_id=ds.tenant_id AND sh.store_id=ds.store_id AND sh.special_date=(ds.starts_at AT TIME ZONE st.timezone)::date
+       AND (sh.is_closed OR (ds.starts_at AT TIME ZONE st.timezone)::time<sh.opens_at OR (ds.ends_at AT TIME ZONE st.timezone)::time>sh.closes_at))
       AND NOT EXISTS(SELECT 1 FROM delivery.slot_recurring_holiday_templates h
       WHERE h.tenant_id=:tenantId AND h.store_id=:storeId AND h.active=true
-       AND h.month=EXTRACT(MONTH FROM (ds.starts_at AT TIME ZONE ss.timezone)::date)::int
-       AND ((h.rule_type='fixed_date' AND h.day=EXTRACT(DAY FROM (ds.starts_at AT TIME ZONE ss.timezone)::date)::int)
-        OR (h.rule_type='nth_weekday' AND h.weekday=EXTRACT(DOW FROM (ds.starts_at AT TIME ZONE ss.timezone)::date)::int
-         AND ((h.ordinal=-1 AND EXTRACT(MONTH FROM ((ds.starts_at AT TIME ZONE ss.timezone)::date+interval '7 days'))::int<>h.month)
-          OR (h.ordinal>0 AND ((EXTRACT(DAY FROM (ds.starts_at AT TIME ZONE ss.timezone)::date)::int-1)/7+1)=h.ordinal))))))`,
+       AND h.month=EXTRACT(MONTH FROM (ds.starts_at AT TIME ZONE st.timezone)::date)::int
+       AND ((h.rule_type='fixed_date' AND h.day=EXTRACT(DAY FROM (ds.starts_at AT TIME ZONE st.timezone)::date)::int)
+        OR (h.rule_type='nth_weekday' AND h.weekday=EXTRACT(DOW FROM (ds.starts_at AT TIME ZONE st.timezone)::date)::int
+         AND ((h.ordinal=-1 AND EXTRACT(MONTH FROM ((ds.starts_at AT TIME ZONE st.timezone)::date+interval '7 days'))::int<>h.month)
+          OR (h.ordinal>0 AND ((EXTRACT(DAY FROM (ds.starts_at AT TIME ZONE st.timezone)::date)::int-1)/7+1)=h.ordinal))))))`,
     {replacements:{tenantId,storeId,slotId},type:QueryTypes.SELECT,transaction:tx});
    if(!slots.length)throw fail("DELIVERY_SLOT_UNAVAILABLE",409);
    slotWindow={startsAt:slots[0].starts_at,endsAt:slots[0].ends_at};

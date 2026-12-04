@@ -2846,3 +2846,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added Store Admin recurring holiday templates for annual fixed dates and nth weekdays (including last weekday of a month).
 - Recurring rules suppress weekly and special-hours slot generation on matching local dates; manual slot creation, availability listing and checkout reject slots on matching dates.
 - GAP-197 remains PARTIAL for external holiday-provider feeds. Migration/RLS, leap-year, timezone/DST, concurrency, API/build and browser acceptance remain owner-deferred.
+
+
+## P426 — Recurring holiday timezone alias hardening
+- Added an explicit store row to manual slot creation and recurring holiday matching.
+- Available-slot and checkout queries now join the store row and use the outer timezone alias for recurring holiday rules, avoiding a sibling-subquery alias reference.
+- Added a focused regression contract; PostgreSQL/DST, build and browser acceptance remain owner-deferred.
