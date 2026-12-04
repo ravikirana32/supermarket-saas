@@ -469,3 +469,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added PO/GRN supplier invoice match exception creation, historical discrepancy backfill, tenant-scoped exception queue and immutable event history.
 - MFA maker-checker finance decisions now gate cost variance application and supplier invoice payment; incomplete three-way matches are blocked from payment.
 - GAP-204 remains PARTIAL for government issuer verification, official eTDS/FVU filing and statutory closeout. Local migration/build/API/Store Admin acceptance remains owner-deferred.
+
+
+## Section F — P441 implementation update — 2026-12-04
+- Hardened supplier invoice match exception lifecycle so rejected, disputed and credit-note-required cases can be re-reviewed by a different finance user, with the original opener and prior reviewer barred from the next decision.
+- Accepted exceptions remain terminal; all review decisions append immutable event evidence. Store Admin exposes review actions until acceptance.
+- Reconciled GAP-204 register text to show delivered P436/P438/P440 capabilities and the remaining government verification and official filing gaps.

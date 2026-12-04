@@ -336,7 +336,10 @@ export async function resolveSupplierInvoiceMatchException(tenantId:string,userI
   const rows=await sequelize.query<any>("SELECT * FROM finance.supplier_invoice_match_exceptions WHERE tenant_id=:tenantId AND id=:id FOR UPDATE",{replacements:{tenantId,id:exceptionId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)fail("SUPPLIER_INVOICE_MATCH_EXCEPTION_NOT_FOUND",404);
   const e=rows[0];if(e.opened_by===userId)fail("SUPPLIER_INVOICE_MATCH_MAKER_CANNOT_RESOLVE",403);
-  if(e.status!=="pending_review"){if(e.status===input.decision&&e.resolved_by===userId)return {exceptionId,status:e.status,replayed:true};fail("SUPPLIER_INVOICE_MATCH_EXCEPTION_ALREADY_RESOLVED",409);}
+  if(e.status==="accepted"){if(e.status===input.decision&&e.resolved_by===userId)return {exceptionId,status:e.status,replayed:true};fail("SUPPLIER_INVOICE_MATCH_EXCEPTION_ALREADY_RESOLVED",409);}
+  if(!["pending_review","rejected","credit_note_required","disputed"].includes(e.status))fail("SUPPLIER_INVOICE_MATCH_EXCEPTION_ALREADY_RESOLVED",409);
+  if(e.status===input.decision&&e.resolved_by===userId)return {exceptionId,status:e.status,replayed:true};
+  if(e.resolved_by===userId)fail("SUPPLIER_INVOICE_MATCH_REVIEWER_CANNOT_REVIEW_AGAIN",403);
   const updated=await sequelize.query<any>("UPDATE finance.supplier_invoice_match_exceptions SET status=:decision,resolved_by=:userId,resolved_at=now(),resolution_note=:note WHERE tenant_id=:tenantId AND id=:id RETURNING id,status,resolved_at AS \"resolvedAt\"",{replacements:{tenantId,id:exceptionId,userId,decision:input.decision,note:input.note.trim()},type:QueryTypes.SELECT,transaction:tx});
   await sequelize.query("INSERT INTO finance.supplier_invoice_match_exception_events(tenant_id,exception_id,actor_user_id,event_type,metadata) VALUES(:tenantId,:id,:userId,:event,CAST(:metadata AS jsonb))",{replacements:{tenantId,id:exceptionId,userId,event:input.decision,metadata:JSON.stringify({note:input.note.trim(),invoiceId:e.invoice_id,invoiceLineId:e.invoice_line_id,matchType:e.match_type,varianceMinor:String(e.variance_minor)})},transaction:tx});
   if(input.decision==="accepted"&&e.match_type==="grn")await syncSupplierInvoiceGrnLineMatch(tx,tenantId,e.invoice_line_id);

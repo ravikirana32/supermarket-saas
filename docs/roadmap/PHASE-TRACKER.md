@@ -2939,3 +2939,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Finance can accept, reject, require a supplier credit note or dispute a discrepancy using MFA maker-checker review; match creators cannot approve their own exceptions.
 - Complete GRN match quantities/variance synchronize to invoice lines only after all linked exceptions are accepted. Supplier invoice payment is blocked for unresolved exceptions, incomplete started matches or unapplied non-zero cost variance.
 - GAP-204 remains PARTIAL for government issuer verification, official eTDS/FVU filing and remaining statutory workflows. Local migration/backfill, concurrency, build and browser acceptance remain owner-deferred.
+
+
+## P441 — Supplier invoice exception re-review lifecycle
+- Non-accepted supplier invoice match exceptions can return through a subsequent independent finance review after rejection, dispute or a credit-note-required decision; the original opener and previous reviewer cannot perform the next review.
+- Accepted remains terminal. Each decision remains in the append-only exception event history, and Store Admin actions remain available until acceptance.
+- Corrected GAP-204 wording to accurately distinguish delivered supplier tax and three-way match functionality from government issuer verification and official eTDS/FVU filing still outstanding.
+- Local TypeScript/build, PostgreSQL/RLS and browser acceptance remain owner-deferred.

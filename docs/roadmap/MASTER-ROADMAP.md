@@ -1732,3 +1732,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P439 | Supplier TDS evidence upload client hardening | Source delivered - runtime pending | Corrected API base URL trailing-slash normalization and strengthened supplier-portal upload contract coverage |
 
 | P440 | Supplier invoice three-way match exception resolution | Source delivered - runtime pending | PO/GRN discrepancy queue, MFA maker-checker outcomes, complete-match synchronization and payment/variance gates |
+
+| P441 | Supplier invoice exception re-review lifecycle | Source delivered - runtime pending | Enables independent subsequent finance review after reject/dispute/credit-note-required outcomes; accepted remains terminal |
