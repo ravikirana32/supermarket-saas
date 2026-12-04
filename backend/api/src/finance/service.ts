@@ -1994,3 +1994,30 @@ export async function postSupplierInvoiceRcmAssessmentJournal(tenantId:string,us
   return {invoiceLineId:lineId,assessmentId:row.assessmentId,journalEntryId:journal.id,journalNumber:journal.journalNumber,status:journal.status,currencyCode:row.functionalCurrency,totalTaxMinor:functionalTotal.toString(),postingId:posting[0].id,replayed:false};
  });
 }
+
+export async function postSupplierInvoiceRcmPaymentJournalInTransaction(tx:any,tenantId:string,userId:string,input:{
+ requestId:string;paymentDate:string;challanReference:string;bankAccountCode:string;currencyCode:string;
+ allocations:{liabilityAccountCode:string;amountMinor:string}[];
+}){
+ const prior=await sequelize.query<any>(`SELECT id,journal_number AS "journalNumber",status FROM finance.journal_entries
+  WHERE tenant_id=:tenantId AND source_type='supplier_invoice_rcm_payment' AND source_id=:sourceId`,
+  {replacements:{tenantId,sourceId:input.requestId},type:QueryTypes.SELECT,transaction:tx});
+ if(prior.length){if(prior[0].status!=="posted")throw fail("SUPPLIER_INVOICE_RCM_PAYMENT_JOURNAL_REQUIRES_REVIEW",409);return {...prior[0],replayed:true,totalMinor:"0"};}
+ const total=input.allocations.reduce((sum,a)=>sum+BigInt(a.amountMinor),0n);
+ if(total<=0n||input.allocations.some(a=>BigInt(a.amountMinor)<=0n))throw fail("SUPPLIER_INVOICE_RCM_PAYMENT_AMOUNT_INVALID",400);
+ const codes=[...new Set([input.bankAccountCode,...input.allocations.map(a=>a.liabilityAccountCode)])];
+ const accounts=await sequelize.query<any>(`SELECT code,account_type AS "accountType" FROM finance.accounts
+  WHERE tenant_id=:tenantId AND is_active=true AND code IN (:codes)`,
+  {replacements:{tenantId,codes},type:QueryTypes.SELECT,transaction:tx});
+ const types=new Map(accounts.map((a:any)=>[a.code,a.accountType]));
+ if(types.get(input.bankAccountCode)!=="asset")throw fail("SUPPLIER_INVOICE_RCM_BANK_ACCOUNT_INVALID",400);
+ for(const a of input.allocations)if(types.get(a.liabilityAccountCode)!=="liability")throw fail("SUPPLIER_INVOICE_RCM_LIABILITY_ACCOUNT_INVALID",400);
+ const lines:JournalLine[]=[
+  ...input.allocations.map(a=>({accountCode:a.liabilityAccountCode,debitMinor:a.amountMinor,creditMinor:"0",description:"Settle supplier invoice RCM liability"})),
+  {accountCode:input.bankAccountCode,debitMinor:"0",creditMinor:total.toString(),description:"RCM challan/bank payment"}
+ ];
+ const journal=await createJournalInTransaction(tx,tenantId,userId,{entryDate:input.paymentDate,
+  description:"Supplier invoice RCM government payment "+input.challanReference,reference:input.challanReference,
+  sourceType:"supplier_invoice_rcm_payment",sourceId:input.requestId,currencyCode:input.currencyCode,lines,post:true});
+ return {...journal,totalMinor:total.toString(),replayed:false};
+}
