@@ -2278,3 +2278,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P579 — Durable customer return/cancellation request idempotency
 - Customer Mobile persists cancellation/return request state and idempotency key before network submission. The fingerprint scopes tenant, store, order, guest/auth mode, reason and selected return line IDs/quantities; unchanged retries reuse the key and successful submissions clear only the scoped record.
 - GAP-211 remains PARTIAL; Expo/SecureStore/API/concurrency acceptance remains deferred.
+
+
+## P580 — Customer return/cancellation request history
+- Customer Mobile order detail now shows authenticated and guest cancellation/return request history: type, status, reason, selected line quantities, store resolution and refund status/amount. Return-line history includes tenant-correlated product name/SKU/line number.
+- GAP-211 remains PARTIAL; PostgreSQL/RLS/API/Expo/device acceptance remains deferred.

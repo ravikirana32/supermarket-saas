@@ -2892,3 +2892,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P579 implementation update — Durable customer return/cancellation request idempotency
 - Added tenant/store/order/customer-mode scoped idempotency for return/cancellation requests, persisting full request contents before submission and reusing keys for unchanged retries after ambiguous failures.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; mobile/API/concurrency acceptance remains outstanding.
+
+
+## P580 implementation update — Customer return/cancellation history
+- Added order-level return/cancellation history in Customer Mobile for authenticated and guest customers, including status, selected return scope, store resolution and linked refund status/amount. Enriched returned line metadata with product name/SKU/line number.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; database/API/mobile acceptance remains outstanding.

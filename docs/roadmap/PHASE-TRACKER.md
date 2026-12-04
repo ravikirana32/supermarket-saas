@@ -3570,3 +3570,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P579 implementation update — 2026-12-04
 - Added durable Customer Mobile idempotency for return and cancellation requests. Full request and key are persisted before authenticated/guest submission and reused for unchanged retries after ambiguous failures.
 - GAP-211 remains PARTIAL. Contract authored, not executed; Expo/device/API/concurrency acceptance remains deferred.
+
+
+## Section F — P580 implementation update — 2026-12-04
+- Added authenticated/guest return and cancellation history to Customer Mobile order details, including request state, reason, selected line quantities, store response and refund state. API history now includes product names/SKUs for returned lines.
+- GAP-211 remains PARTIAL. Contract authored, not executed; database/API/mobile acceptance remains deferred.

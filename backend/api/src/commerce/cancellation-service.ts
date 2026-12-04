@@ -159,8 +159,8 @@ export async function listCustomerCancellationRequests(tenantId:string,userId:st
   SELECT r.id,r.request_type AS "requestType",r.reason,r.status,r.resolution_note AS "resolutionNote",
    r.created_at AS "createdAt",r.reviewed_at AS "reviewedAt",r.refund_id AS "refundId",
    f.status AS "refundStatus",f.amount_minor::text AS "refundAmountMinor",f.method AS "refundMethod",
-   COALESCE((SELECT jsonb_agg(jsonb_build_object('orderLineId',s.order_line_id,'quantity',s.quantity::text) ORDER BY s.created_at)
-    FROM commerce.order_return_requested_lines s WHERE s.tenant_id=r.tenant_id AND s.request_id=r.id),'[]'::jsonb) AS "returnLines"
+   COALESCE((SELECT jsonb_agg(jsonb_build_object('orderLineId',s.order_line_id,'quantity',s.quantity::text,'productName',ol.product_name,'sku',ol.sku,'lineNumber',ol.line_number) ORDER BY s.created_at)
+    FROM commerce.order_return_requested_lines s JOIN commerce.order_lines ol ON ol.id=s.order_line_id AND ol.tenant_id=s.tenant_id WHERE s.tenant_id=r.tenant_id AND s.request_id=r.id),'[]'::jsonb) AS "returnLines"
   FROM commerce.order_cancellation_requests r
   LEFT JOIN commerce.order_refunds f ON f.tenant_id=r.tenant_id AND f.id=r.refund_id
   JOIN commerce.orders o ON o.id=r.order_id AND o.tenant_id=r.tenant_id

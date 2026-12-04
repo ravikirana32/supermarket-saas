@@ -1118,3 +1118,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P579 implementation update — 2026-12-04
 - Customer Mobile return/cancellation requests now persist a scoped idempotency key and complete request body before network submission. Same draft retries reuse the key; successful submission clears only the scoped request.
 - GAP-211 remains PARTIAL; device/API/concurrency acceptance remains outstanding.
+
+
+## P580 implementation update — 2026-12-04
+- Customer Mobile order details now display return/cancellation request progress and linked refund state for guest and authenticated customers. Returned line history carries readable product identity and quantity.
+- GAP-211 remains PARTIAL; local DB/API/device acceptance remains outstanding.

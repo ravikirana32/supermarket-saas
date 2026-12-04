@@ -808,3 +808,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Customer Mobile cancellation/return requests now persist complete request body and scoped idempotency key before network submission; unchanged retries reuse it, success clears the scoped record. Applies to selected return-line requests and cancellation requests for eligible in-progress orders.
 - GAP-211 remains PARTIAL. Contract authored but not executed; Expo/SecureStore/API/concurrency acceptance remains deferred.
 - Next phase: P580. Continue from current main without replaying earlier phases.
+
+
+## P580 checkpoint
+- Customer Mobile now loads and displays cancellation/return request history for authenticated and guest orders, including request state, reason, selected line quantities, store resolution and refund state. Returned line records include product name/SKU/line number.
+- GAP-211 remains PARTIAL. Contract authored but not executed; PostgreSQL/RLS/API/Expo/device acceptance remains deferred.
+- Next phase: P581. Continue from current main without replaying earlier phases.
