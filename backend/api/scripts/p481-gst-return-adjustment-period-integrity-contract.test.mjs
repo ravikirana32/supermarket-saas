@@ -9,7 +9,9 @@ test("P481 customer/supplier credit and debit note direction is constrained to t
  assert.match(adjustment,/customer_debit_note.*direction!=="increase"/);
  assert.match(adjustment,/supplier_credit_note.*direction!=="decrease"/);
  assert.match(adjustment,/supplier_debit_note.*direction!=="increase"/);
- assert.match(adjustment,/GST_RETURN_ADJUSTMENT_DIRECTION_INVALID/);\n assert.match(migration,/gst_return_adjustment_semantics_guard/);\n assert.match(migration,/GST_RETURN_ADJUSTMENT_DIRECTION_INVALID/);
+ assert.match(adjustment,/GST_RETURN_ADJUSTMENT_DIRECTION_INVALID/);
+ assert.match(migration,/gst_return_adjustment_semantics_guard/);
+ assert.match(migration,/GST_RETURN_ADJUSTMENT_DIRECTION_INVALID/);
 });
 test("P481 prior-period corrections require a valid strictly earlier original return period",()=>{
  assert.match(adjustment,/GST_RETURN_ADJUSTMENT_ORIGINAL_PERIOD_REQUIRED/);
