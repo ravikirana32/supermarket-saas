@@ -631,3 +631,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P479 implementation update — 2026-12-04
 - Added period-scoped opening electronic cash ledger and tax liability evidence with functional-currency validation, idempotency and independent MFA review.
 - Approved evidence is included in the GST preparation pack; missing evidence warnings are emitted. Values are manually transcribed and not portal-verified. GAP-203 remains PARTIAL; runtime/build/database/API/browser acceptance owner-deferred.
+
+## Section F — P480 implementation update — 2026-12-04
+- Audited GST preparation pack now compares component-level preliminary cash requirement against approved opening cash ledger evidence and includes opening tax-liability evidence references.
+- Missing evidence and cash shortfall are warnings only; no GST Portal verification, statutory cash payable determination or filing is claimed. GAP-203 remains PARTIAL; runtime/build/database/API/browser/tax acceptance owner-deferred.
