@@ -1,4 +1,5 @@
 import {createHash} from "node:crypto";
+import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
 import {getGstSummary,getGstRateSummary,getGstPurchaseHsnSummary,getGstInputTaxExceptions,getGstHsnClassificationCoverage} from "./service.js";
@@ -29,7 +30,7 @@ export async function exportGstReturnPreparationPack(tenantId:string,userId:stri
  const audit=await withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`INSERT INTO finance.gst_return_preparation_exports(tenant_id,from_date,to_date,requested_by,file_name,row_counts,content_sha256)
    VALUES(:tenantId,:fromDate,:toDate,:userId,:fileName,CAST(:counts AS jsonb),:sha256) RETURNING id`,
-   {replacements:{tenantId,fromDate:input.from,toDate:input.to,userId,fileName,counts:JSON.stringify(rowCounts),sha256},type:"SELECT" as any,transaction:tx});
+   {replacements:{tenantId,fromDate:input.from,toDate:input.to,userId,fileName,counts:JSON.stringify(rowCounts),sha256},type:QueryTypes.SELECT,transaction:tx});
   return rows[0].id;
  });
  return {exportId:audit,fileName,rowCount:Object.values(rowCounts).reduce((a,b)=>a+b,0),sha256,content};
