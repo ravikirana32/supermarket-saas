@@ -1816,3 +1816,5 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P482 | GST return period readiness sign-off | Source delivered - runtime/tax acceptance pending | Require blocker-free exact-period source pack, explicit warning acknowledgements and independent review; bind GST submission preparation to the approved source digest and review ID |
 
 | P483 | Partial marketplace seller reserve releases | Source delivered - runtime/provider/accounting acceptance pending | Support idempotent partial reserve release portions, cumulative balances, maker-checker rejection, definitive failure rollback and Superadmin ledger visibility |
+
+| P485 | Marketplace seller reserve account mapping alignment | Source delivered - runtime/accounting acceptance pending | Align live seller reserve cash journal postings with established platform payment clearing and P484 historical backfill; preserve reserve/payable/receivable mappings |
