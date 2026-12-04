@@ -2420,3 +2420,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P481 implementation update — GST return adjustment integrity
 - Enforced correct credit/debit adjustment direction and prior-period chronology in API service and PostgreSQL trigger. GST pack now reconciles output/input adjustment counts/amounts and flags invalid prior-period references.
 - This is internal integrity hardening, not statutory tax eligibility or GSTN filing. GAP-203 remains PARTIAL.
+
+## P482 implementation update — GST return period sign-off
+- Added blocker-gated GSTR-1/GSTR-3B period review with exact warning acknowledgements, immutable normalized source snapshot, SHA-256, independent reviewer and source revalidation. GST submission preparation now requires the exact approved period review and stores its reference.
+- This is internal source-evidence sign-off only; no statutory certification or GSTN filing is claimed. GAP-203 remains PARTIAL.
