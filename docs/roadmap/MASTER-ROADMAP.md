@@ -2133,3 +2133,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P550 — Exchange customer payment reconciliation worker
 - Added a tenant-scoped background worker for exchange customer-due payment-link reconciliation, using the existing exact-reference P212-governed provider-read service. It requires a tenant service-user identity and applies bounded polling/batch plus 60-second attempt cooldown.
 - GAP-211 remains PARTIAL; provider sandbox and runtime acceptance remain open.
+
+
+## P551 — Exchange replacement carrier booking
+- Extended the existing carrier adapter to book exchange replacement fulfilments with stable idempotency, provider lookup-before-retry, trusted label URL handling and persisted tracking evidence. Carrier shipment records now reference exactly one standard delivery or exchange fulfilment; store booking requires order-management permission and recent MFA.
+- Existing carrier webhooks update exchange fulfilment tracking; recipient OTP/signature proof remains required for completion. GAP-211 remains PARTIAL pending carrier sandbox and runtime acceptance.

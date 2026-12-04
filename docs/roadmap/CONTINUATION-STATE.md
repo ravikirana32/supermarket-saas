@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P524
 Latest known commit: P524 — see current main branch head
-Next product phase: P551
+Next product phase: P552
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -640,3 +640,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P550 checkpoint
 - Added exchange customer-due payment reconciliation worker for stale requesting/unknown/ready payment-link attempts. Uses existing exact-reference P212-governed provider read, bounded polling/batch, tenant service identity and cooldown.
 - GAP-211 remains PARTIAL. Next work: cross-check exchange provider callbacks, refund/payment status convergence and lifecycle completeness.
+
+
+## P551 checkpoint
+- Added carrier booking for exchange replacement fulfilments using existing provider adapter with idempotency, lookup recovery and tracking evidence. Store endpoint is MFA/permission gated; carrier webhook and customer POD proof remain authoritative for delivery completion.
+- GAP-211 remains PARTIAL. Next work: carrier tracking reconciliation worker and final exchange settlement/POD/accounting convergence.

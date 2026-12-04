@@ -2752,3 +2752,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P550 implementation update — Exchange customer-due payment reconciliation
 - Added a tenant-scoped worker to reconcile exchange payment-link outcomes for stale uncertain attempts using the existing exact-reference provider service. Final settlement still depends on existing signed provider callback/webhook confirmation.
 - GAP-211 remains PARTIAL; no provider sandbox or production acceptance is claimed.
+
+
+## P551 implementation update — Exchange replacement carrier booking
+- Added direct carrier shipment booking for exchange replacement fulfilments, with a unique source relationship, idempotent provider request, lookup-before-retry, tracking/label persistence and store/MFA authorization.
+- GAP-211 remains PARTIAL; provider sandbox, webhook and runtime acceptance remain outstanding.

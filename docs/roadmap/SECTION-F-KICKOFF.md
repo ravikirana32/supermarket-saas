@@ -970,3 +970,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P550 implementation update — 2026-12-04
 - Added worker-driven reconciliation for customer-due exchange payment links through existing exact-reference P212-governed provider reads. Added bounded polling/batch, cooldown, package command and runbook.
 - GAP-211 remains PARTIAL.
+
+
+## P551 implementation update — 2026-12-04
+- Added direct carrier booking for exchange replacement fulfilments using existing carrier adapter configuration, idempotency and lookup recovery. Tracking and provider shipment evidence feed the existing carrier webhook and customer proof lifecycle.
+- GAP-211 remains PARTIAL.

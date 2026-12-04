@@ -28,6 +28,7 @@ import {processOrderExchangeInspectionInventoryEffects} from "./exchange-inspect
 import {listStoreOrderExchangeQuotes,listStoreOrderExchangeInspectionLines,inspectOrderExchangeReturnLine,completeOrderExchangeInspection} from "./exchange-inspection-service.js";
 import {verifyRazorpayPaymentLinkCallback,verifyRazorpayPaymentLinkWebhook} from "./razorpay-payment-service.js";
 import {verifyRazorpayRefundWebhook} from "../billing/razorpay-refund-adapter.js";
+import {createExchangeReplacementCarrierShipment} from "../delivery/carrier-adapter.js";
 
 declare global { namespace Express { interface Request { rawBody?:Buffer; } } }
 export const commerceRouter=Router();
@@ -590,4 +591,9 @@ commerceRouter.get("/commerce/customer/exchange-quotes/:quoteId/delivery-proof-p
  try{const photo=await getExchangeReplacementDeliveryProofPhoto(req.tenant!.tenantId,req.auth!.userId,req.params.quoteId);
  return res.type(photo.mimeType).set("cache-control","private, no-store").send(photo.bytes);
  }catch(e){return next(e);}
+});
+
+commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/create-replacement-carrier-shipment",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const p=z.object({carrierCode:z.string().trim().min(2).max(60)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.status(202).json({data:await createExchangeReplacementCarrierShipment(req.tenant!.tenantId,req.store!.id,req.params.quoteId,p.data.carrierCode,req.auth!.userId)});}catch(e){return next(e);}
 });

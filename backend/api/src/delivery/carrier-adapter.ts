@@ -45,7 +45,7 @@ async function request(c:CarrierConfig,path:string,method:"POST"|"GET",body?:unk
  return {status:response.status,ok:response.ok,ambiguous:ambiguousCarrierStatus(response.status),data};
 }
 export async function reconcileCarrierShipment(tenantId:string,storeId:string,shipmentId:string){
- const row=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,delivery_id,status,idempotency_key,provider_shipment_id FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
+ const row=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,delivery_id,exchange_fulfilment_id,status,idempotency_key,provider_shipment_id FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
  if(!row.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);
  const shipment=row[0];if(["created","label_ready","tracking"].includes(shipment.status))return {shipmentId,status:shipment.status,providerShipmentId:shipment.provider_shipment_id,replayed:true};
  if(!["creating","outcome_unknown"].includes(shipment.status))return {shipmentId,status:shipment.status,manualReview:true};
@@ -56,13 +56,14 @@ export async function reconcileCarrierShipment(tenantId:string,storeId:string,sh
  if(result.status===404)return {shipmentId,status:"not_found_yet",retrySafe:Boolean(c.supportsIdempotencyKey)};
  if(!result.ok)throw fail("CARRIER_SHIPMENT_LOOKUP_FAILED",502);
  const data=result.data?.shipment??result.data?.item??result.data;
- if(String(data?.reference??"")!==String(shipment.idempotency_key)&&String(data?.metadata?.deliveryId??"")!==String(shipment.delivery_id))throw fail("CARRIER_SHIPMENT_LOOKUP_IDENTITY_MISMATCH",409);
+ if(String(data?.reference??"")!==String(shipment.idempotency_key)&&(shipment.delivery_id?String(data?.metadata?.deliveryId??"")!==String(shipment.delivery_id):String(data?.metadata?.exchangeFulfilmentId??"")!==String(shipment.exchange_fulfilment_id)))throw fail("CARRIER_SHIPMENT_LOOKUP_IDENTITY_MISMATCH",409);
  const providerId=String(data?.shipmentId??data?.id??"").trim(),tracking=String(data?.trackingCode??"").trim();
  if(!providerId||providerId.length>180||!tracking||tracking.length>80)throw fail("CARRIER_SHIPMENT_LOOKUP_RESPONSE_INVALID",502);
  const label=data?.labelUrl?safeUrl(String(data.labelUrl),c.baseUrl):null;
  await withTenantTransaction(tenantId,async tx=>{
   await sequelize.query("UPDATE delivery.carrier_shipments SET status=:status,provider_shipment_id=:providerId,tracking_code=:tracking,label_url=:label,provider_payload_hash=:hash,last_error=NULL,updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{status:label?"label_ready":"created",providerId,tracking,label,hash:createHash("sha256").update(JSON.stringify(data)).digest("hex"),t:tenantId,id:shipmentId},transaction:tx});
-  await sequelize.query("UPDATE delivery.deliveries SET tracking_code=:tracking,updated_at=now() WHERE tenant_id=:t AND id=:d",{replacements:{tracking,t:tenantId,d:shipment.delivery_id},transaction:tx});
+  if(shipment.delivery_id)await sequelize.query("UPDATE delivery.deliveries SET tracking_code=:tracking,updated_at=now() WHERE tenant_id=:t AND id=:d",{replacements:{tracking,t:tenantId,d:shipment.delivery_id},transaction:tx});
+  if(shipment.exchange_fulfilment_id)await sequelize.query("UPDATE commerce.order_exchange_replacement_fulfilments SET carrier_code=:carrier,tracking_code=:tracking,status='shipped',dispatched_at=COALESCE(dispatched_at,now()),updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{carrier:String(cfgRows[0]?.carrier_code??""),tracking,t:tenantId,id:shipment.exchange_fulfilment_id},transaction:tx});
  });
  return {shipmentId,providerShipmentId:providerId,trackingCode:tracking,labelUrl:label,status:label?"label_ready":"created",reconciled:true};
 }
@@ -172,4 +173,76 @@ export function normalizeCarrierWebhook(tenantId:string,carrierCode:string,paylo
 export async function applyCarrierDeliveryWebhook(tenantId:string,carrierCode:string,input:{eventId:string;trackingCode:string;status:string;note?:string|null}){
  const c=config(tenantId,carrierCode),normalized=c.statusMap?.[input.status.trim().toLowerCase()]??input.status;
  const {applyCarrierDeliveryWebhook:apply}=await import("./service.js");return apply(tenantId,carrierCode,{...input,status:normalized});
+}
+
+export async function createExchangeReplacementCarrierShipment(tenantId:string,storeId:string,quoteId:string,carrierCode:string,actorId:string){
+ const c=config(tenantId,carrierCode);if(!c.supportsShipmentCreate)throw fail("CARRIER_SHIPMENT_CREATE_UNSUPPORTED",422);
+ const claim=await withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT f.id,f.status,f.shipping_address_snapshot AS address,q.order_id AS "orderId",o.order_number AS "orderNumber",
+   f.shipping_address_snapshot->>'recipientName' AS "recipientName",f.shipping_address_snapshot->>'phone' AS "recipientPhone"
+   FROM commerce.order_exchange_replacement_fulfilments f JOIN commerce.order_exchange_quotes q ON q.id=f.quote_id AND q.tenant_id=f.tenant_id
+   JOIN commerce.orders o ON o.id=q.order_id AND o.tenant_id=q.tenant_id
+   WHERE f.tenant_id=:tenantId AND f.store_id=:storeId AND f.quote_id=:quoteId FOR UPDATE OF f`,
+   {replacements:{tenantId,storeId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("EXCHANGE_REPLACEMENT_FULFILMENT_NOT_FOUND",404);
+  const f=rows[0];if(!["inventory_issued","shipped"].includes(f.status))throw fail("EXCHANGE_REPLACEMENT_NOT_READY_FOR_CARRIER",409);
+  if(!f.recipientName||!f.recipientPhone)throw fail("EXCHANGE_REPLACEMENT_ADDRESS_CONTACT_MISSING",409);
+  const old=await sequelize.query<any>(`SELECT id,status,provider_shipment_id AS "providerShipmentId",tracking_code AS "trackingCode",label_url AS "labelUrl"
+   FROM delivery.carrier_shipments WHERE tenant_id=:tenantId AND exchange_fulfilment_id=:fulfilmentId AND carrier_code=:carrier FOR UPDATE`,
+   {replacements:{tenantId,fulfilmentId:f.id,carrier:carrierCode},type:QueryTypes.SELECT,transaction:tx});
+  if(old.length&&["created","label_ready","tracking"].includes(old[0].status))return {replayed:true,shipment:old[0],fulfilment:f};
+  const key="exchange-carrier:"+tenantId+":"+f.id+":"+carrierCode;
+  if(old.length&&["creating","outcome_unknown"].includes(old[0].status))return {replayed:false,reconcileFirst:true,shipment:old[0],fulfilment:f,key};
+  const row=old[0]??(await sequelize.query<any>(`INSERT INTO delivery.carrier_shipments
+   (tenant_id,store_id,exchange_fulfilment_id,carrier_code,idempotency_key,status,requested_by)
+   VALUES(:tenantId,:storeId,:fulfilmentId,:carrier,:key,'creating',:actor) RETURNING id,status`,
+   {replacements:{tenantId,storeId,fulfilmentId:f.id,carrier:carrierCode,key,actor:actorId},type:QueryTypes.SELECT,transaction:tx}))[0];
+  await sequelize.query("UPDATE delivery.carrier_shipments SET status='creating',attempts=attempts+1,last_error=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id:row.id},transaction:tx});
+  return {replayed:false,shipment:row,fulfilment:f,key};
+ });
+ if(claim.replayed)return claim.shipment;
+ if(claim.reconcileFirst){
+  const recovered=await reconcileCarrierShipment(tenantId,storeId,claim.shipment.id);
+  if(["created","label_ready","tracking"].includes(String(recovered.status)))return recovered;
+  if(!c.supportsIdempotencyKey)throw fail("CARRIER_SHIPMENT_REQUIRES_PROVIDER_LOOKUP_OR_IDEMPOTENCY",409);
+  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET status='creating',attempts=attempts+1,last_error=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id:claim.shipment.id},transaction:tx}));
+ }
+ const f=claim.fulfilment,addr=typeof f.address==="string"?JSON.parse(f.address):f.address;
+ let requestStarted=false;
+ try{
+  requestStarted=true;
+  const result=await request(c,"shipments","POST",{reference:claim.key,orderNumber:f.orderNumber,
+   recipient:{name:f.recipientName,phone:f.recipientPhone,address:addr},metadata:{tenantId,exchangeFulfilmentId:f.id,quoteId}},claim.key);
+  if(!result.ok){
+   if(!result.ambiguous){
+    requestStarted=false;
+    await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET status='failed',last_http_status=:status,last_error='CARRIER_SHIPMENT_CREATE_REJECTED',updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+     {replacements:{tenantId,id:claim.shipment.id,status:result.status},transaction:tx}));
+    throw fail("CARRIER_SHIPMENT_CREATE_REJECTED",422);
+   }
+   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET status='outcome_unknown',last_http_status=:status,last_error='CARRIER_SHIPMENT_CREATE_OUTCOME_UNKNOWN',updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+    {replacements:{tenantId,id:claim.shipment.id,status:result.status},transaction:tx}));
+   throw fail("CARRIER_SHIPMENT_CREATE_OUTCOME_UNKNOWN",502);
+  }
+  const providerId=String(result.data?.shipmentId??"").trim(),tracking=String(result.data?.trackingCode??"").trim();
+  if(!providerId||providerId.length>180||!tracking||tracking.length>80)throw fail("CARRIER_SHIPMENT_RESPONSE_INVALID",502);
+  const label=result.data?.labelUrl?safeUrl(String(result.data.labelUrl),c.baseUrl):null;
+  await withTenantTransaction(tenantId,async tx=>{
+   await sequelize.query("UPDATE delivery.carrier_shipments SET status=:status,provider_shipment_id=:providerId,tracking_code=:tracking,label_url=:label,last_http_status=:http,provider_payload_hash=:hash,last_error=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+    {replacements:{tenantId,id:claim.shipment.id,status:label?"label_ready":"created",providerId,tracking,label,http:result.status,hash:createHash("sha256").update(JSON.stringify(result.data)).digest("hex")},transaction:tx});
+   await sequelize.query("UPDATE commerce.order_exchange_replacement_fulfilments SET carrier_code=:carrier,tracking_code=:tracking,status='shipped',dispatched_at=COALESCE(dispatched_at,now()),updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+    {replacements:{tenantId,id:f.id,carrier:carrierCode,tracking},transaction:tx});
+   await sequelize.query(`INSERT INTO commerce.order_exchange_replacement_fulfilment_events(tenant_id,fulfilment_id,event_type,from_status,to_status,carrier_code,tracking_code,note)
+    VALUES(:tenantId,:id,'carrier_shipment_booked',:from,'shipped',:carrier,:tracking,'Carrier shipment created via adapter')`,
+    {replacements:{tenantId,id:f.id,from:f.status,carrier:carrierCode,tracking},transaction:tx});
+  });
+  return {shipmentId:claim.shipment.id,providerShipmentId:providerId,trackingCode:tracking,labelUrl:label,status:label?"label_ready":"created"};
+ }catch(error){
+  const unknown=requestStarted||(error instanceof Error&&error.message==="CARRIER_SHIPMENT_CREATE_OUTCOME_UNKNOWN");
+  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET status=:status,last_error=:error,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+   {replacements:{tenantId,id:claim.shipment.id,status:unknown?"outcome_unknown":"failed",error:error instanceof Error?error.message.slice(0,100):"CARRIER_REQUEST_FAILED"},transaction:tx}));
+  throw error;
+ }
 }

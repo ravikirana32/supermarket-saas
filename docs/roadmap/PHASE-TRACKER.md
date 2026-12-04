@@ -3425,3 +3425,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P550 — Exchange customer payment reconciliation worker
 - Added a background worker for exchange customer-due payment-link reconciliation with tenant service-user scope, bounded polling/batch and attempt cooldown.
 - GAP-211 remains PARTIAL; provider/runtime acceptance remains open.
+
+
+## P551 — Exchange replacement carrier booking
+- Added carrier adapter booking for exchange replacement fulfilments, source-specific carrier shipment identity, provider lookup recovery and store/MFA-protected endpoint.
+- GAP-211 remains PARTIAL; carrier sandbox/runtime acceptance remains outstanding.
