@@ -2273,3 +2273,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P578 — Customer-selected return scope
 - Customer Mobile now lets customers select eligible return lines and per-line quantities for completed paid orders. The client uses server-computed remaining quantities and sends only the selected line scope through authenticated or guest APIs; non-completed cancellation remains available.
 - GAP-211 remains PARTIAL; Expo/device/API/concurrency acceptance remains deferred.
+
+
+## P579 — Durable customer return/cancellation request idempotency
+- Customer Mobile persists cancellation/return request state and idempotency key before network submission. The fingerprint scopes tenant, store, order, guest/auth mode, reason and selected return line IDs/quantities; unchanged retries reuse the key and successful submissions clear only the scoped record.
+- GAP-211 remains PARTIAL; Expo/SecureStore/API/concurrency acceptance remains deferred.

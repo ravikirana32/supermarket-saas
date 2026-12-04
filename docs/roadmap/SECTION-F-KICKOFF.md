@@ -1113,3 +1113,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P578 implementation update — 2026-12-04
 - Completed paid orders now open a Customer Mobile return workflow. Customers select returnable items and quantities using server-computed remaining values; authenticated and guest submissions include the selected line scope rather than defaulting to all lines.
 - GAP-211 remains PARTIAL; local build/API/concurrency acceptance remains outstanding.
+
+
+## P579 implementation update — 2026-12-04
+- Customer Mobile return/cancellation requests now persist a scoped idempotency key and complete request body before network submission. Same draft retries reuse the key; successful submission clears only the scoped request.
+- GAP-211 remains PARTIAL; device/API/concurrency acceptance remains outstanding.

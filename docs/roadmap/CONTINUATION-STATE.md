@@ -802,3 +802,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Customer Mobile now supports selected return lines and per-line quantities for completed paid orders. Remaining quantities are server-derived; only selected scope is submitted through authenticated/guest APIs. In-progress order cancellation remains supported.
 - GAP-211 remains PARTIAL. Contract authored but not executed; Expo/device/API/concurrency acceptance remains deferred.
 - Next phase: P579. Continue from current main without replaying earlier phases.
+
+
+## P579 checkpoint
+- Customer Mobile cancellation/return requests now persist complete request body and scoped idempotency key before network submission; unchanged retries reuse it, success clears the scoped record. Applies to selected return-line requests and cancellation requests for eligible in-progress orders.
+- GAP-211 remains PARTIAL. Contract authored but not executed; Expo/SecureStore/API/concurrency acceptance remains deferred.
+- Next phase: P580. Continue from current main without replaying earlier phases.

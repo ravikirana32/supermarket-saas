@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const app=fs.readFileSync(new URL("../../../apps/customer-mobile/App.tsx",import.meta.url),"utf8");
+test("P579 customer return and cancellation requests persist a scoped idempotency key before submission",()=>{assert.match(app,/returnRequestStorageKey=\(orderId:string,isGuest:boolean\)/);assert.match(app,/setItemAsync\(requestStorageKey,JSON\.stringify\(\{fingerprint:draftFingerprint,key:idempotencyKey/);});
+test("P579 retries unchanged order return drafts with the same key and clears only after success",()=>{assert.match(app,/saved\?\.fingerprint===draftFingerprint/);assert.match(app,/await SecureStore\.deleteItemAsync\(requestStorageKey\);setNotice\('Cancellation\/return request sent/);assert.match(app,/retry with the same reason and selected items/);});
+test("P579 request fingerprint includes tenant, store, order, guest mode, reason and selected return lines",()=>{assert.match(app,/JSON\.stringify\(\{tenant,storeId:store\?\.storeId\?\?null,orderId,isGuest,reason:cancellationReason\.trim\(\),returnLines:returnLines\?\?null\}\)/);});

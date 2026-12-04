@@ -2887,3 +2887,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P578 implementation update — Customer-selected return scope
 - Added multi-line customer return selection and quantity inputs bounded by server-computed remaining quantities; authenticated and guest routes receive only the selected return scope. Completed orders no longer default to returning every order line from the customer app.
 - GAP-211 remains PARTIAL. No global gap-count/status promotion is made; local device/API/concurrency acceptance remains outstanding.
+
+
+## P579 implementation update — Durable customer return/cancellation request idempotency
+- Added tenant/store/order/customer-mode scoped idempotency for return/cancellation requests, persisting full request contents before submission and reusing keys for unchanged retries after ambiguous failures.
+- GAP-211 remains PARTIAL. No global gap-count/status promotion is made; mobile/API/concurrency acceptance remains outstanding.
