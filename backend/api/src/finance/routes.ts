@@ -10,7 +10,7 @@ import {createSupplierTdsCertificate,verifySupplierTdsCertificate,revokeSupplier
 import {createSupplierTdsRule,listSupplierTdsRules,previewSupplierTds} from "./supplier-tds-governance-service.js";
 import {exportSupplierTdsRegister,getSupplierTdsFilingReadiness} from "./supplier-tds-register-service.js";
 import {previewGstHsnBackfill,createGstHsnBackfillRequest,reviewGstHsnBackfillRequest,listGstHsnBackfillRequests} from "./gst-hsn-backfill-service.js";
-import {listSupplierInvoiceRcmReviewQueue,reviewSupplierInvoiceRcmLine} from "./supplier-invoice-rcm-review-service.js";
+import {listSupplierInvoiceRcmReviewQueue,reviewSupplierInvoiceRcmLine,createSupplierInvoiceRcmAssessment} from "./supplier-invoice-rcm-review-service.js";
 import {createSupplierDebitNoteClaim,listSupplierDebitNoteClaims,respondToSupplierDebitNoteClaim,settleSupplierDebitNoteClaim} from "./supplier-debit-note-claim-service.js";
 import {z} from "zod";
 import {createAccountingExport,listAccountingExportRuns} from "./accounting-export-service.js";
@@ -433,6 +433,16 @@ financeRouter.post("/finance/supplier-invoice-lines/:lineId/rcm-review",requireT
  try{const id=z.string().uuid().safeParse(req.params.lineId),p=z.object({decision:z.enum(["applicable","not_applicable"]),note:z.string().trim().min(5).max(500)}).strict().safeParse(req.body);
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
   return res.json({data:await reviewSupplierInvoiceRcmLine(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
+ }catch(e){return next(e);}
+});
+financeRouter.post("/finance/supplier-invoice-lines/:lineId/rcm-assessment",requireTenantPermission("finance.invoice.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.lineId),p=z.object({
+  taxableBaseMinor:z.string().regex(/^\\d{1,14}$/),cgstMinor:z.string().regex(/^\\d{1,14}$/),sgstMinor:z.string().regex(/^\\d{1,14}$/),
+  igstMinor:z.string().regex(/^\\d{1,14}$/),cessMinor:z.string().regex(/^\\d{1,14}$/),
+  itcTreatment:z.enum(["eligible","ineligible"]),calculationReference:z.string().trim().min(4).max(240),note:z.string().trim().min(5).max(500)
+ }).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.status(201).json({data:await createSupplierInvoiceRcmAssessment(req.tenant!.tenantId,req.auth!.userId,id.data,p.data)});
  }catch(e){return next(e);}
 });
 financeRouter.get("/finance/supplier-tds-certificates",requireTenantPermission("finance.invoice.manage"),async(req,res,next)=>{
