@@ -527,3 +527,7 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P455 implementation update — 2026-12-04
 - Added transactional, idempotent RCM accrual journal posting after independent applicability review and tax assessment; configured component liability/offset account types are validated and invoice FX snapshot is applied. Posting evidence is tenant-scoped and append-only; Store Admin exposes the action.
 - GAP-203 remains PARTIAL. This does not verify statutory rates, remit GST, determine legal ITC eligibility or file returns. Local migration/build/PostgreSQL/RLS/concurrency/FX/accounting/API/browser acceptance remains owner-deferred.
+
+## Section F — P456 implementation update — 2026-12-04
+- Added maker-checker RCM payment requests with challan/payment references, liability allocations, bank account validation, outstanding balance revalidation and transactional liability-clearing/bank-credit journal posting; Store Admin exposes the workflow.
+- Records an external payment already made and does not initiate a bank transfer or verify GSTN challans. GAP-203 remains PARTIAL for government verification, statutory return disclosure/filing and tax-owner acceptance. Local migration/build/PostgreSQL/RLS/concurrency/API/browser acceptance remains owner-deferred.
