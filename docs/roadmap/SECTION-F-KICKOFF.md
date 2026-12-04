@@ -1178,3 +1178,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P591 implementation update — 2026-12-04
 - Exchange refund confirmation now serializes provider reference consumption and rejects reuse. Database partial unique index enforces the invariant; migration stops for manual review if historical duplicates exist.
 - GAP-211 remains PARTIAL.
+
+
+## P592 implementation update — 2026-12-04
+- Confirmed exchange refund evidence now correlates exact settlement amount and currency with the immutable refund-confirmed event, provider refund reference and payload hash, as well as the original payment reference.
+- GAP-211 remains PARTIAL.

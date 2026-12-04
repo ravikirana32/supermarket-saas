@@ -2311,8 +2311,10 @@ export async function listExchangeLifecycleReconciliation(tenantId:string,limit=
  FROM commerce.order_exchange_settlement_payment_attempts a WHERE a.tenant_id=q.tenant_id AND a.settlement_id=s.id) pa ON true
  LEFT JOIN LATERAL(SELECT count(*) FILTER(WHERE x.status='confirmed') AS confirmed_count,
  COALESCE(sum(x.amount_minor) FILTER(WHERE x.status='confirmed'),0)::text AS confirmed_amount,
- count(*) FILTER(WHERE x.status='confirmed' AND (x.provider_refund_reference IS NULL OR x.confirmed_at IS NULL OR
-  NOT EXISTS(SELECT 1 FROM commerce.order_exchange_settlement_refund_events ev WHERE ev.tenant_id=x.tenant_id AND ev.refund_id=x.id AND ev.event_type='refund_confirmed') OR
+ count(*) FILTER(WHERE x.status='confirmed' AND (x.provider_refund_reference IS NULL OR x.confirmed_at IS NULL OR x.payload_hash IS NULL OR
+  x.amount_minor<>s.amount_minor OR upper(x.currency_code)<>upper(s.currency_code) OR
+  NOT EXISTS(SELECT 1 FROM commerce.order_exchange_settlement_refund_events ev WHERE ev.tenant_id=x.tenant_id AND ev.refund_id=x.id
+   AND ev.event_type='refund_confirmed' AND ev.provider_reference=x.provider_refund_reference AND ev.payload_hash=x.payload_hash) OR
   x.original_payment_reference IS DISTINCT FROM (SELECT op.provider_reference FROM commerce.order_payments op
    WHERE op.tenant_id=q.tenant_id AND op.order_id=q.order_id AND op.status='confirmed' AND op.provider_code='razorpay'
    ORDER BY op.updated_at DESC,op.id DESC LIMIT 1))) AS evidence_issue_count,

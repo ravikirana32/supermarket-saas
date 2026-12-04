@@ -3630,3 +3630,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P591 — Exchange refund provider-reference uniqueness
 - Added advisory-lock serialization and tenant-scoped unique index for provider refund references, with fail-safe historical duplicate preflight.
 - GAP-211 remains PARTIAL; source contract authored, not executed.
+
+
+## P592 — Exchange refund event-to-settlement evidence convergence
+- Strengthened confirmed exchange refund evidence checks for exact settlement amount/currency and event/provider-reference/payload-hash correlation.
+- GAP-211 remains PARTIAL; source contract authored, not executed.
