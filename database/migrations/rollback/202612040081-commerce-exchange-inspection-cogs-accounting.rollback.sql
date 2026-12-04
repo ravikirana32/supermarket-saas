@@ -1,0 +1,5 @@
+BEGIN;
+DROP INDEX commerce.order_exchange_inspection_accounting_queue_idx;
+ALTER TABLE commerce.order_exchange_inspection_inventory_effects
+ DROP COLUMN accounting_posted_at,DROP COLUMN accounting_error,DROP COLUMN journal_entry_id,DROP COLUMN accounting_status;
+COMMIT;

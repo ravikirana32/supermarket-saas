@@ -2038,3 +2038,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P531 — Exchange return restock inventory effects
 - Exchange inspection completion now creates durable per-line inventory effects. A bounded MFA-protected store processor posts restock receipts through the inventory service using exact warehouse/location/batch and stable inspection-line idempotency; failed effects remain retryable and legacy missing-destination lines require manual review.
 - Disposal effects remain separate for finance posting and are not received into saleable stock. GAP-211 remains PARTIAL.
+
+
+## P532 — Ecommerce exchange return COGS and disposal accounting
+- Added finance/MFA-gated accounting for completed exchange inspection effects. Restocked exchange returns debit inventory asset 1200; disposed returns debit inventory shrinkage 5400; both credit original COGS 5000 using original ecommerce inventory issue cost and cumulative allocation across prior confirmed returns/exchanges.
+- Same-order/variant chronology guard and per-inspection-line journal identity prevent duplicate or out-of-order cost recognition. GAP-211 remains PARTIAL; customer due/refund provider execution and replacement fulfilment remain open.

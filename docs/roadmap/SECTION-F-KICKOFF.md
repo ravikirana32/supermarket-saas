@@ -875,3 +875,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P531 implementation update — 2026-12-04
 - Completing exchange inspection creates durable restock/disposal effect records. Store staff can process restock receipts through inventory with exact destination/batch and idempotent line identity; legacy missing destinations are flagged for manual review.
 - Disposal is not treated as saleable stock and remains pending finance accounting. GAP-211 remains PARTIAL.
+
+
+## P532 implementation update — 2026-12-04
+- Finance can post completed exchange inspection accounting after the exchange difference is settled. Restocked units debit inventory 1200; disposed units debit shrinkage 5400; both reverse original COGS 5000 with cumulative cost allocation and chronology controls.
+- GAP-211 remains PARTIAL; provider collection/refund and replacement fulfilment remain open.

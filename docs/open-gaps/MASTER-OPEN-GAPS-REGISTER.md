@@ -2657,3 +2657,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P531 implementation update — Exchange restock inventory posting
 - Exchange inspection completion now emits durable per-line inventory effect records. Restock receipts are posted using inventory service with stable idempotency and destination evidence; failures remain retryable and legacy missing-destination rows require manual review. Disposal remains a separate finance effect.
 - GAP-211 remains PARTIAL. No runtime validation or global gap-count/status promotion is claimed.
+
+
+## P532 implementation update — Exchange return COGS and disposal journals
+- Added finance-controlled accounting for exchange restock/disposal effects: inventory asset 1200 for restock, shrinkage 5400 for disposal, and COGS credit 5000 at original ecommerce issue cost. Cumulative allocation and same-order/variant chronology controls are included.
+- GAP-211 remains PARTIAL. Provider payment/refund execution and replacement fulfilment remain outstanding; no runtime/finance acceptance or global gap-count promotion is claimed.

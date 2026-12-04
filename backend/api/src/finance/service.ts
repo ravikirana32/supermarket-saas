@@ -2074,3 +2074,90 @@ export async function postSupplierTdsPaymentJournalInTransaction(tx:any,tenantId
   sourceType:"supplier_tds_payment",sourceId:input.requestId,currencyCode:input.currencyCode,lines,post:true});
  return {...journal,totalMinor:total.toString(),replayed:false};
 }
+
+export async function postExchangeInspectionReturnAccounting(tenantId:string,userId:string,quoteId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",{replacements:{key:tenantId+":exchange-inspection-accounting:"+quoteId},transaction:tx});
+  const quote=await sequelize.query<any>(`SELECT q.id,q.order_id AS "orderId",q.store_id AS "storeId",q.currency_code AS "currencyCode",
+   q.status,s.status AS "settlementStatus"
+   FROM commerce.order_exchange_quotes q JOIN commerce.order_exchange_settlements s ON s.quote_id=q.id AND s.tenant_id=q.tenant_id
+   WHERE q.tenant_id=:tenantId AND q.id=:quoteId FOR UPDATE OF q,s`,
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  if(!quote.length)throw fail("ORDER_EXCHANGE_QUOTE_NOT_FOUND",404);
+  if(quote[0].status!=="inspection_complete")throw fail("EXCHANGE_INSPECTION_NOT_COMPLETE",409);
+  if(quote[0].settlementStatus!=="settled")throw fail("EXCHANGE_PRICE_DIFFERENCE_NOT_SETTLED",409);
+  const effects=await sequelize.query<any>(`SELECT e.id,e.inspection_line_id AS "inspectionLineId",e.effect_type AS "effectType",
+   l.quantity::text AS quantity,l.disposition,l.created_at AS "createdAt",l.note,ol.variant_id AS "variantId"
+   FROM commerce.order_exchange_inspection_inventory_effects e
+   JOIN commerce.order_exchange_inspection_lines l ON l.id=e.inspection_line_id AND l.tenant_id=e.tenant_id
+   JOIN commerce.order_lines ol ON ol.id=l.order_line_id AND ol.tenant_id=l.tenant_id
+   WHERE e.tenant_id=:tenantId AND l.quote_id=:quoteId AND e.accounting_status IN ('pending','failed')
+    AND ((e.effect_type='restock_receipt' AND e.status='posted') OR (e.effect_type='disposal_accounting' AND e.status='pending'))
+   ORDER BY l.created_at,l.id FOR UPDATE OF e`,
+   {replacements:{tenantId,quoteId},type:QueryTypes.SELECT,transaction:tx});
+  const posted:any[]=[];
+  for(const line of effects){
+   const earlierPending=await sequelize.query<any>(`SELECT 1 FROM commerce.order_exchange_inspection_inventory_effects pe
+    JOIN commerce.order_exchange_inspection_lines pl ON pl.id=pe.inspection_line_id AND pl.tenant_id=pe.tenant_id
+    JOIN commerce.order_exchange_quotes pq ON pq.id=pl.quote_id AND pq.tenant_id=pl.tenant_id
+    JOIN commerce.order_exchange_settlements ps ON ps.quote_id=pq.id AND ps.tenant_id=pq.tenant_id
+    JOIN commerce.order_lines pol ON pol.id=pl.order_line_id AND pol.tenant_id=pl.tenant_id
+    WHERE pe.tenant_id=:tenantId AND pq.order_id=:orderId AND pol.variant_id=:variantId
+     AND pq.status='inspection_complete' AND ps.status='settled' AND pe.accounting_status<>'posted'
+     AND (pl.created_at<:createdAt OR (pl.created_at=:createdAt AND pl.id<:lineId)) LIMIT 1`,
+    {replacements:{tenantId,orderId:quote[0].orderId,variantId:line.variantId,createdAt:line.createdAt,lineId:line.inspectionLineId},type:QueryTypes.SELECT,transaction:tx});
+   if(earlierPending.length)throw fail("EXCHANGE_RETURN_COGS_EARLIER_EFFECT_PENDING",409);
+   const issue=await getInventoryIssueCostInTransaction(tx,tenantId,"ecommerce_order",quote[0].orderId,String(quote[0].currencyCode).trim(),String(line.createdAt).slice(0,10),line.variantId);
+   if(!issue.movementCount||BigInt(issue.issuedMilli)<=0n)throw fail("EXCHANGE_ORIGINAL_STOCK_ISSUE_NOT_FOUND",409);
+   const [whole,frac=""]=String(line.quantity).split("."),qty=BigInt(whole)*1000n+BigInt((frac+"000").slice(0,3));
+   if(qty<=0n||qty>BigInt(issue.issuedMilli))throw fail("EXCHANGE_RETURN_COGS_QUANTITY_INVALID",409);
+   const prior=await sequelize.query<any>(`SELECT
+    (COALESCE((SELECT round(sum(rl.quantity)*1000)::bigint FROM commerce.order_return_lines rl
+      JOIN commerce.order_cancellation_requests rr ON rr.id=rl.request_id AND rr.tenant_id=rl.tenant_id
+      JOIN commerce.order_refunds rf ON rf.id=rr.refund_id AND rf.tenant_id=rr.tenant_id AND rf.status='confirmed'
+      WHERE rl.tenant_id=:tenantId AND rl.order_id=:orderId AND rl.variant_id=:variantId AND rl.status IN ('restocked','disposed')
+       AND (rl.processed_at<:createdAt OR (rl.processed_at=:createdAt AND rl.id<:lineId))),0)
+     +COALESCE((SELECT round(sum(pl.quantity)*1000)::bigint FROM commerce.order_exchange_inspection_lines pl
+      JOIN commerce.order_exchange_quotes pq ON pq.id=pl.quote_id AND pq.tenant_id=pl.tenant_id
+      JOIN commerce.order_exchange_settlements ps ON ps.quote_id=pq.id AND ps.tenant_id=pq.tenant_id AND ps.status='settled'
+      JOIN commerce.order_exchange_inspection_inventory_effects pe ON pe.inspection_line_id=pl.id AND pe.tenant_id=pl.tenant_id AND pe.accounting_status='posted'
+      JOIN commerce.order_lines pol ON pol.id=pl.order_line_id AND pol.tenant_id=pl.tenant_id
+      WHERE pl.tenant_id=:tenantId AND pq.order_id=:orderId AND pol.variant_id=:variantId AND (pl.created_at<:createdAt OR (pl.created_at=:createdAt AND pl.id<:lineId))),0))::text AS prior_milli,
+    COALESCE((SELECT sum(jl.credit_minor) FROM finance.journal_entries j
+      JOIN finance.journal_lines jl ON jl.journal_entry_id=j.id AND jl.tenant_id=j.tenant_id
+      JOIN finance.accounts a ON a.id=jl.account_id AND a.tenant_id=jl.tenant_id AND a.code='5000'
+      WHERE j.tenant_id=:tenantId AND j.status='posted' AND jl.credit_minor>0 AND (
+       (j.source_type IN ('commerce_return_cogs','commerce_return_disposal_loss') AND EXISTS(
+        SELECT 1 FROM commerce.order_return_lines prl JOIN commerce.order_cancellation_requests pr ON pr.id=prl.request_id AND pr.tenant_id=prl.tenant_id
+        JOIN commerce.order_refunds pf ON pf.id=pr.refund_id AND pf.tenant_id=pr.tenant_id AND pf.status='confirmed'
+        WHERE prl.id::text=j.source_id AND prl.tenant_id=:tenantId AND prl.order_id=:orderId AND prl.variant_id=:variantId AND prl.processed_at<:createdAt))
+       OR
+       (j.source_type IN ('commerce_exchange_return_cogs','commerce_exchange_disposal_loss') AND EXISTS(
+        SELECT 1 FROM commerce.order_exchange_inspection_lines pl JOIN commerce.order_exchange_quotes pq ON pq.id=pl.quote_id AND pq.tenant_id=pl.tenant_id
+        JOIN commerce.order_exchange_settlements ps ON ps.quote_id=pq.id AND ps.tenant_id=pq.tenant_id AND ps.status='settled'
+        JOIN commerce.order_lines pol ON pol.id=pl.order_line_id AND pol.tenant_id=pl.tenant_id
+        JOIN commerce.order_exchange_inspection_inventory_effects pe ON pe.inspection_line_id=pl.id AND pe.tenant_id=pl.tenant_id AND pe.accounting_status='posted'
+        WHERE pl.id::text=j.source_id AND pl.tenant_id=:tenantId AND pq.order_id=:orderId AND pol.variant_id=:variantId AND pl.created_at<:createdAt))
+      )),0)::text AS prior_cost`,
+    {replacements:{tenantId,orderId:quote[0].orderId,variantId:line.variantId,createdAt:line.createdAt,lineId:line.inspectionLineId},type:QueryTypes.SELECT,transaction:tx});
+   const cumulative=BigInt(prior[0].prior_milli)+qty;if(cumulative>BigInt(issue.issuedMilli))throw fail("EXCHANGE_RETURN_COGS_CUMULATIVE_QUANTITY_EXCEEDED",409);
+   const target=(BigInt(issue.costMinor)*cumulative+BigInt(issue.issuedMilli)/2n)/BigInt(issue.issuedMilli),delta=target-BigInt(prior[0].prior_cost);
+   if(delta<0n)throw fail("EXCHANGE_RETURN_COGS_ALLOCATION_INVALID",409);
+   let journalId:string|null=null;
+   if(delta>0n){
+    const entry=await createJournalInTransaction(tx,tenantId,userId,{entryDate:String(line.createdAt).slice(0,10),
+     description:(line.disposition==='restock'?'Ecommerce exchange returned inventory COGS reversal ':'Ecommerce exchange disposal loss reclassification ')+line.inspectionLineId,
+     reference:line.inspectionLineId,sourceType:line.disposition==='restock'?'commerce_exchange_return_cogs':'commerce_exchange_disposal_loss',
+     sourceId:line.inspectionLineId,currencyCode:String(quote[0].currencyCode).trim(),lines:[
+      {accountCode:line.disposition==='restock'?'1200':'5400',storeId:quote[0].storeId,debitMinor:delta.toString(),creditMinor:"0",description:line.disposition==='restock'?'Exchange returned goods inventory at original cost':'Exchange disposed goods loss at original cost'},
+      {accountCode:"5000",storeId:quote[0].storeId,debitMinor:"0",creditMinor:delta.toString(),description:"Reclassify original ecommerce exchange COGS"}
+     ],post:true});
+    journalId=entry.id;
+   }
+   await sequelize.query("UPDATE commerce.order_exchange_inspection_inventory_effects SET accounting_status='posted',journal_entry_id=:journal,accounting_error=NULL,accounting_posted_at=now(),updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
+    {replacements:{tenantId,id:line.id,journal:journalId},transaction:tx});
+   posted.push({inspectionLineId:line.inspectionLineId,effectType:line.effectType,journalEntryId:journalId,cogsMinor:delta.toString()});
+  }
+  return {quoteId,postedCount:posted.length,items:posted};
+ });
+}

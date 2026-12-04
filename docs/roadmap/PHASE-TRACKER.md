@@ -3331,3 +3331,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P531 — Exchange return restock inventory effects
 - Added durable inspection inventory effects and a bounded MFA-protected processor for restock receipts. Inventory movement identity is retained; failed effects are retryable and disposal remains a separate finance effect.
 - GAP-211 remains PARTIAL; disposal COGS, customer settlement and replacement fulfilment remain open.
+
+
+## P532 — Ecommerce exchange return COGS and disposal accounting
+- Added finance journal posting for exchange restock/disposal effects with original-cost cumulative allocation, 1200/5400 debit classification, 5000 COGS credit, settlement gate and chronology guard.
+- GAP-211 remains PARTIAL; provider payment/refund and replacement fulfilment remain open.
