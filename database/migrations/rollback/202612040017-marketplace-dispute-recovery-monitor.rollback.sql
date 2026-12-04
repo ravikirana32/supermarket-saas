@@ -1,0 +1,8 @@
+BEGIN;
+DROP POLICY IF EXISTS parent_order_children_platform_read ON marketplace.parent_order_children;
+DROP POLICY IF EXISTS parent_payment_attempts_platform_read ON marketplace.parent_payment_attempts;
+DROP POLICY IF EXISTS parent_order_disputes_platform_read ON marketplace.parent_order_disputes;
+DROP POLICY IF EXISTS parent_order_dispute_recovery_events_platform_read ON marketplace.parent_order_dispute_recovery_events;
+DROP POLICY IF EXISTS parent_order_dispute_recoveries_platform_read ON marketplace.parent_order_dispute_recoveries;
+DROP TABLE IF EXISTS marketplace.parent_order_dispute_recovery_reservations;
+COMMIT;

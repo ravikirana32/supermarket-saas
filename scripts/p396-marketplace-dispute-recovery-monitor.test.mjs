@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const service=fs.readFileSync(new URL("../backend/api/src/marketplace/razorpay-route-service.ts",import.meta.url),"utf8");
+const admin=fs.readFileSync(new URL("../backend/api/src/marketplace/razorpay-route-admin-routes.ts",import.meta.url),"utf8");
+const panel=fs.readFileSync(new URL("../apps/superadmin/src/MarketplaceDisputeRecoveryPanel.tsx",import.meta.url),"utf8");
+const main=fs.readFileSync(new URL("../apps/superadmin/src/main.tsx",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../database/migrations/202612040017-marketplace-dispute-recovery-monitor.sql",import.meta.url),"utf8");
+test("P396 links payout reservations to parent payment attempts",()=>{assert.match(service,/parent_order_dispute_recovery_reservations/);assert.match(service,/status='applied'/);assert.match(migration,/parent_payment_attempt_id/);});
+test("P396 exposes platform-authorized queue, events and reconciliation actions",()=>{assert.match(admin,/platform\/marketplace\/dispute-recoveries/);assert.match(admin,/recoverMarketplaceDisputeSellerTransfers/);assert.match(admin,/reconcileMarketplaceRazorpayOrder/);});
+test("P396 includes a Superadmin monitor panel and navigation tab",()=>{assert.match(main,/marketplace-dispute-recovery/);assert.match(panel,/seller dispute recovery/);assert.match(panel,/Retry seller transfer recovery/);});
+test("P396 adds platform read RLS without removing customer RLS",()=>{assert.match(migration,/parent_order_dispute_recoveries_platform_read/);assert.match(migration,/parent_order_dispute_recovery_reservations_platform_read/);assert.match(migration,/parent_order_dispute_recovery_reservations_user_policy/);});

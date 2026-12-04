@@ -2,7 +2,7 @@ import {Router} from "express";
 import {z} from "zod";
 import {requireAuth,requireRecentMfa} from "../auth/middleware.js";
 import {requirePlatformPermission} from "../platform/authorization.js";
-import {configureRouteAccount,executeMarketplaceParentRefund} from "./razorpay-route-service.js";
+import {configureRouteAccount,executeMarketplaceParentRefund,recoverMarketplaceDisputeSellerTransfers} from "./razorpay-route-service.js";
 import {reconcileMarketplaceRazorpayOrder} from "./razorpay-reconciliation-service.js";
 import {runMarketplaceSagaRecovery} from "./service.js";
 import {listLegacySagaReviewCandidates,recordLegacySagaReview} from "./legacy-saga-review-service.js";
@@ -63,6 +63,76 @@ marketplaceRouteAdminRouter.get("/platform/marketplace/orders",requirePlatformPe
  }catch(e){return next(e);}
 });
 
+marketplaceRouteAdminRouter.get("/platform/marketplace/dispute-recoveries",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
+ try{
+  const p=z.object({status:z.enum(["all","creating","outcome_unknown","pending","confirmed","seller_receivable","attention_required","resolved"]).default("all"),
+   search:z.string().trim().max(120).optional(),limit:z.coerce.number().int().min(1).max(100).default(50),offset:z.coerce.number().int().min(0).max(100000).default(0)}).safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  const data=await sequelize.transaction(async tx=>{
+   await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+   const pattern=p.data.search?("%"+p.data.search+"%"):null;
+   const rows=await sequelize.query<any>(`SELECT r.id,r.parent_dispute_id AS "parentDisputeId",r.parent_order_id AS "parentOrderId",
+    p.order_number AS "parentOrderNumber",r.user_id AS "userId",r.tenant_id AS "tenantId",r.store_id AS "storeId",
+    c.store_name AS "storeName",d.provider_code AS "providerCode",d.provider_dispute_id AS "providerDisputeId",
+    r.dispute_amount_minor::text AS "disputeAmountMinor",r.reversal_amount_minor::text AS "reversalAmountMinor",
+    r.shortfall_amount_minor::text AS "shortfallAmountMinor",r.reserved_amount_minor::text AS "reservedAmountMinor",
+    r.currency_code AS "currencyCode",r.status,r.provider_reversal_id AS "providerReversalId",r.failure_code AS "failureCode",
+    r.created_at AS "createdAt",r.updated_at AS "updatedAt",COALESCE(res.items,'[]'::jsonb) AS reservations,
+    COUNT(*) OVER()::int AS "totalCount"
+   FROM marketplace.parent_order_dispute_recoveries r
+   JOIN marketplace.parent_order_disputes d ON d.id=r.parent_dispute_id
+   JOIN marketplace.parent_orders p ON p.id=r.parent_order_id AND p.user_id=r.user_id
+   LEFT JOIN marketplace.parent_order_children c ON c.id=r.parent_child_id AND c.parent_order_id=r.parent_order_id AND c.user_id=r.user_id
+   LEFT JOIN LATERAL(SELECT jsonb_agg(jsonb_build_object('id',v.id,'attemptId',v.parent_payment_attempt_id,'amountMinor',v.amount_minor::text,
+    'status',v.status,'attemptStatus',a.status,'createdAt',v.created_at) ORDER BY v.created_at DESC) items
+    FROM marketplace.parent_order_dispute_recovery_reservations v JOIN marketplace.parent_payment_attempts a
+     ON a.id=v.parent_payment_attempt_id AND a.user_id=v.user_id WHERE v.recovery_id=r.id AND v.user_id=r.user_id) res ON true
+   WHERE (:status='all' OR r.status=:status) AND (:pattern IS NULL OR p.order_number ILIKE :pattern
+    OR r.parent_order_id::text ILIKE :pattern OR r.tenant_id::text ILIKE :pattern OR d.provider_dispute_id ILIKE :pattern OR c.store_name ILIKE :pattern)
+   ORDER BY r.updated_at DESC,r.id LIMIT :limit OFFSET :offset`,
+   {replacements:{status:p.data.status,pattern,limit:p.data.limit,offset:p.data.offset},type:QueryTypes.SELECT,transaction:tx});
+   const summary=await sequelize.query<any>(`SELECT count(*)::int total,
+    count(*) FILTER(WHERE status='seller_receivable')::int "sellerReceivable",
+    count(*) FILTER(WHERE status='outcome_unknown')::int "outcomeUnknown",
+    count(*) FILTER(WHERE status='pending')::int pending,
+    count(*) FILTER(WHERE status='attention_required')::int "attentionRequired",
+    COALESCE(sum(shortfall_amount_minor),0)::text "shortfallMinor",
+    COALESCE(sum(reserved_amount_minor),0)::text "reservedMinor"
+    FROM marketplace.parent_order_dispute_recoveries`,{type:QueryTypes.SELECT,transaction:tx});
+   const total=Number(rows[0]?.totalCount??0);
+   return {items:rows.map(({totalCount,...row})=>row),page:{limit:p.data.limit,offset:p.data.offset,total,hasMore:p.data.offset+p.data.limit<total},summary:summary[0]};
+  });
+  return res.json({data});
+ }catch(e){return next(e);}
+});
+marketplaceRouteAdminRouter.get("/platform/marketplace/dispute-recoveries/:recoveryId/events",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.recoveryId);if(!id.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const rows=await sequelize.transaction(async tx=>{await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+   return sequelize.query<any>(`SELECT e.id,e.event_type AS "eventType",e.metadata,e.created_at AS "createdAt"
+    FROM marketplace.parent_order_dispute_recovery_events e JOIN marketplace.parent_order_dispute_recoveries r ON r.id=e.recovery_id
+    WHERE e.recovery_id=:id ORDER BY e.created_at,e.id`,{replacements:{id:id.data},type:QueryTypes.SELECT,transaction:tx});});
+  return res.json({data:rows});
+ }catch(e){return next(e);}
+});
+marketplaceRouteAdminRouter.post("/platform/marketplace/dispute-recoveries/:recoveryId/recover",requireRecentMfa,requirePlatformPermission("platform.marketplace.route.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.recoveryId),p=z.object({userId:z.string().uuid()}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const rows=await sequelize.transaction(async tx=>{await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+   return sequelize.query<any>("SELECT parent_dispute_id AS \"parentDisputeId\" FROM marketplace.parent_order_dispute_recoveries WHERE id=:id",{replacements:{id:id.data},type:QueryTypes.SELECT,transaction:tx});});
+  if(!rows.length)return res.status(404).json({error:"MARKETPLACE_DISPUTE_RECOVERY_NOT_FOUND"});
+  return res.json({data:await recoverMarketplaceDisputeSellerTransfers(p.data.userId,rows[0].parentDisputeId)});
+ }catch(e){return next(e);}
+});
+marketplaceRouteAdminRouter.post("/platform/marketplace/dispute-recovery-reservations/:reservationId/reconcile",requireRecentMfa,requirePlatformPermission("platform.marketplace.route.manage"),async(req,res,next)=>{
+ try{const id=z.string().uuid().safeParse(req.params.reservationId),p=z.object({userId:z.string().uuid()}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const rows=await sequelize.transaction(async tx=>{await sequelize.query("SELECT set_config('app.user_id',:userId,true)",{replacements:{userId:req.auth!.userId},transaction:tx});
+   return sequelize.query<any>(`SELECT parent_order_id AS "parentOrderId" FROM marketplace.parent_order_dispute_recovery_reservations WHERE id=:id`,
+    {replacements:{id:id.data},type:QueryTypes.SELECT,transaction:tx});});
+  if(!rows.length)return res.status(404).json({error:"MARKETPLACE_DISPUTE_RECOVERY_RESERVATION_NOT_FOUND"});
+  return res.json({data:await reconcileMarketplaceRazorpayOrder(p.data.userId,rows[0].parentOrderId,req.auth!.userId)});
+ }catch(e){return next(e);}
+});
 marketplaceRouteAdminRouter.get("/platform/marketplace/route-accounts",requirePlatformPermission("platform.marketplace.route.read"),async(req,res,next)=>{
  try{const p=z.string().uuid().safeParse(req.query.tenantId);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});const rows=await sequelize.transaction(async tx=>{await sequelize.query("SELECT set_config('app.tenant_id',:t,true)",{replacements:{t:p.data},transaction:tx});return sequelize.query('SELECT tenant_id AS "tenantId",store_id AS "storeId",linked_account_id AS "linkedAccountId",commission_bps AS "commissionBps",enabled,updated_at AS "updatedAt" FROM marketplace.razorpay_route_accounts WHERE tenant_id=:t ORDER BY store_id',{replacements:{t:p.data},type:QueryTypes.SELECT,transaction:tx});});return res.json({data:rows});}catch(e){return next(e);}
 });

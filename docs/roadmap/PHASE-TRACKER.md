@@ -2657,3 +2657,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Marketplace split-payout preparation now reserves eligible seller-receivable shortfalls, oldest first, against the same store's future INR seller net proceeds after commission. The Razorpay split amount is reduced by the reserved offset and the allocation snapshot carries the recovery rows.
 - Reservations remain outstanding until the parent payment capture and transfer reconciliation succeed. Successful capture atomically reduces both the receivable and reservation; retries cannot reserve the same amount twice. Failed/ambiguous payment attempts retain reservations for reconciliation rather than prematurely clearing debt.
 - `parent_payment_transfers.recovery_offset_minor` records the deduction for completed transfers; immutable recovery events record reservation and application. GAP-182 remains PARTIAL for platform-wide reserve controls and finance monitoring UI; provider sandbox/runtime acceptance remains owner-deferred.
+
+
+## P396 — Superadmin marketplace dispute recovery monitor
+- Added a platform-authorized cross-tenant queue for marketplace dispute recoveries with parent order, tenant/store, provider dispute, dispute/reversal/shortfall/reserved amounts and status filters/search.
+- Added detail history and MFA-protected actions to retry seller transfer recovery or reconcile the associated payment/payout attempt.
+- Added a reservation ledger linking each future-payout recovery allocation to its marketplace payment attempt. Reservation records are created with the payment attempt, marked applied only after successful capture/transfer reconciliation, and backfilled from P395 allocation snapshots.
+- Added platform-read RLS policies for recovery, event, reservation, dispute and payment-attempt data while retaining customer ownership policies for normal access. GAP-182 remains PARTIAL for expiry-driven reservation release, platform-wide reserve policy, provider sandbox and local acceptance.

@@ -340,3 +340,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Future Razorpay seller payouts now reserve existing seller-receivable shortfalls from the same store before transfer instructions are generated. Commission remains separate; the seller transfer amount is reduced by the recovery offset.
 - Reservation is recorded in the payment allocation snapshot and recovery event log. It is finalized only after payment capture and transfer reconciliation; ambiguous attempts retain the reservation for safe reconciliation.
 - Added `recovery_offset_minor` to transfer ledger rows and rollback migration. GAP-182 remains PARTIAL for platform-wide reserve controls and finance monitoring UI. Local database/provider acceptance remains owner-deferred.
+
+
+## Section F — P396 implementation update — 2026-12-04
+- Added Superadmin marketplace dispute recovery queue, cross-tenant filtering, summary totals, per-recovery event history and MFA-protected retry/reconciliation actions.
+- Future-payout reservations are now linked to payment attempts and visible with attempt status. They are finalized only after capture/transfer reconciliation; existing P395 allocation snapshots are backfilled.
+- Platform read policies are additive and do not remove user-scoped RLS. GAP-182 remains PARTIAL for expiry-driven reservation release, platform-wide reserve policy and provider/runtime acceptance.
