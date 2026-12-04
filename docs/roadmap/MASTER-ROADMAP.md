@@ -2103,3 +2103,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P544 — Bounded exchange accounting backlog processing
 - Added a tenant-scoped operator-triggered backlog processor for settled inspection-complete/fulfilled exchanges with missing replacement-sale journals or pending return accounting effects. It runs the recoverable accounting bundle sequentially with a maximum batch size of 25 and isolated per-quote results.
 - Execution requires finance journal-management permission and recent MFA. This is not a scheduled worker. GAP-211 remains PARTIAL.
+
+
+## P545 — Exchange accounting orchestration worker
+- Added a dedicated worker to poll active tenants and process eligible exchange accounting backlog using the recoverable P541–P544 bundle. Requires a configured tenant service user with active membership, bounded polling/batch settings, one-shot mode and graceful shutdown.
+- Added package command, environment examples and operational runbook. GAP-211 remains PARTIAL; worker deployment and finance/runtime acceptance remain outstanding.

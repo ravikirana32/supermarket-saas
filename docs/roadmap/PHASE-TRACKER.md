@@ -3395,3 +3395,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P544 — Bounded exchange accounting backlog processing
 - Added finance/MFA-protected bounded batch processing for eligible exchange accounting bundles, with per-quote failure isolation and recoverable orchestration.
 - GAP-211 remains PARTIAL; no scheduled worker or runtime acceptance is claimed.
+
+
+## P545 — Exchange accounting orchestration worker
+- Added polling worker, dedicated tenant service-user identity, bounded processing settings, graceful shutdown, package command and runbook.
+- GAP-211 remains PARTIAL; deployment and runtime/finance acceptance remain open.

@@ -940,3 +940,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P544 implementation update — 2026-12-04
 - Added bounded operator-triggered processing for settled exchange accounting backlog, capped at 25 quotes per request and using the recoverable COGS/sale journal orchestrator. Individual failures do not stop the batch.
 - GAP-211 remains PARTIAL; scheduled automation and runtime/finance acceptance remain outstanding.
+
+
+## P545 implementation update — 2026-12-04
+- Added a continuously polling exchange accounting worker with tenant membership scoping, bounded batch/poll settings, one-shot execution, graceful shutdown, package command, environment template and runbook.
+- GAP-211 remains PARTIAL; worker rollout and runtime/finance acceptance remain outstanding.

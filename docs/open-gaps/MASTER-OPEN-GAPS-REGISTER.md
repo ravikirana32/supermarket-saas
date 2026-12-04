@@ -2722,3 +2722,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P544 implementation update — Exchange accounting backlog processor
 - Added operator-triggered, bounded tenant-scoped batch processing for settled exchanges with pending accounting effects or missing replacement-sale journal, using recoverable per-quote orchestration and isolated failures.
 - This is not a scheduled worker. GAP-211 remains PARTIAL; no gap-count/status promotion is made.
+
+
+## P545 implementation update — Exchange accounting background processing
+- Added a dedicated polling worker for settled exchange accounting bundles, configured service-user membership checks, bounded batch/poll settings, graceful shutdown, package script and runbook.
+- GAP-211 remains PARTIAL; no production deployment, finance acceptance or gap-count/status promotion is claimed.
