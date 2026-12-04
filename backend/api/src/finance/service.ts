@@ -1972,6 +1972,7 @@ export async function postSupplierInvoiceRcmAssessmentJournal(tenantId:string,us
   for(const [name,amount] of components){
    if(amount<=0n)continue;
    const mapping=input.accounts[name];
+   if(mapping.liabilityAccountCode===mapping.offsetAccountCode)throw fail("SUPPLIER_INVOICE_RCM_ACCOUNT_MAPPING_COLLISION",400);
    if(accountTypes.get(mapping.liabilityAccountCode)!=="liability")throw fail("SUPPLIER_INVOICE_RCM_LIABILITY_ACCOUNT_INVALID",400);
    if(accountTypes.get(mapping.offsetAccountCode)!==expectedOffset)throw fail("SUPPLIER_INVOICE_RCM_OFFSET_ACCOUNT_INVALID",400);
    const converted=BigInt(convertMinor283(amount.toString(),String(row.exchangeRate)));
