@@ -1477,3 +1477,14 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added amount/currency format and identity checks for optional provider snapshot fields before synchronization.
 - Source contract authored, not executed; verify provider field formats in sandbox. No global GAP classifications changed.
 - Next phase: P642.
+
+
+## Section F — P643 delivered scope
+- Added regression coverage for the P642 provider snapshot regex correction, including positive assertions for the intended source expressions and negative assertions for their over-escaped predecessors.
+- Contract authored, not executed; local test/build, PostgreSQL/RLS and provider sandbox acceptance remain owner-deferred. No global GAP classifications changed.
+- Next phase: P644.
+
+## Section F — P644 delivered scope
+- Provider snapshot currency values must be canonical uppercase three-letter codes before they can be compared with the stored dispute currency. This avoids silently accepting malformed casing at the provider boundary.
+- Source contract authored, not executed. Provider compatibility and local validation remain owner-deferred; no global GAP classifications changed.
+- Next phase: P645.
