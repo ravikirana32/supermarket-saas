@@ -3578,3 +3578,7 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 ## Section F — P761 recovery access-audit review note — 2026-12-05
 - Superadmin can now review bounded recovery access-audit entries by actor, action and time window; audit-history reads also generate access-audit records.
 - This closes a platform observability/review capability slice only. It does not resolve commerce settlement, supplier statutory filing, delivery, returns/exchanges or other functional gaps, and no aggregate GAP count is recalculated by this change.
+
+
+## Section F — P762 recovery audit UI note — 2026-12-05
+- Superadmin recovery operations now expose an on-demand audit history view for recent access events. This is operational visibility; no commerce functional gap status or aggregate count is changed.

@@ -1733,3 +1733,9 @@ Next product phase: P740
 - Added permission-protected, bounded recovery access-audit history with actor/action filters, a 1–365 day window and deterministic pagination. Reads are themselves audited.
 - Added a chronological index and focused source-contract coverage. Contract authored, not executed; migration, runtime, permission and browser acceptance remain owner-deferred. No functional GAP status promotion.
 - Latest completed phase: P761. Next phase: P762.
+
+
+## Section F — P762 delivered scope
+- Superadmin Recovery Incidents now provides an on-demand access-audit history view backed by the P761 permission-protected API, showing timestamp, actor, action and metadata.
+- Added UI source-contract coverage. Contract authored, not executed; browser, responsive and integrated API acceptance remain owner-deferred. No functional GAP status promotion.
+- Latest completed phase: P762. Next phase: P763.

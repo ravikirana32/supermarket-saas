@@ -1985,3 +1985,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Returned fields are limited to audit identity, actor, action, metadata and timestamp. Every audit-history read is itself recorded as `access_audit_list` with bounded filter metadata and result count.
 - Added a created-at/id index and a focused P761 source-contract test. Test authored but not executed; migration, database query performance, permission/runtime and browser acceptance remain owner-deferred. No functional GAP is marked resolved solely by this platform observability increment.
 - Latest completed phase: P761. Next phase: P762.
+
+
+## Section F — P762 delivered scope
+- Extended the Superadmin Recovery Incidents workspace with an on-demand access-audit view, showing timestamp, platform actor, action and structured metadata from the P761 bounded history API.
+- Audit data is loaded only after an operator requests it; existing incident list, lifecycle, history, playbook and analytics flows remain intact. Added focused UI source-contract coverage. Test authored but not executed; browser, responsive, permission and integrated API acceptance remain owner-deferred.
+- No functional GAP status promotion. Latest completed phase: P762. Next phase: P763.
