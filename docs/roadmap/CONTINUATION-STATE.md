@@ -1312,3 +1312,28 @@ Next product phase: P643
 - Added a focused regression contract for safe numeric minor-unit values, bounded decimal string syntax and exact stored-amount identity matching.
 - Contract authored, not executed; local validation remains owner-deferred. No GAP status promotion.
 - Latest completed phase: P670. Next phase: P671.
+
+
+## P671 checkpoint
+- Hardened strict provider timestamp validation for the repository's strict indexed-access TypeScript configuration by explicitly handling optional regex capture/index and month-day lookup values.
+- Added a focused source contract. Contract authored, not executed; typecheck/build remains owner-deferred.
+- Latest completed phase: P671. Next phase: P672.
+
+## P672 checkpoint
+- Added the aggregate `test:commerce-dispute-poll-contracts` package command to execute the focused provider polling contracts from P643 through P671 in one invocation.
+- Added a package-script source contract. Authored, not executed; local test execution remains owner-deferred.
+- Latest completed phase: P672. Next phase: P673.
+
+## P673 checkpoint
+- Added a regression contract verifying that the aggregate command includes every phase-specific provider polling contract from P643 through P671.
+- Contract authored, not executed. No GAP status promotion.
+- Latest completed phase: P673. Next phase: P674.
+
+## P674 checkpoint
+- Added an operations runbook covering provider adapter secrets/configuration, bounded worker settings, one-shot execution, lease/retry behavior, recovery boundaries and owner-deferred acceptance.
+- Runbook uses placeholders only and does not contain provider credentials.
+- Latest completed phase: P674. Next phase: P675.
+
+## P675 checkpoint
+- Reconciled the repository README with the current Section F checkpoint and linked the aggregate contract command and provider polling runbook.
+- Latest completed phase: P675. Next phase: P676.
