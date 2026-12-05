@@ -1671,3 +1671,10 @@ Next product phase: P740
 - Added MFA- and permission-protected assignment endpoint. It validates an active platform user, limits assignment to open/acknowledged incidents, captures a reason and emits an audit event. Superadmin UI exposes assignment and current assignee.
 - Added migration with rollback instructions and package test command. Test file, migration execution, identity-schema compatibility, API runtime, audit and browser validation remain owner-deferred.
 - Latest completed phase: P752. Next phase: P753.
+
+
+## Section F — P753 delivered scope
+- Added severity-based recovery incident SLA deadlines: critical 15 minutes, warning 60 minutes and informational 24 hours. A database trigger initializes deadlines, recalculates them when severity changes, and records breach timestamps on subsequent row updates after expiry.
+- Exposed SLA state/deadline and assignment fields in the Superadmin incident API. Completed the P752 UI assignment action and current-assignee visibility.
+- Added SLA columns, backfill, trigger and active-incident index with rollback instructions. SLA policy values are initial defaults requiring business approval/configuration; a scheduled breach sweep, notifications and runtime acceptance remain open.
+- Latest completed phase: P753. Next phase: P754.
