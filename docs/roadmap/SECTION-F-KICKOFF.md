@@ -1330,3 +1330,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Record actor, prior attempt count, reason and timestamp in an append-only tenant-scoped event in the same transaction as requeue.
 - Surface manual retry count and latest review evidence in the Superadmin chargeback queue.
 - GAP-139 remains PARTIAL pending local PostgreSQL/RLS, finance, provider and runtime acceptance.
+
+
+## Section F — P616 delivered scope
+- Added tenant-scoped lease-fenced polling for open/evidence-submitted commerce disputes using the configured provider adapter map and existing provider-read governance.
+- Provider snapshots reuse the canonical webhook synchronizer; terminal disputes are excluded and failed polls receive capped exponential backoff. Migration, rollback, worker command, runbook and source contract are included.
+- This is source delivery, not provider certification. Local migration/RLS/concurrency/build/browser and provider sandbox acceptance remain owner-deferred; global gap counts/statuses are unchanged.

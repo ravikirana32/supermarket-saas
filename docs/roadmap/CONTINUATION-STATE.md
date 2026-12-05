@@ -1028,3 +1028,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Manual retry of dead-lettered commerce chargeback postings now requires a finance reason and records an immutable tenant-scoped retry event atomically with requeue. Superadmin queue displays retry count and latest review evidence.
 - GAP-139 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS, finance, provider sandbox, API/build/browser and runtime acceptance remain deferred.
 - Next phase: P616. Continue from current main without replaying earlier phases.
+
+
+## P616 checkpoint
+- Added scheduled provider polling for active commerce order disputes through existing provider-read governance and canonical `syncCommerceOrderDisputeWebhook`. Tenant-scoped claims use `FOR UPDATE SKIP LOCKED` and expiring lease tokens; retries use capped backoff.
+- Added migration/rollback, worker command, runbook and source contract. Migration must be applied before enabling the worker. Provider sandbox, PostgreSQL/RLS, concurrency, TypeScript/build and browser validation remain owner-deferred.
+- Latest completed phase: P616. Next phase: P617. Section F remains in progress; no global gap status/count changed.

@@ -3067,3 +3067,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P615 implementation update — Chargeback manual retry audit evidence
 - Manual dead-lettered chargeback retry now requires a reason and atomically records an immutable tenant-scoped review event with actor and prior attempt count. Superadmin queue displays retry count and latest review evidence.
 - GAP-139 remains PARTIAL; no gap count/status promotion is made. PostgreSQL/RLS, finance, provider sandbox, API/build/browser and runtime acceptance remain outstanding.
+
+
+## P616 source delivery note — 2026-12-05
+Commerce order disputes now have scheduled provider polling with expiring tenant-scoped leases, provider-read governance, bounded HTTPS responses, canonical webhook synchronization and retry/backoff diagnostics. This improves reconciliation coverage but does not independently resolve marketplace chargeback/seller-settlement or provider-certification gaps. No GAP status is changed by this phase; PostgreSQL/RLS, multi-worker concurrency, provider sandbox, build and browser acceptance remain owner-deferred.

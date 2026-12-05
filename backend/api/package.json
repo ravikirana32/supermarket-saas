@@ -250,7 +250,8 @@
     "commerce:exchange-carrier-tracking-worker": "tsx scripts/exchange-carrier-tracking-reconciliation-worker.ts",
     "commerce:exchange-carrier-booking-worker": "tsx scripts/exchange-carrier-booking-recovery-worker.ts",
     "commerce:chargeback-posting-worker": "tsx scripts/commerce-chargeback-posting-worker.ts",
-    "commerce:dispute-evidence-reconciliation-worker": "tsx scripts/commerce-dispute-evidence-reconciliation-worker.ts"
+    "commerce:dispute-evidence-reconciliation-worker": "tsx scripts/commerce-dispute-evidence-reconciliation-worker.ts",
+    "commerce:dispute-provider-poll-worker": "tsx scripts/commerce-dispute-provider-poll-worker.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

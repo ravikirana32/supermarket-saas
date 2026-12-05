@@ -3746,3 +3746,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P615 implementation update — 2026-12-05
 - Added mandatory finance review reason and immutable audit event for manual chargeback retry; retry event and outbox requeue commit atomically.
 - Chargeback queue now exposes retry count and latest review actor/time/reason. Contract authored, not executed; GAP-139 remains PARTIAL.
+
+
+## Section F — P616 implementation update — 2026-12-05
+- Added scheduled polling for active commerce disputes. Due rows use `FOR UPDATE SKIP LOCKED` and expiring owner-token leases; bounded HTTPS provider reads use existing provider-operation governance. Snapshots are applied only through `syncCommerceOrderDisputeWebhook`, preserving event idempotency, stale-event handling, chargeback posting and customer notifications.
+- Added retry diagnostics/backoff, migration/rollback, worker commands, runbook and source contract. GAP classifications remain unchanged pending audit and acceptance evidence.
+- Migration, PostgreSQL/RLS, multi-worker concurrency, provider sandbox, TypeScript/build and browser acceptance remain owner-deferred.

@@ -2464,3 +2464,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P615 — Chargeback manual retry audit evidence
 - Manual retry of dead-lettered chargeback postings now requires a reason and records an immutable tenant-scoped retry event in the same transaction as requeueing.
 - Finance posting queue exposes manual retry count, latest reviewer, timestamp and reason. GAP-139 remains PARTIAL pending PostgreSQL/RLS, finance, provider and runtime acceptance.
+
+
+| P616 | Commerce order-dispute provider polling | Source delivered - runtime pending | Lease-fenced tenant-scoped polling of open disputes; provider-read governance; canonical webhook sync, idempotent events and capped retry backoff |
