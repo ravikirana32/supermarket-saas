@@ -4356,3 +4356,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Enhanced the Superadmin recovery audit workspace with exact actor and action filters, total-result visibility and incremental 100-row pagination using the P761 API's bounded offset contract.
 - Filter changes reload from offset zero; Load more appends the next page without discarding already displayed entries. Existing incident operations and on-demand audit loading are preserved. Added focused UI source-contract coverage; test authored but not executed.
 - Browser/responsive/API integration and large-history performance acceptance remain owner-deferred. No functional GAP status promotion. Latest completed phase: P763. Next phase: P764.
+
+
+## Section F — P764 delivered scope
+- Corrected the recovery audit workspace empty-result state: once an audit query has run, the filter and result panel remains visible even when the selected actor/action filter returns zero entries. Operators can adjust filters and rerun without needing a prior non-empty result.
+- Added focused UI source-contract coverage; test authored but not executed. Browser and integrated API acceptance remain owner-deferred. No functional GAP status promotion. Latest completed phase: P764. Next phase: P765.

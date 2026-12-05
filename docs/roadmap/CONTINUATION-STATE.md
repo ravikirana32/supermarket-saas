@@ -1745,3 +1745,9 @@ Next product phase: P740
 - Recovery audit UI now supports actor/action filtering, total count and incremental 100-row paging against the bounded P761 endpoint.
 - Added UI source-contract coverage, authored but not executed. Browser, API integration and large-history performance acceptance remain owner-deferred. No functional GAP status promotion.
 - Latest completed phase: P763. Next phase: P764.
+
+
+## Section F — P764 delivered scope
+- Fixed recovery audit empty-result behavior so the audit filter/result workspace remains visible after a query returns zero rows, allowing filter correction and repeat search.
+- Added UI source-contract coverage, authored but not executed. Browser/API acceptance remains owner-deferred. No functional GAP status promotion.
+- Latest completed phase: P764. Next phase: P765.

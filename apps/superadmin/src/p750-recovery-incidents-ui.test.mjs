@@ -21,3 +21,9 @@ test("P763 Superadmin recovery audit supports actor/action filters and bounded p
  assert.match(panel,/auditOffset\+100/);
  assert.match(panel,/auditTotal/);
 });
+
+test("P764 audit workspace remains available when a filtered query returns zero entries",()=>{
+ assert.match(panel,/auditLoaded/);
+ assert.match(panel,/setAuditLoaded\(true\)/);
+ assert.match(panel,/\{auditLoaded&&/);
+});
