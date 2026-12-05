@@ -3167,3 +3167,7 @@ Provider polling now rejects arrays and primitive JSON payloads; only object sna
 
 ## P640 source delivery note — 2026-12-05
 Provider dispute timestamps now require explicit timezone offsets before parsing. No GAP classifications change; provider timestamp compatibility remains deferred.
+
+
+## P641 source delivery note — 2026-12-05
+Optional provider amount/currency fields are now format-checked and compared with the persisted dispute identity before synchronization. No GAP classifications change; provider compatibility remains deferred.

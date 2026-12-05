@@ -2539,3 +2539,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P640 | Commerce dispute provider timestamp timezone validation | Source delivered - runtime pending | Require explicit UTC or numeric timezone offset for occurredAt/evidenceDueAt timestamps |
+
+
+| P641 | Commerce dispute provider amount/currency validation | Source delivered - runtime pending | Validate non-negative integer minor-unit amount and three-letter currency format before dispute identity comparison |

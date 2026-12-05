@@ -1471,3 +1471,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Required explicit UTC/numeric timezone offsets on provider dispute timestamps; date parsing no longer accepts ambiguous local-time strings.
 - Source contract authored, not executed; validate provider formats in sandbox before production. No global GAP classifications changed.
 - Next phase: P641.
+
+
+## Section F — P641 delivered scope
+- Added amount/currency format and identity checks for optional provider snapshot fields before synchronization.
+- Source contract authored, not executed; verify provider field formats in sandbox. No global GAP classifications changed.
+- Next phase: P642.

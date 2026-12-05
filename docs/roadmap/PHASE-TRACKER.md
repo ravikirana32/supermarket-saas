@@ -3875,3 +3875,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P640 implementation update — 2026-12-05
 - Provider occurredAt/evidenceDueAt timestamps now require an explicit `Z` or numeric timezone offset before Date.parse, eliminating local-time ambiguity.
 - Added focused source contract, authored but not executed. Provider timestamp compatibility/runtime acceptance remain owner-deferred. No GAP status changes.
+
+
+## Section F — P641 implementation update — 2026-12-05
+- When provider snapshots include amountMinor/currencyCode, amount must be a non-negative integer within 18 digits and match the stored dispute; currency must be a three-letter code and match stored currency.
+- Added focused source contract, authored but not executed. Provider field compatibility/runtime acceptance remain owner-deferred. No GAP status changes.
