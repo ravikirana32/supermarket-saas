@@ -4,8 +4,8 @@ Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P631
-Latest known commit: d2602b13fdabc857c803bc221322f4d2ae1712b2
-Next product phase: P628
+Latest known commit: 9c576020d07d44c105278669444026e174d4d501
+Next product phase: P632
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -64,9 +64,9 @@ Next product phase: P628
 
 ## Current checkpoint — reconciled 2026-12-05
 - Latest completed product phase: P631 — dispute evidence tenant log framing correction.
-- P627 product baseline commit: `d2602b13fdabc857c803bc221322f4d2ae1712b2`.
+- P627 product baseline commit: `d2602b13fdabc857c803bc221322f4d2ae1712b2`; latest completed phase P631 commit: `9c576020d07d44c105278669444026e174d4d501`.
 - Next product phase: P632.
-- P616–P628 extend tenant-scoped commerce dispute provider polling with lease fencing, operational visibility, PostgreSQL claim correctness, provider identity and payload bounds, retry jitter, configuration validation, clock-skew protection and event-ID persistence validation.
+- P616–P631 extend tenant-scoped commerce dispute polling and evidence reconciliation with tenant-level failure isolation, separate tenant error telemetry and newline-delimited structured logs with lease fencing, operational visibility, PostgreSQL claim correctness, provider identity and payload bounds, retry jitter, configuration validation, clock-skew protection and event-ID persistence validation.
 - These are source deliveries. Provider sandbox, database/RLS/concurrency, build, browser and production acceptance remain owner-deferred unless separately evidenced.
 - Continue from current `main`; do not replay earlier phases.
 
