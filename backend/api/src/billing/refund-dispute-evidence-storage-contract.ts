@@ -17,7 +17,7 @@ export async function readBoundedStorageJsonObject(
 
   const declaredLength = response.headers.get("content-length");
   if (declaredLength !== null) {
-    if (!/^\d+$/.test(declaredLength) || Number(declaredLength) > maxBytes) {
+    if (!/^\d+$/.test(declaredLength) || !Number.isSafeInteger(Number(declaredLength)) || Number(declaredLength) > maxBytes) {
       await response.body?.cancel().catch(() => undefined);
       fail("DISPUTE_EVIDENCE_STORAGE_RESPONSE_TOO_LARGE");
     }
