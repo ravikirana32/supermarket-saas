@@ -2577,3 +2577,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P663 | Commerce dispute canonical hash field coverage contract | Source delivered - runtime pending | Assert all consumed provider snapshot fields are represented in canonical event hashing |
 | P664 | Commerce dispute canonical hash extension isolation contract | Source delivered - runtime pending | Assert unconsumed provider extension fields cannot affect event identity hashes |
 | P665 | Commerce dispute malformed JSON diagnostic contract | Source delivered - runtime pending | Guard stable non-sensitive JSON parse failure diagnostics |
+
+| P666 | Commerce dispute optional identity hash normalization | Source delivered - runtime pending | Resolve omitted optional provider identity/financial fields to persisted dispute values in canonical event hashes |
+| P667 | Commerce dispute scalar financial snapshot validation | Source delivered - runtime pending | Reject array/object amount and currency values before string conversion and identity checks |
+| P668 | Commerce dispute snapshot amount type alignment | Source delivered - runtime pending | Align the Snapshot TypeScript type with validated JSON string-or-number minor-unit amounts |
+| P669 | Commerce dispute canonical currency regression contract | Source delivered - runtime pending | Guard uppercase three-letter currency type and stored-identity comparison |
+| P670 | Commerce dispute safe minor-unit regression contract | Source delivered - runtime pending | Guard safe numeric, bounded decimal-string and stored-amount validation |
