@@ -3205,3 +3205,13 @@ Added a consolidated source contract for HTTPS-only provider transport, redirect
 
 ## P652 source delivery note — 2026-12-05
 Added a consolidated source contract for dispute/payment identity, amount/currency consistency, status allowlist and event timestamp-skew validation. No GAP classifications change; provider/runtime acceptance remains deferred.
+
+
+## P653 source delivery note — 2026-12-05
+Provider response cancellation is now best-effort and cannot replace the primary validation error. No GAP classifications change; provider/runtime acceptance remains deferred.
+
+## P654 source delivery note — 2026-12-05
+Provider response streams are cancelled on reader failures and oversized payloads, with reader locks released in finally. No GAP classifications change; runtime acceptance remains deferred.
+
+## P655 source delivery note — 2026-12-05
+Content-Length must now contain decimal digits and parse as a safe integer before response-size enforcement. No GAP classifications change; provider compatibility remains deferred.
