@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P730
 Latest known commit: 871f93376ab49230c3583a4a1522e1379aa1708f
-Next product phase: P732
+Next product phase: P733
 
 ## Latest continuation delta — P730–P731
 - P695 requires exact provider submission ID matching on successful status lookups.
@@ -1535,7 +1535,11 @@ Next product phase: P732
 
 
 ## P731 checkpoint
-- Durable PostgreSQL worker checkpoint replaces the process-only tenant cursor. Startup restores the last processed tenant; successful tenant completion persists advancement; full-pass reset persists NULL and increments completed_cycles.
-- Initial and reset cursor paging uses a nullable UUID predicate, avoiding invalid empty-string UUID casts.
-- Migration and rollback plus P731 source contract are committed. Contract authored, not executed; DB migration/rollback, service-role permissions, concurrency, restart, fairness and production worker acceptance remain owner-deferred.
-- No GAP status promotion. Next phase: P732.
+- Durable PostgreSQL worker checkpoint replaces the process-only tenant cursor. Successful tenant completion persists advancement; full-pass reset persists NULL and increments completed_cycles. Initial/reset paging uses a nullable UUID predicate.
+- P731 migration and rollback committed. Its startup restore invocation was subsequently corrected and regression-covered in P732.
+- No GAP status promotion. Next phase: P733.
+
+## P732 checkpoint
+- Added an expiring database lease with unique process ownership, renewal at poll and batch boundaries, and lease-owner fencing on checkpoint writes. Expired leases permit crash recovery by a replacement worker.
+- Corrected and tested durable cursor restoration before the first tenant query. Migration/rollback and source contract committed; tests and database/runtime acceptance remain owner-deferred.
+- No GAP status promotion. Next phase: P733.

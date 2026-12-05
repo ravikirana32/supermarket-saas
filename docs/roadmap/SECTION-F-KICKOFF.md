@@ -1849,3 +1849,11 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added forward/rollback migrations and focused source-contract coverage for durable restore, advancement, cycle reset and UUID-safe paging. The worker fails closed if its checkpoint row is missing or cannot be updated.
 - Source contracts authored, not executed. Migration/rollback, PostgreSQL/service-role permissions, multi-worker concurrency, restart/fairness runtime, TypeScript build, worker load and production scheduler acceptance remain owner-deferred. No global GAP classifications promoted.
 - Next phase: P732.
+
+
+## Section F — P732 delivered scope
+- Added a database lease to the durable dispute-evidence recovery checkpoint so only one active worker instance owns the recovery cursor. The lease is acquired/renewed at poll start and before each bounded batch; expired leases can be taken over after a crashed process.
+- Cursor updates are fenced to the current unexpired lease owner, preventing a stale worker from advancing the shared checkpoint after losing ownership. Lease duration is configurable and bounded to 60–3,600 seconds.
+- Corrected the P731 integration boundary by invoking checkpoint restoration before the first tenant query; P732 regression coverage asserts this startup ordering.
+- Added lease migration/rollback and source contracts. Contracts authored, not executed. PostgreSQL locking/lease expiry, multi-instance races, migration/rollback, worker runtime, TypeScript build and production scheduler acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P733.

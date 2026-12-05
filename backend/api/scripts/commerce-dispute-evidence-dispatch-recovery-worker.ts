@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../src/db/index.js";
 import {withTenantTransaction} from "../src/tenancy/context.js";
@@ -8,22 +9,30 @@ const maxBatchesPerTenant=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH
 const maxBatchesPerPoll=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_RECOVERY_MAX_BATCHES_PER_POLL,500,1,2000);
 const tenantPageSize=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_RECOVERY_TENANT_PAGE_SIZE,200,20,1000);
 const staleMinutes=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_STALE_MINUTES,10,2,120);
+const checkpointLeaseSeconds=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_RECOVERY_LEASE_SECONDS,900,60,3600);
 const once=process.argv.includes("--once");let running=true;
 process.once("SIGINT",()=>{running=false;});process.once("SIGTERM",()=>{running=false;});
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 let tenantCursor:string|null=null;
 let cursorLoaded=false;
 const checkpointKey="commerce-dispute-evidence-dispatch-recovery";
+const workerInstanceId=String(process.pid)+":"+randomUUID();
+async function acquireOrRenewLease(){
+ const rows=await sequelize.query("UPDATE commerce.commerce_worker_checkpoints SET lease_owner=:owner,lease_expires_at=now()+make_interval(secs => :leaseSeconds),updated_at=now() WHERE worker_key=:workerKey AND (lease_owner IS NULL OR lease_expires_at<=now() OR lease_owner=:owner) RETURNING worker_key",{replacements:{owner:workerInstanceId,leaseSeconds:checkpointLeaseSeconds,workerKey:checkpointKey},type:QueryTypes.SELECT});
+ if(!rows.length)throw new Error("COMMERCE_DISPUTE_EVIDENCE_RECOVERY_LEASE_HELD");
+}
 async function loadTenantCursor(){
  const rows=await sequelize.query<{last_tenant_id:string|null}>(`SELECT last_tenant_id::text AS last_tenant_id FROM commerce.commerce_worker_checkpoints WHERE worker_key=:workerKey`,{replacements:{workerKey:checkpointKey},type:QueryTypes.SELECT});
  if(!rows.length)throw new Error("COMMERCE_DISPUTE_EVIDENCE_RECOVERY_CHECKPOINT_MISSING");
  tenantCursor=rows[0].last_tenant_id;cursorLoaded=true;
 }
 async function saveTenantCursor(){
- const rows=await sequelize.query(`UPDATE commerce.commerce_worker_checkpoints SET last_tenant_id=CAST(:cursor AS uuid),completed_cycles=completed_cycles+CASE WHEN CAST(:cursor AS uuid) IS NULL THEN 1 ELSE 0 END,updated_at=now() WHERE worker_key=:workerKey RETURNING worker_key`,{replacements:{cursor:tenantCursor,workerKey:checkpointKey},type:QueryTypes.SELECT});
+ const rows=await sequelize.query(`UPDATE commerce.commerce_worker_checkpoints SET last_tenant_id=CAST(:cursor AS uuid),completed_cycles=completed_cycles+CASE WHEN CAST(:cursor AS uuid) IS NULL THEN 1 ELSE 0 END,updated_at=now() WHERE worker_key=:workerKey AND lease_owner=:owner AND lease_expires_at>now() RETURNING worker_key`,{replacements:{cursor:tenantCursor,workerKey:checkpointKey,owner:workerInstanceId},type:QueryTypes.SELECT});
  if(!rows.length)throw new Error("COMMERCE_DISPUTE_EVIDENCE_RECOVERY_CHECKPOINT_UPDATE_FAILED");
 }
 async function runOnce(){
+ await acquireOrRenewLease();
+ if(!cursorLoaded)await loadTenantCursor();
  let tenantCount=0,tenantEnumerationError:string|null=null,globalBatchLimitReached=false;
  let scanned=0,batches=0,tenantErrors=0,legacySnapshotCount=0,snapshotBackedCount=0;
  while(!tenantEnumerationError&&!globalBatchLimitReached){
@@ -34,6 +43,7 @@ async function runOnce(){
   tenantCount+=tenants.length;
   for(const tenant of tenants){const batchesBeforeTenant=batches;try{
   for(let batch=0;batch<maxBatchesPerTenant;batch++){
+  await acquireOrRenewLease();
   if(batches>=maxBatchesPerPoll){globalBatchLimitReached=true;break;}
   const count=await withTenantTransaction(tenant.id,async tx=>{
    const rows=await sequelize.query<any>(`WITH stale AS (
