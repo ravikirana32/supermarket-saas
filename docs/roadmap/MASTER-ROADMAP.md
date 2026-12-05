@@ -2565,3 +2565,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P653 | Commerce dispute response cancellation error isolation | Source delivered - runtime pending | Preserve primary validation errors when best-effort response-body cancellation fails |
 | P654 | Commerce dispute stream read failure cleanup | Source delivered - runtime pending | Cancel failed/oversized response streams and always release reader locks |
 | P655 | Commerce dispute Content-Length syntax validation | Source delivered - runtime pending | Require decimal digits and a safe integer before applying response-size limits |
+
+| P656 | Commerce dispute strict provider timestamp validation | Source delivered - runtime pending | Validate complete explicit-offset timestamp structure and calendar/time fields before parsing |
+| P657 | Commerce dispute Gregorian leap-year validation | Source delivered - runtime pending | Apply Gregorian leap-year rules directly and reject year zero |
+| P658 | Commerce dispute Unicode event-ID line separator guard | Source delivered - runtime pending | Reject Unicode line and paragraph separators in provider event IDs |
+| P659 | Commerce dispute provider base-path preservation | Source delivered - runtime pending | Resolve dispute endpoint paths relative to configured provider adapter base URLs |
+| P660 | Commerce dispute endpoint construction helper | Source delivered - runtime pending | Centralize encoded dispute endpoint construction while preserving adapter path prefixes |
