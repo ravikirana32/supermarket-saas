@@ -2583,3 +2583,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P668 | Commerce dispute snapshot amount type alignment | Source delivered - runtime pending | Align the Snapshot TypeScript type with validated JSON string-or-number minor-unit amounts |
 | P669 | Commerce dispute canonical currency regression contract | Source delivered - runtime pending | Guard uppercase three-letter currency type and stored-identity comparison |
 | P670 | Commerce dispute safe minor-unit regression contract | Source delivered - runtime pending | Guard safe numeric, bounded decimal-string and stored-amount validation |
+
+| P671 | Commerce dispute strict indexed-access timestamp guard | Source delivered - runtime pending | Make timestamp validator compatible with strict indexed-access TypeScript settings |
+| P672 | Commerce dispute provider contract suite command | Source delivered - runtime pending | Add one aggregate package command for provider polling source contracts P643–P671 |
+| P673 | Commerce dispute contract runner regression guard | Source delivered - runtime pending | Assert the aggregate test command includes every phase-specific provider polling contract |
+| P674 | Commerce dispute provider polling operations runbook | Source delivered - runtime pending | Document secret-safe configuration, worker operation, recovery and local acceptance |
+| P675 | Commerce dispute README checkpoint reconciliation | Source delivered - runtime pending | Align repository overview with the current Section F phase and operational entry points |
