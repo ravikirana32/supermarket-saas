@@ -636,6 +636,7 @@ commerceRouter.post("/commerce/stores/:storeId/order-disputes/evidence/manual-re
   const id=z.string().uuid().safeParse(req.params.submissionId);
   const p=z.object({action:z.enum(["provider_contacted","awaiting_provider","evidence_corrected","escalated"]),note:z.string().trim().min(8).max(500),idempotencyKey:z.string().regex(/^[A-Za-z0-9._:-]{12,120}$/)}).strict().safeParse(req.body);
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
-  return res.status(201).json({data:await recordStoreDisputeEvidenceManualReview(req.tenant!.tenantId,req.store!.id,id.data,req.auth!.userId,p.data)});
+  const result=await recordStoreDisputeEvidenceManualReview(req.tenant!.tenantId,req.store!.id,id.data,req.auth!.userId,p.data);
+  return res.status(result.replayed?200:201).json({data:result});
  }catch(e){return next(e);}
 });
