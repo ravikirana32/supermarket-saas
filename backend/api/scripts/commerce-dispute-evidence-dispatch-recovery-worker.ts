@@ -11,15 +11,26 @@ const staleMinutes=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_STALE_
 const once=process.argv.includes("--once");let running=true;
 process.once("SIGINT",()=>{running=false;});process.once("SIGTERM",()=>{running=false;});
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
-let tenantCursor="";
+let tenantCursor:string|null=null;
+let cursorLoaded=false;
+const checkpointKey="commerce-dispute-evidence-dispatch-recovery";
+async function loadTenantCursor(){
+ const rows=await sequelize.query<{last_tenant_id:string|null}>(`SELECT last_tenant_id::text AS last_tenant_id FROM commerce.commerce_worker_checkpoints WHERE worker_key=:workerKey`,{replacements:{workerKey:checkpointKey},type:QueryTypes.SELECT});
+ if(!rows.length)throw new Error("COMMERCE_DISPUTE_EVIDENCE_RECOVERY_CHECKPOINT_MISSING");
+ tenantCursor=rows[0].last_tenant_id;cursorLoaded=true;
+}
+async function saveTenantCursor(){
+ const rows=await sequelize.query(`UPDATE commerce.commerce_worker_checkpoints SET last_tenant_id=CAST(:cursor AS uuid),completed_cycles=completed_cycles+CASE WHEN CAST(:cursor AS uuid) IS NULL THEN 1 ELSE 0 END,updated_at=now() WHERE worker_key=:workerKey RETURNING worker_key`,{replacements:{cursor:tenantCursor,workerKey:checkpointKey},type:QueryTypes.SELECT});
+ if(!rows.length)throw new Error("COMMERCE_DISPUTE_EVIDENCE_RECOVERY_CHECKPOINT_UPDATE_FAILED");
+}
 async function runOnce(){
  let tenantCount=0,tenantEnumerationError:string|null=null,globalBatchLimitReached=false;
  let scanned=0,batches=0,tenantErrors=0,legacySnapshotCount=0,snapshotBackedCount=0;
  while(!tenantEnumerationError&&!globalBatchLimitReached){
   let tenants:{id:string}[]=[];
-  try{tenants=await sequelize.query<{id:string}>(`SELECT id FROM tenant.tenants WHERE status='active' AND id>:tenantCursor ORDER BY id LIMIT :tenantPageSize`,{replacements:{tenantCursor,tenantPageSize},type:QueryTypes.SELECT});}
+  try{tenants=await sequelize.query<{id:string}>(`SELECT id FROM tenant.tenants WHERE status='active' AND (:tenantCursor IS NULL OR id>CAST(:tenantCursor AS uuid)) ORDER BY id LIMIT :tenantPageSize`,{replacements:{tenantCursor,tenantPageSize},type:QueryTypes.SELECT});}
   catch(error){tenantEnumerationError=String(error instanceof Error?error.message:error).slice(0,160);break;}
-  if(!tenants.length){tenantCursor="";break;}
+  if(!tenants.length){if(tenantCursor!==null){tenantCursor=null;await saveTenantCursor();}break;}
   tenantCount+=tenants.length;
   for(const tenant of tenants){const batchesBeforeTenant=batches;try{
   for(let batch=0;batch<maxBatchesPerTenant;batch++){
@@ -45,11 +56,11 @@ async function runOnce(){
   if(count.count===0)break;
   }
  }catch(error){tenantErrors++;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",tenantId:tenant.id,error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}
-  if(!(globalBatchLimitReached&&batches===batchesBeforeTenant))tenantCursor=tenant.id;
+  if(!(globalBatchLimitReached&&batches===batchesBeforeTenant)){tenantCursor=tenant.id;await saveTenantCursor();}
   if(globalBatchLimitReached)break;
  }
   if(globalBatchLimitReached)break;
-  if(tenants.length<tenantPageSize){tenantCursor="";break;}
+  if(tenants.length<tenantPageSize){tenantCursor=null;await saveTenantCursor();break;}
  }
  const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,staleMinutes};
  process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");

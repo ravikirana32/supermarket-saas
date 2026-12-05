@@ -3,11 +3,11 @@
 Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P699
-Latest known commit: 84ba2ded48571fa7d9870af218b705fd88ddda9a
-Next product phase: P700
+Latest completed product phase at this checkpoint: P730
+Latest known commit: 871f93376ab49230c3583a4a1522e1379aa1708f
+Next product phase: P732
 
-## Latest continuation delta — P695–P699
+## Latest continuation delta — P730–P731
 - P695 requires exact provider submission ID matching on successful status lookups.
 - P696 redacts bearer credentials, token-like assignments, URLs and email addresses from provider diagnostics.
 - P697 applies the shared sanitizer to dispatch and reconciliation exception paths before persisting diagnostics.
@@ -1532,3 +1532,10 @@ Next product phase: P700
 - Dispatch recovery now carries a process-level keyset cursor across capped polling cycles, so later tenants are not starved when the global batch ceiling is reached. The cursor advances only after a tenant is processed and resets after a full pass; if the cap is reached before the current tenant receives work, that tenant remains next in line.
 - Source contract authored, not executed. Multi-cycle fairness, worker restart behavior, database load and production scheduler acceptance remain owner-deferred. No global GAP classifications promoted.
 - Next phase: P731.
+
+
+## P731 checkpoint
+- Durable PostgreSQL worker checkpoint replaces the process-only tenant cursor. Startup restores the last processed tenant; successful tenant completion persists advancement; full-pass reset persists NULL and increments completed_cycles.
+- Initial and reset cursor paging uses a nullable UUID predicate, avoiding invalid empty-string UUID casts.
+- Migration and rollback plus P731 source contract are committed. Contract authored, not executed; DB migration/rollback, service-role permissions, concurrency, restart, fairness and production worker acceptance remain owner-deferred.
+- No GAP status promotion. Next phase: P732.

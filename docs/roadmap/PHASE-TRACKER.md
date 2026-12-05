@@ -4215,3 +4215,11 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Dispatch recovery now carries a process-level keyset cursor across capped polling cycles, so later tenants are not starved when the global batch ceiling is reached. The cursor advances only after a tenant is processed and resets after a full pass; if the cap is reached before the current tenant receives work, that tenant remains next in line.
 - Source contract authored, not executed. Multi-cycle fairness, worker restart behavior, database load and production scheduler acceptance remain owner-deferred. No global GAP classifications promoted.
 - Next phase: P731.
+
+
+## Section F — P731 delivered scope
+- Replaced the process-only dispute-evidence recovery cursor with a PostgreSQL-backed checkpoint keyed to the worker. The worker restores its last tenant on startup and persists cursor advancement after each completed tenant, preserving fairness across process restarts.
+- Added a nullable UUID cursor predicate so initial/full-cycle queries do not compare tenant UUIDs with an empty string. A full tenant pass persists a NULL cursor and increments the completed-cycle counter.
+- Added forward/rollback migrations and focused source-contract coverage for durable restore, advancement, cycle reset and UUID-safe paging. The worker fails closed if its checkpoint row is missing or cannot be updated.
+- Source contracts authored, not executed. Migration/rollback, PostgreSQL/service-role permissions, multi-worker concurrency, restart/fairness runtime, TypeScript build, worker load and production scheduler acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P732.
