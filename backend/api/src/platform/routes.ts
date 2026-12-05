@@ -2234,3 +2234,22 @@ platformRouter.get('/platform/commerce/dispute-recovery/incidents/:incidentId/pl
   return res.json({data:{...rows[0],available:Boolean(rows[0].title)}});
  }catch(error){return next(error);}
 });
+
+platformRouter.post('/platform/commerce/dispute-recovery/incidents/:incidentId/verify', requireRecentMfa, requirePlatformPermission('platform.commerce.dispute_recovery.incidents.manage'), async(req,res,next)=>{
+ const parsed=z.object({outcome:z.enum(['passed','failed']),evidenceReference:z.string().trim().min(8).max(500),notes:z.string().trim().min(8).max(1000)}).strict().safeParse(req.body);
+ if(!parsed.success||!z.string().uuid().safeParse(req.params.incidentId).success)return res.status(400).json({error:'VALIDATION_ERROR'});
+ try{
+  const data=await sequelize.transaction(async transaction=>{
+   const rows=await sequelize.query<any>(`SELECT id,status FROM commerce.commerce_worker_failure_incidents WHERE id=:id FOR UPDATE`,{replacements:{id:req.params.incidentId},type:QueryTypes.SELECT,transaction});
+   if(!rows.length)throw Object.assign(new Error('RECOVERY_INCIDENT_NOT_FOUND'),{statusCode:404});
+   if(rows[0].status!=='resolved')throw Object.assign(new Error('RECOVERY_INCIDENT_MUST_BE_RESOLVED_BEFORE_VERIFICATION'),{statusCode:409});
+   const result=await sequelize.query<any>(`INSERT INTO commerce.commerce_worker_recovery_verifications(incident_id,outcome,evidence_reference,notes,verified_by)
+    VALUES(:id,:outcome,:evidence,:notes,:actor) RETURNING id,incident_id AS "incidentId",outcome,evidence_reference AS "evidenceReference",notes,verified_by AS "verifiedBy",created_at AS "createdAt"`,
+    {replacements:{id:req.params.incidentId,outcome:parsed.data.outcome,evidence:parsed.data.evidenceReference,notes:parsed.data.notes,actor:req.auth!.userId},type:QueryTypes.SELECT,transaction});
+   if(parsed.data.outcome==='failed')await sequelize.query(`UPDATE commerce.commerce_worker_failure_incidents SET status='open',resolved_at=NULL,resolved_by=NULL,first_seen_at=now(),last_seen_at=now(),updated_at=now() WHERE id=:id`,{replacements:{id:req.params.incidentId},transaction});
+   return result[0];
+  });
+  await writeAuditEvent({actorUserId:req.auth!.userId,eventType:'platform.commerce.dispute_recovery.incident.verified',entityType:'commerce_worker_failure_incident',entityId:req.params.incidentId,request:req,metadata:{outcome:parsed.data.outcome,evidenceReference:parsed.data.evidenceReference,notes:parsed.data.notes}});
+  return res.json({data});
+ }catch(error){return next(error);}
+});

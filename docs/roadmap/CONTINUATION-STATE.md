@@ -1699,3 +1699,10 @@ Next product phase: P740
 - Each playbook includes diagnosis, safe operator steps, escalation condition and owning platform role. Added a permission-protected incident-specific read endpoint and Superadmin playbook panel.
 - Added idempotent seed migration with rollback instructions. Playbook safety review, migration execution, route/UI runtime and browser acceptance remain owner-deferred.
 - Latest completed phase: P756. Next phase: P757.
+
+
+## Section F — P757 delivered scope
+- Added a durable recovery verification ledger with pass/fail outcome, evidence reference, notes, verifier and timestamp.
+- Added MFA- and permission-protected verification for resolved incidents. Failed verification reopens the incident; passed verification preserves resolved state. Every verification is audited. Superadmin exposes the verification action for resolved incidents.
+- Added migration and rollback instructions. Verification evidence policy, database/runtime, audit and browser acceptance remain owner-deferred.
+- Latest completed phase: P757. Next phase: P758.
