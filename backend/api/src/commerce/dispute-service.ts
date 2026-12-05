@@ -290,13 +290,13 @@ export async function recordStoreDisputeEvidenceManualReview(tenantId:string,sto
    WHERE s.tenant_id=:tenantId AND d.store_id=:storeId AND s.id=:submissionId FOR UPDATE OF s,d`,
    {replacements:{tenantId,storeId,submissionId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)fail("COMMERCE_DISPUTE_EVIDENCE_SUBMISSION_NOT_FOUND",404);
-  if(rows[0].status!=="unknown")fail("COMMERCE_DISPUTE_EVIDENCE_MANUAL_REVIEW_REQUIRES_UNKNOWN_OUTCOME",409);
   const prior=await sequelize.query<any>(`SELECT id,submission_id AS "submissionId",action,note,
    actor_user_id AS "actorUserId",created_at AS "createdAt",request_fingerprint AS "requestFingerprint"
    FROM commerce.order_dispute_evidence_manual_reviews
    WHERE tenant_id=:tenantId AND submission_id=:submissionId AND idempotency_key=:key FOR UPDATE`,
    {replacements:{tenantId,submissionId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
   if(prior.length){if(prior[0].requestFingerprint!==requestFingerprint)fail("DISPUTE_EVIDENCE_MANUAL_REVIEW_IDEMPOTENCY_CONFLICT",409);return {...prior[0],replayed:true};}
+  if(rows[0].status!=="unknown")fail("COMMERCE_DISPUTE_EVIDENCE_MANUAL_REVIEW_REQUIRES_UNKNOWN_OUTCOME",409);
   const inserted=await sequelize.query<any>(`INSERT INTO commerce.order_dispute_evidence_manual_reviews
    (tenant_id,submission_id,actor_user_id,action,note,idempotency_key,request_fingerprint)
    VALUES(:tenantId,:submissionId,:actorId,:action,:note,:key,:requestFingerprint)

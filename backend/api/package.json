@@ -280,7 +280,8 @@
     "test:p720-dispute-evidence-latest-review": "node --test scripts/p720-dispute-evidence-latest-review.test.mjs",
     "test:p721-dispute-evidence-manual-review-idempotency": "node --test scripts/p721-dispute-evidence-manual-review-idempotency.test.mjs",
     "test:p722-dispute-evidence-review-metrics": "node --test scripts/p722-dispute-evidence-review-metrics.test.mjs",
-    "test:p723-dispute-evidence-manual-review-integrity": "node --test scripts/p723-dispute-evidence-manual-review-integrity.test.mjs"
+    "test:p723-dispute-evidence-manual-review-integrity": "node --test scripts/p723-dispute-evidence-manual-review-integrity.test.mjs",
+    "test:p724-dispute-evidence-manual-review-replay": "node --test scripts/p724-dispute-evidence-manual-review-replay.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
