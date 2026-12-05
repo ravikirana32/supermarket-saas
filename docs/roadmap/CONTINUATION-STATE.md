@@ -4,8 +4,8 @@ Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P632
-Latest known commit: 22b728cc95a3ebdd7dc7820840d40f561f8f7da3
-Next product phase: P638
+Latest known commit: b38bb320938e5310d551bc10e4c99fe2b75464eb
+Next product phase: P639
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -79,6 +79,10 @@ Next product phase: P638
 ## P637 checkpoint
 - Made the dispute provider HTTP request timeout configurable through COMMERCE_DISPUTE_PROVIDER_REQUEST_TIMEOUT_MS, defaulting to 10 seconds and bounded to 1–30 seconds. Existing AbortSignal cancellation remains.
 - P637 source contract authored, not executed; provider latency/runtime acceptance remain owner-deferred. No GAP status promotion.
+
+## P638 checkpoint
+- Provider response bodies now decode UTF-8 in fatal mode. Malformed byte sequences fail with `provider_snapshot_encoding_invalid` rather than silently inserting replacement characters into JSON fields.
+- P638 source contract authored, not executed; real provider encoding compatibility remains owner-deferred. No GAP status promotion.
 
 ## Chat efficiency protocol
 1. Start from this file and the current `main` head.

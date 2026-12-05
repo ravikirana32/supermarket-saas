@@ -1453,3 +1453,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Provider HTTP request timeout is now configurable through COMMERCE_DISPUTE_PROVIDER_REQUEST_TIMEOUT_MS, default 10 seconds and bounded from 1 to 30 seconds.
 - Source contract authored, not executed; provider latency and production acceptance remain owner-deferred. No global GAP classifications changed.
 - Next phase: P638.
+
+
+## Section F — P638 delivered scope
+- Provider snapshot response decoding now rejects malformed UTF-8 bytes before JSON parsing.
+- Source contract authored, not executed; configured provider encoding compatibility remains owner-deferred. No global GAP classifications changed.
+- Next phase: P639.

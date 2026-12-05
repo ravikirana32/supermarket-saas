@@ -3155,3 +3155,7 @@ Provider event IDs must now be nonblank, trimmed, single-line and no longer than
 
 ## P637 source delivery note — 2026-12-05
 Added a bounded provider request timeout setting (1–30 seconds, default 10 seconds) to commerce dispute polling. No GAP classifications change; production latency tuning remains deferred.
+
+
+## P638 source delivery note — 2026-12-05
+Provider polling now decodes snapshot bytes using fatal UTF-8 validation and rejects malformed encoding before JSON parsing. No GAP classifications change; provider compatibility remains deferred.

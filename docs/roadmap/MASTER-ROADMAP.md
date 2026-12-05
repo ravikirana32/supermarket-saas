@@ -2530,3 +2530,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P637 | Commerce dispute provider request timeout configuration | Source delivered - runtime pending | Configure bounded 1–30 second provider HTTP request timeout with a 10-second default |
+
+
+| P638 | Commerce dispute provider UTF-8 validation | Source delivered - runtime pending | Reject malformed UTF-8 provider snapshot bytes before JSON parsing |
