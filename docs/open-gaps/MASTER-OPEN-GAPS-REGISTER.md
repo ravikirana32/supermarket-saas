@@ -3557,3 +3557,7 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 
 ## P746 recovery incident lifecycle note — 2026-12-05
 - Added durable incident lifecycle foundation with recurrence aggregation and acknowledgement/resolution metadata. No functional GAP status or register count is promoted pending API, database and operational acceptance.
+
+
+## P747 Superadmin recovery incident API note — 2026-12-05
+- Added a platform-authorized read API and summary counts for recovery incidents. UI, permission provisioning and runtime acceptance remain open; no GAP status/count is promoted.

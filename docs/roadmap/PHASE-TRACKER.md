@@ -4317,3 +4317,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P746 implementation update — 2026-12-05
 - Added worker failure incident upsert keyed by worker/scope/code, with last-seen and occurrence tracking. Recurrence reopens resolved incidents and clears stale acknowledgement metadata; active acknowledged incidents remain acknowledged.
 - Added constrained open/acknowledged/resolved lifecycle schema and focused source contracts. Tests and migration remain unexecuted; API/UI acceptance remains deferred.
+
+
+## Section F — P747 implementation update — 2026-12-05
+- Added permission-protected Superadmin recovery incident listing with bounded filters and lifecycle/acknowledgement metadata, plus active severity/action-required summary counts.
+- Source contract authored but not executed. Permission catalog/role grants, build, database runtime and browser/UI acceptance remain deferred.

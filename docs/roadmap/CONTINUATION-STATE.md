@@ -1629,3 +1629,10 @@ Next product phase: P740
 - Added explicit open/acknowledged/resolved lifecycle metadata with paired actor/timestamp constraints. Recurrence reopens a resolved incident and clears stale acknowledgement/resolution metadata; acknowledged active incidents remain acknowledged.
 - Added P746 source-contract coverage and package command. Contract authored, not executed. Migration/rollback, authenticated acknowledgement/resolution API, retention, PostgreSQL concurrency and Superadmin UI remain owner-deferred.
 - Latest completed phase: P746. Next phase: P747.
+
+
+## Section F — P747 delivered scope
+- Added a platform-permission-protected read-only Superadmin API for recovery incidents, with bounded pagination and filters for status, severity and action-required state.
+- Response includes incident lifecycle/acknowledgement/resolution metadata and aggregate open, acknowledged, resolved, active-critical and active-action-required counts. Results prioritize open and critical incidents.
+- Added P747 route-contract coverage and package command. Contract authored, not executed. Permission catalog/role grants, browser/UI acceptance, API build and PostgreSQL runtime validation remain owner-deferred.
+- Latest completed phase: P747. Next phase: P748.

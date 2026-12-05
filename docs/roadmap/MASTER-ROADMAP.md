@@ -2873,3 +2873,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P746 — Recovery incident lifecycle foundation
 - Maintain one incident per worker/scope/stable failure code, aggregate repeated occurrences, preserve active acknowledgement and reopen resolved incidents on recurrence.
 - Add constrained lifecycle metadata and indexes. Authenticated operations API, UI, migration/runtime acceptance and concurrency verification remain follow-up work.
+
+
+## P747 — Superadmin recovery incident read API
+- Expose permission-protected incident history and lifecycle status with bounded filters, deterministic operational ordering and active critical/action-required summary counts.
+- Follow-up acceptance includes permission catalog grants, UI integration, API build and database runtime checks.
