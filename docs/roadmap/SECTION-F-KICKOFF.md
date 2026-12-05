@@ -1597,3 +1597,28 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added a regression contract for stable malformed-JSON diagnostics that do not expose parser-specific text.
 - Contract authored, not executed; no global GAP classifications changed.
 - Next phase: P666.
+
+## Section F — P666 delivered scope
+- Canonical event hashes now substitute persisted dispute/payment identity and financial values for omitted optional provider fields.
+- Source contract authored, not executed; provider compatibility remains owner-deferred. No global GAP classifications changed.
+- Next phase: P667.
+
+## Section F — P667 delivered scope
+- Rejected array/object provider amount and currency fields before coercion; retained strict amount/currency format and identity validation.
+- Source contract authored, not executed; provider compatibility remains owner-deferred. No global GAP classifications changed.
+- Next phase: P668.
+
+## Section F — P668 delivered scope
+- Aligned the Snapshot TypeScript amount type with accepted string-or-number provider values.
+- Source contract authored, not executed; typecheck/build remains owner-deferred. No global GAP classifications changed.
+- Next phase: P669.
+
+## Section F — P669 delivered scope
+- Added regression coverage for canonical uppercase currency values and stored-currency identity.
+- Contract authored, not executed; no global GAP classifications changed.
+- Next phase: P670.
+
+## Section F — P670 delivered scope
+- Added regression coverage for safe numeric and bounded decimal-string amount handling.
+- Contract authored, not executed; no global GAP classifications changed.
+- Next phase: P671.
