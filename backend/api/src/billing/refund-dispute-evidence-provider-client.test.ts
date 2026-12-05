@@ -25,6 +25,16 @@ describe("P212 governed refund-dispute evidence provider client",()=>{
   await expect(submitEvidenceToProvider(adapter,input,pass)).resolves.toMatchObject({reason:"accepted by provider"});
  });
 
+ it("redacts credentials, URLs and email addresses from provider diagnostics",async()=>{
+  vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({status:"received",submissionId:"provider-sub-1",reason:"Bearer abc.def token=supersecret https://internal.example/path?key=abc ops@example.com"}),{status:200,headers:{"content-type":"application/json"}})));
+  const result=await submitEvidenceToProvider(adapter,input,pass);
+  expect(result.reason).toContain("Bearer [REDACTED]");
+  expect(result.reason).toContain("token=[REDACTED]");
+  expect(result.reason).toContain("[URL REDACTED]");
+  expect(result.reason).toContain("[EMAIL REDACTED]");
+  expect(result.reason).not.toContain("supersecret");
+  expect(result.reason).not.toContain("ops@example.com");
+ });
  it("rejects status responses that omit the provider submission identity",async()=>{
   vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({status:"received"}),{status:200,headers:{"content-type":"application/json"}})));
   await expect(lookupEvidenceSubmissionAtProvider(adapter,{providerDisputeId:"dispute-1",providerSubmissionId:"expected"},pass)).rejects.toThrow("PROVIDER_EVIDENCE_STATUS_IDENTITY_MISMATCH");
