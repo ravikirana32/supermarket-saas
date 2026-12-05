@@ -2542,3 +2542,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P641 | Commerce dispute provider amount/currency validation | Source delivered - runtime pending | Validate non-negative integer minor-unit amount and three-letter currency format before dispute identity comparison |
+
+
+| P643 | Commerce dispute provider validator regex regression contract | Source delivered - runtime pending | Lock the P642 regex correction with focused regression assertions for CR/LF, bounded minor-unit digits and explicit timestamp offsets |
+
+| P644 | Commerce dispute provider currency canonicalization | Source delivered - runtime pending | Require supplied currency codes to be canonical uppercase three-letter values before identity comparison |
