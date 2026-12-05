@@ -1622,3 +1622,10 @@ Next product phase: P740
 - Added a uniqueness guard for poll/scope/failure-code replay, operational indexes and restricted mutation privileges for append-only history. Failure-history persistence errors are separately logged and do not suppress the worker heartbeat.
 - Added P745 source-contract coverage and package command. Contract authored, not executed. Migration/rollback, runtime, build, PostgreSQL privilege/RLS review, retention policy and Superadmin history UI remain owner-deferred. No functional GAP status promoted.
 - Latest completed phase: P745. Next phase: P746.
+
+
+## Section F — P746 delivered scope
+- Added a durable recovery failure incident registry keyed by worker, failure scope and stable failure code. Repeated observations update last-seen time, occurrence totals, severity and latest poll correlation instead of creating duplicate incidents.
+- Added explicit open/acknowledged/resolved lifecycle metadata with paired actor/timestamp constraints. Recurrence reopens a resolved incident and clears stale acknowledgement/resolution metadata; acknowledged active incidents remain acknowledged.
+- Added P746 source-contract coverage and package command. Contract authored, not executed. Migration/rollback, authenticated acknowledgement/resolution API, retention, PostgreSQL concurrency and Superadmin UI remain owner-deferred.
+- Latest completed phase: P746. Next phase: P747.

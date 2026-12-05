@@ -2868,3 +2868,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P745 — Durable recovery failure history
 - Persist worker poll failure summaries with stable codes, scope, severity, action-required state and occurrence counts. Make writes replay-safe and history append-only.
 - Acceptance: focused source contract; migration/rollback, runtime, PostgreSQL privilege review, retention and operational UI remain deferred.
+
+
+## P746 — Recovery incident lifecycle foundation
+- Maintain one incident per worker/scope/stable failure code, aggregate repeated occurrences, preserve active acknowledgement and reopen resolved incidents on recurrence.
+- Add constrained lifecycle metadata and indexes. Authenticated operations API, UI, migration/runtime acceptance and concurrency verification remain follow-up work.

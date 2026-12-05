@@ -3553,3 +3553,7 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 
 ## P745 recovery failure history note — 2026-12-05
 - Added append-only poll-correlated worker failure history for tenant and tenant-enumeration failures. This is observability foundation only; no functional GAP status or register count is promoted.
+
+
+## P746 recovery incident lifecycle note — 2026-12-05
+- Added durable incident lifecycle foundation with recurrence aggregation and acknowledgement/resolution metadata. No functional GAP status or register count is promoted pending API, database and operational acceptance.
