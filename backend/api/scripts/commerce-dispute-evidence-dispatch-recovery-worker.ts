@@ -139,7 +139,22 @@ async function runOnce(){
  }catch(error){
   process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",outcome:"sla_breach_sweep_failed",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\\n");
  }
- const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,leaseAcquired:true,leaseHeld:false,checkpointLeaseSeconds,leaseGeneration,cursorPresent:tenantCursor!==null,completedCycles,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,tenantEnumerationFailure,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,tenantFailureCounts,actionRequiredFailureCounts,tenantFailureAlertThreshold,tenantFailureAlert:tenantErrors>=tenantFailureAlertThreshold||tenantEnumerationFailure?.actionRequired===true,actionRequiredTenantErrors,tenantFailureAlertSeverity:actionRequiredTenantErrors>0||tenantEnumerationFailure?.actionRequired?"critical":tenantErrors>=tenantFailureAlertThreshold?"warning":"healthy",slaBreachesMarked,staleMinutes};
+ const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,leaseAcquired:true,leaseHeld:false,checkpointLeaseSeconds,leaseGeneration,cursorPresent:tenantCursor!==null,completedCycles,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,tenantEnumerationFailure,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,tenantFailureCounts,actionRequiredFailureCounts,tenantFailureAlertThreshold,tenantFailureAlert:tenantErrors>=tenantFailureAlertThreshold||tenantEnumerationFailure?.actionRequired===true,actionRequiredTenantErrors,tenantFailureAlertSeverity:actionRequiredTenantErrors>0||tenantEnumerationFailure?.actionRequired?"critical":tenantErrors>=tenantFailureAlertThreshold?"warning":"healthy",slaBreachesMarked,slaNotificationsQueued,staleMinutes};
+ let slaNotificationsQueued=0;
+ try{
+  const queued=await sequelize.query(`INSERT INTO commerce.commerce_worker_failure_notification_outbox
+   (incident_id,event_type,severity,recipient_scope,payload,status,available_at)
+   SELECT id,'sla_breached',severity,'platform_operations',
+    jsonb_build_object('incidentId',id,'workerKey',worker_key,'failureScope',failure_scope,'failureCode',failure_code,'severity',severity,'slaDueAt',sla_due_at,'slaBreachedAt',sla_breached_at,'assignedTo',assigned_to),
+    'pending',now()
+   FROM commerce.commerce_worker_failure_incidents
+   WHERE status IN ('open','acknowledged') AND sla_breached_at IS NOT NULL
+   ON CONFLICT(incident_id,event_type) DO NOTHING
+   RETURNING id`);
+  slaNotificationsQueued=Array.isArray(queued[0])?queued[0].length:0;
+ }catch(error){
+  process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",outcome:"sla_notification_enqueue_failed",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\\n");
+ }
  process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");
 }
 try{do{try{await runOnce();}catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",processedAt:new Date().toISOString(),outcome:"failed",leaseAcquired,leaseGeneration,...classifyWorkerFailure(error)})+"\n");}if(!once&&running)await sleep(pollMs);}while(!once&&running);}finally{try{await releaseWorkerLease();}finally{await sequelize.close();}}

@@ -1685,3 +1685,10 @@ Next product phase: P740
 - Sweep failures are logged separately and do not abort tenant recovery processing. Added a focused source-contract test and package command; authored but not executed.
 - Scheduled cadence still follows the existing recovery worker poll interval. Alert delivery/escalation policy, production runtime and PostgreSQL verification remain owner-deferred.
 - Latest completed phase: P754. Next phase: P755.
+
+
+## Section F — P755 delivered scope
+- Added a durable notification outbox for breached recovery incidents, with idempotency by incident/event, recipient scope, severity, structured payload, retry/delivery states and a ready-queue index.
+- The recovery poll now enqueues one SLA-breach notification per incident and reports newly queued count. Enqueue failures are isolated and logged.
+- Added migration with rollback instructions and a source-contract test/package command. Test authored, not executed. Actual email/in-app delivery worker, recipient preferences, escalation routing, retention and runtime acceptance remain open.
+- Latest completed phase: P755. Next phase: P756.
