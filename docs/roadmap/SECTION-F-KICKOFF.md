@@ -2007,3 +2007,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P765 delivered scope
 - Added a dedicated rollback migration for the P761 recovery-audit chronology index, scoped to that index only; the audit table and previously provisioned actor/action indexes remain intact.
 - Added a focused migration/rollback source-contract test. Test authored but not executed; migration apply/rollback and PostgreSQL acceptance remain owner-deferred. No functional GAP status promotion. Latest completed phase: P765. Next phase: P766.
+
+
+## Section F — P766 delivered scope
+- Registered focused P761 recovery access-audit API, P762–P764 Superadmin audit UI and P765 migration/rollback source-contract suites as runnable backend API package scripts.
+- This makes the newly authored contracts discoverable and repeatable through the repository's package tooling. Commands are registered but not executed; dependency installation, Node runtime and test results remain owner-deferred. No functional GAP status promotion. Latest completed phase: P766. Next phase: P767.

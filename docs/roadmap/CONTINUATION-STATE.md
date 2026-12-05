@@ -1757,3 +1757,8 @@ Next product phase: P740
 - Added a dedicated rollback migration for the recovery-audit chronology index without dropping the audit table or other indexes. Added a focused migration/rollback source-contract test, authored but not executed.
 - Database apply/rollback acceptance remains owner-deferred. No functional GAP status promotion.
 - Latest completed phase: P765. Next phase: P766.
+
+
+## Section F — P766 delivered scope
+- Registered package scripts for the recovery access-audit API contract, Superadmin UI contracts and audit-index migration/rollback contract. Scripts are registered but not executed; runtime/dependency/test acceptance remains owner-deferred.
+- No functional GAP status promotion. Latest completed phase: P766. Next phase: P767.

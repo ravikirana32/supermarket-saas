@@ -3594,3 +3594,7 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 
 ## Section F — P765 recovery audit migration rollback note — 2026-12-05
 - Added an isolated rollback for the audit chronology index. No functional gap status or aggregate count is changed.
+
+
+## Section F — P766 recovery audit test command note — 2026-12-05
+- Added package scripts for the P761 API contract, P762–P764 Superadmin UI contracts and P765 index rollback contract. Registration does not imply execution or acceptance.
