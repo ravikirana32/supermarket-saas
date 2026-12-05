@@ -1622,3 +1622,28 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added regression coverage for safe numeric and bounded decimal-string amount handling.
 - Contract authored, not executed; no global GAP classifications changed.
 - Next phase: P671.
+
+## Section F — P671 delivered scope
+- Made strict timestamp validator indexing safe under the repository's strict TypeScript compiler settings.
+- Source contract authored, not executed; typecheck/build remains owner-deferred.
+- Next phase: P672.
+
+## Section F — P672 delivered scope
+- Added one aggregate package command for all provider polling contracts P643–P671.
+- Package contract authored, not executed; local test execution remains owner-deferred.
+- Next phase: P673.
+
+## Section F — P673 delivered scope
+- Added a regression contract verifying aggregate command coverage for every phase-specific provider poll contract.
+- Contract authored, not executed.
+- Next phase: P674.
+
+## Section F — P674 delivered scope
+- Added secret-safe provider polling configuration, operation and recovery runbook guidance.
+- Local validation and provider acceptance remain owner-deferred.
+- Next phase: P675.
+
+## Section F — P675 delivered scope
+- Reconciled README checkpoint and linked the aggregate validation command and polling runbook.
+- No global GAP classifications changed.
+- Next phase: P676.
