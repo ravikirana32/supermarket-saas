@@ -1217,3 +1217,19 @@ Next product phase: P643
 - Added a consolidated provider snapshot integrity contract covering dispute/payment identity, amount/currency comparison, supported status allowlist and event timestamp future-skew protection before canonical synchronization.
 - Contract authored, not executed. Provider compatibility, PostgreSQL/RLS, worker runtime and local test/build acceptance remain owner-deferred. No GAP status promotion.
 - Latest completed phase: P652. Next phase: P653.
+
+
+## P653 checkpoint
+- Centralized provider response-body cancellation in a best-effort helper. Cancellation failures no longer replace the primary content-length, size or media-type validation error.
+- Added a focused source contract. Contract authored, not executed; local runtime/provider acceptance remains owner-deferred. No GAP status promotion.
+- Latest completed phase: P653. Next phase: P654.
+
+## P654 checkpoint
+- The bounded response reader now attempts to cancel the stream after read failures and oversized-body errors, then always releases the reader lock.
+- Added a focused source contract. Contract authored, not executed; runtime and local test/build acceptance remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P654. Next phase: P655.
+
+## P655 checkpoint
+- Content-Length now must use decimal digit syntax and parse as a safe integer before size comparisons. Whitespace, signs and exponent notation are rejected at the provider boundary.
+- Added a focused source contract. Contract authored, not executed; provider compatibility and local runtime acceptance remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P655. Next phase: P656.
