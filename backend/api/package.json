@@ -248,7 +248,8 @@
     "commerce:exchange-refund-worker": "tsx scripts/exchange-refund-reconciliation-worker.ts",
     "commerce:exchange-payment-reconciliation-worker": "tsx scripts/exchange-payment-reconciliation-worker.ts",
     "commerce:exchange-carrier-tracking-worker": "tsx scripts/exchange-carrier-tracking-reconciliation-worker.ts",
-    "commerce:exchange-carrier-booking-worker": "tsx scripts/exchange-carrier-booking-recovery-worker.ts"
+    "commerce:exchange-carrier-booking-worker": "tsx scripts/exchange-carrier-booking-recovery-worker.ts",
+    "commerce:chargeback-posting-worker": "tsx scripts/commerce-chargeback-posting-worker.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

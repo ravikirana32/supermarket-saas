@@ -3731,3 +3731,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P612 implementation update — 2026-12-05
 - Superadmin chargeback integrity diagnostics now identify dispute-level findings even when no outbox row exists, with stable keys and explicit identifier labels.
 - P611 source contract regex escaping corrected and route/UI integration assertions added. Contract authored, not executed; GAP-139 remains PARTIAL.
+
+
+## Section F — P613 implementation update — 2026-12-05
+- Added a dedicated scheduled commerce chargeback posting worker with active-tenant iteration, bounded polling/batch configuration, one-shot execution, graceful shutdown and per-tenant error isolation.
+- Added package commands, operational runbook and source contract. Contract authored, not executed; GAP-139 remains PARTIAL.

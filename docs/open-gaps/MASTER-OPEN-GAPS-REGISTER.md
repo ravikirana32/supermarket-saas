@@ -3052,3 +3052,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P612 implementation update — Superadmin dispute integrity finding identity
 - Corrected Superadmin rendering for dispute-originated integrity findings with no outbox ID; the dispute ID is now shown with an explicit identifier type and stable React key.
 - Corrected P611 source contract regex escaping and extended route/UI integration assertions. GAP-139 remains PARTIAL; no gap count/status promotion is made. Browser/API/database/finance acceptance remains outstanding.
+
+
+## P613 implementation update — Scheduled commerce chargeback posting worker
+- Added a dedicated worker process that scans active tenants and delegates due reserve/release/write-off events to the existing idempotent lease-fenced posting service. Added bounded configuration, one-shot execution, graceful shutdown, per-tenant error isolation, package commands and runbook.
+- GAP-139 remains PARTIAL; no gap count/status promotion is made. Worker runtime, PostgreSQL/RLS, multi-worker concurrency, finance and provider acceptance remain outstanding.

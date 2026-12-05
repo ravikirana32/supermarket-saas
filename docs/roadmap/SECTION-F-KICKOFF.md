@@ -1308,3 +1308,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Label outbox/dispute identifiers and use stable list keys.
 - Correct P611 regression contract escaping and assert the existing route/UI integration.
 - GAP-139 remains PARTIAL pending local browser/API/database/finance acceptance.
+
+
+## P613 delivered scope
+- Add a continuously polling worker for due commerce chargeback outbox entries across active tenants.
+- Delegate to existing row-lock/lease-fenced posting logic; preserve reserve prerequisite, retry budget, capped backoff and dead-letter controls.
+- Provide bounded poll/batch configuration, one-shot mode, graceful shutdown and per-tenant failure isolation.
+- Provider webhooks remain authoritative for dispute outcomes. GAP-139 remains PARTIAL pending runtime, finance and provider acceptance.

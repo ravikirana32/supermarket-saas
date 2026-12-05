@@ -2447,3 +2447,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P612 — Superadmin dispute integrity finding identity
 - Corrected the chargeback integrity findings list to display dispute IDs for dispute-originated issues that have no outbox row, label identifier types and use stable React keys.
 - Corrected P611 source contract regex escaping and extended route/UI integration assertions. GAP-139 remains PARTIAL pending browser/API/database/finance acceptance.
+
+
+## P613 — Scheduled commerce chargeback posting worker
+- Added a dedicated bounded polling worker for active tenants, delegating chargeback reserve/release/write-off posting to the existing lease-fenced idempotent service.
+- Added API/root package commands, one-shot mode, bounded polling/batch settings, graceful shutdown, per-tenant error isolation and an operational runbook.
+- Provider dispute webhooks remain authoritative for won/lost outcomes. GAP-139 remains PARTIAL pending worker/runtime, PostgreSQL/RLS, finance and provider acceptance.
