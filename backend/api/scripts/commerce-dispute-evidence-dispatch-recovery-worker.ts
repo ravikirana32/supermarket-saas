@@ -31,7 +31,7 @@ async function runOnce(){
    return {count:rows.length,legacy:rows.filter((row:any)=>!row.snapshot_hash).length,snapshotBacked:rows.filter((row:any)=>Boolean(row.snapshot_hash)).length};
   });scanned+=count.count;legacySnapshotCount+=count.legacy;snapshotBackedCount+=count.snapshotBacked;
  }catch(error){tenantErrors++;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",tenantId:tenant.id,error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}}
- const summary={tenantCount:tenants.length,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,staleMinutes};
- if(scanned||tenantErrors)process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");
+ const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,tenantCount:tenants.length,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,staleMinutes};
+ process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");
 }
 try{do{try{await runOnce();}catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}if(!once&&running)await sleep(pollMs);}while(!once&&running);}finally{await sequelize.close();}
