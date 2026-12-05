@@ -3915,3 +3915,12 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P650 implementation update — 2026-12-05
 - Bounded provider response stream readers now release their lock through finally, including error and oversized-body paths.
 - Focused source contract authored, not executed; runtime/provider acceptance remains owner-deferred. No GAP status changes.
+
+
+## Section F — P651 implementation update — 2026-12-05
+- Added a consolidated source contract for HTTPS-only provider configuration, redirect rejection, bearer authorization, operation-ID correlation and bounded HTTP timeout.
+- Contract authored, not executed. Provider sandbox and local runtime/build acceptance remain owner-deferred. No GAP status changes.
+
+## Section F — P652 implementation update — 2026-12-05
+- Added a consolidated source contract for provider dispute/payment identity, amount/currency consistency, supported status values and future event timestamp rejection.
+- Contract authored, not executed. Provider compatibility and local validation remain owner-deferred. No GAP status changes.
