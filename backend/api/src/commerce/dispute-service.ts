@@ -305,19 +305,22 @@ export async function recordStoreDisputeEvidenceManualReview(tenantId:string,sto
   return {...inserted[0],replayed:false};
  });
 }
-export async function listStoreDisputeEvidenceManualReviewHistory(tenantId:string,storeId:string,submissionId:string){
+export async function listStoreDisputeEvidenceManualReviewHistory(tenantId:string,storeId:string,submissionId:string,limit=50,cursor?:string){
  return withTenantTransaction(tenantId,async tx=>{
   const owned=await sequelize.query<any>(`SELECT s.id FROM commerce.order_dispute_evidence_submissions s
    JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
    WHERE s.tenant_id=:tenantId AND d.store_id=:storeId AND s.id=:submissionId`,
    {replacements:{tenantId,storeId,submissionId},type:QueryTypes.SELECT,transaction:tx});
   if(!owned.length)fail("COMMERCE_DISPUTE_EVIDENCE_SUBMISSION_NOT_FOUND",404);
-  return sequelize.query<any>(`SELECT r.id,r.action,r.note,r.actor_user_id AS "actorUserId",
+  const rows=await sequelize.query<any>(`SELECT r.id,r.action,r.note,r.actor_user_id AS "actorUserId",
    u.email AS "actorEmail",r.created_at AS "createdAt"
    FROM commerce.order_dispute_evidence_manual_reviews r
    LEFT JOIN identity.users u ON u.id=r.actor_user_id
    WHERE r.tenant_id=:tenantId AND r.submission_id=:submissionId
-   ORDER BY r.created_at DESC,r.id DESC LIMIT 100`,
-   {replacements:{tenantId,submissionId},type:QueryTypes.SELECT,transaction:tx});
+    AND (:cursor IS NULL OR r.id<CAST(:cursor AS uuid))
+   ORDER BY r.id DESC LIMIT :fetchLimit`,
+   {replacements:{tenantId,submissionId,cursor:cursor??null,fetchLimit:limit+1},type:QueryTypes.SELECT,transaction:tx});
+  const hasMore=rows.length>limit,items=hasMore?rows.slice(0,limit):rows;
+  return {items,hasMore,nextCursor:hasMore?items[items.length-1]?.id??null:null};
  });
 }

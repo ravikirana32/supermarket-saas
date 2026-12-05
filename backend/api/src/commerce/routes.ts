@@ -626,8 +626,10 @@ commerceRouter.get("/commerce/stores/:storeId/order-disputes/evidence/manual-rev
 commerceRouter.get("/commerce/stores/:storeId/order-disputes/evidence/manual-review/:submissionId/history",resolveStoreContext,
  requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
  try{
-  const p=z.string().uuid().safeParse(req.params.submissionId);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
-  return res.json({data:await listStoreDisputeEvidenceManualReviewHistory(req.tenant!.tenantId,req.store!.id,p.data)});
+  const id=z.string().uuid().safeParse(req.params.submissionId);
+  const p=z.object({limit:z.coerce.number().int().min(1).max(100).default(50),cursor:z.string().uuid().optional()}).strict().safeParse(req.query);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.json({data:await listStoreDisputeEvidenceManualReviewHistory(req.tenant!.tenantId,req.store!.id,id.data,p.data.limit,p.data.cursor)});
  }catch(e){return next(e);}
 });
 commerceRouter.post("/commerce/stores/:storeId/order-disputes/evidence/manual-review/:submissionId",resolveStoreContext,
