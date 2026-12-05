@@ -1957,3 +1957,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Response includes incident lifecycle/acknowledgement/resolution metadata and aggregate open, acknowledged, resolved, active-critical and active-action-required counts. Results prioritize open and critical incidents.
 - Added P747 route-contract coverage and package command. Contract authored, not executed. Permission catalog/role grants, browser/UI acceptance, API build and PostgreSQL runtime validation remain owner-deferred.
 - Latest completed phase: P747. Next phase: P748.
+
+
+## Section F — P748 delivered scope
+- Provisioned the dedicated recovery-incident read permission and idempotently granted it to the existing Platform Operations and Platform Security roles.
+- Added a scoped rollback that removes only this permission and its grants, leaving unrelated role permissions untouched. Added P748 migration-contract coverage and package command.
+- Contract authored, not executed. Migration/rollback, deployed role assignment review and authenticated browser/API acceptance remain owner-deferred.
+- Latest completed phase: P748. Next phase: P749.

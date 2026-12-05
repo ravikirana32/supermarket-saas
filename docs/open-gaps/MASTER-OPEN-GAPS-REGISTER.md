@@ -3561,3 +3561,7 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 
 ## P747 Superadmin recovery incident API note — 2026-12-05
 - Added a platform-authorized read API and summary counts for recovery incidents. UI, permission provisioning and runtime acceptance remain open; no GAP status/count is promoted.
+
+
+## P748 incident permission note — 2026-12-05
+- Added role/permission migration for Superadmin recovery incident read access. Deployment and role acceptance remain open; no GAP count/status is promoted.

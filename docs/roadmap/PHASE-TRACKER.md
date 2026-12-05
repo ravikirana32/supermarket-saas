@@ -4322,3 +4322,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P747 implementation update — 2026-12-05
 - Added permission-protected Superadmin recovery incident listing with bounded filters and lifecycle/acknowledgement metadata, plus active severity/action-required summary counts.
 - Source contract authored but not executed. Permission catalog/role grants, build, database runtime and browser/UI acceptance remain deferred.
+
+
+## Section F — P748 implementation update — 2026-12-05
+- Added dedicated platform recovery-incident read permission and idempotent grants to Platform Operations and Platform Security roles, with scoped rollback.
+- Migration contract authored but not executed. Database and role assignment acceptance remain deferred.
