@@ -4297,3 +4297,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Recovery poll heartbeat now includes action-required failure counts grouped by stable failure code, alongside the full tenant failure breakdown and severity. Operators can identify which integrity failure class is driving a critical signal without parsing per-tenant error lines.
 - The action-required breakdown is populated only from classified failures whose policy explicitly requires intervention; ordinary coordination and unexpected failures do not inflate it. Added P742 source-contract coverage and package command. Contract authored, not executed. Alert routing, metrics ingestion, PostgreSQL failure injection, worker runtime, TypeScript build and production operations acceptance remain owner-deferred. No global GAP classifications promoted.
 - Latest completed phase: P742. Parent commit: 953d37641d1044cd2084286d4ffb2d9a0ec560ab. Next phase: P743.
+
+
+## Section F — P743 implementation update — 2026-12-05
+- Tenant enumeration failures now use the shared stable failure classifier and appear as structured heartbeat diagnostics. Action-required enumeration failures elevate severity to critical; existing tenant warning thresholds are preserved.
+- Added P743 source-contract coverage and package command. Contract authored, not executed. Runtime and production acceptance remain owner-deferred.
