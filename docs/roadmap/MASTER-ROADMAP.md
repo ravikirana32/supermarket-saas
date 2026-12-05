@@ -2547,3 +2547,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P643 | Commerce dispute provider validator regex regression contract | Source delivered - runtime pending | Lock the P642 regex correction with focused regression assertions for CR/LF, bounded minor-unit digits and explicit timestamp offsets |
 
 | P644 | Commerce dispute provider currency canonicalization | Source delivered - runtime pending | Require supplied currency codes to be canonical uppercase three-letter values before identity comparison |
+
+
+| P645 | Commerce dispute provider event control-character guard | Source delivered - runtime pending | Reject C0, DEL and C1 control characters in provider event IDs before persistence |
+
+| P646 | Commerce dispute provider safe numeric amount guard | Source delivered - runtime pending | Reject unsafe JavaScript numeric minor-unit values before format and stored-identity validation |
