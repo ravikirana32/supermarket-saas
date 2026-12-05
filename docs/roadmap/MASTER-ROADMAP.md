@@ -2515,3 +2515,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P632 | Commerce dispute poll adapter configuration bounds | Source delivered - runtime pending | Require typed URL/token configuration, reject padded or CR/LF tokens and cap provider bearer-token length |
+
+
+| P633 | Commerce dispute provider response media-type validation | Source delivered - runtime pending | Reject non-JSON provider responses before bounded body decoding and snapshot parsing |

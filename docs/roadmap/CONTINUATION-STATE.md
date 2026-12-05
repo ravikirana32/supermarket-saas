@@ -4,8 +4,8 @@ Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P632
-Latest known commit: 9c576020d07d44c105278669444026e174d4d501
-Next product phase: P632
+Latest known commit: 2e5a29992828049a0d02f82c01a587f1aae397ce
+Next product phase: P633
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -58,6 +58,11 @@ Next product phase: P632
 - Tightened dispute poll adapter configuration parsing: require string URL/token values, cap bearer tokens at 4,096 characters, reject surrounding whitespace and CR/LF, and retain HTTPS/credential/query/fragment restrictions.
 - Corrected the P628 source contract to assert the current tenantErrors summary shape introduced by P630.
 - P632 contract authored, not executed. Configuration deployment and provider sandbox acceptance remain owner-deferred. No GAP status promotion.
+
+## P632 checkpoint
+- Tightened provider adapter parsing: URL/token must be strings; bearer tokens are capped at 4,096 characters and reject surrounding whitespace and CR/LF. Existing HTTPS and URL-component guards remain.
+- Reconciled the P628 contract with the P630 tenantErrors summary shape. Source contracts authored, not executed; provider deployment acceptance remains deferred.
+- Next phase: P633.
 
 ## Chat efficiency protocol
 1. Start from this file and the current `main` head.

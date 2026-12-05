@@ -3135,3 +3135,7 @@ Corrected the tenant-level dispute evidence worker error log delimiter so diagno
 
 ## P632 source delivery note — 2026-12-05
 Provider poll adapter configuration now enforces typed URL/token inputs, a 4,096-character token ceiling, and rejects surrounding whitespace and CR/LF. Existing HTTPS URL restrictions remain. The P628 contract now matches the P630 summary shape. No GAP classifications change; provider acceptance remains deferred.
+
+
+## P633 source delivery note — 2026-12-05
+Provider polling rejects responses without application/json or application/*+json content types before decoding/parsing snapshots. No GAP classifications change; adapter compatibility remains deferred.

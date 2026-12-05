@@ -3835,3 +3835,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P632 implementation update — 2026-12-05
 - Tightened provider adapter parsing to require string URL/token values, cap bearer tokens at 4,096 characters and reject surrounding whitespace/CR/LF while preserving HTTPS and URL-component restrictions.
 - Reconciled the P628 contract with the P630 tenantErrors metric shape. P632 source contract authored, not executed; deployment/provider sandbox acceptance remains owner-deferred. No GAP status changes.
+
+
+## Section F — P633 implementation update — 2026-12-05
+- Provider polling now requires application/json or application/*+json before reading/parsing provider snapshots. Non-JSON bodies fail with a bounded diagnostic.
+- Added focused source contract, authored but not executed. Provider-specific media-type compatibility and sandbox acceptance remain owner-deferred. No GAP status changes.
