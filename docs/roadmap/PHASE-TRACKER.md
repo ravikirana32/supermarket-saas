@@ -3997,3 +3997,23 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P670 implementation update — 2026-12-05
 - Added focused regression coverage for safe integer numbers, bounded decimal strings and persisted amount identity.
 - Contract authored, not executed. No GAP status changes.
+
+## Section F — P671 implementation update — 2026-12-05
+- Adjusted timestamp regex capture and calendar-array indexing to avoid unchecked indexed-access values under the repository's strict TypeScript configuration.
+- Source contract authored, not executed; typecheck/build remains owner-deferred.
+
+## Section F — P672 implementation update — 2026-12-05
+- Added an aggregate package command for all focused commerce dispute provider polling source contracts P643–P671.
+- Package-script contract authored, not executed; local test execution remains owner-deferred.
+
+## Section F — P673 implementation update — 2026-12-05
+- Added a regression contract ensuring the aggregate test command includes every phase-specific contract from P643 through P671.
+- Contract authored, not executed.
+
+## Section F — P674 implementation update — 2026-12-05
+- Added a provider polling operations runbook with secret-safe adapter configuration, bounded worker settings, execution, failure recovery and local acceptance instructions.
+- Runbook does not include real credentials. Runtime acceptance remains owner-deferred.
+
+## Section F — P675 implementation update — 2026-12-05
+- Updated README's latest cumulative checkpoint and linked the aggregate provider contract command and operations runbook.
+- No GAP classifications changed.
