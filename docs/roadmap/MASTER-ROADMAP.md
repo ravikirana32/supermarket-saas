@@ -2527,3 +2527,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P636 | Commerce dispute provider event-ID canonicalization | Source delivered - runtime pending | Reject padded or multiline event IDs before synchronization while retaining the 180-character persistence bound |
+
+
+| P637 | Commerce dispute provider request timeout configuration | Source delivered - runtime pending | Configure bounded 1–30 second provider HTTP request timeout with a 10-second default |

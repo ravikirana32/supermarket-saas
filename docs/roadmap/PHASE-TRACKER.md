@@ -3855,3 +3855,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P636 implementation update — 2026-12-05
 - Provider event IDs must now be nonblank, already trimmed, single-line and at most 180 characters before canonical dispute synchronization.
 - Added focused source contract, authored but not executed. Provider ID compatibility/runtime acceptance remain owner-deferred. No GAP status changes.
+
+
+## Section F — P637 implementation update — 2026-12-05
+- Added COMMERCE_DISPUTE_PROVIDER_REQUEST_TIMEOUT_MS (default 10,000 ms, bounded 1,000–30,000 ms) and applied it to AbortSignal.timeout.
+- Added focused source contract, authored but not executed. Provider latency/runtime acceptance remain owner-deferred. No GAP status changes.

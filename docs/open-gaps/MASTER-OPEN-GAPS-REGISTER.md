@@ -3151,3 +3151,7 @@ Provider polling validates Content-Length as a non-negative safe integer when pr
 
 ## P636 source delivery note — 2026-12-05
 Provider event IDs must now be nonblank, trimmed, single-line and no longer than 180 characters before synchronization. No GAP classifications change; provider compatibility remains deferred.
+
+
+## P637 source delivery note — 2026-12-05
+Added a bounded provider request timeout setting (1–30 seconds, default 10 seconds) to commerce dispute polling. No GAP classifications change; production latency tuning remains deferred.

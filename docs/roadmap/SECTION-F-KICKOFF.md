@@ -1447,3 +1447,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Tightened provider event ID validation to reject surrounding whitespace and CR/LF while retaining nonblank and 180-character constraints.
 - Source contract authored, not executed; provider compatibility and runtime acceptance remain owner-deferred. No global GAP classifications changed.
 - Next phase: P637.
+
+
+## Section F — P637 delivered scope
+- Provider HTTP request timeout is now configurable through COMMERCE_DISPUTE_PROVIDER_REQUEST_TIMEOUT_MS, default 10 seconds and bounded from 1 to 30 seconds.
+- Source contract authored, not executed; provider latency and production acceptance remain owner-deferred. No global GAP classifications changed.
+- Next phase: P638.

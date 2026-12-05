@@ -4,8 +4,8 @@ Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P632
-Latest known commit: f3b7db7ed083d52611c7398a9cd91409a8d94a7e
-Next product phase: P637
+Latest known commit: 22b728cc95a3ebdd7dc7820840d40f561f8f7da3
+Next product phase: P638
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -75,6 +75,10 @@ Next product phase: P637
 ## P636 checkpoint
 - Tightened provider event IDs: require a nonblank, already-trimmed single-line identifier within the existing 180-character database limit. Padded and CR/LF-bearing IDs are rejected before canonical synchronization.
 - P636 source contract authored, not executed; provider compatibility/runtime acceptance remain owner-deferred. No GAP status promotion.
+
+## P637 checkpoint
+- Made the dispute provider HTTP request timeout configurable through COMMERCE_DISPUTE_PROVIDER_REQUEST_TIMEOUT_MS, defaulting to 10 seconds and bounded to 1–30 seconds. Existing AbortSignal cancellation remains.
+- P637 source contract authored, not executed; provider latency/runtime acceptance remain owner-deferred. No GAP status promotion.
 
 ## Chat efficiency protocol
 1. Start from this file and the current `main` head.
