@@ -1174,3 +1174,14 @@ Next product phase: P643
 - Added a focused source contract for canonical uppercase format and retained case-normalized comparison against the stored currency.
 - Contract authored, not executed. Provider adapter compatibility, test/build, PostgreSQL/RLS and runtime acceptance remain owner-deferred. No GAP status promotion.
 - Latest completed phase: P644. Next phase: P645.
+
+
+## P645 checkpoint
+- Provider event identifiers now reject all ASCII C0, DEL and C1 control characters, not only CR/LF, while retaining nonblank, trimmed and 180-character persistence constraints.
+- Updated the P643 regression contract and added a focused control-character source contract. Contracts authored, not executed; provider compatibility and local validation remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P645. Next phase: P646.
+
+## P646 checkpoint
+- Provider minor-unit amounts supplied as JSON numbers must now be JavaScript safe integers before decimal-string format and persisted-amount identity checks. This prevents already-rounded unsafe numeric values from being treated as trustworthy provider amounts.
+- Added a focused source contract. Contract authored, not executed; provider adapter compatibility, local tests/build, PostgreSQL/RLS and runtime acceptance remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P646. Next phase: P647.
