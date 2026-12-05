@@ -11,16 +11,17 @@ const staleMinutes=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_STALE_
 const once=process.argv.includes("--once");let running=true;
 process.once("SIGINT",()=>{running=false;});process.once("SIGTERM",()=>{running=false;});
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
+let tenantCursor="";
 async function runOnce(){
- let tenantCount=0,lastTenantId="",tenantEnumerationError:string|null=null,globalBatchLimitReached=false;
+ let tenantCount=0,tenantEnumerationError:string|null=null,globalBatchLimitReached=false;
  let scanned=0,batches=0,tenantErrors=0,legacySnapshotCount=0,snapshotBackedCount=0;
  while(!tenantEnumerationError&&!globalBatchLimitReached){
   let tenants:{id:string}[]=[];
-  try{tenants=await sequelize.query<{id:string}>(`SELECT id FROM tenant.tenants WHERE status='active' AND id>:lastTenantId ORDER BY id LIMIT :tenantPageSize`,{replacements:{lastTenantId,tenantPageSize},type:QueryTypes.SELECT});}
+  try{tenants=await sequelize.query<{id:string}>(`SELECT id FROM tenant.tenants WHERE status='active' AND id>:tenantCursor ORDER BY id LIMIT :tenantPageSize`,{replacements:{tenantCursor,tenantPageSize},type:QueryTypes.SELECT});}
   catch(error){tenantEnumerationError=String(error instanceof Error?error.message:error).slice(0,160);break;}
-  if(!tenants.length)break;
+  if(!tenants.length){tenantCursor="";break;}
   tenantCount+=tenants.length;
-  for(const tenant of tenants){try{
+  for(const tenant of tenants){const batchesBeforeTenant=batches;try{
   for(let batch=0;batch<maxBatchesPerTenant;batch++){
   if(batches>=maxBatchesPerPoll){globalBatchLimitReached=true;break;}
   const count=await withTenantTransaction(tenant.id,async tx=>{
@@ -44,10 +45,11 @@ async function runOnce(){
   if(count.count===0)break;
   }
  }catch(error){tenantErrors++;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",tenantId:tenant.id,error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}
+  if(!(globalBatchLimitReached&&batches===batchesBeforeTenant))tenantCursor=tenant.id;
   if(globalBatchLimitReached)break;
  }
-  lastTenantId=tenants[tenants.length-1].id;
-  if(tenants.length<tenantPageSize)break;
+  if(globalBatchLimitReached)break;
+  if(tenants.length<tenantPageSize){tenantCursor="";break;}
  }
  const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,staleMinutes};
  process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");

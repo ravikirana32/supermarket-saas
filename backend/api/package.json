@@ -285,7 +285,8 @@
     "test:p726-dispute-evidence-manual-review-http-replay": "node --test scripts/p726-dispute-evidence-manual-review-http-replay.test.mjs",
     "test:p727-dispute-evidence-review-history-pagination": "node --test scripts/p727-dispute-evidence-review-history-pagination.test.mjs",
     "test:p728-dispatch-recovery-multi-batch-drain": "node --test scripts/p728-dispatch-recovery-multi-batch-drain.test.mjs",
-    "test:p729-dispatch-recovery-global-batch-cap": "node --test scripts/p729-dispatch-recovery-global-batch-cap.test.mjs"
+    "test:p729-dispatch-recovery-global-batch-cap": "node --test scripts/p729-dispatch-recovery-global-batch-cap.test.mjs",
+    "test:p730-dispatch-recovery-fair-tenant-cursor": "node --test scripts/p730-dispatch-recovery-fair-tenant-cursor.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
