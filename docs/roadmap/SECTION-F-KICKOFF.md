@@ -1465,3 +1465,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Hardened provider snapshot shape validation to reject JSON arrays and primitive payloads before event synchronization.
 - Source contract authored, not executed; provider compatibility and runtime acceptance remain owner-deferred. No global GAP classifications changed.
 - Next phase: P640.
+
+
+## Section F — P640 delivered scope
+- Required explicit UTC/numeric timezone offsets on provider dispute timestamps; date parsing no longer accepts ambiguous local-time strings.
+- Source contract authored, not executed; validate provider formats in sandbox before production. No global GAP classifications changed.
+- Next phase: P641.

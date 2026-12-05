@@ -2536,3 +2536,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P639 | Commerce dispute provider JSON object validation | Source delivered - runtime pending | Reject JSON arrays and primitive payloads before validating provider dispute event fields |
+
+
+| P640 | Commerce dispute provider timestamp timezone validation | Source delivered - runtime pending | Require explicit UTC or numeric timezone offset for occurredAt/evidenceDueAt timestamps |

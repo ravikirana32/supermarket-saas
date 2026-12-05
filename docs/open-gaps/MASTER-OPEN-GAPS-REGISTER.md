@@ -3163,3 +3163,7 @@ Provider polling now decodes snapshot bytes using fatal UTF-8 validation and rej
 
 ## P639 source delivery note — 2026-12-05
 Provider polling now rejects arrays and primitive JSON payloads; only object snapshots are passed to event-field validation. No GAP classifications change; provider compatibility remains deferred.
+
+
+## P640 source delivery note — 2026-12-05
+Provider dispute timestamps now require explicit timezone offsets before parsing. No GAP classifications change; provider timestamp compatibility remains deferred.

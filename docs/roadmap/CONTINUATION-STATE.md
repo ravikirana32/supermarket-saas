@@ -4,8 +4,8 @@ Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P632
-Latest known commit: a4b44d938807c0b2cc2a6fc87207b64167d69633
-Next product phase: P640
+Latest known commit: 2d5d0d0e21fc1a86324ba3315f1d5ac3e09f412a
+Next product phase: P641
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -87,6 +87,10 @@ Next product phase: P640
 ## P639 checkpoint
 - Provider snapshot parsing now rejects arrays and primitive JSON values; only a non-null JSON object proceeds to event-field validation.
 - P639 source contract authored, not executed; provider compatibility/runtime acceptance remain owner-deferred. No GAP status promotion.
+
+## P640 checkpoint
+- Provider occurredAt/evidenceDueAt timestamps now require an explicit UTC `Z` or numeric timezone offset before date parsing, avoiding environment-dependent local-time interpretation.
+- P640 source contract authored, not executed. Confirm configured provider timestamp formats before deployment; no GAP status promotion.
 
 ## Chat efficiency protocol
 1. Start from this file and the current `main` head.

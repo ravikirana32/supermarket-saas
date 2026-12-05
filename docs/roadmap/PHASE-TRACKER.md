@@ -3870,3 +3870,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P639 implementation update — 2026-12-05
 - Provider polling now requires a non-null JSON object snapshot; arrays and primitive JSON values are rejected before event-field validation.
 - Added focused source contract, authored but not executed. Provider compatibility/runtime acceptance remain owner-deferred. No GAP status changes.
+
+
+## Section F — P640 implementation update — 2026-12-05
+- Provider occurredAt/evidenceDueAt timestamps now require an explicit `Z` or numeric timezone offset before Date.parse, eliminating local-time ambiguity.
+- Added focused source contract, authored but not executed. Provider timestamp compatibility/runtime acceptance remain owner-deferred. No GAP status changes.
