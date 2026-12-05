@@ -2571,3 +2571,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P658 | Commerce dispute Unicode event-ID line separator guard | Source delivered - runtime pending | Reject Unicode line and paragraph separators in provider event IDs |
 | P659 | Commerce dispute provider base-path preservation | Source delivered - runtime pending | Resolve dispute endpoint paths relative to configured provider adapter base URLs |
 | P660 | Commerce dispute endpoint construction helper | Source delivered - runtime pending | Centralize encoded dispute endpoint construction while preserving adapter path prefixes |
+
+| P661 | Commerce dispute canonical provider event hashing | Source delivered - runtime pending | Hash a normalized explicit projection of consumed snapshot fields for stable event idempotency |
+| P662 | Commerce dispute bounded JSON parse diagnostics | Source delivered - runtime pending | Convert malformed provider JSON into a stable bounded diagnostic |
+| P663 | Commerce dispute canonical hash field coverage contract | Source delivered - runtime pending | Assert all consumed provider snapshot fields are represented in canonical event hashing |
+| P664 | Commerce dispute canonical hash extension isolation contract | Source delivered - runtime pending | Assert unconsumed provider extension fields cannot affect event identity hashes |
+| P665 | Commerce dispute malformed JSON diagnostic contract | Source delivered - runtime pending | Guard stable non-sensitive JSON parse failure diagnostics |
