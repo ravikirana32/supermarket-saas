@@ -1520,3 +1520,14 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Release the bounded provider response reader lock in a finally block to ensure deterministic stream resource cleanup.
 - Source contract authored, not executed. Runtime/provider acceptance remains owner-deferred; no global GAP classifications changed.
 - Next phase: P651.
+
+
+## Section F — P651 delivered scope
+- Added a consolidated regression contract for the provider polling transport security boundary: HTTPS, no redirects, governed authorization/correlation and bounded request timeout.
+- Contract authored, not executed; provider sandbox and runtime acceptance remain owner-deferred. No global GAP classifications changed.
+- Next phase: P652.
+
+## Section F — P652 delivered scope
+- Added a consolidated regression contract for provider snapshot financial identity, supported dispute statuses and timestamp-skew validation.
+- Contract authored, not executed; provider compatibility and runtime acceptance remain owner-deferred. No global GAP classifications changed.
+- Next phase: P653.
