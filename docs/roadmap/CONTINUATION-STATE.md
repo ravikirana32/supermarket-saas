@@ -1079,3 +1079,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P625 checkpoint
 - Provider snapshot event timestamps are now rejected when more than five minutes in the future, preventing skewed/faulty provider clocks from advancing the dispute event watermark and making legitimate later events appear stale.
 - Latest phase P625; next P626. No GAP status changes; provider clock-skew behavior and runtime validation remain owner-deferred.
+
+
+## P626 checkpoint
+- Reconciled adapter validation in the actual worker source with the P623/P624 source-contract intent: provider codes must match the governance grammar, API tokens must be nonblank and CR/LF-free, and base URLs must be HTTPS without embedded credentials, query strings or fragments. The contract now asserts these exact guards.
+- Latest phase P626; next P627. No GAP status changes. Provider deployment/runtime acceptance remains owner-deferred.

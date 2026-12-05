@@ -2494,3 +2494,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P625 | Commerce dispute provider event clock-skew guard | Source delivered - runtime pending | Reject provider snapshots with event timestamps more than five minutes ahead of local time |
+
+
+| P626 | Commerce dispute adapter validation reconciliation | Source delivered - runtime pending | Apply and assert provider-code, token and HTTPS URL component guards directly in worker configuration parsing |

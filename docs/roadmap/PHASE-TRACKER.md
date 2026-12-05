@@ -3797,3 +3797,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P625 implementation update — 2026-12-05
 - Added a five-minute maximum future-skew guard for provider dispute event timestamps before canonical synchronization. This prevents a faulty provider clock from moving the dispute event watermark into the future and causing valid subsequent events to be ignored as stale.
 - Added source-contract coverage. No GAP status changes; provider clock-skew and runtime acceptance remain owner-deferred.
+
+
+## Section F — P626 implementation update — 2026-12-05
+- Reconciled adapter-validation documentation/contracts with executable worker source. Startup now enforces the provider-code grammar, nonblank CR/LF-free tokens, HTTPS-only URLs, and rejects embedded credentials, query strings and fragments.
+- No GAP status changes. Deployment/provider sandbox, build and runtime acceptance remain owner-deferred.

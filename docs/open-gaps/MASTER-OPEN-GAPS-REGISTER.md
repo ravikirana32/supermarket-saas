@@ -3107,3 +3107,7 @@ Commerce dispute polling adapter keys now match the provider governance layer's 
 
 ## P625 source delivery note — 2026-12-05
 Commerce dispute polling now rejects provider event timestamps more than five minutes ahead of local time to protect event ordering from clock skew. This source guard does not change GAP classifications; provider/runtime acceptance remains deferred.
+
+
+## P626 source delivery note — 2026-12-05
+The provider poller's executable adapter parser now enforces the previously documented provider-code, token and URL safety constraints. The source contract checks these guards. No GAP status changes; deployment/provider acceptance remains deferred.
