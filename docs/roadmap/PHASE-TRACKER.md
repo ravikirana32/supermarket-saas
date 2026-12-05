@@ -3924,3 +3924,16 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P652 implementation update — 2026-12-05
 - Added a consolidated source contract for provider dispute/payment identity, amount/currency consistency, supported status values and future event timestamp rejection.
 - Contract authored, not executed. Provider compatibility and local validation remain owner-deferred. No GAP status changes.
+
+
+## Section F — P653 implementation update — 2026-12-05
+- Centralized response cancellation in a best-effort helper so cancellation failures cannot mask the primary validation error.
+- Focused source contract authored, not executed; provider/runtime acceptance remains owner-deferred. No GAP status changes.
+
+## Section F — P654 implementation update — 2026-12-05
+- Reader failures and oversized streamed bodies now trigger best-effort reader cancellation, with lock release guaranteed by finally.
+- Focused source contract authored, not executed; runtime acceptance remains owner-deferred. No GAP status changes.
+
+## Section F — P655 implementation update — 2026-12-05
+- Content-Length now requires decimal digit syntax and a safe integer representation before applying the 64 KiB declared/streamed response cap.
+- Focused source contract authored, not executed; provider compatibility/runtime acceptance remains owner-deferred. No GAP status changes.
