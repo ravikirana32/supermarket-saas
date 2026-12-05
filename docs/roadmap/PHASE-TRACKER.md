@@ -4337,3 +4337,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P750 implementation update — 2026-12-05
 - Added Superadmin Recovery Incidents workspace with filters, aggregate counters, incident diagnostics and lifecycle actions connected to the P747/P749 APIs.
 - UI contract authored but not executed. Browser, responsive, role/MFA and production build acceptance remain deferred.
+
+
+## Section F — P761 delivered scope
+- Added a permission-protected Superadmin recovery access-audit history endpoint. It supports actor/action filters, a 1–365 day window, deterministic newest-first ordering, and bounded limit/offset pagination (maximum page size 200 and offset 10,000).
+- Returned fields are limited to audit identity, actor, action, metadata and timestamp. Every audit-history read is itself recorded as `access_audit_list` with bounded filter metadata and result count.
+- Added a created-at/id index and a focused P761 source-contract test. Test authored but not executed; migration, database query performance, permission/runtime and browser acceptance remain owner-deferred. No functional GAP is marked resolved solely by this platform observability increment.
+- Latest completed phase: P761. Next phase: P762.

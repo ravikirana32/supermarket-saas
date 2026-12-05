@@ -1727,3 +1727,9 @@ Next product phase: P740
 - Added actor/action indexes and revoked public mutation privileges. This provides traceability for platform-wide recovery operations without exposing tenant-level data to tenant users.
 - Migration and rollback instructions added. Audit retention, actor identity schema alignment, RLS/privilege review, API runtime and security acceptance remain owner-deferred.
 - Latest completed phase: P760. Next phase: P761.
+
+
+## Section F — P761 delivered scope
+- Added permission-protected, bounded recovery access-audit history with actor/action filters, a 1–365 day window and deterministic pagination. Reads are themselves audited.
+- Added a chronological index and focused source-contract coverage. Contract authored, not executed; migration, runtime, permission and browser acceptance remain owner-deferred. No functional GAP status promotion.
+- Latest completed phase: P761. Next phase: P762.

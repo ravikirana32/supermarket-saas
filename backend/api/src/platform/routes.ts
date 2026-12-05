@@ -2278,3 +2278,36 @@ platformRouter.get('/platform/commerce/dispute-recovery/analytics', requirePlatf
   return res.json({data:{windowDays:parsed.data.days,summary:summary[0]??{},bySeverity,daily,byCode}});
  }catch(error){return next(error);}
 });
+
+ 
+platformRouter.get('/platform/commerce/dispute-recovery/access-audit', requirePlatformPermission('platform.commerce.dispute_recovery.incidents.read'), async(req,res,next)=>{
+ const parsed=z.object({
+  actorUserId:z.string().trim().min(1).max(160).optional(),
+  action:z.enum(['incident_list','incident_history','incident_playbook','incident_analytics','access_audit_list']).optional(),
+  days:z.coerce.number().int().min(1).max(365).default(30),
+  limit:z.coerce.number().int().min(1).max(200).default(50),
+  offset:z.coerce.number().int().min(0).max(10000).default(0)
+ }).strict().safeParse(req.query);
+ if(!parsed.success)return res.status(400).json({error:'VALIDATION_ERROR',details:parsed.error.flatten()});
+ try{
+  const replacements={actorUserId:parsed.data.actorUserId??null,action:parsed.data.action??null,days:parsed.data.days,limit:parsed.data.limit,offset:parsed.data.offset};
+  const [rows,count]=await Promise.all([
+   sequelize.query<any>(`SELECT id,actor_user_id AS "actorUserId",action,metadata,created_at AS "createdAt"
+    FROM commerce.commerce_worker_recovery_access_audit
+    WHERE created_at>=now()-make_interval(days=>:days)
+      AND (:actorUserId IS NULL OR actor_user_id=:actorUserId)
+      AND (:action IS NULL OR action=:action)
+    ORDER BY created_at DESC,id DESC LIMIT :limit OFFSET :offset`,
+    {replacements,type:QueryTypes.SELECT}),
+   sequelize.query<any>(`SELECT count(*)::int AS total
+    FROM commerce.commerce_worker_recovery_access_audit
+    WHERE created_at>=now()-make_interval(days=>:days)
+      AND (:actorUserId IS NULL OR actor_user_id=:actorUserId)
+      AND (:action IS NULL OR action=:action)`,
+    {replacements,type:QueryTypes.SELECT})
+  ]);
+  await auditRecoveryRead(req,'access_audit_list',{filters:{actorUserId:parsed.data.actorUserId??null,action:parsed.data.action??null,days:parsed.data.days,limit:parsed.data.limit,offset:parsed.data.offset},resultCount:rows.length});
+  return res.json({data:{entries:rows,total:count[0]?.total??0,days:parsed.data.days,limit:parsed.data.limit,offset:parsed.data.offset}});
+ }catch(error){return next(error);}
+});
+

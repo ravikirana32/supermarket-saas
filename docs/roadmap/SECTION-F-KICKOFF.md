@@ -1978,3 +1978,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added reason-captured acknowledge/resolve actions wired to P749 MFA-protected APIs. Resolved incidents remain visible in history without active actions.
 - Added P750 UI source-contract coverage and package command. Contract authored, not executed. Browser, role/MFA, API integration, responsive layout and production build acceptance remain owner-deferred.
 - Latest completed phase: P750. Next phase: P751.
+
+
+## Section F — P761 delivered scope
+- Added a permission-protected Superadmin recovery access-audit history endpoint. It supports actor/action filters, a 1–365 day window, deterministic newest-first ordering, and bounded limit/offset pagination (maximum page size 200 and offset 10,000).
+- Returned fields are limited to audit identity, actor, action, metadata and timestamp. Every audit-history read is itself recorded as `access_audit_list` with bounded filter metadata and result count.
+- Added a created-at/id index and a focused P761 source-contract test. Test authored but not executed; migration, database query performance, permission/runtime and browser acceptance remain owner-deferred. No functional GAP is marked resolved solely by this platform observability increment.
+- Latest completed phase: P761. Next phase: P762.

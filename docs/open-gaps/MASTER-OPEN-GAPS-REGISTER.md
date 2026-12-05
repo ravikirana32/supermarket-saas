@@ -3573,3 +3573,8 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 
 ## P750 recovery incident UI note — 2026-12-05
 - Added Superadmin incident list and management actions. Browser and integrated acceptance remain open; no GAP status/count is promoted.
+
+
+## Section F — P761 recovery access-audit review note — 2026-12-05
+- Superadmin can now review bounded recovery access-audit entries by actor, action and time window; audit-history reads also generate access-audit records.
+- This closes a platform observability/review capability slice only. It does not resolve commerce settlement, supplier statutory filing, delivery, returns/exchanges or other functional gaps, and no aggregate GAP count is recalculated by this change.
