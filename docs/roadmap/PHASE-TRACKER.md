@@ -3830,3 +3830,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P631 implementation update — 2026-12-05
 - Corrected tenant-level evidence reconciliation error logging to use an actual newline delimiter, preserving one JSON diagnostic per log line.
 - Added focused source contract. Authored but not executed; runtime/build and deployed log-collector acceptance remain owner-deferred. No GAP status changes.
+
+
+## Section F — P632 implementation update — 2026-12-05
+- Tightened provider adapter parsing to require string URL/token values, cap bearer tokens at 4,096 characters and reject surrounding whitespace/CR/LF while preserving HTTPS and URL-component restrictions.
+- Reconciled the P628 contract with the P630 tenantErrors metric shape. P632 source contract authored, not executed; deployment/provider sandbox acceptance remains owner-deferred. No GAP status changes.

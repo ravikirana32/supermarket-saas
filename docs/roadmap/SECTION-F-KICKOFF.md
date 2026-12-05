@@ -1417,3 +1417,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Fixed tenant-level dispute evidence reconciliation diagnostics to emit newline-delimited JSON rather than a literal `\\n` suffix.
 - Added a focused source contract, not executed. Runtime/build and log-collector acceptance remain owner-deferred; no global GAP classifications changed.
 - Next phase: P632.
+
+
+## Section F — P632 delivered scope
+- Provider adapter configuration now validates string types, rejects padded/CRLF bearer tokens and caps token length at 4,096 characters. HTTPS-only URL restrictions remain in force.
+- Repaired P628's source contract assertion for the subsequently added tenantErrors summary field. P632 contract authored, not executed; provider acceptance remains owner-deferred. No global GAP classifications changed.
+- Next phase: P633.

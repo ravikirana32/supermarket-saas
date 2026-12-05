@@ -2512,3 +2512,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P631 | Dispute evidence worker structured log framing | Source delivered - runtime pending | Emit tenant-level failure diagnostics as newline-delimited JSON records for log collectors |
+
+
+| P632 | Commerce dispute poll adapter configuration bounds | Source delivered - runtime pending | Require typed URL/token configuration, reject padded or CR/LF tokens and cap provider bearer-token length |

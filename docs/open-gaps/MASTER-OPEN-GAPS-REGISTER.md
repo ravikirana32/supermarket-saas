@@ -3131,3 +3131,7 @@ Provider polling operational summaries now distinguish tenant-level claim/batch 
 
 ## P631 source delivery note — 2026-12-05
 Corrected the tenant-level dispute evidence worker error log delimiter so diagnostics remain valid newline-delimited JSON records. No GAP classifications change; runtime/log-collector acceptance remains deferred.
+
+
+## P632 source delivery note — 2026-12-05
+Provider poll adapter configuration now enforces typed URL/token inputs, a 4,096-character token ceiling, and rejects surrounding whitespace and CR/LF. Existing HTTPS URL restrictions remain. The P628 contract now matches the P630 summary shape. No GAP classifications change; provider acceptance remains deferred.
