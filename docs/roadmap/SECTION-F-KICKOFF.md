@@ -1660,3 +1660,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added stale-dispatch recovery: abandoned dispatching rows move to unknown/manual review with append-only events; worker is tenant-isolated, bounded and concurrency-safe by design.
 - No automatic resend without proven adapter idempotency and immutable request snapshots. Source contract authored, not executed; local DB/build/provider/Superadmin acceptance remains owner-deferred. No GAP status promotion.
 - Next phase: P701.
+
+
+## Section F — P701 delivered scope
+- Provider evidence submission now persists a bounded immutable request snapshot and SHA-256 digest in the idempotency claim transaction; outbound provider I/O consumes that exact snapshot rather than reconstructing mutable evidence rows.
+- Historical rows remain NULL-compatible; database shape/size constraint and immutable identity trigger added. Automatic resend remains disabled until adapter idempotency and lookup-by-key are proven.
+- Source contract authored, not executed. Migration/rollback, PostgreSQL/RLS, typecheck/build, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P702.

@@ -4034,3 +4034,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added stale commerce dispute evidence dispatch recovery: tenant-scoped bounded worker, database-time stale detection, SKIP LOCKED concurrency, transition to unknown/manual review, append-only event, migration/index/rollback and operator runbook.
 - Automatic resend is deliberately disabled because the adapter contract does not declare provider idempotency or lookup-by-idempotency-key and the original request body is not immutably stored.
 - Source contract authored, not executed. PostgreSQL/RLS/concurrency, TypeScript/build, provider and Superadmin acceptance remain owner-deferred. No GAP status promotion.
+
+
+## Section F — P701 delivered scope
+- Provider evidence submission now persists a bounded immutable request snapshot and SHA-256 digest in the idempotency claim transaction; outbound provider I/O consumes that exact snapshot rather than reconstructing mutable evidence rows.
+- Historical rows remain NULL-compatible; database shape/size constraint and immutable identity trigger added. Automatic resend remains disabled until adapter idempotency and lookup-by-key are proven.
+- Source contract authored, not executed. Migration/rollback, PostgreSQL/RLS, typecheck/build, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P702.

@@ -2589,3 +2589,10 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P673 | Commerce dispute contract runner regression guard | Source delivered - runtime pending | Assert the aggregate test command includes every phase-specific provider polling contract |
 | P674 | Commerce dispute provider polling operations runbook | Source delivered - runtime pending | Document secret-safe configuration, worker operation, recovery and local acceptance |
 | P675 | Commerce dispute README checkpoint reconciliation | Source delivered - runtime pending | Align repository overview with the current Section F phase and operational entry points |
+
+
+## Section F — P701 delivered scope
+- Provider evidence submission now persists a bounded immutable request snapshot and SHA-256 digest in the idempotency claim transaction; outbound provider I/O consumes that exact snapshot rather than reconstructing mutable evidence rows.
+- Historical rows remain NULL-compatible; database shape/size constraint and immutable identity trigger added. Automatic resend remains disabled until adapter idempotency and lookup-by-key are proven.
+- Source contract authored, not executed. Migration/rollback, PostgreSQL/RLS, typecheck/build, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P702.

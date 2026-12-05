@@ -1351,3 +1351,10 @@ Next product phase: P700
 - Automatic resend is intentionally disabled: the adapter contract does not declare provider idempotency or lookup-by-idempotency-key, and the original request body is not immutably snapshotted. Do not replay until these prerequisites are implemented and verified.
 - Added package commands, source contract and operator runbook. Contract authored, not executed; PostgreSQL/RLS/concurrency/build/Superadmin/provider acceptance remains owner-deferred.
 - Section F remains incomplete; no GAP classifications promoted.
+
+
+## Section F — P701 delivered scope
+- Provider evidence submission now persists a bounded immutable request snapshot and SHA-256 digest in the idempotency claim transaction; outbound provider I/O consumes that exact snapshot rather than reconstructing mutable evidence rows.
+- Historical rows remain NULL-compatible; database shape/size constraint and immutable identity trigger added. Automatic resend remains disabled until adapter idempotency and lookup-by-key are proven.
+- Source contract authored, not executed. Migration/rollback, PostgreSQL/RLS, typecheck/build, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P702.

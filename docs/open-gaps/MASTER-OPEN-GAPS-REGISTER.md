@@ -3278,3 +3278,10 @@ Reconciled README's latest cumulative phase and provider polling operational ent
 
 ## P700 source delivery note — 2026-12-05
 Commerce dispute evidence submissions abandoned in dispatching are now surfaced by a tenant-scoped stale-dispatch recovery worker. Rows transition to unknown/manual provider review with append-only event evidence; no automatic resend is attempted without a declared provider idempotency guarantee and immutable request snapshot. No GAP classifications change; source contract execution and database/provider/Superadmin acceptance remain deferred.
+
+
+## Section F — P701 delivered scope
+- Provider evidence submission now persists a bounded immutable request snapshot and SHA-256 digest in the idempotency claim transaction; outbound provider I/O consumes that exact snapshot rather than reconstructing mutable evidence rows.
+- Historical rows remain NULL-compatible; database shape/size constraint and immutable identity trigger added. Automatic resend remains disabled until adapter idempotency and lookup-by-key are proven.
+- Source contract authored, not executed. Migration/rollback, PostgreSQL/RLS, typecheck/build, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P702.
