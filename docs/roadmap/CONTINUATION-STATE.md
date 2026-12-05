@@ -4,8 +4,8 @@ Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P632
-Latest known commit: 2e5a29992828049a0d02f82c01a587f1aae397ce
-Next product phase: P633
+Latest known commit: a1045ec033d94b7e0fb1af1d3bb0b03b2d33f911
+Next product phase: P635
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -63,6 +63,10 @@ Next product phase: P633
 - Tightened provider adapter parsing: URL/token must be strings; bearer tokens are capped at 4,096 characters and reject surrounding whitespace and CR/LF. Existing HTTPS and URL-component guards remain.
 - Reconciled the P628 contract with the P630 tenantErrors summary shape. Source contracts authored, not executed; provider deployment acceptance remains deferred.
 - Next phase: P633.
+
+## P634 checkpoint
+- Bounded provider occurredAt/evidenceDueAt timestamp strings to 64 characters before parsing; evidenceDueAt must be a string when present. Existing invalid-date and five-minute future-skew guards remain.
+- P634 source contract authored, not executed. Provider-specific timestamp compatibility and runtime acceptance remain owner-deferred. No GAP status promotion.
 
 ## Chat efficiency protocol
 1. Start from this file and the current `main` head.

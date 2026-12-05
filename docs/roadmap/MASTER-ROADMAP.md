@@ -2518,3 +2518,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P633 | Commerce dispute provider response media-type validation | Source delivered - runtime pending | Reject non-JSON provider responses before bounded body decoding and snapshot parsing |
+
+
+| P634 | Commerce dispute provider timestamp bounds | Source delivered - runtime pending | Bound occurredAt/evidenceDueAt string lengths and validate evidence due-date type before parsing |

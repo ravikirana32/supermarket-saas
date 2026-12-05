@@ -1429,3 +1429,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Enforced JSON media-type validation before bounded provider response parsing. Unexpected HTML/text proxy pages cannot reach dispute event synchronization.
 - Source contract authored, not executed; adapter compatibility and provider sandbox acceptance remain owner-deferred. No global GAP classifications changed.
 - Next phase: P634.
+
+
+## Section F — P634 delivered scope
+- Provider dispute timestamps are now length-bounded before parsing; evidenceDueAt must be a string when present and must parse as a valid date. Existing occurredAt clock-skew guard remains.
+- Source contract authored, not executed. Provider-specific timestamp compatibility and runtime acceptance remain owner-deferred; no global GAP classifications changed.
+- Next phase: P635.

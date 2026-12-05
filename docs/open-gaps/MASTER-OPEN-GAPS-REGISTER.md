@@ -3139,3 +3139,7 @@ Provider poll adapter configuration now enforces typed URL/token inputs, a 4,096
 
 ## P633 source delivery note — 2026-12-05
 Provider polling rejects responses without application/json or application/*+json content types before decoding/parsing snapshots. No GAP classifications change; adapter compatibility remains deferred.
+
+
+## P634 source delivery note — 2026-12-05
+Provider polling bounds occurredAt/evidenceDueAt strings to 64 characters and validates evidenceDueAt type before parsing. Existing invalid-date and future-skew protections remain. No GAP classifications change; provider compatibility remains deferred.

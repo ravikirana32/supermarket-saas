@@ -3840,3 +3840,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P633 implementation update — 2026-12-05
 - Provider polling now requires application/json or application/*+json before reading/parsing provider snapshots. Non-JSON bodies fail with a bounded diagnostic.
 - Added focused source contract, authored but not executed. Provider-specific media-type compatibility and sandbox acceptance remain owner-deferred. No GAP status changes.
+
+
+## Section F — P634 implementation update — 2026-12-05
+- Bounded provider occurredAt/evidenceDueAt strings to 64 characters before date parsing and explicitly validates evidenceDueAt type. Existing invalid-date and five-minute future-skew guards remain.
+- Added focused source contract. Authored, not executed; provider timestamp compatibility and runtime acceptance remain owner-deferred. No GAP status changes.
