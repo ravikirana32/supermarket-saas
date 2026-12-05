@@ -3215,3 +3215,18 @@ Provider response streams are cancelled on reader failures and oversized payload
 
 ## P655 source delivery note — 2026-12-05
 Content-Length must now contain decimal digits and parse as a safe integer before response-size enforcement. No GAP classifications change; provider compatibility remains deferred.
+
+## P656 source delivery note — 2026-12-05
+Provider occurredAt/evidenceDueAt now pass strict explicit-offset timestamp structure and calendar/time validation before parsing. No GAP classifications change; provider compatibility remains deferred.
+
+## P657 source delivery note — 2026-12-05
+Provider timestamp calendar checks now apply Gregorian leap-year rules directly and reject year zero. No GAP classifications change; provider compatibility remains deferred.
+
+## P658 source delivery note — 2026-12-05
+Provider event IDs now reject Unicode line and paragraph separators in addition to ASCII control characters. No GAP classifications change; provider compatibility remains deferred.
+
+## P659 source delivery note — 2026-12-05
+Provider dispute endpoint resolution preserves configured adapter base-path prefixes. No GAP classifications change; provider sandbox acceptance remains deferred.
+
+## P660 source delivery note — 2026-12-05
+Provider dispute endpoint construction is centralized in a helper that encodes the dispute ID and preserves the adapter base path. No GAP classifications change; provider sandbox acceptance remains deferred.
