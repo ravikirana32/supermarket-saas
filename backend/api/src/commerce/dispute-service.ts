@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
@@ -274,9 +275,11 @@ export async function listStoreDisputeEvidenceManualReview(tenantId:string,store
 }
 
 export async function recordStoreDisputeEvidenceManualReview(tenantId:string,storeId:string,submissionId:string,actorId:string,input:{
- action:"provider_contacted"|"awaiting_provider"|"evidence_corrected"|"escalated";note:string;
+ action:"provider_contacted"|"awaiting_provider"|"evidence_corrected"|"escalated";note:string;idempotencyKey:string;
 }){
  const note=input.note.trim();if(note.length<8||note.length>500)fail("DISPUTE_EVIDENCE_MANUAL_REVIEW_NOTE_REQUIRED",400);
+ if(!/^[A-Za-z0-9._:-]{12,120}$/.test(input.idempotencyKey))fail("INVALID_DISPUTE_EVIDENCE_MANUAL_REVIEW_IDEMPOTENCY_KEY",400);
+ const requestFingerprint=createHash("sha256").update(JSON.stringify({action:input.action,note})).digest("hex");
  return withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`SELECT s.id,s.status FROM commerce.order_dispute_evidence_submissions s
    JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
@@ -284,11 +287,18 @@ export async function recordStoreDisputeEvidenceManualReview(tenantId:string,sto
    {replacements:{tenantId,storeId,submissionId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)fail("COMMERCE_DISPUTE_EVIDENCE_SUBMISSION_NOT_FOUND",404);
   if(rows[0].status!=="unknown")fail("COMMERCE_DISPUTE_EVIDENCE_MANUAL_REVIEW_REQUIRES_UNKNOWN_OUTCOME",409);
+  const prior=await sequelize.query<any>(`SELECT id,submission_id AS "submissionId",action,note,
+   actor_user_id AS "actorUserId",created_at AS "createdAt",request_fingerprint AS "requestFingerprint"
+   FROM commerce.order_dispute_evidence_manual_reviews
+   WHERE tenant_id=:tenantId AND submission_id=:submissionId AND idempotency_key=:key FOR UPDATE`,
+   {replacements:{tenantId,submissionId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){if(prior[0].requestFingerprint!==requestFingerprint)fail("DISPUTE_EVIDENCE_MANUAL_REVIEW_IDEMPOTENCY_CONFLICT",409);return {...prior[0],replayed:true};}
   const inserted=await sequelize.query<any>(`INSERT INTO commerce.order_dispute_evidence_manual_reviews
-   (tenant_id,submission_id,actor_user_id,action,note) VALUES(:tenantId,:submissionId,:actorId,:action,:note)
+   (tenant_id,submission_id,actor_user_id,action,note,idempotency_key,request_fingerprint)
+   VALUES(:tenantId,:submissionId,:actorId,:action,:note,:key,:requestFingerprint)
    RETURNING id,submission_id AS "submissionId",action,note,actor_user_id AS "actorUserId",created_at AS "createdAt"`,
-   {replacements:{tenantId,submissionId,actorId,action:input.action,note},type:QueryTypes.SELECT,transaction:tx});
-  return inserted[0];
+   {replacements:{tenantId,submissionId,actorId,action:input.action,note,key:input.idempotencyKey,requestFingerprint},type:QueryTypes.SELECT,transaction:tx});
+  return {...inserted[0],replayed:false};
  });
 }
 export async function listStoreDisputeEvidenceManualReviewHistory(tenantId:string,storeId:string,submissionId:string){
