@@ -1405,3 +1405,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Existing per-submission service reconciliation, accepted/rejected/pending/unknown outcome counters and retry/lease bounds are preserved.
 - Source contract authored, not executed. PostgreSQL/RLS, worker concurrency, build/typecheck and provider acceptance remain owner-deferred; no global GAP classifications changed.
 - Next phase: P630.
+
+
+## Section F — P630 delivered scope
+- Provider polling summaries now expose tenantErrors independently from per-dispute failed counts; tenant-level failures still contribute to the aggregate failed count.
+- Added source contract, not executed. Runtime, PostgreSQL/RLS, build and multi-tenant fault-injection acceptance remain owner-deferred; no global GAP classifications changed.
+- Next phase: P631.

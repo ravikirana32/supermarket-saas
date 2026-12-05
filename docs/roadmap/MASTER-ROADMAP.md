@@ -2506,3 +2506,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P629 | Dispute evidence reconciliation tenant isolation | Source delivered - runtime pending | Isolate per-tenant candidate lookup/reconciliation failures while retaining bounded retries and submission lease rules |
+
+
+| P630 | Commerce dispute poller tenant failure telemetry | Source delivered - runtime pending | Separate tenant-level claim/batch failures from dispute-level provider failures in worker summaries |

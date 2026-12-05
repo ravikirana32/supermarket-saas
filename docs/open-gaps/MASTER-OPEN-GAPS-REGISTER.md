@@ -3123,3 +3123,7 @@ Commerce dispute provider polling now isolates claim/batch failures per tenant a
 
 ## P629 source delivery note — 2026-12-05
 Dispute evidence reconciliation now isolates candidate lookup and batch failures per tenant, logs/counts the affected tenant and continues processing subsequent tenants. Existing per-submission retry and lease eligibility remain unchanged. No GAP classifications change; database, concurrency and provider acceptance remain deferred.
+
+
+## P630 source delivery note — 2026-12-05
+Provider polling operational summaries now distinguish tenant-level claim/batch failures from per-dispute failures through a dedicated tenantErrors counter while retaining aggregate failure totals. No GAP classifications change; runtime/database acceptance remains deferred.
