@@ -25,4 +25,9 @@ describe("P212 governed refund-dispute evidence provider client",()=>{
   await expect(submitEvidenceToProvider(adapter,input,pass)).resolves.toMatchObject({reason:"accepted by provider"});
  });
 
+ it("rejects status responses that omit the provider submission identity",async()=>{
+  vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({status:"received"}),{status:200,headers:{"content-type":"application/json"}})));
+  await expect(lookupEvidenceSubmissionAtProvider(adapter,{providerDisputeId:"dispute-1",providerSubmissionId:"expected"},pass)).rejects.toThrow("PROVIDER_EVIDENCE_STATUS_IDENTITY_MISMATCH");
+ });
+
 });

@@ -28,7 +28,7 @@ export async function lookupEvidenceSubmissionAtProvider(adapter:EvidenceSubmiss
  if(!response.ok){await response.body?.cancel().catch(()=>undefined);const code=response.status===404?"PROVIDER_EVIDENCE_STATUS_NOT_FOUND":classifyEvidenceSubmissionHttpStatus(response.status)==="ambiguous"?"PROVIDER_EVIDENCE_STATUS_TEMPORARILY_UNAVAILABLE":"PROVIDER_EVIDENCE_STATUS_REJECTED";throw Object.assign(new Error(code),{statusCode:502});}
  let body:Record<string,unknown>;try{body=await readBoundedStorageJsonObject(response,8192);}catch{throw Object.assign(new Error("PROVIDER_EVIDENCE_STATUS_RESPONSE_INVALID"),{statusCode:502});}
  const outcome=normalizeEvidenceSubmissionStatus(body.status,adapter);if(outcome==="unknown")throw Object.assign(new Error("PROVIDER_EVIDENCE_STATUS_RESPONSE_INVALID"),{statusCode:502});
- if(body.submissionId!==undefined&&body.submissionId!==input.providerSubmissionId)throw Object.assign(new Error("PROVIDER_EVIDENCE_STATUS_IDENTITY_MISMATCH"),{statusCode:409});
+ if(body.submissionId!==input.providerSubmissionId)throw Object.assign(new Error("PROVIDER_EVIDENCE_STATUS_IDENTITY_MISMATCH"),{statusCode:409});
  const reason=safeProviderReason(body.reason);
  return{outcome,providerSubmissionId:input.providerSubmissionId,reason,statusCode:response.status};
 }
