@@ -2558,3 +2558,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P648 | Commerce dispute unsuccessful HTTP body cancellation | Source delivered - runtime pending | Cancel non-successful provider HTTP response bodies before raising bounded errors |
 | P649 | Commerce dispute unsupported media-type body cancellation | Source delivered - runtime pending | Cancel provider response bodies rejected by media-type validation |
 | P650 | Commerce dispute response reader lock lifecycle | Source delivered - runtime pending | Release bounded response reader locks on all success and failure paths |
+
+| P651 | Commerce dispute provider transport security regression contract | Source delivered - runtime pending | Guard HTTPS-only transport, redirect rejection, operation correlation, bearer authorization and bounded timeout |
+| P652 | Commerce dispute snapshot integrity regression contract | Source delivered - runtime pending | Guard dispute/payment identity, financial fields, status allowlist and timestamp skew validation |
