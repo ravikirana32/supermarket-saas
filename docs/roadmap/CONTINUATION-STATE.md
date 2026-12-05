@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P738
-Latest known commit: 801968caa511113f2c285f986967ef75baea65ed (P737 parent; P738 is the next main-branch commit)
-Next product phase: P739
+Latest completed product phase at this checkpoint: P739
+Latest known commit: 619a94156cb120604be0ebf11175e31374174f90 (P738 parent; P739 is the next main-branch commit)
+Next product phase: P740
 
 ## Latest continuation delta — P730–P731
 - P695 requires exact provider submission ID matching on successful status lookups.
@@ -1577,3 +1577,10 @@ Next product phase: P739
 - Tenant-level failures are separately marked as tenant_failed while preserving per-tenant isolation. Expected live-lease contention remains a healthy idle heartbeat and is not counted as a worker failure.
 - Added P738 source-contract coverage and package command. Contract authored, not executed. Log aggregation/alert routing, PostgreSQL failure injection, worker runtime, TypeScript build and production operations acceptance remain owner-deferred. No global GAP classifications promoted.
 - Next phase: P739.
+
+
+## Section F — P739 delivered scope
+- Recovery poll heartbeats now include poll-local counts of tenant failures grouped by stable failure code, alongside the existing total tenant-error count. This gives log/metrics consumers a compact view of recurring checkpoint, lease-coordination and unexpected failure classes without parsing individual tenant error lines.
+- Aggregation resets for each poll and preserves per-tenant isolation; expected lease contention remains outside the tenant-failure counters.
+- Added P739 source-contract coverage and package command. Contract authored, not executed. Metrics ingestion/alert thresholds, PostgreSQL failure injection, worker runtime, TypeScript build and production operations acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P740.
