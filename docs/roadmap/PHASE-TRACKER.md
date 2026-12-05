@@ -3865,3 +3865,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P638 implementation update — 2026-12-05
 - Changed bounded provider response decoding to fatal UTF-8 mode; malformed byte sequences produce `provider_snapshot_encoding_invalid` instead of replacement characters.
 - Added focused source contract, authored but not executed. Provider encoding compatibility/runtime acceptance remain owner-deferred. No GAP status changes.
+
+
+## Section F — P639 implementation update — 2026-12-05
+- Provider polling now requires a non-null JSON object snapshot; arrays and primitive JSON values are rejected before event-field validation.
+- Added focused source contract, authored but not executed. Provider compatibility/runtime acceptance remain owner-deferred. No GAP status changes.

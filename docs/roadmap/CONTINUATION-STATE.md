@@ -4,8 +4,8 @@ Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P632
-Latest known commit: b38bb320938e5310d551bc10e4c99fe2b75464eb
-Next product phase: P639
+Latest known commit: a4b44d938807c0b2cc2a6fc87207b64167d69633
+Next product phase: P640
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -83,6 +83,10 @@ Next product phase: P639
 ## P638 checkpoint
 - Provider response bodies now decode UTF-8 in fatal mode. Malformed byte sequences fail with `provider_snapshot_encoding_invalid` rather than silently inserting replacement characters into JSON fields.
 - P638 source contract authored, not executed; real provider encoding compatibility remains owner-deferred. No GAP status promotion.
+
+## P639 checkpoint
+- Provider snapshot parsing now rejects arrays and primitive JSON values; only a non-null JSON object proceeds to event-field validation.
+- P639 source contract authored, not executed; provider compatibility/runtime acceptance remain owner-deferred. No GAP status promotion.
 
 ## Chat efficiency protocol
 1. Start from this file and the current `main` head.

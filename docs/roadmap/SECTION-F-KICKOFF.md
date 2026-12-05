@@ -1459,3 +1459,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Provider snapshot response decoding now rejects malformed UTF-8 bytes before JSON parsing.
 - Source contract authored, not executed; configured provider encoding compatibility remains owner-deferred. No global GAP classifications changed.
 - Next phase: P639.
+
+
+## Section F — P639 delivered scope
+- Hardened provider snapshot shape validation to reject JSON arrays and primitive payloads before event synchronization.
+- Source contract authored, not executed; provider compatibility and runtime acceptance remain owner-deferred. No global GAP classifications changed.
+- Next phase: P640.

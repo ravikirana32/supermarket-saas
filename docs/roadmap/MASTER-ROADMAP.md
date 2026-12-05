@@ -2533,3 +2533,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P638 | Commerce dispute provider UTF-8 validation | Source delivered - runtime pending | Reject malformed UTF-8 provider snapshot bytes before JSON parsing |
+
+
+| P639 | Commerce dispute provider JSON object validation | Source delivered - runtime pending | Reject JSON arrays and primitive payloads before validating provider dispute event fields |

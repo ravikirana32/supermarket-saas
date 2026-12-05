@@ -3159,3 +3159,7 @@ Added a bounded provider request timeout setting (1–30 seconds, default 10 sec
 
 ## P638 source delivery note — 2026-12-05
 Provider polling now decodes snapshot bytes using fatal UTF-8 validation and rejects malformed encoding before JSON parsing. No GAP classifications change; provider compatibility remains deferred.
+
+
+## P639 source delivery note — 2026-12-05
+Provider polling now rejects arrays and primitive JSON payloads; only object snapshots are passed to event-field validation. No GAP classifications change; provider compatibility remains deferred.
