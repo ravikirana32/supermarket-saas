@@ -26,7 +26,7 @@ async function runOnce(){
     "Scheduled provider evidence status reconciliation");
    if(result.status==="accepted")accepted++;else if(result.status==="rejected")rejected++;else if(result.status==="pending")pending++;else if(result.status==="unknown")unknown++;else skipped++;
   }catch(error){failed++;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-reconciliation",tenantId:tenant.id,submissionId:row.id,error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}}
-  }catch(error){tenantErrors++;failed++;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-reconciliation",tenantId:tenant.id,scope:"tenant",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\\n");}
+  }catch(error){tenantErrors++;failed++;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-reconciliation",tenantId:tenant.id,scope:"tenant",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}
  }
  const summary={tenantCount:tenants.length,checked,accepted,rejected,pending,unknown,skipped,failed,tenantErrors};
  if(checked||failed)process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-reconciliation",...summary})+"\n");

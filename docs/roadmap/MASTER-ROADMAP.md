@@ -2509,3 +2509,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P630 | Commerce dispute poller tenant failure telemetry | Source delivered - runtime pending | Separate tenant-level claim/batch failures from dispute-level provider failures in worker summaries |
+
+
+| P631 | Dispute evidence worker structured log framing | Source delivered - runtime pending | Emit tenant-level failure diagnostics as newline-delimited JSON records for log collectors |

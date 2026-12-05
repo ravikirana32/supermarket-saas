@@ -1411,3 +1411,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Provider polling summaries now expose tenantErrors independently from per-dispute failed counts; tenant-level failures still contribute to the aggregate failed count.
 - Added source contract, not executed. Runtime, PostgreSQL/RLS, build and multi-tenant fault-injection acceptance remain owner-deferred; no global GAP classifications changed.
 - Next phase: P631.
+
+
+## Section F — P631 delivered scope
+- Fixed tenant-level dispute evidence reconciliation diagnostics to emit newline-delimited JSON rather than a literal `\\n` suffix.
+- Added a focused source contract, not executed. Runtime/build and log-collector acceptance remain owner-deferred; no global GAP classifications changed.
+- Next phase: P632.

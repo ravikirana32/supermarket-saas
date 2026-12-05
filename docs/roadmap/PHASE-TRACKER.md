@@ -3825,3 +3825,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P630 implementation update — 2026-12-05
 - Added a dedicated tenantErrors metric to provider poll worker summaries, separating tenant-level claim/batch failures from per-dispute provider failures while retaining the aggregate failed count.
 - Added P630 source contract. Authored but not executed; local runtime, PostgreSQL/RLS, TypeScript/build and multi-tenant fault-injection acceptance remain owner-deferred. No GAP status changes.
+
+
+## Section F — P631 implementation update — 2026-12-05
+- Corrected tenant-level evidence reconciliation error logging to use an actual newline delimiter, preserving one JSON diagnostic per log line.
+- Added focused source contract. Authored but not executed; runtime/build and deployed log-collector acceptance remain owner-deferred. No GAP status changes.

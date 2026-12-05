@@ -3127,3 +3127,7 @@ Dispute evidence reconciliation now isolates candidate lookup and batch failures
 
 ## P630 source delivery note — 2026-12-05
 Provider polling operational summaries now distinguish tenant-level claim/batch failures from per-dispute failures through a dedicated tenantErrors counter while retaining aggregate failure totals. No GAP classifications change; runtime/database acceptance remains deferred.
+
+
+## P631 source delivery note — 2026-12-05
+Corrected the tenant-level dispute evidence worker error log delimiter so diagnostics remain valid newline-delimited JSON records. No GAP classifications change; runtime/log-collector acceptance remains deferred.

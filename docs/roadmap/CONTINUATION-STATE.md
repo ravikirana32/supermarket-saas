@@ -3,7 +3,7 @@
 Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P630
+Latest completed product phase at this checkpoint: P631
 Latest known commit: d2602b13fdabc857c803bc221322f4d2ae1712b2
 Next product phase: P628
 
@@ -49,6 +49,11 @@ Next product phase: P628
 - Added P630 source contract. Authored but not executed; worker runtime, PostgreSQL/RLS, TypeScript/build and multi-tenant fault injection remain owner-deferred.
 - No gap status promotion. Next phase: P631.
 
+## P631 checkpoint
+- Corrected tenant-level dispute evidence reconciliation error logging to emit a real newline-delimited JSON record rather than a literal escaped `\\n` suffix.
+- Added P631 source contract for log framing. Contract authored but not executed; runtime/build and log-collector acceptance remain owner-deferred.
+- No gap status promotion. Next phase: P632.
+
 ## Chat efficiency protocol
 1. Start from this file and the current `main` head.
 2. Inspect the latest commit list (small page) and the current phase/gap entries.
@@ -58,9 +63,9 @@ Next product phase: P628
 6. If a new chat is needed, tell the user to continue with: "Continue Supermarket SaaS from the current main branch using docs/roadmap/CONTINUATION-STATE.md. Preserve all execution rules and continue Section F autonomously."
 
 ## Current checkpoint — reconciled 2026-12-05
-- Latest completed product phase: P630 — commerce dispute polling tenant error metrics.
+- Latest completed product phase: P631 — dispute evidence tenant log framing correction.
 - P627 product baseline commit: `d2602b13fdabc857c803bc221322f4d2ae1712b2`.
-- Next product phase: P631.
+- Next product phase: P632.
 - P616–P628 extend tenant-scoped commerce dispute provider polling with lease fencing, operational visibility, PostgreSQL claim correctness, provider identity and payload bounds, retry jitter, configuration validation, clock-skew protection and event-ID persistence validation.
 - These are source deliveries. Provider sandbox, database/RLS/concurrency, build, browser and production acceptance remain owner-deferred unless separately evidenced.
 - Continue from current `main`; do not replay earlier phases.
