@@ -2476,3 +2476,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P619 | Commerce dispute poller PostgreSQL claim correctness | Source delivered - runtime pending | Align bounded SKIP LOCKED claim ordering and lease/retry interval arithmetic with PostgreSQL query grammar |
+
+
+| P620 | Commerce dispute provider snapshot identity guards | Source delivered - runtime pending | Reject provider snapshot identity, payment reference, amount or currency mismatches before status synchronization |

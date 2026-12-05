@@ -3083,3 +3083,7 @@ Provider polling adapter validation now consistently requires HTTPS, matching th
 
 ## P619 source delivery note — 2026-12-05
 The commerce dispute poller claim query now uses PostgreSQL's bounded `LIMIT`/`FOR UPDATE SKIP LOCKED` ordering and numeric interval arithmetic for lease and retry scheduling. This is source-level hardening only; database/concurrency acceptance remains deferred and no GAP classification changes.
+
+
+## P620 source delivery note — 2026-12-05
+Commerce dispute provider snapshots are now checked against locally stored dispute/payment identity, amount and currency whenever the adapter returns those fields. Mismatches fail closed before synchronization. This source guard does not change GAP classifications; provider adapter certification remains deferred.

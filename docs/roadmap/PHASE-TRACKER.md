@@ -3767,3 +3767,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P619 implementation update — 2026-12-05
 - Corrected the due-dispute claim CTE to put LIMIT before `FOR UPDATE SKIP LOCKED` and changed lease/retry scheduling to numeric interval arithmetic. Strengthened the polling source contract to guard the SQL shape.
 - No GAP status changes. PostgreSQL migration/query execution, concurrent worker tests, provider sandbox, typecheck/build and browser acceptance remain owner-deferred.
+
+
+## Section F — P620 implementation update — 2026-12-05
+- Added optional provider snapshot identity checks for dispute ID, payment reference, amount and currency. Any supplied field must match the tenant-stored dispute/payment identity before canonical synchronization; status-only provider adapters remain compatible.
+- Added source-contract coverage. Provider-specific response compatibility, sandbox, PostgreSQL, typecheck/build and browser validation remain owner-deferred; no GAP status changes.

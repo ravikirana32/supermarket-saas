@@ -1351,3 +1351,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P619 delivered scope
 - Hardened the provider poller's PostgreSQL claim statement and lease/retry interval expressions to use bounded row-lock syntax and numeric interval arithmetic. Added source-contract assertions.
 - Runtime SQL and multi-worker validation remain owner-deferred; no global GAP status is changed.
+
+
+## Section F — P620 delivered scope
+- Provider dispute polling validates optional provider-returned dispute ID, payment reference, amount and currency against stored dispute identity before applying a snapshot. Existing status-only adapter payloads remain supported.
+- Provider sandbox/contract compatibility and local validation remain owner-deferred; no global GAP status is changed.

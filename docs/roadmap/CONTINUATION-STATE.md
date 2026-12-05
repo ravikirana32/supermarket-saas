@@ -1049,3 +1049,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P619 checkpoint
 - Corrected the polling claim CTE to apply the bounded LIMIT before PostgreSQL's row-lock clause, and replaced interval string casts with numeric interval arithmetic for lease/backoff timestamps. Strengthened the P616 worker source contract.
 - Latest phase P619; next P620. No GAP status changes. Database and worker execution remain owner-deferred.
+
+
+## P620 checkpoint
+- Provider polling now rejects optional provider-returned dispute/payment identity, amount or currency fields when they contradict the stored commerce dispute before applying the status snapshot. Fields remain optional for adapters that return status-only snapshots; canonical stored payment identity is still passed to the synchronizer.
+- Latest phase P620; next P621. No GAP status changes; provider contract compatibility and sandbox acceptance remain owner-deferred.
