@@ -1185,3 +1185,24 @@ Next product phase: P643
 - Provider minor-unit amounts supplied as JSON numbers must now be JavaScript safe integers before decimal-string format and persisted-amount identity checks. This prevents already-rounded unsafe numeric values from being treated as trustworthy provider amounts.
 - Added a focused source contract. Contract authored, not executed; provider adapter compatibility, local tests/build, PostgreSQL/RLS and runtime acceptance remain owner-deferred. No GAP status promotion.
 - Latest completed phase: P646. Next phase: P647.
+
+
+## P647 checkpoint
+- The provider snapshot reader now cancels response bodies immediately when Content-Length is malformed/negative or declares a payload above the 64 KiB limit.
+- Added a focused source contract. Contract authored, not executed; provider runtime and local validation remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P647. Next phase: P648.
+
+## P648 checkpoint
+- Non-successful provider HTTP responses now have their response bodies cancelled before the bounded HTTP error is raised, avoiding unnecessary response-stream retention.
+- Added a focused source contract. Contract authored, not executed; provider/runtime acceptance remains owner-deferred. No GAP status promotion.
+- Latest completed phase: P648. Next phase: P649.
+
+## P649 checkpoint
+- Provider responses with unsupported media types now have their bodies cancelled before the content-type validation error is raised.
+- Added a focused source contract. Contract authored, not executed; provider compatibility and local validation remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P649. Next phase: P650.
+
+## P650 checkpoint
+- The bounded provider response reader now releases its stream lock in a finally block, including read failures and oversized streamed bodies.
+- Added a focused source contract. Contract authored, not executed; local runtime/build and provider acceptance remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P650. Next phase: P651.
