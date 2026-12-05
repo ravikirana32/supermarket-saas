@@ -2206,3 +2206,19 @@ platformRouter.get('/platform/commerce/dispute-recovery/incidents/:incidentId/hi
   return res.json({data:{incidentId:req.params.incidentId,history,limit:parsed.data.limit}});
  }catch(error){return next(error);}
 });
+
+platformRouter.post('/platform/commerce/dispute-recovery/incidents/:incidentId/assign', requireRecentMfa, requirePlatformPermission('platform.commerce.dispute_recovery.incidents.manage'), async(req,res,next)=>{
+ const parsed=z.object({assigneeUserId:z.string().uuid(),reason:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);
+ if(!parsed.success||!z.string().uuid().safeParse(req.params.incidentId).success)return res.status(400).json({error:'VALIDATION_ERROR'});
+ try{
+  const data=await sequelize.transaction(async transaction=>{
+   const users=await sequelize.query<any>(`SELECT id FROM identity.users WHERE id=:userId AND status='active'`,{replacements:{userId:parsed.data.assigneeUserId},type:QueryTypes.SELECT,transaction});
+   if(!users.length)throw Object.assign(new Error('ACTIVE_PLATFORM_ASSIGNEE_NOT_FOUND'),{statusCode:404});
+   const rows=await sequelize.query<any>(`UPDATE commerce.commerce_worker_failure_incidents SET assigned_to=:assignee,assigned_at=now(),assigned_by=:actor,assignment_note=:reason,updated_at=now() WHERE id=:id AND status IN ('open','acknowledged') RETURNING id,status,assigned_to AS "assignedTo",assigned_at AS "assignedAt",assigned_by AS "assignedBy",assignment_note AS "assignmentNote"`,{replacements:{assignee:parsed.data.assigneeUserId,actor:req.auth!.userId,reason:parsed.data.reason,id:req.params.incidentId},type:QueryTypes.SELECT,transaction});
+   if(!rows.length)throw Object.assign(new Error('RECOVERY_INCIDENT_NOT_FOUND_OR_RESOLVED'),{statusCode:409});
+   return rows[0];
+  });
+  await writeAuditEvent({actorUserId:req.auth!.userId,eventType:'platform.commerce.dispute_recovery.incident.assigned',entityType:'commerce_worker_failure_incident',entityId:req.params.incidentId,request:req,metadata:{assigneeUserId:parsed.data.assigneeUserId,reason:parsed.data.reason}});
+  return res.json({data});
+ }catch(error){return next(error);}
+});

@@ -1664,3 +1664,10 @@ Next product phase: P740
 - Extended Superadmin incident workspace with per-incident poll/severity/occurrence/diagnostic timeline retrieval.
 - Added backend source-contract coverage and package command. Contract authored, not executed. API/database/browser validation remains owner-deferred.
 - Latest completed phase: P751. Next phase: P752.
+
+
+## Section F — P752 delivered scope
+- Added incident assignment metadata and an assignee/status index with database consistency constraints.
+- Added MFA- and permission-protected assignment endpoint. It validates an active platform user, limits assignment to open/acknowledged incidents, captures a reason and emits an audit event. Superadmin UI exposes assignment and current assignee.
+- Added migration with rollback instructions and package test command. Test file, migration execution, identity-schema compatibility, API runtime, audit and browser validation remain owner-deferred.
+- Latest completed phase: P752. Next phase: P753.
