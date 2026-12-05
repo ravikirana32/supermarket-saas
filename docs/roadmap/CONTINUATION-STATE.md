@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P614
-Latest known commit: P614 — see current main branch head
-Next product phase: P615
+Latest completed product phase at this checkpoint: P615
+Latest known commit: P615 — see current main branch head
+Next product phase: P616
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -1022,3 +1022,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added durable lease-token fencing to commerce order-dispute evidence provider reconciliation, shared by manual and scheduled operations. Persisted reconcile attempts/timestamps/errors and capped backoff; automatic polling stops after ten attempts while manual review remains available.
 - GAP-139 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS, multi-worker, provider sandbox, API/build/browser and finance acceptance remain deferred.
 - Next phase: P615. Continue from current main without replaying earlier phases.
+
+
+## P615 checkpoint
+- Manual retry of dead-lettered commerce chargeback postings now requires a finance reason and records an immutable tenant-scoped retry event atomically with requeue. Superadmin queue displays retry count and latest review evidence.
+- GAP-139 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS, finance, provider sandbox, API/build/browser and runtime acceptance remain deferred.
+- Next phase: P616. Continue from current main without replaying earlier phases.

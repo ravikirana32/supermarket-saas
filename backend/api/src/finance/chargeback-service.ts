@@ -85,17 +85,27 @@ export async function processCommerceChargebackPostingOutbox(tenantId:string,lim
  return {examined:ids.length,posted,blocked,failed,skipped};
 }
 export async function listCommerceChargebackPostings(tenantId:string,limit=100){
- return withTenantTransaction(tenantId,tx=>sequelize.query<any>('SELECT o.id,o.dispute_id AS "disputeId",d.provider_code AS "providerCode",d.provider_dispute_id AS "providerDisputeId",d.order_id AS "orderId",d.store_id AS "storeId",o.event_type AS "eventType",o.amount_minor::text AS "amountMinor",o.currency_code AS "currencyCode",o.status,o.attempts,o.last_error AS "lastError",o.next_attempt_at AS "nextAttemptAt",o.last_attempt_at AS "lastAttemptAt",o.dead_lettered_at AS "deadLetteredAt",o.lease_expires_at AS "leaseExpiresAt",o.journal_entry_id AS "journalEntryId",o.created_at AS "createdAt",o.posted_at AS "postedAt" FROM finance.chargeback_posting_outbox o JOIN commerce.order_disputes d ON d.id=o.dispute_id AND d.tenant_id=o.tenant_id WHERE o.tenant_id=:tenantId ORDER BY o.created_at DESC,o.id LIMIT :limit',{replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT o.id,o.dispute_id AS "disputeId",d.provider_code AS "providerCode",d.provider_dispute_id AS "providerDisputeId",d.order_id AS "orderId",d.store_id AS "storeId",o.event_type AS "eventType",o.amount_minor::text AS "amountMinor",o.currency_code AS "currencyCode",o.status,o.attempts,o.last_error AS "lastError",o.next_attempt_at AS "nextAttemptAt",o.last_attempt_at AS "lastAttemptAt",o.dead_lettered_at AS "deadLetteredAt",o.lease_expires_at AS "leaseExpiresAt",o.journal_entry_id AS "journalEntryId",o.created_at AS "createdAt",o.posted_at AS "postedAt",
+  COALESCE(retry.manual_retry_count,0)::int AS "manualRetryCount",retry.last_manual_retry_at AS "lastManualRetryAt",retry.last_manual_retry_actor AS "lastManualRetryActor",retry.last_manual_retry_reason AS "lastManualRetryReason"
+ FROM finance.chargeback_posting_outbox o JOIN commerce.order_disputes d ON d.id=o.dispute_id AND d.tenant_id=o.tenant_id
+ LEFT JOIN LATERAL (SELECT count(*)::int AS manual_retry_count,max(e.created_at) AS last_manual_retry_at,
+  (array_agg(e.actor_id::text ORDER BY e.created_at DESC))[1] AS last_manual_retry_actor,
+  (array_agg(e.reason ORDER BY e.created_at DESC))[1] AS last_manual_retry_reason
+  FROM finance.chargeback_posting_retry_events e WHERE e.tenant_id=o.tenant_id AND e.outbox_id=o.id) retry ON true
+ WHERE o.tenant_id=:tenantId ORDER BY o.created_at DESC,o.id LIMIT :limit`,
+ {replacements:{tenantId,limit},type:QueryTypes.SELECT,transaction:tx}));
 }
-export async function retryCommerceChargebackPosting(tenantId:string,outboxId:string,actorId:string){
+export async function retryCommerceChargebackPosting(tenantId:string,outboxId:string,actorId:string,note:string){
+ if(note.trim().length<8)fail("CHARGEBACK_POSTING_RETRY_REASON_REQUIRED",400);
  return withTenantTransaction(tenantId,async tx=>{
-  const rows=await sequelize.query<any>("SELECT id,status,dispute_id FROM finance.chargeback_posting_outbox WHERE tenant_id=:tenantId AND id=:id FOR UPDATE",{replacements:{tenantId,id:outboxId},type:QueryTypes.SELECT,transaction:tx});
+  const rows=await sequelize.query<any>("SELECT id,status,dispute_id,attempts FROM finance.chargeback_posting_outbox WHERE tenant_id=:tenantId AND id=:id FOR UPDATE",{replacements:{tenantId,id:outboxId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)fail("CHARGEBACK_POSTING_OUTBOX_NOT_FOUND",404);
   if(rows[0].status!=="dead_lettered")fail("CHARGEBACK_POSTING_NOT_DEAD_LETTERED",409);
   const posted=await sequelize.query<any>("SELECT id FROM finance.chargeback_ledger WHERE tenant_id=:tenantId AND outbox_id=:id",{replacements:{tenantId,id:outboxId},type:QueryTypes.SELECT,transaction:tx});
   if(posted.length)fail("CHARGEBACK_POSTING_ALREADY_HAS_LEDGER",409);
   await sequelize.query("UPDATE finance.chargeback_posting_outbox SET status='pending',attempts=0,last_error=NULL,last_attempt_at=now(),next_attempt_at=now(),dead_lettered_at=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:id AND status='dead_lettered'",{replacements:{tenantId,id:outboxId},transaction:tx});
-  return {id:outboxId,status:"pending",queuedBy:actorId};
+  const events=await sequelize.query<any>("INSERT INTO finance.chargeback_posting_retry_events(tenant_id,outbox_id,actor_id,previous_attempts,reason) VALUES(:tenantId,:id,:actor,:attempts,:reason) RETURNING id,created_at",{replacements:{tenantId,id:outboxId,actor:actorId,attempts:Number(rows[0].attempts),reason:note.trim()},type:QueryTypes.SELECT,transaction:tx});
+  return {id:outboxId,status:"pending",queuedBy:actorId,retryEventId:events[0].id,retryEventAt:events[0].created_at};
  });
 }
 

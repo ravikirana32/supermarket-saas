@@ -2459,3 +2459,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added durable tenant-scoped expiring leases to provider evidence status reconciliation. Manual and scheduled reconciliation share the same lease-fenced service path.
 - Reconciliation attempts now have bounded retry scheduling and a ten-attempt automatic ceiling; pending/unknown provider outcomes remain visible for manual review after the ceiling.
 - GAP-139 remains PARTIAL pending worker runtime, PostgreSQL/RLS, multi-worker, provider and finance acceptance.
+
+
+## P615 — Chargeback manual retry audit evidence
+- Manual retry of dead-lettered chargeback postings now requires a reason and records an immutable tenant-scoped retry event in the same transaction as requeueing.
+- Finance posting queue exposes manual retry count, latest reviewer, timestamp and reason. GAP-139 remains PARTIAL pending PostgreSQL/RLS, finance, provider and runtime acceptance.

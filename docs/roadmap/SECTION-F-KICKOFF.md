@@ -1323,3 +1323,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Persist reconciliation attempt count, last reconciliation time/error and next due time.
 - Apply capped retry backoff and stop automatic polling after ten attempts while retaining manual review.
 - GAP-139 remains PARTIAL pending PostgreSQL/RLS, multi-worker, provider and finance acceptance.
+
+
+## P615 delivered scope
+- Require an 8–500 character finance review reason for dead-lettered chargeback retry.
+- Record actor, prior attempt count, reason and timestamp in an append-only tenant-scoped event in the same transaction as requeue.
+- Surface manual retry count and latest review evidence in the Superadmin chargeback queue.
+- GAP-139 remains PARTIAL pending local PostgreSQL/RLS, finance, provider and runtime acceptance.

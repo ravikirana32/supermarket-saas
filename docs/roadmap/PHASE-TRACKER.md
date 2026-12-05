@@ -3741,3 +3741,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P614 implementation update — 2026-12-05
 - Added durable expiring leases and bounded retry scheduling to commerce dispute evidence provider reconciliation. Manual and scheduled operations share the same owner-token fenced service path.
 - Pending/unknown lookups use capped backoff and stop automatic polling after ten attempts; provider status remains authoritative. Contract authored, not executed; GAP-139 remains PARTIAL.
+
+
+## Section F — P615 implementation update — 2026-12-05
+- Added mandatory finance review reason and immutable audit event for manual chargeback retry; retry event and outbox requeue commit atomically.
+- Chargeback queue now exposes retry count and latest review actor/time/reason. Contract authored, not executed; GAP-139 remains PARTIAL.

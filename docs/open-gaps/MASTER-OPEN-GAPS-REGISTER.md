@@ -3062,3 +3062,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P614 implementation update — Commerce dispute evidence reconciliation governance
 - Added durable tenant-scoped reconciliation leases and owner-token fencing for provider evidence status lookups. Added reconciliation attempt history fields, capped retry scheduling and a ten-attempt automatic ceiling; pending/unknown records remain available for manual review.
 - GAP-139 remains PARTIAL; no gap count/status promotion is made. PostgreSQL/RLS, multi-worker, provider sandbox, API/build/browser and finance acceptance remain outstanding.
+
+
+## P615 implementation update — Chargeback manual retry audit evidence
+- Manual dead-lettered chargeback retry now requires a reason and atomically records an immutable tenant-scoped review event with actor and prior attempt count. Superadmin queue displays retry count and latest review evidence.
+- GAP-139 remains PARTIAL; no gap count/status promotion is made. PostgreSQL/RLS, finance, provider sandbox, API/build/browser and runtime acceptance remain outstanding.
