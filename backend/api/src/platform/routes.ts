@@ -2168,3 +2168,30 @@ platformRouter.get('/platform/commerce/dispute-recovery/incidents', requirePlatf
     return res.json({data});
   }catch(error){return next(error);}
 });
+
+platformRouter.post('/platform/commerce/dispute-recovery/incidents/:incidentId/acknowledge', requireRecentMfa, requirePlatformPermission('platform.commerce.dispute_recovery.incidents.manage'), async(req,res,next)=>{
+ const parsed=z.object({reason:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);
+ if(!parsed.success||!z.string().uuid().safeParse(req.params.incidentId).success)return res.status(400).json({error:'VALIDATION_ERROR'});
+ try{
+  const data=await sequelize.transaction(async transaction=>{
+   const rows=await sequelize.query<any>(`UPDATE commerce.commerce_worker_failure_incidents SET status='acknowledged',acknowledged_at=COALESCE(acknowledged_at,now()),acknowledged_by=COALESCE(acknowledged_by,:actor),resolved_at=NULL,resolved_by=NULL,updated_at=now() WHERE id=:id AND status IN ('open','acknowledged') RETURNING id,status,acknowledged_at AS "acknowledgedAt",acknowledged_by AS "acknowledgedBy"`,{replacements:{id:req.params.incidentId,actor:req.auth!.userId},type:QueryTypes.SELECT,transaction});
+   if(!rows.length)throw Object.assign(new Error('RECOVERY_INCIDENT_NOT_FOUND_OR_RESOLVED'),{statusCode:409});
+   return rows[0];
+  });
+  await writeAuditEvent({actorUserId:req.auth!.userId,eventType:'platform.commerce.dispute_recovery.incident.acknowledged',entityType:'commerce_worker_failure_incident',entityId:req.params.incidentId,request:req,metadata:{reason:parsed.data.reason}});
+  return res.json({data});
+ }catch(error){return next(error);}
+});
+platformRouter.post('/platform/commerce/dispute-recovery/incidents/:incidentId/resolve', requireRecentMfa, requirePlatformPermission('platform.commerce.dispute_recovery.incidents.manage'), async(req,res,next)=>{
+ const parsed=z.object({reason:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);
+ if(!parsed.success||!z.string().uuid().safeParse(req.params.incidentId).success)return res.status(400).json({error:'VALIDATION_ERROR'});
+ try{
+  const data=await sequelize.transaction(async transaction=>{
+   const rows=await sequelize.query<any>(`UPDATE commerce.commerce_worker_failure_incidents SET status='resolved',resolved_at=now(),resolved_by=:actor,updated_at=now() WHERE id=:id AND status IN ('open','acknowledged') RETURNING id,status,resolved_at AS "resolvedAt",resolved_by AS "resolvedBy"`,{replacements:{id:req.params.incidentId,actor:req.auth!.userId},type:QueryTypes.SELECT,transaction});
+   if(!rows.length)throw Object.assign(new Error('RECOVERY_INCIDENT_NOT_FOUND_OR_RESOLVED'),{statusCode:409});
+   return rows[0];
+  });
+  await writeAuditEvent({actorUserId:req.auth!.userId,eventType:'platform.commerce.dispute_recovery.incident.resolved',entityType:'commerce_worker_failure_incident',entityId:req.params.incidentId,request:req,metadata:{reason:parsed.data.reason}});
+  return res.json({data});
+ }catch(error){return next(error);}
+});

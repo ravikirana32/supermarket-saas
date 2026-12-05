@@ -1964,3 +1964,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added a scoped rollback that removes only this permission and its grants, leaving unrelated role permissions untouched. Added P748 migration-contract coverage and package command.
 - Contract authored, not executed. Migration/rollback, deployed role assignment review and authenticated browser/API acceptance remain owner-deferred.
 - Latest completed phase: P748. Next phase: P749.
+
+
+## Section F — P749 delivered scope
+- Added MFA-protected incident acknowledgement and resolution endpoints. Both require a dedicated platform manage permission, strict reason validation, UUID identity validation and guarded open/acknowledged lifecycle transitions.
+- Operator actions write platform audit events with actor, incident and reason. Repeated acknowledgement is idempotent; resolved incidents cannot be acknowledged/resolved again through these transitions. Added role grants, rollback and focused route contracts.
+- Contract authored, not executed. Migration, MFA/API integration, audit persistence, concurrency and browser acceptance remain owner-deferred.
+- Latest completed phase: P749. Next phase: P750.

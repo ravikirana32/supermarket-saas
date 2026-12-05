@@ -304,7 +304,8 @@
     "test:p745-recovery-failure-history": "node --test scripts/p745-dispatch-recovery-failure-history.test.mjs",
     "test:p746-recovery-incident-lifecycle": "node --test scripts/p746-dispatch-recovery-incident-lifecycle.test.mjs",
     "test:p747-recovery-incidents-api": "node --test scripts/p747-dispatch-recovery-incidents-api.test.mjs",
-    "test:p748-recovery-incident-permission": "node --test scripts/p748-dispatch-recovery-incident-permission.test.mjs"
+    "test:p748-recovery-incident-permission": "node --test scripts/p748-dispatch-recovery-incident-permission.test.mjs",
+    "test:p749-recovery-incident-management": "node --test scripts/p749-dispatch-recovery-incident-management.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

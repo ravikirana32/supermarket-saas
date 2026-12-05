@@ -2883,3 +2883,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P748 — Recovery incident permission provisioning
 - Register the read permission and grant it to Platform Operations and Platform Security using idempotent migration operations; provide a scoped rollback.
 - Acceptance: migration contract authored; database execution and deployed role review remain required.
+
+
+## P749 — Recovery incident acknowledgement and resolution
+- Add MFA-protected, permission-gated operator actions with reason capture, guarded lifecycle transitions and platform audit evidence.
+- Acceptance: route contract authored; permission migration, API/MFA runtime, audit persistence and browser validation remain required.

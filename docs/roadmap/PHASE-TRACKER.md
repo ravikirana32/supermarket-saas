@@ -4327,3 +4327,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P748 implementation update — 2026-12-05
 - Added dedicated platform recovery-incident read permission and idempotent grants to Platform Operations and Platform Security roles, with scoped rollback.
 - Migration contract authored but not executed. Database and role assignment acceptance remain deferred.
+
+
+## Section F — P749 implementation update — 2026-12-05
+- Added MFA-protected acknowledge/resolve actions with dedicated platform permission, reason validation, guarded lifecycle transitions and audit events. Provisioned role grants and rollback.
+- Route contract authored but not executed. Runtime, migration, audit and browser acceptance remain deferred.

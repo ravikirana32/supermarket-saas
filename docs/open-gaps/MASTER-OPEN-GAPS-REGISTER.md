@@ -3565,3 +3565,7 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 
 ## P748 incident permission note — 2026-12-05
 - Added role/permission migration for Superadmin recovery incident read access. Deployment and role acceptance remain open; no GAP count/status is promoted.
+
+
+## P749 incident management note — 2026-12-05
+- Added protected acknowledgement and resolution actions with reason and audit capture. Operational runtime acceptance remains open; no GAP status/count promoted.
