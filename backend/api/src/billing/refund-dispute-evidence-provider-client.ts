@@ -6,7 +6,7 @@ import {
 export type EvidenceSubmissionProviderResult={outcome:EvidenceSubmissionStatus;providerSubmissionId:string|null;statusCode:number;reason:string|null};
 export type ProviderOperationExecutor=<T>(action:"provider.read"|"provider.write",operation:(context:{operationId:string})=>Promise<T>)=>Promise<T>;
 function requireExecutor(execute:ProviderOperationExecutor|undefined):ProviderOperationExecutor{if(typeof execute!=="function")throw new Error("P212_PROVIDER_OPERATION_GATE_REQUIRED");return execute;}
-function safeProviderReason(value:unknown):string|null{if(typeof value!=="string")return null;const reason=value.replace(/[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]/g," ").replace(/\\s+/g," ").trim().slice(0,240);return reason||null;}
+function safeProviderReason(value:unknown):string|null{if(typeof value!=="string")return null;const reason=value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g," ").replace(/\s+/g," ").trim().slice(0,240);return reason||null;}
 export function buildEvidenceSubmissionEndpoint(baseUrl:string,providerDisputeId:string,providerSubmissionId?:string){
  const base=baseUrl.endsWith("/")?baseUrl:`${baseUrl}/`;
  const suffix=providerSubmissionId===undefined?"":`/${encodeURIComponent(providerSubmissionId)}`;
@@ -19,7 +19,7 @@ export async function submitEvidenceToProvider(adapter:EvidenceSubmissionAdapter
  let body:Record<string,unknown>;try{body=await readBoundedStorageJsonObject(response,16*1024);}catch{return{outcome:"unknown",providerSubmissionId:null,statusCode:response.status,reason:"provider_submission_response_invalid"};}
  const outcome=normalizeEvidenceSubmissionStatus(body.status,adapter),providerSubmissionId=isValidProviderSubmissionId(body.submissionId)?body.submissionId:null;
  if(!providerSubmissionId||outcome==="unknown"||outcome==="not_found")return{outcome:"unknown",providerSubmissionId,statusCode:response.status,reason:"provider_submission_outcome_unknown"};
- const reason=typeof body.reason==="string"?body.reason.replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,240):null;
+ const reason=safeProviderReason(body.reason);
  return{outcome,providerSubmissionId,statusCode:response.status,reason};
 }
 export async function lookupEvidenceSubmissionAtProvider(adapter:EvidenceSubmissionAdapter,input:{providerDisputeId:string;providerSubmissionId:string},execute?:ProviderOperationExecutor):Promise<{outcome:EvidenceSubmissionStatus;providerSubmissionId:string;reason:string|null;statusCode:number}>{
@@ -29,6 +29,6 @@ export async function lookupEvidenceSubmissionAtProvider(adapter:EvidenceSubmiss
  let body:Record<string,unknown>;try{body=await readBoundedStorageJsonObject(response,8192);}catch{throw Object.assign(new Error("PROVIDER_EVIDENCE_STATUS_RESPONSE_INVALID"),{statusCode:502});}
  const outcome=normalizeEvidenceSubmissionStatus(body.status,adapter);if(outcome==="unknown")throw Object.assign(new Error("PROVIDER_EVIDENCE_STATUS_RESPONSE_INVALID"),{statusCode:502});
  if(body.submissionId!==undefined&&body.submissionId!==input.providerSubmissionId)throw Object.assign(new Error("PROVIDER_EVIDENCE_STATUS_IDENTITY_MISMATCH"),{statusCode:409});
- const reason=typeof body.reason==="string"?body.reason.replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,240):null;
+ const reason=safeProviderReason(body.reason);
  return{outcome,providerSubmissionId:input.providerSubmissionId,reason,statusCode:response.status};
 }
