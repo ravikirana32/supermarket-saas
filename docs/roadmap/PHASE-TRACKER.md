@@ -3772,3 +3772,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P620 implementation update — 2026-12-05
 - Added optional provider snapshot identity checks for dispute ID, payment reference, amount and currency. Any supplied field must match the tenant-stored dispute/payment identity before canonical synchronization; status-only provider adapters remain compatible.
 - Added source-contract coverage. Provider-specific response compatibility, sandbox, PostgreSQL, typecheck/build and browser validation remain owner-deferred; no GAP status changes.
+
+
+## Section F — P621 implementation update — 2026-12-05
+- Added bounded streaming for provider dispute snapshots. The worker checks declared Content-Length and enforces a 64 KiB cumulative byte cap while consuming the response stream, cancelling oversized bodies before JSON parsing.
+- Extended the source contract. No GAP status changes; provider sandbox, runtime, typecheck/build and browser acceptance remain owner-deferred.

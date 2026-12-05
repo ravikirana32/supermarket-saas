@@ -2479,3 +2479,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P620 | Commerce dispute provider snapshot identity guards | Source delivered - runtime pending | Reject provider snapshot identity, payment reference, amount or currency mismatches before status synchronization |
+
+
+| P621 | Commerce dispute polling bounded response streaming | Source delivered - runtime pending | Enforce the provider snapshot size limit during streamed response consumption, not only after full-body allocation |

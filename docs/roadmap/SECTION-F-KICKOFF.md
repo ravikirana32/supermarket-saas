@@ -1356,3 +1356,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P620 delivered scope
 - Provider dispute polling validates optional provider-returned dispute ID, payment reference, amount and currency against stored dispute identity before applying a snapshot. Existing status-only adapter payloads remain supported.
 - Provider sandbox/contract compatibility and local validation remain owner-deferred; no global GAP status is changed.
+
+
+## Section F — P621 delivered scope
+- Provider dispute polling now bounds response memory during streaming at 64 KiB, even when Content-Length is missing or inaccurate, and cancels oversized responses before parsing.
+- Source-level contract added; local validation/provider sandbox remain owner-deferred and global GAP classifications unchanged.

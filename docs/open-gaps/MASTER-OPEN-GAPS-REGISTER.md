@@ -3087,3 +3087,7 @@ The commerce dispute poller claim query now uses PostgreSQL's bounded `LIMIT`/`F
 
 ## P620 source delivery note — 2026-12-05
 Commerce dispute provider snapshots are now checked against locally stored dispute/payment identity, amount and currency whenever the adapter returns those fields. Mismatches fail closed before synchronization. This source guard does not change GAP classifications; provider adapter certification remains deferred.
+
+
+## P621 source delivery note — 2026-12-05
+The commerce dispute poller now enforces the 64 KiB provider snapshot cap while streaming, rather than only after allocating the complete response body. This security hardening does not change GAP classifications; provider and runtime acceptance remain deferred.

@@ -1054,3 +1054,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P620 checkpoint
 - Provider polling now rejects optional provider-returned dispute/payment identity, amount or currency fields when they contradict the stored commerce dispute before applying the status snapshot. Fields remain optional for adapters that return status-only snapshots; canonical stored payment identity is still passed to the synchronizer.
 - Latest phase P620; next P621. No GAP status changes; provider contract compatibility and sandbox acceptance remain owner-deferred.
+
+
+## P621 checkpoint
+- Provider poller now enforces a 64 KiB response limit while streaming the response body, including when Content-Length is absent or inaccurate, preventing unbounded response buffering.
+- Latest phase P621; next P622. No GAP status changes. Provider integration and runtime validation remain owner-deferred.
