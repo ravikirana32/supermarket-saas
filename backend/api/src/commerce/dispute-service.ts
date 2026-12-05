@@ -251,12 +251,17 @@ export async function listStoreDisputeEvidenceManualReview(tenantId:string,store
     d.evidence_due_at AS "evidenceDueAt",s.status,s.provider_submission_id AS "providerSubmissionId",
     s.http_status AS "httpStatus",s.reason,s.request_snapshot_sha256 AS "requestSnapshotSha256",
     s.submitted_by AS "submittedBy",s.created_at AS "createdAt",s.updated_at AS "updatedAt",
+    mr.action AS "latestReviewAction",mr.note AS "latestReviewNote",mr.actor_user_id AS "latestReviewActorId",
+    mr.created_at AS "latestReviewAt",u.email AS "latestReviewActorEmail",
     (d.evidence_due_at IS NOT NULL AND d.evidence_due_at<now()) AS "deadlinePassed",
     (d.evidence_due_at IS NOT NULL AND d.evidence_due_at>=now() AND d.evidence_due_at<now()+interval '24 hours') AS "deadlineWithin24Hours",
     (s.request_snapshot_sha256 IS NULL) AS "legacyWithoutSnapshot"
    FROM commerce.order_dispute_evidence_submissions s
    JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
    JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+   LEFT JOIN LATERAL (SELECT action,note,actor_user_id,created_at FROM commerce.order_dispute_evidence_manual_reviews r
+    WHERE r.tenant_id=s.tenant_id AND r.submission_id=s.id ORDER BY r.created_at DESC,r.id DESC LIMIT 1) mr ON true
+   LEFT JOIN identity.users u ON u.id=mr.actor_user_id
    WHERE s.tenant_id=:tenantId AND d.store_id=:storeId AND s.status='unknown'
     AND (:cursor IS NULL OR s.id<CAST(:cursor AS uuid))
    ORDER BY s.id DESC LIMIT :fetchLimit`,
