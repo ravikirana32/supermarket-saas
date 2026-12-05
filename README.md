@@ -1,6 +1,6 @@
 # Supermarket SaaS — Cumulative Development
 
-Current delivered cumulative source phase: **P670 — Commerce dispute safe minor-unit regression contract** The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
+Current delivered cumulative source phase: **P675 — Commerce dispute README checkpoint reconciliation** The original product roadmap foundation remains P01–P30; subsequent P31+ releases are cumulative gap-remediation increments, and P221+ releases track runtime and production-readiness validation.
 
 **Current implementation scope: Section F P298 onward.** Section E P291–P297 source implementation is complete. P298 adds direct Razorpay Standard Payment Links for authenticated and guest checkout. Customer mobile, discovery, SaaS administration, retention analytics, marketplace discovery scalability, referral reward integrity and privacy lifecycle are implemented at source level. User-deferred migrations, builds, tests, PostgreSQL/RLS, provider, browser/mobile and device acceptance remain unverified. Section D acceptance is tracked separately in `docs/runbooks/P288-P290-acceptance-matrix.md`.
 
