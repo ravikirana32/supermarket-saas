@@ -3260,3 +3260,18 @@ Added regression coverage for strict canonical currency validation. No GAP class
 
 ## P670 source delivery note — 2026-12-05
 Added regression coverage for safe numeric and bounded decimal-string amount validation. No GAP classifications change.
+
+## P671 source delivery note — 2026-12-05
+Adjusted provider timestamp validator indexing for strict TypeScript indexed-access settings. No GAP classifications change; local typecheck remains deferred.
+
+## P672 source delivery note — 2026-12-05
+Added an aggregate package command for provider polling source contracts P643–P671. No GAP classifications change; execution remains deferred.
+
+## P673 source delivery note — 2026-12-05
+Added a regression contract verifying complete aggregate command coverage. No GAP classifications change.
+
+## P674 source delivery note — 2026-12-05
+Added secret-safe provider polling operations and recovery guidance. No GAP classifications change; runtime acceptance remains deferred.
+
+## P675 source delivery note — 2026-12-05
+Reconciled README's latest cumulative phase and provider polling operational entry points. No GAP classifications change.
