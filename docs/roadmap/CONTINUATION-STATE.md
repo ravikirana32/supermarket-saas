@@ -1358,3 +1358,9 @@ Next product phase: P700
 - Historical rows remain NULL-compatible; database shape/size constraint and immutable identity trigger added. Automatic resend remains disabled until adapter idempotency and lookup-by-key are proven.
 - Source contract authored, not executed. Migration/rollback, PostgreSQL/RLS, typecheck/build, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
 - Next phase: P702.
+
+
+## Section F — P702 delivered scope
+- Provider dispatch now reads back the JSONB request snapshot and verifies its canonical SHA-256 digest before outbound I/O. Integrity mismatch transitions the claim to unknown/manual review with an append-only diagnostic event; no provider call is made.
+- Source contract authored, not executed. PostgreSQL/RLS, build/typecheck, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P703.

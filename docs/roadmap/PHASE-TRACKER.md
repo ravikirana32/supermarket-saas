@@ -4041,3 +4041,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Historical rows remain NULL-compatible; database shape/size constraint and immutable identity trigger added. Automatic resend remains disabled until adapter idempotency and lookup-by-key are proven.
 - Source contract authored, not executed. Migration/rollback, PostgreSQL/RLS, typecheck/build, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
 - Next phase: P702.
+
+
+## Section F — P702 delivered scope
+- Provider dispatch reads back the persisted JSONB request snapshot and validates its canonical SHA-256 digest before outbound I/O. Integrity mismatch is quarantined as unknown/manual review with an append-only event; provider I/O is suppressed.
+- Source contract authored, not executed. PostgreSQL/RLS, build/typecheck, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P703.

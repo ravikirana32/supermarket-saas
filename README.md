@@ -303,3 +303,9 @@ P701 adds stale commerce dispute evidence dispatch recovery. The bounded tenant-
 ## Latest Section F checkpoint — P701
 - P701 persists immutable, bounded provider evidence request snapshots and dispatches the exact committed snapshot; historical rows remain nullable and automatic resend remains disabled pending provider idempotency guarantees.
 - Source contract authored, not executed. PostgreSQL/RLS, migration/rollback, build/typecheck, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP closure is claimed.
+
+
+## Section F — P702 delivered scope
+- Provider dispatch now reads back the JSONB request snapshot and verifies its canonical SHA-256 digest before outbound I/O. Integrity mismatch transitions the claim to unknown/manual review with an append-only diagnostic event; no provider call is made.
+- Source contract authored, not executed. PostgreSQL/RLS, build/typecheck, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P703.

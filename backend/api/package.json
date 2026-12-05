@@ -260,7 +260,8 @@
     "test:commerce-dispute-evidence-hardening": "vitest run src/commerce/dispute-evidence-readiness.test.ts src/billing/refund-dispute-evidence-storage-contract.test.ts src/billing/refund-dispute-evidence-provider-client.test.ts && node --test scripts/p680-commerce-dispute-evidence-base-path-contract.test.mjs scripts/p683-commerce-dispute-evidence-provider-boundary-contract.test.mjs scripts/p694-commerce-dispute-evidence-hardening-contract.test.mjs",
     "commerce:dispute-evidence-dispatch-recovery-worker": "tsx scripts/commerce-dispute-evidence-dispatch-recovery-worker.ts",
     "test:commerce-dispute-evidence-dispatch-recovery-contract": "node --test scripts/commerce-dispute-evidence-dispatch-recovery-contract.test.mjs",
-    "test:p701-dispute-evidence-snapshot": "node --test scripts/p701-dispute-evidence-snapshot-contract.test.mjs"
+    "test:p701-dispute-evidence-snapshot": "node --test scripts/p701-dispute-evidence-snapshot-contract.test.mjs",
+    "test:p702-dispute-evidence-snapshot-integrity": "node --test scripts/p702-dispute-evidence-snapshot-integrity.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
