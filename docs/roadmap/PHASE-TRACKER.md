@@ -3937,3 +3937,23 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P655 implementation update — 2026-12-05
 - Content-Length now requires decimal digit syntax and a safe integer representation before applying the 64 KiB declared/streamed response cap.
 - Focused source contract authored, not executed; provider compatibility/runtime acceptance remains owner-deferred. No GAP status changes.
+
+## Section F — P656 implementation update — 2026-12-05
+- Added strict explicit-offset timestamp structure/calendar/time validation for provider occurredAt and evidenceDueAt before Date.parse; event future-skew remains in place.
+- Source contract authored, not executed. Provider compatibility and local validation remain owner-deferred. No GAP status changes.
+
+## Section F — P657 implementation update — 2026-12-05
+- Calendar validation now applies Gregorian leap-year rules directly and rejects year zero, avoiding Date.UTC's 0–99 year coercion.
+- Source contract authored, not executed. Provider compatibility and local validation remain owner-deferred. No GAP status changes.
+
+## Section F — P658 implementation update — 2026-12-05
+- Expanded provider event-ID control-character rejection to include Unicode line and paragraph separators U+2028/U+2029.
+- Source contract authored, not executed. Provider compatibility and local validation remain owner-deferred. No GAP status changes.
+
+## Section F — P659 implementation update — 2026-12-05
+- Provider dispute URLs now resolve relative to the configured adapter base URL, retaining path prefixes such as /v1.
+- Source contract authored, not executed. Provider sandbox and local runtime acceptance remain owner-deferred. No GAP status changes.
+
+## Section F — P660 implementation update — 2026-12-05
+- Extracted encoded dispute endpoint construction into a dedicated helper to keep path-prefix and identifier-encoding behavior consistent.
+- Source contract authored, not executed. Provider sandbox and local runtime acceptance remain owner-deferred. No GAP status changes.
