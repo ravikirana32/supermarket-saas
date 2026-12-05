@@ -1706,3 +1706,10 @@ Next product phase: P740
 - Added MFA- and permission-protected verification for resolved incidents. Failed verification reopens the incident; passed verification preserves resolved state. Every verification is audited. Superadmin exposes the verification action for resolved incidents.
 - Added migration and rollback instructions. Verification evidence policy, database/runtime, audit and browser acceptance remain owner-deferred.
 - Latest completed phase: P757. Next phase: P758.
+
+
+## Section F — P758 delivered scope
+- Added a permission-protected recovery analytics endpoint with configurable 7–90 day window, aggregate lifecycle/SLA/action-required counts, severity breakdown, daily incident trend and top failure-code breakdown.
+- Added an on-demand 30-day analytics view to the Superadmin incident workspace with summary metrics, severity table and top failure codes.
+- Query/runtime, date-boundary, performance/index and browser acceptance remain owner-deferred. No functional gap count promoted.
+- Latest completed phase: P758. Next phase: P759.

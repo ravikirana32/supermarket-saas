@@ -2253,3 +2253,17 @@ platformRouter.post('/platform/commerce/dispute-recovery/incidents/:incidentId/v
   return res.json({data});
  }catch(error){return next(error);}
 });
+
+platformRouter.get('/platform/commerce/dispute-recovery/analytics', requirePlatformPermission('platform.commerce.dispute_recovery.incidents.read'), async(req,res,next)=>{
+ const parsed=z.object({days:z.coerce.number().int().min(7).max(90).default(30)}).safeParse(req.query);
+ if(!parsed.success)return res.status(400).json({error:'VALIDATION_ERROR',details:parsed.error.flatten()});
+ try{
+  const [summary,bySeverity,daily,byCode]=await Promise.all([
+   sequelize.query<any>(`SELECT count(*)::int AS total,count(*) FILTER(WHERE status='open')::int AS open,count(*) FILTER(WHERE status='acknowledged')::int AS acknowledged,count(*) FILTER(WHERE status='resolved')::int AS resolved,count(*) FILTER(WHERE sla_due_at<=now() AND status IN ('open','acknowledged'))::int AS overdue,count(*) FILTER(WHERE action_required AND status IN ('open','acknowledged'))::int AS action_required FROM commerce.commerce_worker_failure_incidents WHERE created_at>=now()-make_interval(days=>:days)`,{replacements:{days:parsed.data.days},type:QueryTypes.SELECT}),
+   sequelize.query<any>(`SELECT severity,count(*)::int AS incidents,count(*) FILTER(WHERE status IN ('open','acknowledged'))::int AS active,count(*) FILTER(WHERE sla_due_at<=now() AND status IN ('open','acknowledged'))::int AS overdue FROM commerce.commerce_worker_failure_incidents WHERE created_at>=now()-make_interval(days=>:days) GROUP BY severity ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END`,{replacements:{days:parsed.data.days},type:QueryTypes.SELECT}),
+   sequelize.query<any>(`SELECT date_trunc('day',created_at)::date::text AS day,count(*)::int AS created,count(*) FILTER(WHERE status='resolved')::int AS resolved FROM commerce.commerce_worker_failure_incidents WHERE created_at>=now()-make_interval(days=>:days) GROUP BY 1 ORDER BY 1`,{replacements:{days:parsed.data.days},type:QueryTypes.SELECT}),
+   sequelize.query<any>(`SELECT failure_code AS "failureCode",count(*)::int AS incidents,count(*) FILTER(WHERE status IN ('open','acknowledged'))::int AS active,count(*) FILTER(WHERE action_required)::int AS action_required FROM commerce.commerce_worker_failure_incidents WHERE created_at>=now()-make_interval(days=>:days) GROUP BY failure_code ORDER BY active DESC,incidents DESC LIMIT 20`,{replacements:{days:parsed.data.days},type:QueryTypes.SELECT})
+  ]);
+  return res.json({data:{windowDays:parsed.data.days,summary:summary[0]??{},bySeverity,daily,byCode}});
+ }catch(error){return next(error);}
+});
