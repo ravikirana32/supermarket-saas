@@ -1084,3 +1084,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P626 checkpoint
 - Reconciled adapter validation in the actual worker source with the P623/P624 source-contract intent: provider codes must match the governance grammar, API tokens must be nonblank and CR/LF-free, and base URLs must be HTTPS without embedded credentials, query strings or fragments. The contract now asserts these exact guards.
 - Latest phase P626; next P627. No GAP status changes. Provider deployment/runtime acceptance remains owner-deferred.
+
+
+## P627 checkpoint
+- Provider event identifiers are now required to be nonblank and no longer than the database's 180-character column limit before the worker attempts canonical event insertion. This converts malformed provider payloads into bounded retry diagnostics rather than repeatable database constraint failures.
+- Latest phase P627; next P628. No GAP status changes; provider contract acceptance remains owner-deferred.

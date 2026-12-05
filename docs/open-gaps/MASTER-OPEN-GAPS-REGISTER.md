@@ -3111,3 +3111,7 @@ Commerce dispute polling now rejects provider event timestamps more than five mi
 
 ## P626 source delivery note — 2026-12-05
 The provider poller's executable adapter parser now enforces the previously documented provider-code, token and URL safety constraints. The source contract checks these guards. No GAP status changes; deployment/provider acceptance remains deferred.
+
+
+## P627 source delivery note — 2026-12-05
+Provider event identifiers are now validated against the dispute-event persistence constraints before synchronization. This prevents repeated database errors from blank or overlong provider IDs but does not change GAP classifications; provider acceptance remains deferred.

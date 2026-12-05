@@ -3802,3 +3802,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P626 implementation update — 2026-12-05
 - Reconciled adapter-validation documentation/contracts with executable worker source. Startup now enforces the provider-code grammar, nonblank CR/LF-free tokens, HTTPS-only URLs, and rejects embedded credentials, query strings and fragments.
 - No GAP status changes. Deployment/provider sandbox, build and runtime acceptance remain owner-deferred.
+
+
+## Section F — P627 implementation update — 2026-12-05
+- Provider snapshot event IDs must now be nonblank and at most 180 characters, matching `commerce.order_dispute_events.provider_event_id`, before canonical synchronization. Extended the source contract.
+- No GAP status changes. Provider adapter compatibility and runtime acceptance remain owner-deferred.

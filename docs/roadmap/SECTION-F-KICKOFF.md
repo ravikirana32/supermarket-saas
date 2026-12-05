@@ -1386,3 +1386,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P626 delivered scope
 - Applied the documented provider adapter validation guards in the worker itself: governance-compatible provider code, nonblank CR/LF-free API token, HTTPS-only URL and no embedded URL credentials/query/fragment.
 - Updated the source contract to assert the actual parser. Deployment and runtime acceptance remain owner-deferred; global GAP classifications unchanged.
+
+
+## Section F — P627 delivered scope
+- Added provider event-ID shape validation before persistence: nonblank and capped at the database's 180-character column size.
+- Source contract updated; provider/runtime acceptance remains owner-deferred and global GAP classifications unchanged.

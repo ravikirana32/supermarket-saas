@@ -2497,3 +2497,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P626 | Commerce dispute adapter validation reconciliation | Source delivered - runtime pending | Apply and assert provider-code, token and HTTPS URL component guards directly in worker configuration parsing |
+
+
+| P627 | Commerce dispute provider event identifier validation | Source delivered - runtime pending | Validate provider event IDs against nonblank and 180-character persistence constraints before synchronization |
