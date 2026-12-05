@@ -3198,3 +3198,10 @@ Provider response bodies rejected by media-type validation are cancelled before 
 
 ## P650 source delivery note — 2026-12-05
 The bounded provider response reader lock is released in a finally block on all paths. No GAP classifications change; runtime acceptance remains deferred.
+
+
+## P651 source delivery note — 2026-12-05
+Added a consolidated source contract for HTTPS-only provider transport, redirect rejection, bearer authorization, operation correlation and bounded request timeout. No GAP classifications change; provider/runtime acceptance remains deferred.
+
+## P652 source delivery note — 2026-12-05
+Added a consolidated source contract for dispute/payment identity, amount/currency consistency, status allowlist and event timestamp-skew validation. No GAP classifications change; provider/runtime acceptance remains deferred.
