@@ -3782,3 +3782,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P622 implementation update — 2026-12-05
 - Added bounded ±20% jitter to provider dispute poll retry delays while preserving the configured minimum poll interval and six-hour maximum. Extended the source contract for the retry policy.
 - No GAP status changes. Runtime retry timing, provider rate-limit behavior, typecheck/build and integration acceptance remain owner-deferred.
+
+
+## Section F — P623 implementation update — 2026-12-05
+- Hardened provider adapter startup validation to reject blank/CRLF-bearing API tokens and base URLs with embedded credentials, query strings or fragments; HTTPS remains mandatory. Added source-contract assertions.
+- No GAP status changes. Deployment configuration, provider sandbox, runtime and local build validation remain owner-deferred.

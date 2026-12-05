@@ -1064,3 +1064,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P622 checkpoint
 - Added bounded ±20% jitter to exponential provider poll retry delays, retaining the six-hour ceiling and minimum poll interval to reduce synchronized retry bursts across disputes and tenants.
 - Latest phase P622; next P623. No GAP status changes; worker/runtime validation remains owner-deferred.
+
+
+## P623 checkpoint
+- Tightened provider adapter configuration parsing: reject blank or CR/LF-bearing API tokens and URLs containing embedded credentials, query strings or fragments; retain HTTPS-only transport.
+- Latest phase P623; next P624. No GAP status changes; provider config/runtime acceptance remains owner-deferred.

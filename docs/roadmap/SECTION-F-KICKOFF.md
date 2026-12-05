@@ -1366,3 +1366,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P622 delivered scope
 - Provider polling retries now use capped exponential backoff with bounded ±20% jitter to reduce synchronized retry bursts while preserving the six-hour ceiling.
 - Source contract updated; runtime/provider acceptance remains owner-deferred and global GAP classifications unchanged.
+
+
+## Section F — P623 delivered scope
+- Commerce dispute polling now rejects unsafe provider adapter URL components and malformed API tokens at startup, in addition to HTTPS-only transport.
+- Source contract updated; deployment/provider validation remains owner-deferred and global GAP classifications unchanged.

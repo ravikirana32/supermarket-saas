@@ -2485,3 +2485,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P622 | Commerce dispute polling retry de-synchronization | Source delivered - runtime pending | Apply bounded jitter to capped exponential retry backoff to reduce synchronized provider retry bursts |
+
+
+| P623 | Commerce dispute polling adapter configuration hardening | Source delivered - runtime pending | Reject unsafe provider URL components and malformed authorization tokens before worker startup |
