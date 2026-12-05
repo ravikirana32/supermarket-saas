@@ -43,4 +43,16 @@ describe("refund dispute evidence storage gateway contract", () => {
     expect(() => validateStoredEvidenceObject({ ...base, objectKey: `${prefix}/file`, sizeBytes: "12" }))
       .toThrow("DISPUTE_EVIDENCE_STORAGE_RESPONSE_INVALID");
   });
+  it("rejects unsafe numeric Content-Length values", async () => {
+    const response = new Response("{}", { headers: { "content-type": "application/json", "content-length": "9007199254740992" } });
+    await expect(readBoundedStorageJsonObject(response)).rejects.toThrow("DISPUTE_EVIDENCE_STORAGE_RESPONSE_TOO_LARGE");
+  });
+
+  it("rejects primitive JSON values instead of treating them as evidence objects", async () => {
+    for (const value of ["null", "42", "\\"text\\""]) {
+      const response = new Response(value, { headers: { "content-type": "application/json" } });
+      await expect(readBoundedStorageJsonObject(response)).rejects.toThrow("DISPUTE_EVIDENCE_STORAGE_RESPONSE_INVALID");
+    }
+  });
+
 });
