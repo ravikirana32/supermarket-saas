@@ -297,7 +297,8 @@
     "test:p738-recovery-failure-observability": "node --test scripts/p738-dispatch-recovery-failure-observability.test.mjs",
     "test:p739-recovery-failure-aggregation": "node --test scripts/p739-dispatch-recovery-failure-aggregation.test.mjs",
     "test:p740-recovery-failure-threshold": "node --test scripts/p740-dispatch-recovery-failure-threshold.test.mjs",
-    "test:p741-recovery-alert-severity": "node --test scripts/p741-dispatch-recovery-alert-severity.test.mjs"
+    "test:p741-recovery-alert-severity": "node --test scripts/p741-dispatch-recovery-alert-severity.test.mjs",
+    "test:p742-recovery-action-required-breakdown": "node --test scripts/p742-dispatch-recovery-action-required-breakdown.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

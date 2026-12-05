@@ -64,7 +64,7 @@ async function runOnce(){
  if(!ownsLease){process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",processedAt:new Date().toISOString(),leaseAcquired:false,leaseHeld:true,checkpointLeaseSeconds})+"\n");return;}
  if(!cursorLoaded)await loadTenantCursor();
  let tenantCount=0,tenantEnumerationError:string|null=null,globalBatchLimitReached=false;
- let scanned=0,batches=0,tenantErrors=0,actionRequiredTenantErrors=0,legacySnapshotCount=0,snapshotBackedCount=0;const tenantFailureCounts:Record<string,number>={};
+ let scanned=0,batches=0,tenantErrors=0,actionRequiredTenantErrors=0,legacySnapshotCount=0,snapshotBackedCount=0;const tenantFailureCounts:Record<string,number>={};const actionRequiredFailureCounts:Record<string,number>={};
  while(!tenantEnumerationError&&!globalBatchLimitReached){
   let tenants:{id:string}[]=[];
   try{tenants=await sequelize.query<{id:string}>(`SELECT id FROM tenant.tenants WHERE status='active' AND (:tenantCursor IS NULL OR id>CAST(:tenantCursor AS uuid)) ORDER BY id LIMIT :tenantPageSize`,{replacements:{tenantCursor,tenantPageSize},type:QueryTypes.SELECT});}
@@ -95,14 +95,14 @@ async function runOnce(){
   });batches++;scanned+=count.count;legacySnapshotCount+=count.legacy;snapshotBackedCount+=count.snapshotBacked;
   if(count.count===0)break;
   }
- }catch(error){tenantErrors++;const failure=classifyWorkerFailure(error);tenantFailureCounts[failure.failureCode]=(tenantFailureCounts[failure.failureCode]??0)+1;if(failure.actionRequired)actionRequiredTenantErrors++;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",outcome:"tenant_failed",tenantId:tenant.id,...failure})+"\n");
+ }catch(error){tenantErrors++;const failure=classifyWorkerFailure(error);tenantFailureCounts[failure.failureCode]=(tenantFailureCounts[failure.failureCode]??0)+1;if(failure.actionRequired){actionRequiredTenantErrors++;actionRequiredFailureCounts[failure.failureCode]=(actionRequiredFailureCounts[failure.failureCode]??0)+1;}process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",outcome:"tenant_failed",tenantId:tenant.id,...failure})+"\n");
   if(!(globalBatchLimitReached&&batches===batchesBeforeTenant)){tenantCursor=tenant.id;await saveTenantCursor();}
   if(globalBatchLimitReached)break;
  }
   if(globalBatchLimitReached)break;
   if(tenants.length<tenantPageSize){tenantCursor=null;await saveTenantCursor();break;}
  }
- const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,leaseAcquired:true,leaseHeld:false,checkpointLeaseSeconds,leaseGeneration,cursorPresent:tenantCursor!==null,completedCycles,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,tenantFailureCounts,tenantFailureAlertThreshold,tenantFailureAlert:tenantErrors>=tenantFailureAlertThreshold,actionRequiredTenantErrors,tenantFailureAlertSeverity:actionRequiredTenantErrors>0?"critical":tenantErrors>=tenantFailureAlertThreshold?"warning":"healthy",staleMinutes};
+ const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,leaseAcquired:true,leaseHeld:false,checkpointLeaseSeconds,leaseGeneration,cursorPresent:tenantCursor!==null,completedCycles,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,tenantFailureCounts,actionRequiredFailureCounts,tenantFailureAlertThreshold,tenantFailureAlert:tenantErrors>=tenantFailureAlertThreshold,actionRequiredTenantErrors,tenantFailureAlertSeverity:actionRequiredTenantErrors>0?"critical":tenantErrors>=tenantFailureAlertThreshold?"warning":"healthy",staleMinutes};
  process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");
 }
 try{do{try{await runOnce();}catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",processedAt:new Date().toISOString(),outcome:"failed",leaseAcquired,leaseGeneration,...classifyWorkerFailure(error)})+"\n");}if(!once&&running)await sleep(pollMs);}while(!once&&running);}finally{try{await releaseWorkerLease();}finally{await sequelize.close();}}
