@@ -1647,3 +1647,11 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Reconciled README checkpoint and linked the aggregate validation command and polling runbook.
 - No global GAP classifications changed.
 - Next phase: P676.
+
+
+## P695–P699 continuation update — 2026-12-05
+- P695 requires exact provider submission ID on status lookup responses.
+- P696–P697 add reusable sensitive-diagnostic redaction across provider response and exception paths.
+- P698 enforces dispute identity correlation when provider responses include a dispute ID; P699 corrects formatting discovered during source review.
+- These are targeted security/integrity fixes, not Section F closeout. Source tests remain unexecuted; database, provider, browser/mobile and production acceptance remain owner-deferred.
+- Next phase: P700. Prioritize end-to-end recovery/convergence workflows and multiple functional gaps per phase rather than isolated contracts.

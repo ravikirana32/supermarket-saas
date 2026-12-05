@@ -1,3 +1,15 @@
+## Section F — P699 implementation update — 2026-12-05
+- Corrected source formatting for P698 provider dispute-identity guards after a repository-content review. No runtime validation claimed.
+
+## Section F — P698 implementation update — 2026-12-05
+- Provider submit and status responses now reject a supplied `disputeId` that does not match the requested dispute. Added regression coverage for both paths.
+
+## Section F — P697 implementation update — 2026-12-05
+- Shared provider diagnostic sanitization now applies to both outbound submission failures and status-reconciliation failures before database persistence.
+
+## Section F — P696 implementation update — 2026-12-05
+- Provider diagnostics redact bearer credentials, token-like assignments, URLs and email addresses before exposure or persistence. Added focused regression coverage.
+
 ## Section F — P374 implementation update — 2026-12-03
 - Customer mobile order details now display optimized road-route distance/duration, per-store estimated arrival and explicit fallback warnings.
 - GAP-185 remains PARTIAL pending live traffic and dynamic rerouting. Local device/build validation remains owner-deferred.
