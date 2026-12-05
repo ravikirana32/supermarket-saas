@@ -1361,3 +1361,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P621 delivered scope
 - Provider dispute polling now bounds response memory during streaming at 64 KiB, even when Content-Length is missing or inaccurate, and cancels oversized responses before parsing.
 - Source-level contract added; local validation/provider sandbox remain owner-deferred and global GAP classifications unchanged.
+
+
+## Section F — P622 delivered scope
+- Provider polling retries now use capped exponential backoff with bounded ±20% jitter to reduce synchronized retry bursts while preserving the six-hour ceiling.
+- Source contract updated; runtime/provider acceptance remains owner-deferred and global GAP classifications unchanged.

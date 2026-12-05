@@ -2482,3 +2482,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P621 | Commerce dispute polling bounded response streaming | Source delivered - runtime pending | Enforce the provider snapshot size limit during streamed response consumption, not only after full-body allocation |
+
+
+| P622 | Commerce dispute polling retry de-synchronization | Source delivered - runtime pending | Apply bounded jitter to capped exponential retry backoff to reduce synchronized provider retry bursts |

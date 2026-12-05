@@ -3777,3 +3777,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P621 implementation update — 2026-12-05
 - Added bounded streaming for provider dispute snapshots. The worker checks declared Content-Length and enforces a 64 KiB cumulative byte cap while consuming the response stream, cancelling oversized bodies before JSON parsing.
 - Extended the source contract. No GAP status changes; provider sandbox, runtime, typecheck/build and browser acceptance remain owner-deferred.
+
+
+## Section F — P622 implementation update — 2026-12-05
+- Added bounded ±20% jitter to provider dispute poll retry delays while preserving the configured minimum poll interval and six-hour maximum. Extended the source contract for the retry policy.
+- No GAP status changes. Runtime retry timing, provider rate-limit behavior, typecheck/build and integration acceptance remain owner-deferred.

@@ -1059,3 +1059,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P621 checkpoint
 - Provider poller now enforces a 64 KiB response limit while streaming the response body, including when Content-Length is absent or inaccurate, preventing unbounded response buffering.
 - Latest phase P621; next P622. No GAP status changes. Provider integration and runtime validation remain owner-deferred.
+
+
+## P622 checkpoint
+- Added bounded ±20% jitter to exponential provider poll retry delays, retaining the six-hour ceiling and minimum poll interval to reduce synchronized retry bursts across disputes and tenants.
+- Latest phase P622; next P623. No GAP status changes; worker/runtime validation remains owner-deferred.

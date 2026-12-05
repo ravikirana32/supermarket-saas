@@ -3091,3 +3091,7 @@ Commerce dispute provider snapshots are now checked against locally stored dispu
 
 ## P621 source delivery note — 2026-12-05
 The commerce dispute poller now enforces the 64 KiB provider snapshot cap while streaming, rather than only after allocating the complete response body. This security hardening does not change GAP classifications; provider and runtime acceptance remain deferred.
+
+
+## P622 source delivery note — 2026-12-05
+Commerce dispute polling retry scheduling now adds bounded jitter to capped exponential backoff to reduce synchronized provider load. This operational hardening does not change GAP classifications; runtime/provider rate-limit acceptance remains deferred.
