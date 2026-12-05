@@ -1751,3 +1751,9 @@ Next product phase: P740
 - Fixed recovery audit empty-result behavior so the audit filter/result workspace remains visible after a query returns zero rows, allowing filter correction and repeat search.
 - Added UI source-contract coverage, authored but not executed. Browser/API acceptance remains owner-deferred. No functional GAP status promotion.
 - Latest completed phase: P764. Next phase: P765.
+
+
+## Section F — P765 delivered scope
+- Added a dedicated rollback migration for the recovery-audit chronology index without dropping the audit table or other indexes. Added a focused migration/rollback source-contract test, authored but not executed.
+- Database apply/rollback acceptance remains owner-deferred. No functional GAP status promotion.
+- Latest completed phase: P765. Next phase: P766.

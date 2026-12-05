@@ -3590,3 +3590,7 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 
 ## Section F — P764 recovery audit empty-state note — 2026-12-05
 - Recovery audit filters remain accessible after zero-result queries. No commerce functional gap status or aggregate count is changed.
+
+
+## Section F — P765 recovery audit migration rollback note — 2026-12-05
+- Added an isolated rollback for the audit chronology index. No functional gap status or aggregate count is changed.

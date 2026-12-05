@@ -2917,3 +2917,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## Section F — P764 delivered scope
 - Corrected the recovery audit workspace empty-result state: once an audit query has run, the filter and result panel remains visible even when the selected actor/action filter returns zero entries. Operators can adjust filters and rerun without needing a prior non-empty result.
 - Added focused UI source-contract coverage; test authored but not executed. Browser and integrated API acceptance remain owner-deferred. No functional GAP status promotion. Latest completed phase: P764. Next phase: P765.
+
+
+## Section F — P765 delivered scope
+- Added a dedicated rollback migration for the P761 recovery-audit chronology index, scoped to that index only; the audit table and previously provisioned actor/action indexes remain intact.
+- Added a focused migration/rollback source-contract test. Test authored but not executed; migration apply/rollback and PostgreSQL acceptance remain owner-deferred. No functional GAP status promotion. Latest completed phase: P765. Next phase: P766.
