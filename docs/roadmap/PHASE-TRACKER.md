@@ -3726,3 +3726,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P611 implementation update — 2026-12-05
 - Extended chargeback integrity checks from outbox rows to provider dispute records so missing terminal outbox/journal events can be identified.
 - Added findings for unposted expected terminal journals and provider outcome versus financial posting conflicts. Contract authored, not executed; GAP-139 remains PARTIAL.
+
+
+## Section F — P612 implementation update — 2026-12-05
+- Superadmin chargeback integrity diagnostics now identify dispute-level findings even when no outbox row exists, with stable keys and explicit identifier labels.
+- P611 source contract regex escaping corrected and route/UI integration assertions added. Contract authored, not executed; GAP-139 remains PARTIAL.

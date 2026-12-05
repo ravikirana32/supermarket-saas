@@ -1301,3 +1301,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Flag terminal outbox entries inconsistent with the current provider dispute outcome.
 - Expose findings through the existing tenant-scoped finance integrity endpoint; audit remains read-only.
 - GAP-139 remains PARTIAL pending local database, finance and provider acceptance.
+
+
+## P612 delivered scope
+- Render dispute-level chargeback integrity findings using the dispute ID when the outbox ID is absent.
+- Label outbox/dispute identifiers and use stable list keys.
+- Correct P611 regression contract escaping and assert the existing route/UI integration.
+- GAP-139 remains PARTIAL pending local browser/API/database/finance acceptance.

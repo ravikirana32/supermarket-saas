@@ -3047,3 +3047,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P611 implementation update — Dispute-to-chargeback posting reconciliation
 - Extended the chargeback integrity projection to audit provider dispute records directly, detecting missing/unposted expected terminal journals and terminal financial postings inconsistent with provider dispute status.
 - Findings are returned by the existing tenant-scoped finance integrity endpoint. GAP-139 remains PARTIAL; no gap count/status promotion is made. PostgreSQL/RLS, finance, API/UI, build and provider acceptance remain outstanding.
+
+
+## P612 implementation update — Superadmin dispute integrity finding identity
+- Corrected Superadmin rendering for dispute-originated integrity findings with no outbox ID; the dispute ID is now shown with an explicit identifier type and stable React key.
+- Corrected P611 source contract regex escaping and extended route/UI integration assertions. GAP-139 remains PARTIAL; no gap count/status promotion is made. Browser/API/database/finance acceptance remains outstanding.

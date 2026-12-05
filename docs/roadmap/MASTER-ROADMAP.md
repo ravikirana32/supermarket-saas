@@ -2442,3 +2442,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Extended the existing chargeback integrity endpoint to start from commerce disputes as well as outbox rows, making missing expected terminal postings visible.
 - Detects won/lost disputes whose release/write-off journal is missing or not posted, terminal postings on nonterminal disputes, and provider-outcome/financial-outcome contradictions.
 - Read-only and tenant-scoped. GAP-139 remains PARTIAL pending PostgreSQL/RLS, finance, API/UI, build and provider acceptance.
+
+
+## P612 — Superadmin dispute integrity finding identity
+- Corrected the chargeback integrity findings list to display dispute IDs for dispute-originated issues that have no outbox row, label identifier types and use stable React keys.
+- Corrected P611 source contract regex escaping and extended route/UI integration assertions. GAP-139 remains PARTIAL pending browser/API/database/finance acceptance.
