@@ -6,6 +6,7 @@ import {
 export type EvidenceSubmissionProviderResult={outcome:EvidenceSubmissionStatus;providerSubmissionId:string|null;statusCode:number;reason:string|null};
 export type ProviderOperationExecutor=<T>(action:"provider.read"|"provider.write",operation:(context:{operationId:string})=>Promise<T>)=>Promise<T>;
 function requireExecutor(execute:ProviderOperationExecutor|undefined):ProviderOperationExecutor{if(typeof execute!=="function")throw new Error("P212_PROVIDER_OPERATION_GATE_REQUIRED");return execute;}
+function safeProviderReason(value:unknown):string|null{if(typeof value!=="string")return null;const reason=value.replace(/[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]/g," ").replace(/\\s+/g," ").trim().slice(0,240);return reason||null;}
 export function buildEvidenceSubmissionEndpoint(baseUrl:string,providerDisputeId:string,providerSubmissionId?:string){
  const base=baseUrl.endsWith("/")?baseUrl:`${baseUrl}/`;
  const suffix=providerSubmissionId===undefined?"":`/${encodeURIComponent(providerSubmissionId)}`;
