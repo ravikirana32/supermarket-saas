@@ -266,7 +266,8 @@
     "test:p704-dispatch-recovery-snapshot-correlation": "node --test scripts/p704-dispatch-recovery-snapshot-correlation.test.mjs",
     "test:p705-dispute-evidence-reconcile-integrity": "node --test scripts/p705-dispute-evidence-reconcile-integrity.test.mjs",
     "test:p706-dispute-evidence-late-response-fencing": "node --test scripts/p706-dispute-evidence-late-response-fencing.test.mjs",
-    "test:p707-dispute-evidence-dispatch-audit-digest": "node --test scripts/p707-dispute-evidence-dispatch-audit-digest.test.mjs"
+    "test:p707-dispute-evidence-dispatch-audit-digest": "node --test scripts/p707-dispute-evidence-dispatch-audit-digest.test.mjs",
+    "test:p708-dispute-evidence-reconcile-audit-digest": "node --test scripts/p708-dispute-evidence-reconcile-audit-digest.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -96,7 +96,7 @@ export async function reconcileCommerceOrderDisputeEvidenceSubmission(tenantId:s
    if(!updated.length)return;
    await sequelize.query(`INSERT INTO commerce.order_dispute_evidence_submission_events(tenant_id,submission_id,event_type,status_code,provider_submission_id,detail,actor_user_id)
     VALUES(:tenantId,:id,'provider_unknown',:statusCode,:providerId,:detail,:actorId)`,
-    {replacements:{tenantId,id:submissionId,statusCode:Number(error?.statusCode)||null,providerId:claim.row.provider_submission_id,detail:reason,actorId},transaction:tx});
+    {replacements:{tenantId,id:submissionId,statusCode:Number(error?.statusCode)||null,providerId:claim.row.provider_submission_id,detail:reason+"; request snapshot SHA-256: "+String(claim.row.requestSnapshotSha256??"unavailable (legacy row)"),actorId},transaction:tx});
   });
   return {id:submissionId,status:"unknown",reason};
  }
@@ -114,7 +114,7 @@ export async function reconcileCommerceOrderDisputeEvidenceSubmission(tenantId:s
   const eventType=status==="accepted"?"provider_accepted":status==="rejected"?"provider_rejected":status==="pending"?"provider_pending":"provider_unknown";
   await sequelize.query(`INSERT INTO commerce.order_dispute_evidence_submission_events(tenant_id,submission_id,event_type,status_code,provider_submission_id,detail,actor_user_id)
    VALUES(:tenantId,:id,:eventType,:statusCode,:providerId,:detail,:actorId)`,
-   {replacements:{tenantId,id:submissionId,eventType,statusCode:result.statusCode,providerId:claim.row.provider_submission_id,detail:result.reason??note.trim(),actorId},transaction:tx});
+   {replacements:{tenantId,id:submissionId,eventType,statusCode:result.statusCode,providerId:claim.row.provider_submission_id,detail:(result.reason??note.trim())+"; request snapshot SHA-256: "+String(claim.row.requestSnapshotSha256??"unavailable (legacy row)"),actorId},transaction:tx});
   if(status==="accepted"){
    await sequelize.query(`UPDATE commerce.order_disputes SET status='evidence_submitted',updated_at=now()
     WHERE tenant_id=:tenantId AND id=:disputeId AND status='open'`,{replacements:{tenantId,disputeId:claim.row.dispute_id},transaction:tx});
