@@ -1259,3 +1259,29 @@ Next product phase: P643
 - Extracted provider dispute endpoint construction into a single helper that consistently preserves the configured base path and URL-encodes the dispute identifier.
 - Added a focused source contract. Contract authored, not executed; provider sandbox and local test/build/runtime acceptance remain owner-deferred. No GAP status promotion.
 - Latest completed phase: P660. Next phase: P661.
+
+
+## P661 checkpoint
+- Provider dispute event payload hashes now use an explicit canonical projection of consumed snapshot fields, normalizing amount/currency representation and omitting unconsumed provider extension fields. Equivalent snapshots no longer hash differently solely because of JSON property order or irrelevant extensions.
+- Added a focused source contract. Contract authored, not executed; provider event compatibility and local runtime acceptance remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P661. Next phase: P662.
+
+## P662 checkpoint
+- Malformed provider JSON now produces the stable diagnostic provider_snapshot_json_invalid rather than exposing parser-specific messages in retry/log output.
+- Added a focused source contract. Contract authored, not executed; provider compatibility and local validation remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P662. Next phase: P663.
+
+## P663 checkpoint
+- Added a field-coverage contract for canonical event hashing, asserting that every consumed provider snapshot field participates in the stable hash projection.
+- Contract authored, not executed. No GAP status promotion; local validation remains owner-deferred.
+- Latest completed phase: P663. Next phase: P664.
+
+## P664 checkpoint
+- Added a regression contract ensuring unconsumed provider extension fields cannot enter the canonical event hash projection and cause false idempotency conflicts.
+- Contract authored, not executed. No GAP status promotion; local validation remains owner-deferred.
+- Latest completed phase: P664. Next phase: P665.
+
+## P665 checkpoint
+- Added a regression contract ensuring malformed provider JSON is reported through the stable bounded diagnostic rather than raw parser text.
+- Contract authored, not executed. No GAP status promotion; local validation remains owner-deferred.
+- Latest completed phase: P665. Next phase: P666.
