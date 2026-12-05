@@ -3898,3 +3898,20 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P646 implementation update — 2026-12-05
 - Provider amountMinor values represented as JSON numbers must now be safe integers before the existing non-negative, 18-digit and stored-amount identity checks.
 - Added focused source contract, authored but not executed. Provider compatibility and local validation remain owner-deferred. No GAP status changes.
+
+
+## Section F — P647 implementation update — 2026-12-05
+- Invalid/negative Content-Length and declared oversized provider responses now cancel their bodies before raising validation errors.
+- Focused source contract authored, not executed; runtime/provider acceptance remains owner-deferred. No GAP status changes.
+
+## Section F — P648 implementation update — 2026-12-05
+- Non-successful provider HTTP responses now cancel their response bodies before reporting the HTTP status failure.
+- Focused source contract authored, not executed; runtime/provider acceptance remains owner-deferred. No GAP status changes.
+
+## Section F — P649 implementation update — 2026-12-05
+- Unsupported provider response media types now cancel their response bodies before returning the bounded content-type error.
+- Focused source contract authored, not executed; runtime/provider acceptance remains owner-deferred. No GAP status changes.
+
+## Section F — P650 implementation update — 2026-12-05
+- Bounded provider response stream readers now release their lock through finally, including error and oversized-body paths.
+- Focused source contract authored, not executed; runtime/provider acceptance remains owner-deferred. No GAP status changes.
