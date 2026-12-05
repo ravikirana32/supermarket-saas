@@ -1678,3 +1678,10 @@ Next product phase: P740
 - Exposed SLA state/deadline and assignment fields in the Superadmin incident API. Completed the P752 UI assignment action and current-assignee visibility.
 - Added SLA columns, backfill, trigger and active-incident index with rollback instructions. SLA policy values are initial defaults requiring business approval/configuration; a scheduled breach sweep, notifications and runtime acceptance remain open.
 - Latest completed phase: P753. Next phase: P754.
+
+
+## Section F — P754 delivered scope
+- Added an idempotent SLA breach sweep to the existing dispute-evidence recovery poll. It marks active open/acknowledged incidents whose deadline has passed, only once, and records the number newly breached in the poll heartbeat.
+- Sweep failures are logged separately and do not abort tenant recovery processing. Added a focused source-contract test and package command; authored but not executed.
+- Scheduled cadence still follows the existing recovery worker poll interval. Alert delivery/escalation policy, production runtime and PostgreSQL verification remain owner-deferred.
+- Latest completed phase: P754. Next phase: P755.

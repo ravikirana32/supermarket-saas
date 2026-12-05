@@ -129,7 +129,17 @@ async function runOnce(){
    {replacements:{workerKey:checkpointKey,failureScope:failure.failureScope,failureCode:failure.failureCode,failureClass:classified.failureClass,severity:failure.actionRequired?"critical":tenantErrors>=tenantFailureAlertThreshold?"warning":"info",actionRequired:failure.actionRequired,occurrences:failure.occurrences,pollId,errorSummary:failure.failureScope==="tenant_enumeration"?tenantEnumerationError:"Tenant recovery processing failed; inspect structured worker logs for tenant-specific context."}});}
   catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",outcome:"failure_incident_upsert_failed",pollId,failureCode:failure.failureCode,error:String(error instanceof Error?error.message:error).slice(0,160)})+"\\n");}
  }
- const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,leaseAcquired:true,leaseHeld:false,checkpointLeaseSeconds,leaseGeneration,cursorPresent:tenantCursor!==null,completedCycles,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,tenantEnumerationFailure,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,tenantFailureCounts,actionRequiredFailureCounts,tenantFailureAlertThreshold,tenantFailureAlert:tenantErrors>=tenantFailureAlertThreshold||tenantEnumerationFailure?.actionRequired===true,actionRequiredTenantErrors,tenantFailureAlertSeverity:actionRequiredTenantErrors>0||tenantEnumerationFailure?.actionRequired?"critical":tenantErrors>=tenantFailureAlertThreshold?"warning":"healthy",staleMinutes};
+ let slaBreachesMarked=0;
+ try{
+  const breached=await sequelize.query(`UPDATE commerce.commerce_worker_failure_incidents
+   SET sla_breached_at=now(),updated_at=now()
+   WHERE status IN ('open','acknowledged') AND sla_due_at IS NOT NULL AND sla_due_at<=now() AND sla_breached_at IS NULL
+   RETURNING id`);
+  slaBreachesMarked=Array.isArray(breached[0])?breached[0].length:0;
+ }catch(error){
+  process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",outcome:"sla_breach_sweep_failed",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\\n");
+ }
+ const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,leaseAcquired:true,leaseHeld:false,checkpointLeaseSeconds,leaseGeneration,cursorPresent:tenantCursor!==null,completedCycles,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,tenantEnumerationFailure,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,tenantFailureCounts,actionRequiredFailureCounts,tenantFailureAlertThreshold,tenantFailureAlert:tenantErrors>=tenantFailureAlertThreshold||tenantEnumerationFailure?.actionRequired===true,actionRequiredTenantErrors,tenantFailureAlertSeverity:actionRequiredTenantErrors>0||tenantEnumerationFailure?.actionRequired?"critical":tenantErrors>=tenantFailureAlertThreshold?"warning":"healthy",slaBreachesMarked,staleMinutes};
  process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");
 }
 try{do{try{await runOnce();}catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",processedAt:new Date().toISOString(),outcome:"failed",leaseAcquired,leaseGeneration,...classifyWorkerFailure(error)})+"\n");}if(!once&&running)await sleep(pollMs);}while(!once&&running);}finally{try{await releaseWorkerLease();}finally{await sequelize.close();}}
