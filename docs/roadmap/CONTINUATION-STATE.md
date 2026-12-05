@@ -1162,3 +1162,15 @@ Next product phase: P643
 ## P627 checkpoint
 - Provider event identifiers are now required to be nonblank and no longer than the database's 180-character column limit before the worker attempts canonical event insertion. This converts malformed provider payloads into bounded retry diagnostics rather than repeatable database constraint failures.
 - Latest phase P627; next P628. No GAP status changes; provider contract acceptance remains owner-deferred.
+
+
+## P643 checkpoint
+- Added a focused regression contract for the P642 correction: it asserts the worker source uses real CR/LF character classes, a digit-aware 18-digit minor-unit amount pattern, and explicit timezone-offset patterns for both event and evidence timestamps.
+- Contract authored, not executed. TypeScript/build, PostgreSQL/RLS, provider sandbox and worker runtime acceptance remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P643. Next phase: P644.
+
+## P644 checkpoint
+- Tightened optional provider currency validation: the supplied currency must itself be exactly three uppercase ASCII letters before it is compared with the persisted dispute currency. Lowercase or mixed-case provider values now fail closed instead of being silently normalized into an accepted value.
+- Added a focused source contract for canonical uppercase format and retained case-normalized comparison against the stored currency.
+- Contract authored, not executed. Provider adapter compatibility, test/build, PostgreSQL/RLS and runtime acceptance remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P644. Next phase: P645.
