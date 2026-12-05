@@ -1341,3 +1341,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P617 delivered scope
 - Added operational visibility for P616 provider polling in the store dispute list/detail APIs and Superadmin panel: last/next poll, retry count, lease expiry and last error.
 - The UI is read-only and does not bypass the provider webhook/synchronization authority. Local build/API/browser acceptance remains owner-deferred; global gap classifications unchanged.
+
+
+## Section F — P618 delivered scope
+- Hardened P616 provider polling to require HTTPS consistently with the audit-governance storage contract, and corrected the polling diagnostic fallback rendering expressions.
+- Strengthened the source contract. No functional GAP is claimed resolved; local typecheck/build, database and provider acceptance remain owner-deferred.

@@ -3075,3 +3075,7 @@ Commerce order disputes now have scheduled provider polling with expiring tenant
 
 ## P617 source delivery note — 2026-12-05
 Store dispute review now exposes provider polling recency, next schedule, retry count, lease expiry and last error for operational diagnosis. This is visibility, not a provider acceptance or functional-gap closure. No GAP status is changed; local build, API/browser and migration-backed runtime validation remain owner-deferred.
+
+
+## P618 source delivery note — 2026-12-05
+Provider polling adapter validation now consistently requires HTTPS, matching the append-only provider operation audit schema; Superadmin polling diagnostic fallback expressions were corrected. This hardening does not change global GAP classifications. Typecheck/build and provider/database/browser acceptance remain owner-deferred.

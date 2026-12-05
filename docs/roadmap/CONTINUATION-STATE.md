@@ -1039,3 +1039,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P617 checkpoint
 - Store dispute list/detail APIs and Superadmin dispute review now expose last/next provider poll, retry count, current lease expiry and last polling error. This is operational visibility only; it does not trigger or bypass provider polling.
 - Added focused source contract. Local TypeScript/build, API/browser and migration-backed runtime acceptance remain owner-deferred. Latest phase P617; next P618.
+
+
+## P618 checkpoint
+- Hardened P616 polling configuration to require HTTPS consistently with the provider-operation audit boundary. Corrected Superadmin polling diagnostic fallback expressions to match the panel's one-argument formatter.
+- Strengthened the source-level guard in the P616 contract. No GAP status changes. Latest phase P618; next P619. Validation remains owner-deferred.

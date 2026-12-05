@@ -3757,3 +3757,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P617 implementation update — 2026-12-05
 - Store dispute list/detail responses now expose provider poll timestamps, retry count, lease expiry and last error. Superadmin dispute review displays the polling diagnostics without adding a manual override or changing webhook authority.
 - Added a focused source contract. Local typecheck/build, API/browser and migration-backed runtime validation remain owner-deferred. No global GAP status is changed.
+
+
+## Section F — P618 implementation update — 2026-12-05
+- Enforced HTTPS-only provider adapter configuration in the commerce dispute poller, matching the provider governance evidence schema even in development. Corrected Superadmin diagnostic fallback calls for the single-argument formatter and strengthened the worker contract.
+- No GAP status changes. Source contracts remain authored but unexecuted; local typecheck/build and provider/database/browser validation remain owner-deferred.

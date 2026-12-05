@@ -2470,3 +2470,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P617 | Commerce dispute polling operations visibility | Source delivered - runtime pending | Expose provider poll recency, schedule, retry count, lease expiry and bounded error diagnostics in Store Admin/Superadmin dispute review |
+
+
+| P618 | Commerce dispute polling transport/UI hardening | Source delivered - runtime pending | Enforce HTTPS at the worker boundary and correct diagnostic fallback rendering to preserve provider audit and UI type contracts |
