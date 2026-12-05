@@ -2934,3 +2934,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added a Store Admin carrier operations workspace in the Delivery Dispatch view: select an eligible delivery, book using a configured carrier code, inspect booking status/tracking/attempt diagnostics, reconcile ambiguous outcomes, refresh provider tracking events and download validated labels through an authenticated API response.
 - Reuses the existing server-only carrier credential configuration, idempotent shipment creation, provider lookup identity checks, signed webhook processing, bounded response/label handling and tenant/store permission guards. No provider secrets are sent to the browser. Customer mobile tracking remains on the existing parent-order tracking surface; no mobile booking controls are introduced.
 - Added P767 source-contract coverage and a package script. Test authored but not executed. Provider credentials/sandbox, API build, PostgreSQL/RLS, browser download, webhook replay and mobile E2E remain owner-deferred. GAP-196 remains PARTIAL for named carrier-specific adapters, rate shopping, carrier settlement and provider certification; GAP-198 remains PARTIAL for named provider certification and exceptional manual release.
+
+
+## P768 — Carrier parcel data capture and booking contract
+- Added Store Admin package weight/dimension and exact carrier pickup-location capture, API-side validation, tenant/store shipment persistence and constrained migration/rollback.
+- Carrier booking now carries immutable order-line snapshots and package data for provider-specific mapping. Shiprocket API lifecycle remains P769; no external provider call or certification is claimed in P768.
+- Source-contract coverage authored and registered, not executed. Database apply/rollback, build, browser and provider acceptance remain owner-deferred. GAP-196/GAP-198 remain PARTIAL.

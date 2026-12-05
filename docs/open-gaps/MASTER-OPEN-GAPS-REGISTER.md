@@ -3604,3 +3604,9 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 - Added a tenant/store-scoped carrier shipment list endpoint and Store Admin operations UI for booking, ambiguous-outcome reconciliation, tracking refresh and authenticated label download. Existing provider credential isolation, idempotency and signed webhook safeguards are reused.
 - GAP-196 remains PARTIAL: named carrier-specific connectors, rate shopping, carrier settlement and provider certification remain. GAP-198 remains PARTIAL: named carrier certification and exceptional manual release remain. No gap is marked RESOLVED by this Store Admin vertical slice.
 - Test authored and registered, not executed. API/database/browser/provider/mobile acceptance remains owner-deferred.
+
+
+## P768 — Carrier parcel data capture and booking contract
+- Store Admin captures package weight, length, width, height and the exact pickup-location name configured in the carrier account; optional courier ID is validated. Package data is persisted on tenant/store-owned carrier shipment rows with database checks and dedicated rollback.
+- Booking requests include immutable commerce order-line snapshots and captured package data, establishing the required provider input contract for the named Shiprocket adapter.
+- P768 does not claim Shiprocket API authentication, AWB, pickup, labels, cancellation or tracking. Those remain P769 scope. Test authored and registered, not executed. Migration apply/rollback, API build, browser, carrier sandbox and production certification remain owner-deferred. GAP-196 and GAP-198 remain PARTIAL.

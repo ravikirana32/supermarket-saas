@@ -68,12 +68,15 @@ export async function reconcileCarrierShipment(tenantId:string,storeId:string,sh
  });
  return {shipmentId,providerShipmentId:providerId,trackingCode:tracking,labelUrl:label,status:label?"label_ready":"created",reconciled:true};
 }
-export async function createCarrierShipment(tenantId:string,storeId:string,deliveryId:string,carrierCode:string,actorId:string){
+export type CarrierPackageDetails={weightKg:number;lengthCm:number;widthCm:number;heightCm:number;pickupLocation:string;courierId:number|null};
+export async function createCarrierShipment(tenantId:string,storeId:string,deliveryId:string,carrierCode:string,actorId:string,packageDetails:CarrierPackageDetails){
  const c=config(tenantId,carrierCode);if(!c.supportsShipmentCreate)throw fail("CARRIER_SHIPMENT_CREATE_UNSUPPORTED",422);
+ if(!Number.isFinite(packageDetails.weightKg)||packageDetails.weightKg<=0||packageDetails.weightKg>1000||![packageDetails.lengthCm,packageDetails.widthCm,packageDetails.heightCm].every(v=>Number.isFinite(v)&&v>0&&v<=500)||!packageDetails.pickupLocation.trim()||packageDetails.pickupLocation.trim().length>100||!(packageDetails.courierId===null||(Number.isInteger(packageDetails.courierId)&&packageDetails.courierId>0&&packageDetails.courierId<=100000)))throw fail("CARRIER_PACKAGE_DETAILS_INVALID",422);
  const claim=await withTenantTransaction(tenantId,async tx=>{
   const d=await sequelize.query<any>(`SELECT d.id,d.tracking_code AS "trackingCode",d.status,d.address_snapshot AS address,
    d.recipient_name AS "recipientName",d.recipient_phone AS "recipientPhone",o.order_number AS "orderNumber",
-   st.name AS "storeName",s.id AS "storeId"
+   st.name AS "storeName",s.id AS "storeId",
+   (SELECT COALESCE(jsonb_agg(jsonb_build_object('name',ol.product_name,'sku',ol.sku,'quantity',ol.quantity,'unit_price_minor',ol.unit_price_minor,'total_minor',ol.total_minor) ORDER BY ol.line_number),'[]'::jsonb) FROM commerce.order_lines ol WHERE ol.order_id=o.id AND ol.tenant_id=o.tenant_id) AS "orderItems"
    FROM delivery.deliveries d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
    JOIN store.stores st ON st.id=d.store_id AND st.tenant_id=d.tenant_id
    JOIN store.stores s ON s.id=d.store_id AND s.tenant_id=d.tenant_id
@@ -88,11 +91,12 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
   const key="delivery-carrier:"+tenantId+":"+deliveryId+":"+carrierCode;
   if(old.length&&["creating","outcome_unknown"].includes(old[0].status))return {replayed:false,reconcileFirst:true,shipment:old[0],delivery:d[0],key};
   const row=old[0]??(await sequelize.query<any>(`INSERT INTO delivery.carrier_shipments
-   (tenant_id,store_id,delivery_id,carrier_code,idempotency_key,status,requested_by)
-   VALUES(:t,:s,:d,:c,:key,'creating',:u) RETURNING id,status`,
-   {replacements:{t:tenantId,s:storeId,d:deliveryId,c:carrierCode,key,u:actorId},type:QueryTypes.SELECT,transaction:tx}))[0];
-  await sequelize.query(`UPDATE delivery.carrier_shipments SET status='creating',attempts=attempts+1,last_error=NULL,updated_at=now()
-   WHERE tenant_id=:t AND id=:id`,{replacements:{t:tenantId,id:row.id},transaction:tx});
+   (tenant_id,store_id,delivery_id,carrier_code,idempotency_key,status,requested_by,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,pickup_location,courier_id)
+   VALUES(:t,:s,:d,:c,:key,'creating',:u,:weight,:length,:width,:height,:pickup,:courier) RETURNING id,status`,
+   {replacements:{t:tenantId,s:storeId,d:deliveryId,c:carrierCode,key,u:actorId,weight:packageDetails.weightKg,length:packageDetails.lengthCm,width:packageDetails.widthCm,height:packageDetails.heightCm,pickup:packageDetails.pickupLocation.trim(),courier:packageDetails.courierId},type:QueryTypes.SELECT,transaction:tx}))[0];
+  await sequelize.query(`UPDATE delivery.carrier_shipments SET status='creating',attempts=attempts+1,last_error=NULL,
+   package_weight_kg=:weight,package_length_cm=:length,package_width_cm=:width,package_height_cm=:height,pickup_location=:pickup,courier_id=:courier,updated_at=now()
+   WHERE tenant_id=:t AND id=:id`,{replacements:{t:tenantId,id:row.id,weight:packageDetails.weightKg,length:packageDetails.lengthCm,width:packageDetails.widthCm,height:packageDetails.heightCm,pickup:packageDetails.pickupLocation.trim(),courier:packageDetails.courierId},transaction:tx});
   return {replayed:false,shipment:row,delivery:d[0],key};
  });
  if(claim.replayed)return claim.shipment;
@@ -102,7 +106,9 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
  try{
   providerRequestStarted=true;
   const result=await request(c,"shipments","POST",{reference:claim.shipment.idempotency_key,orderNumber:d.orderNumber,
-   trackingCode:d.trackingCode,recipient:{name:d.recipientName,phone:d.recipientPhone,address:addr},metadata:{tenantId,deliveryId}},claim.key);
+   trackingCode:d.trackingCode,recipient:{name:d.recipientName,phone:d.recipientPhone,address:addr},items:d.orderItems,
+   package:{weightKg:packageDetails.weightKg,lengthCm:packageDetails.lengthCm,widthCm:packageDetails.widthCm,heightCm:packageDetails.heightCm},
+   pickupLocation:packageDetails.pickupLocation.trim(),courierId:packageDetails.courierId,metadata:{tenantId,deliveryId}},claim.key);
   if(!result.ok){
    if(!result.ambiguous){
     providerRequestStarted=false;
@@ -262,7 +268,7 @@ export async function createExchangeReplacementCarrierShipment(tenantId:string,s
 export async function listCarrierShipments(tenantId:string,storeId:string){
  return withTenantTransaction(tenantId,async tx=>sequelize.query<any>(`SELECT s.id,s.delivery_id AS "deliveryId",s.carrier_code AS "carrierCode",s.status,
   s.provider_shipment_id AS "providerShipmentId",s.tracking_code AS "trackingCode",(s.label_url IS NOT NULL) AS "hasLabel",
-  s.attempts,s.last_error AS "lastError",s.last_http_status AS "lastHttpStatus",s.created_at AS "createdAt",s.updated_at AS "updatedAt",
+  s.attempts,s.last_error AS "lastError",s.last_http_status AS "lastHttpStatus",s.package_weight_kg AS "packageWeightKg",s.package_length_cm AS "packageLengthCm",s.package_width_cm AS "packageWidthCm",s.package_height_cm AS "packageHeightCm",s.pickup_location AS "pickupLocation",s.courier_id AS "courierId",s.created_at AS "createdAt",s.updated_at AS "updatedAt",
   d.status AS "deliveryStatus",o.order_number AS "orderNumber"
   FROM delivery.carrier_shipments s
   LEFT JOIN delivery.deliveries d ON d.id=s.delivery_id AND d.tenant_id=s.tenant_id AND d.store_id=s.store_id
