@@ -65,7 +65,7 @@ export function validateStoredEvidenceObject(input: {
 }): string {
   if (typeof input.objectKey !== "string" || input.objectKey.length > 512 ||
       !input.objectKey.startsWith(`${input.expectedPrefix}/`) ||
-      input.objectKey.includes("\\") || /[\u0000-\u001f\u007f]/.test(input.objectKey))
+      input.objectKey.includes("\\") || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(input.objectKey))
     fail("DISPUTE_EVIDENCE_STORAGE_RESPONSE_INVALID");
   const segments = input.objectKey.split("/");
   if (segments.some(segment => !segment || segment === "." || segment === ".."))
@@ -75,7 +75,7 @@ export function validateStoredEvidenceObject(input: {
     try { decoded = decodeURIComponent(segment); }
     catch { fail("DISPUTE_EVIDENCE_STORAGE_RESPONSE_INVALID"); }
     if (decoded === "." || decoded === ".." || decoded.includes("/") || decoded.includes("\\") ||
-        /[\u0000-\u001f\u007f]/.test(decoded!)) fail("DISPUTE_EVIDENCE_STORAGE_RESPONSE_INVALID");
+        /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(decoded!)) fail("DISPUTE_EVIDENCE_STORAGE_RESPONSE_INVALID");
   }
   if (input.sha256 !== input.expectedSha256 || !/^[a-f0-9]{64}$/.test(input.expectedSha256) ||
       !Number.isSafeInteger(input.sizeBytes) || input.sizeBytes !== input.expectedSizeBytes)
