@@ -1657,3 +1657,10 @@ Next product phase: P740
 - Added reason-captured acknowledge/resolve actions wired to P749 MFA-protected APIs. Resolved incidents remain visible in history without active actions.
 - Added P750 UI source-contract coverage and package command. Contract authored, not executed. Browser, role/MFA, API integration, responsive layout and production build acceptance remain owner-deferred.
 - Latest completed phase: P750. Next phase: P751.
+
+
+## Section F — P751 delivered scope
+- Added a permission-protected, bounded incident history API correlated by worker, failure scope and stable failure code.
+- Extended Superadmin incident workspace with per-incident poll/severity/occurrence/diagnostic timeline retrieval.
+- Added backend source-contract coverage and package command. Contract authored, not executed. API/database/browser validation remains owner-deferred.
+- Latest completed phase: P751. Next phase: P752.
