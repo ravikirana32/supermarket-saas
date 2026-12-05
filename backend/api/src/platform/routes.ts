@@ -2222,3 +2222,15 @@ platformRouter.post('/platform/commerce/dispute-recovery/incidents/:incidentId/a
   return res.json({data});
  }catch(error){return next(error);}
 });
+
+platformRouter.get('/platform/commerce/dispute-recovery/incidents/:incidentId/playbook', requirePlatformPermission('platform.commerce.dispute_recovery.incidents.read'), async(req,res,next)=>{
+ if(!z.string().uuid().safeParse(req.params.incidentId).success)return res.status(400).json({error:'VALIDATION_ERROR'});
+ try{
+  const rows=await sequelize.query<any>(`SELECT i.id AS "incidentId",i.failure_code AS "failureCode",p.title,p.diagnosis,p.safe_steps AS "safeSteps",p.escalation_condition AS "escalationCondition",p.owner_role AS "ownerRole",p.version
+   FROM commerce.commerce_worker_failure_incidents i
+   LEFT JOIN commerce.commerce_worker_recovery_playbooks p ON p.failure_code=i.failure_code AND p.enabled=true
+   WHERE i.id=:id`,{replacements:{id:req.params.incidentId},type:QueryTypes.SELECT});
+  if(!rows.length)return res.status(404).json({error:'RECOVERY_INCIDENT_NOT_FOUND'});
+  return res.json({data:{...rows[0],available:Boolean(rows[0].title)}});
+ }catch(error){return next(error);}
+});

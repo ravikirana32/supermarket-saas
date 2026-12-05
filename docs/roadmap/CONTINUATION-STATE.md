@@ -1692,3 +1692,10 @@ Next product phase: P740
 - The recovery poll now enqueues one SLA-breach notification per incident and reports newly queued count. Enqueue failures are isolated and logged.
 - Added migration with rollback instructions and a source-contract test/package command. Test authored, not executed. Actual email/in-app delivery worker, recipient preferences, escalation routing, retention and runtime acceptance remain open.
 - Latest completed phase: P755. Next phase: P756.
+
+
+## Section F — P756 delivered scope
+- Added versioned recovery playbooks keyed to the four stable worker failure codes: missing checkpoint, fenced checkpoint update failure, lease acquisition failure and lease loss.
+- Each playbook includes diagnosis, safe operator steps, escalation condition and owning platform role. Added a permission-protected incident-specific read endpoint and Superadmin playbook panel.
+- Added idempotent seed migration with rollback instructions. Playbook safety review, migration execution, route/UI runtime and browser acceptance remain owner-deferred.
+- Latest completed phase: P756. Next phase: P757.
