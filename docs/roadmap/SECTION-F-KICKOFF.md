@@ -1547,3 +1547,28 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Content-Length headers must be decimal digit strings and safe integers before declared-size checks.
 - Source contract authored, not executed; provider compatibility remains owner-deferred. No global GAP classifications changed.
 - Next phase: P656.
+
+## Section F — P656 delivered scope
+- Provider timestamps now require full explicit-offset timestamp structure and valid calendar/time components before parsing.
+- Source contract authored, not executed; provider compatibility and runtime acceptance remain owner-deferred. No global GAP classifications changed.
+- Next phase: P657.
+
+## Section F — P657 delivered scope
+- Applied Gregorian leap-year rules directly and rejected year zero in provider timestamp validation.
+- Source contract authored, not executed; provider compatibility remains owner-deferred. No global GAP classifications changed.
+- Next phase: P658.
+
+## Section F — P658 delivered scope
+- Rejected Unicode line/paragraph separators in provider event identifiers alongside existing control-character guards.
+- Source contract authored, not executed; provider compatibility remains owner-deferred. No global GAP classifications changed.
+- Next phase: P659.
+
+## Section F — P659 delivered scope
+- Preserved configured provider API base-path prefixes when resolving dispute endpoint URLs.
+- Source contract authored, not executed; provider sandbox acceptance remains owner-deferred. No global GAP classifications changed.
+- Next phase: P660.
+
+## Section F — P660 delivered scope
+- Centralized provider dispute endpoint construction and identifier URL encoding in a dedicated helper.
+- Source contract authored, not executed; provider sandbox and local validation remain owner-deferred. No global GAP classifications changed.
+- Next phase: P661.
