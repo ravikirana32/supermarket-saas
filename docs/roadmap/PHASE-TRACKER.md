@@ -3787,3 +3787,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P623 implementation update — 2026-12-05
 - Hardened provider adapter startup validation to reject blank/CRLF-bearing API tokens and base URLs with embedded credentials, query strings or fragments; HTTPS remains mandatory. Added source-contract assertions.
 - No GAP status changes. Deployment configuration, provider sandbox, runtime and local build validation remain owner-deferred.
+
+
+## Section F — P624 implementation update — 2026-12-05
+- Provider polling adapter keys now use the same lowercase provider-code grammar as P211 governance, failing fast for invalid configuration. Added source-contract coverage.
+- No GAP status changes; deployment configuration, provider sandbox, local build and runtime acceptance remain owner-deferred.

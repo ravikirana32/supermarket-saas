@@ -3099,3 +3099,7 @@ Commerce dispute polling retry scheduling now adds bounded jitter to capped expo
 
 ## P623 source delivery note — 2026-12-05
 Provider poller adapter configuration now rejects embedded URL credentials, query/fragment components and malformed API tokens before requests are made. This configuration hardening does not change GAP classifications; deployment and provider acceptance remain deferred.
+
+
+## P624 source delivery note — 2026-12-05
+Commerce dispute polling adapter keys now match the provider governance layer's lowercase code grammar and fail fast otherwise. This configuration guard does not change GAP classifications; deployment/provider acceptance remains deferred.

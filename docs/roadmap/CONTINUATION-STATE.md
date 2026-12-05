@@ -1069,3 +1069,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P623 checkpoint
 - Tightened provider adapter configuration parsing: reject blank or CR/LF-bearing API tokens and URLs containing embedded credentials, query strings or fragments; retain HTTPS-only transport.
 - Latest phase P623; next P624. No GAP status changes; provider config/runtime acceptance remains owner-deferred.
+
+
+## P624 checkpoint
+- Provider adapter map keys are now validated against the same lowercase provider-code grammar enforced by the provider-operation governance layer, so invalid codes fail at startup rather than entering repeated poll failures.
+- Latest phase P624; next P625. No GAP status changes; provider configuration validation remains owner-deferred.

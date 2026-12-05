@@ -2488,3 +2488,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P623 | Commerce dispute polling adapter configuration hardening | Source delivered - runtime pending | Reject unsafe provider URL components and malformed authorization tokens before worker startup |
+
+
+| P624 | Commerce dispute provider-code configuration guard | Source delivered - runtime pending | Validate adapter keys against the provider governance code grammar before starting scheduled polling |
