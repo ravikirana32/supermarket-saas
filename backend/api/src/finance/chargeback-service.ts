@@ -108,6 +108,8 @@ export async function listCommerceChargebackPostingIntegrity(tenantId:string,lim
    o.status AS "outboxStatus",o.amount_minor::text AS "amountMinor",o.currency_code AS "currencyCode",
    cl.id AS "chargebackLedgerId",cl.journal_entry_id AS "journalEntryId",
    je.status AS "journalStatus",je.source_type AS "journalSourceType",je.source_id::text AS "journalSourceId",
+   r.status AS "reserveStatus",r.amount_minor::text AS "reserveAmountMinor",r.currency_code AS "reserveCurrencyCode",
+   opposite.id AS "oppositeTerminalOutboxId",
    COALESCE(sum(jl.debit_minor) FILTER(WHERE a.code=CASE o.event_type WHEN 'reserve' THEN '1110' WHEN 'won_release' THEN '1020' ELSE '5800' END),0)::text AS "expectedDebitMinor",
    COALESCE(sum(jl.credit_minor) FILTER(WHERE a.code=CASE o.event_type WHEN 'reserve' THEN '1020' ELSE '1110' END),0)::text AS "expectedCreditMinor",
    COALESCE(sum(jl.debit_minor),0)::text AS "totalDebitMinor",
@@ -117,17 +119,28 @@ export async function listCommerceChargebackPostingIntegrity(tenantId:string,lim
     CASE WHEN o.status='posted' AND cl.id IS NULL THEN 'POSTED_OUTBOX_MISSING_CHARGEBACK_LEDGER' END,
     CASE WHEN o.status='posted' AND cl.id IS NOT NULL AND (je.id IS NULL OR je.status<>'posted' OR je.source_type IS DISTINCT FROM 'commerce_chargeback' OR je.source_id::text IS DISTINCT FROM o.id::text) THEN 'POSTED_OUTBOX_JOURNAL_REFERENCE_INVALID' END,
     CASE WHEN o.status='posted' AND cl.id IS NOT NULL AND (COALESCE(sum(jl.debit_minor) FILTER(WHERE a.code=CASE o.event_type WHEN 'reserve' THEN '1110' WHEN 'won_release' THEN '1020' ELSE '5800' END),0)<>o.amount_minor OR COALESCE(sum(jl.credit_minor) FILTER(WHERE a.code=CASE o.event_type WHEN 'reserve' THEN '1020' ELSE '1110' END),0)<>o.amount_minor OR COALESCE(sum(jl.debit_minor),0)<>COALESCE(sum(jl.credit_minor),0) OR count(jl.id)<>2) THEN 'POSTED_OUTBOX_ACCOUNT_MAPPING_INVALID' END,
-    CASE WHEN o.status<>'posted' AND cl.id IS NOT NULL THEN 'UNPOSTED_OUTBOX_HAS_LEDGER_EVIDENCE' END
+    CASE WHEN o.status<>'posted' AND cl.id IS NOT NULL THEN 'UNPOSTED_OUTBOX_HAS_LEDGER_EVIDENCE' END,
+    CASE WHEN o.event_type<>'reserve' AND r.id IS NULL THEN 'TERMINAL_POSTING_MISSING_RESERVE' END,
+    CASE WHEN o.event_type<>'reserve' AND o.status='posted' AND r.status IS DISTINCT FROM 'posted' THEN 'TERMINAL_POSTED_WITHOUT_RESERVE' END,
+    CASE WHEN o.event_type<>'reserve' AND r.id IS NOT NULL AND (r.amount_minor<>o.amount_minor OR upper(trim(r.currency_code))<>upper(trim(o.currency_code))) THEN 'RESERVE_TERMINAL_AMOUNT_CURRENCY_MISMATCH' END,
+    CASE WHEN opposite.id IS NOT NULL THEN 'CONFLICTING_TERMINAL_FINANCIAL_OUTCOMES' END
    ],NULL) AS "issueCodes"
  FROM finance.chargeback_posting_outbox o
+ LEFT JOIN finance.chargeback_posting_outbox r ON r.tenant_id=o.tenant_id AND r.dispute_id=o.dispute_id AND r.event_type='reserve'
+ LEFT JOIN finance.chargeback_posting_outbox opposite ON opposite.tenant_id=o.tenant_id AND opposite.dispute_id=o.dispute_id
+   AND opposite.event_type=CASE o.event_type WHEN 'won_release' THEN 'lost_writeoff' WHEN 'lost_writeoff' THEN 'won_release' ELSE NULL END
  LEFT JOIN finance.chargeback_ledger cl ON cl.outbox_id=o.id AND cl.tenant_id=o.tenant_id
  LEFT JOIN finance.journal_entries je ON je.id=cl.journal_entry_id AND je.tenant_id=cl.tenant_id
  LEFT JOIN finance.journal_lines jl ON jl.journal_entry_id=je.id AND jl.tenant_id=je.tenant_id
  LEFT JOIN finance.accounts a ON a.id=jl.account_id AND a.tenant_id=jl.tenant_id
  WHERE o.tenant_id=:tenantId
- GROUP BY o.id,cl.id,je.id
- HAVING o.status='posted' AND (cl.id IS NULL OR je.id IS NULL OR je.status<>'posted' OR je.source_type IS DISTINCT FROM 'commerce_chargeback' OR je.source_id::text IS DISTINCT FROM o.id::text OR COALESCE(sum(jl.debit_minor) FILTER(WHERE a.code=CASE o.event_type WHEN 'reserve' THEN '1110' WHEN 'won_release' THEN '1020' ELSE '5800' END),0)<>o.amount_minor OR COALESCE(sum(jl.credit_minor) FILTER(WHERE a.code=CASE o.event_type WHEN 'reserve' THEN '1020' ELSE '1110' END),0)<>o.amount_minor OR COALESCE(sum(jl.debit_minor),0)<>COALESCE(sum(jl.credit_minor),0) OR count(jl.id)<>2)
+ GROUP BY o.id,cl.id,je.id,r.id,opposite.id
+ HAVING (o.status='posted' AND (cl.id IS NULL OR je.id IS NULL OR je.status<>'posted' OR je.source_type IS DISTINCT FROM 'commerce_chargeback' OR je.source_id::text IS DISTINCT FROM o.id::text OR COALESCE(sum(jl.debit_minor) FILTER(WHERE a.code=CASE o.event_type WHEN 'reserve' THEN '1110' WHEN 'won_release' THEN '1020' ELSE '5800' END),0)<>o.amount_minor OR COALESCE(sum(jl.credit_minor) FILTER(WHERE a.code=CASE o.event_type WHEN 'reserve' THEN '1020' ELSE '1110' END),0)<>o.amount_minor OR COALESCE(sum(jl.debit_minor),0)<>COALESCE(sum(jl.credit_minor),0) OR count(jl.id)<>2))
     OR (o.status<>'posted' AND cl.id IS NOT NULL)
+    OR (o.event_type<>'reserve' AND r.id IS NULL)
+    OR (o.event_type<>'reserve' AND o.status='posted' AND r.status IS DISTINCT FROM 'posted')
+    OR (o.event_type<>'reserve' AND r.id IS NOT NULL AND (r.amount_minor<>o.amount_minor OR upper(trim(r.currency_code))<>upper(trim(o.currency_code))))
+    OR opposite.id IS NOT NULL
  ORDER BY o.created_at DESC,o.id LIMIT :take`,
  {replacements:{tenantId,take},type:QueryTypes.SELECT,transaction:tx}));
 }

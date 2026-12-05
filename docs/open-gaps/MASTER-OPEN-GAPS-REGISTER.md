@@ -3037,3 +3037,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P609 implementation update — Chargeback retry attempt accounting
 - Dependency-blocked terminal chargeback entries no longer burn retry attempts while waiting for the reserve journal. The lease is released and a short retry scheduled.
 - GAP-139 remains PARTIAL. No gap count/status promotion is made; runtime and finance/provider acceptance remain outstanding.
+
+
+## P610 implementation update — Chargeback reserve and terminal-outcome integrity
+- Extended the existing chargeback posting integrity audit with reserve/terminal lifecycle correlation, including missing reserve, reserve-not-posted, amount/currency mismatch and conflicting won/lost terminal outcome diagnostics.
+- Audit is read-only and tenant-scoped. GAP-139 remains PARTIAL; no gap count/status promotion is made. PostgreSQL/RLS, finance, API/UI, build and provider acceptance remain outstanding.

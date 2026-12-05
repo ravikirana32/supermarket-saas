@@ -2430,3 +2430,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Reserve-prerequisite-blocked terminal chargeback postings now defer with a short schedule and release the worker lease without consuming the journal posting retry budget.
 - Ten-attempt dead-letter policy now reflects actual failed/abandoned posting attempts rather than temporary dependency ordering.
 - GAP-139 remains PARTIAL pending finance/provider/runtime acceptance.
+
+
+## P610 — Chargeback reserve and terminal-outcome integrity audit
+- Extended the existing chargeback posting integrity projection to correlate terminal postings with their reserve outbox event.
+- Added detection for missing reserve events, terminal postings before reserve completion, reserve/terminal amount or currency drift, and contradictory won/lost financial outcomes.
+- Audit is read-only and tenant-scoped. GAP-139 remains PARTIAL pending PostgreSQL/RLS, finance, API/UI, build and provider acceptance.

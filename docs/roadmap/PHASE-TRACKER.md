@@ -3716,3 +3716,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P609 implementation update — 2026-12-04
 - Corrected chargeback worker attempt accounting: terminal entries waiting for the reserve journal no longer consume a posting attempt when deferred. The worker releases its lease and schedules a short retry.
 - Regression contract authored, not executed. GAP-139 remains PARTIAL.
+
+
+## Section F — P610 implementation update — 2026-12-05
+- Extended the chargeback posting integrity audit to detect reserve/terminal lifecycle inconsistencies in addition to journal balancing errors.
+- Regression contract authored, not executed. GAP-139 remains PARTIAL; local PostgreSQL/RLS, finance, build/API/UI and provider acceptance remain deferred.

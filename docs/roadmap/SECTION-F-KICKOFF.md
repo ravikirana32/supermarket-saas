@@ -1286,3 +1286,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Reverse the claim-only attempt increment for this dependency-blocked outcome.
 - Preserve attempt budget for actual posting failures and abandoned processing claims.
 - GAP-139 remains PARTIAL pending local concurrency and finance/provider acceptance.
+
+
+## P610 delivered scope
+- Correlate terminal chargeback postings to the reserve outbox event.
+- Detect missing reserve events, terminal posting before reserve completion, reserve/terminal amount or currency mismatch, and contradictory won/lost terminal outcomes.
+- Keep the audit read-only; no automatic financial repair or provider status inference.
+- GAP-139 remains PARTIAL pending local database, finance and provider acceptance.
