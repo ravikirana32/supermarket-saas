@@ -80,5 +80,5 @@ export function classifyEvidenceSubmissionHttpStatus(status: number): "accepted"
 
 export function isValidProviderSubmissionId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 180 &&
-    value.trim() === value && !/[\u0000-\u001f\u007f]/.test(value);
+    value.trim() === value && !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(value);
 }
