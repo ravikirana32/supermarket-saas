@@ -3171,3 +3171,10 @@ Provider dispute timestamps now require explicit timezone offsets before parsing
 
 ## P641 source delivery note — 2026-12-05
 Optional provider amount/currency fields are now format-checked and compared with the persisted dispute identity before synchronization. No GAP classifications change; provider compatibility remains deferred.
+
+
+## P643 source delivery note — 2026-12-05
+Added a focused regression contract for the P642 provider snapshot regex correction. This protects event-ID line-break, amount digit-bound and timestamp-offset validation from source-level regression. No GAP classifications change; execution and provider/runtime acceptance remain deferred.
+
+## P644 source delivery note — 2026-12-05
+Provider snapshot currency validation now rejects lowercase or mixed-case codes rather than normalizing them before format validation. Only canonical uppercase three-letter values proceed to stored-identity comparison. No GAP classifications change; provider compatibility and runtime acceptance remain deferred.
