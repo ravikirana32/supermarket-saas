@@ -16,13 +16,14 @@ const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 let tenantCursor:string|null=null;
 let cursorLoaded=false;
 let completedCycles=0;
+let leaseGeneration=0;
 let leaseAcquired=false;
 const checkpointKey="commerce-dispute-evidence-dispatch-recovery";
 const workerInstanceId=String(process.pid)+":"+randomUUID();
 async function acquireOrRenewLease(){
- const rows=await sequelize.query("UPDATE commerce.commerce_worker_checkpoints SET lease_owner=:owner,lease_expires_at=now()+make_interval(secs => :leaseSeconds),updated_at=now() WHERE worker_key=:workerKey AND (lease_owner IS NULL OR lease_expires_at<=now() OR lease_owner=:owner) RETURNING worker_key",{replacements:{owner:workerInstanceId,leaseSeconds:checkpointLeaseSeconds,workerKey:checkpointKey},type:QueryTypes.SELECT});
+ const rows=await sequelize.query("UPDATE commerce.commerce_worker_checkpoints SET lease_owner=:owner,lease_expires_at=now()+make_interval(secs => :leaseSeconds),updated_at=now(),lease_generation=lease_generation+CASE WHEN lease_owner IS DISTINCT FROM :owner THEN 1 ELSE 0 END WHERE worker_key=:workerKey AND (lease_owner IS NULL OR lease_expires_at<=now() OR lease_owner=:owner) RETURNING lease_generation",{replacements:{owner:workerInstanceId,leaseSeconds:checkpointLeaseSeconds,workerKey:checkpointKey},type:QueryTypes.SELECT});
  if(!rows.length)return false;
- leaseAcquired=true;return true;
+ leaseGeneration=Number(rows[0].lease_generation);leaseAcquired=true;return true;
 }
 async function releaseWorkerLease(){
  if(!leaseAcquired)return;
@@ -35,7 +36,7 @@ async function loadTenantCursor(){
  tenantCursor=rows[0].last_tenant_id;completedCycles=Number(rows[0].completed_cycles??0);cursorLoaded=true;
 }
 async function saveTenantCursor(){
- const rows=await sequelize.query(`UPDATE commerce.commerce_worker_checkpoints SET last_tenant_id=CAST(:cursor AS uuid),completed_cycles=completed_cycles+CASE WHEN CAST(:cursor AS uuid) IS NULL THEN 1 ELSE 0 END,updated_at=now() WHERE worker_key=:workerKey AND lease_owner=:owner AND lease_expires_at>now() RETURNING worker_key`,{replacements:{cursor:tenantCursor,workerKey:checkpointKey,owner:workerInstanceId},type:QueryTypes.SELECT});
+ const rows=await sequelize.query(`UPDATE commerce.commerce_worker_checkpoints SET last_tenant_id=CAST(:cursor AS uuid),completed_cycles=completed_cycles+CASE WHEN CAST(:cursor AS uuid) IS NULL THEN 1 ELSE 0 END,updated_at=now() WHERE worker_key=:workerKey AND lease_owner=:owner AND lease_generation=:generation AND lease_expires_at>now() RETURNING worker_key`,{replacements:{cursor:tenantCursor,workerKey:checkpointKey,owner:workerInstanceId,generation:leaseGeneration},type:QueryTypes.SELECT});
  if(!rows.length)throw new Error("COMMERCE_DISPUTE_EVIDENCE_RECOVERY_CHECKPOINT_UPDATE_FAILED");
 }
 async function runOnce(){
@@ -81,7 +82,7 @@ async function runOnce(){
   if(globalBatchLimitReached)break;
   if(tenants.length<tenantPageSize){tenantCursor=null;await saveTenantCursor();break;}
  }
- const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,leaseAcquired:true,leaseHeld:false,checkpointLeaseSeconds,cursorPresent:tenantCursor!==null,completedCycles,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,staleMinutes};
+ const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,leaseAcquired:true,leaseHeld:false,checkpointLeaseSeconds,leaseGeneration,cursorPresent:tenantCursor!==null,completedCycles,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,staleMinutes};
  process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");
 }
 try{do{try{await runOnce();}catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}if(!once&&running)await sleep(pollMs);}while(!once&&running);}finally{try{await releaseWorkerLease();}finally{await sequelize.close();}}

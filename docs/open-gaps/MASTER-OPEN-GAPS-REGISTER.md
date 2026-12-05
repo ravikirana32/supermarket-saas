@@ -3495,3 +3495,10 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 - Recovery-worker heartbeat now reports durable checkpoint health using a boolean cursor-present indicator and completed full-cycle count, without exposing tenant identifiers. The cycle count is restored from PostgreSQL at worker startup.
 - Added P735 source-contract coverage and package test command. Contract authored, not executed. Operational dashboard ingestion, PostgreSQL/runtime behavior, worker build and production monitoring acceptance remain owner-deferred. No global GAP classifications promoted.
 - Next phase: P736.
+
+
+## Section F — P736 delivered scope
+- Added a monotonic lease-generation fencing token to the durable recovery checkpoint. Ownership changes increment the generation; the worker captures it and requires both owner identity and generation on cursor writes, preventing stale owners from writing after lease takeover.
+- Recovery heartbeat now exposes the current generation for operational correlation. Added forward/rollback migration and P736 source-contract coverage.
+- Contract authored, not executed. PostgreSQL concurrent takeover/fencing, migration/rollback, worker runtime, build and production monitoring acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P737.

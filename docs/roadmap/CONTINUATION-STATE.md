@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P730
 Latest known commit: 871f93376ab49230c3583a4a1522e1379aa1708f
-Next product phase: P736
+Next product phase: P737
 
 ## Latest continuation delta — P730–P731
 - P695 requires exact provider submission ID matching on successful status lookups.
@@ -1558,3 +1558,8 @@ Next product phase: P736
 - Heartbeat exposes checkpoint cursor presence and completed full-cycle count, restored from the durable database row without publishing tenant IDs.
 - Source contract authored, not executed. Monitoring ingestion, runtime and build acceptance remain owner-deferred. No GAP status promotion.
 - Next phase: P736.
+
+## P736 checkpoint
+- Added monotonic lease-generation fencing. Ownership changes increment the generation; checkpoint writes require the current owner and generation. Heartbeat exposes the generation.
+- Migration/rollback and source contract committed; DB concurrency, migration and runtime acceptance remain owner-deferred. No GAP status promotion.
+- Next phase: P737.
