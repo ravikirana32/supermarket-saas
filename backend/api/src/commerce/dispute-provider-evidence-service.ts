@@ -44,6 +44,7 @@ export async function reconcileCommerceOrderDisputeEvidenceSubmission(tenantId:s
  if(note.trim().length<8)fail("COMMERCE_DISPUTE_EVIDENCE_RECONCILIATION_NOTE_REQUIRED",400);
  const claim=await withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`SELECT s.id,s.status,s.provider_code,s.provider_dispute_id,s.provider_submission_id,
+   s.request_snapshot AS "requestSnapshot",s.request_snapshot_sha256 AS "requestSnapshotSha256",
    s.reconciliation_lease_expires_at,s.reconcile_attempts,d.id AS dispute_id,d.store_id FROM commerce.order_dispute_evidence_submissions s
    JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
    WHERE s.tenant_id=:tenantId AND s.id=:id AND d.store_id=:storeId FOR UPDATE OF s,d`,
@@ -52,6 +53,13 @@ export async function reconcileCommerceOrderDisputeEvidenceSubmission(tenantId:s
   const row=rows[0];
   if(!["pending","unknown"].includes(String(row.status)))fail("COMMERCE_DISPUTE_EVIDENCE_SUBMISSION_NOT_RECONCILABLE",409);
   if(!row.provider_submission_id)fail("PROVIDER_SUBMISSION_REFERENCE_UNAVAILABLE_MANUAL_REVIEW_REQUIRED",409);
+  if((row.requestSnapshot===null)!==(row.requestSnapshotSha256===null)||
+     (row.requestSnapshot!==null&&snapshotFingerprint(row.requestSnapshot)!==String(row.requestSnapshotSha256))){
+   const reason="COMMERCE_DISPUTE_EVIDENCE_REQUEST_SNAPSHOT_INTEGRITY_FAILED";
+   await sequelize.query(`UPDATE commerce.order_dispute_evidence_submissions SET status='unknown',reason=:reason,last_reconcile_error=:reason,next_reconcile_at=NULL,reconciliation_lease_token=NULL,reconciliation_lease_expires_at=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:id`,{replacements:{tenantId,id:submissionId,reason},transaction:tx});
+   await sequelize.query(`INSERT INTO commerce.order_dispute_evidence_submission_events(tenant_id,submission_id,event_type,provider_submission_id,detail,actor_user_id) VALUES(:tenantId,:id,'provider_unknown',:providerId,:reason,:actorId)`,{replacements:{tenantId,id:submissionId,providerId:row.provider_submission_id,reason,actorId},transaction:tx});
+   return {quarantined:true as const,id:submissionId,reason};
+  }
   if(row.reconciliation_lease_expires_at&&new Date(row.reconciliation_lease_expires_at).getTime()>Date.now())fail("COMMERCE_DISPUTE_EVIDENCE_RECONCILIATION_IN_PROGRESS",409);
   const adapter=adapters()[String(row.provider_code)];
   if(!adapter)fail("COMMERCE_DISPUTE_PROVIDER_ADAPTER_NOT_CONFIGURED",503);
@@ -65,6 +73,7 @@ export async function reconcileCommerceOrderDisputeEvidenceSubmission(tenantId:s
   if(!claimed.length)fail("COMMERCE_DISPUTE_EVIDENCE_RECONCILIATION_IN_PROGRESS",409);
   return {row,adapter,leaseToken};
  });
+ if("quarantined" in claim)return {id:claim.id,status:"unknown",reason:claim.reason,manualReviewRequired:true};
  let result:any;
  try{
   result=await lookupEvidenceSubmissionAtProvider(claim.adapter,{providerDisputeId:String(claim.row.provider_dispute_id),

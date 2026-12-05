@@ -263,7 +263,8 @@
     "test:p701-dispute-evidence-snapshot": "node --test scripts/p701-dispute-evidence-snapshot-contract.test.mjs",
     "test:p702-dispute-evidence-snapshot-integrity": "node --test scripts/p702-dispute-evidence-snapshot-integrity.test.mjs",
     "test:p703-dispute-evidence-replay-integrity": "node --test scripts/p703-dispute-evidence-replay-integrity.test.mjs",
-    "test:p704-dispatch-recovery-snapshot-correlation": "node --test scripts/p704-dispatch-recovery-snapshot-correlation.test.mjs"
+    "test:p704-dispatch-recovery-snapshot-correlation": "node --test scripts/p704-dispatch-recovery-snapshot-correlation.test.mjs",
+    "test:p705-dispute-evidence-reconcile-integrity": "node --test scripts/p705-dispute-evidence-reconcile-integrity.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
