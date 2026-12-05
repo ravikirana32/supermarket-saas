@@ -2561,3 +2561,7 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 | P651 | Commerce dispute provider transport security regression contract | Source delivered - runtime pending | Guard HTTPS-only transport, redirect rejection, operation correlation, bearer authorization and bounded timeout |
 | P652 | Commerce dispute snapshot integrity regression contract | Source delivered - runtime pending | Guard dispute/payment identity, financial fields, status allowlist and timestamp skew validation |
+
+| P653 | Commerce dispute response cancellation error isolation | Source delivered - runtime pending | Preserve primary validation errors when best-effort response-body cancellation fails |
+| P654 | Commerce dispute stream read failure cleanup | Source delivered - runtime pending | Cancel failed/oversized response streams and always release reader locks |
+| P655 | Commerce dispute Content-Length syntax validation | Source delivered - runtime pending | Require decimal digits and a safe integer before applying response-size limits |
