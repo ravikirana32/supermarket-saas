@@ -1206,3 +1206,14 @@ Next product phase: P643
 - The bounded provider response reader now releases its stream lock in a finally block, including read failures and oversized streamed bodies.
 - Added a focused source contract. Contract authored, not executed; local runtime/build and provider acceptance remain owner-deferred. No GAP status promotion.
 - Latest completed phase: P650. Next phase: P651.
+
+
+## P651 checkpoint
+- Added a consolidated transport-boundary regression contract covering HTTPS-only adapter URLs, redirect rejection, bearer authentication, provider operation correlation and bounded request timeout.
+- Contract authored, not executed. Provider sandbox, worker runtime and local test/build acceptance remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P651. Next phase: P652.
+
+## P652 checkpoint
+- Added a consolidated provider snapshot integrity contract covering dispute/payment identity, amount/currency comparison, supported status allowlist and event timestamp future-skew protection before canonical synchronization.
+- Contract authored, not executed. Provider compatibility, PostgreSQL/RLS, worker runtime and local test/build acceptance remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P652. Next phase: P653.
