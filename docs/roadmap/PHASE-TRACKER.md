@@ -3814,3 +3814,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Existing dispute-level retry/backoff, lease-token fencing and canonical event synchronization are preserved.
 - Added P628 source contract. Tests authored but not executed; PostgreSQL/RLS, multi-tenant failure injection, TypeScript/build and provider sandbox acceptance remain owner-deferred.
 - No GAP status changes.
+
+
+## Section F — P629 implementation update — 2026-12-05
+- Added tenant-level error isolation around dispute evidence reconciliation candidate lookup and batch execution. Tenant failures are logged/counted and later tenants continue.
+- Existing per-submission reconciliation outcomes, retry cap and lease eligibility remain unchanged.
+- P629 source contract authored, not executed; PostgreSQL/RLS, worker concurrency, build/typecheck and provider sandbox acceptance remain owner-deferred. No GAP status changes.

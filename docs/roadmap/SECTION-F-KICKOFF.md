@@ -1398,3 +1398,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Tenant-scoped error logging and aggregate failure counting added; dispute-level retry/backoff, lease fencing and event synchronization remain unchanged.
 - P628 source contract authored, not executed. Local TypeScript/build, PostgreSQL/RLS, tenant failure-injection and provider sandbox acceptance remain owner-deferred. No global GAP classifications changed.
 - Next phase: P629.
+
+
+## Section F — P629 delivered scope
+- Scheduled dispute evidence reconciliation now isolates candidate-query and batch failures per tenant and proceeds to later active tenants.
+- Existing per-submission service reconciliation, accepted/rejected/pending/unknown outcome counters and retry/lease bounds are preserved.
+- Source contract authored, not executed. PostgreSQL/RLS, worker concurrency, build/typecheck and provider acceptance remain owner-deferred; no global GAP classifications changed.
+- Next phase: P630.

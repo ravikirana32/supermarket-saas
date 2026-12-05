@@ -3119,3 +3119,7 @@ Provider event identifiers are now validated against the dispute-event persisten
 
 ## P628 source delivery note — 2026-12-05
 Commerce dispute provider polling now isolates claim/batch failures per tenant and continues with subsequent active tenants. Existing per-dispute lease fencing, retry/backoff and canonical event synchronization are preserved. This resilience improvement does not change GAP classifications; PostgreSQL/RLS, multi-tenant failure-injection and provider acceptance remain deferred.
+
+
+## P629 source delivery note — 2026-12-05
+Dispute evidence reconciliation now isolates candidate lookup and batch failures per tenant, logs/counts the affected tenant and continues processing subsequent tenants. Existing per-submission retry and lease eligibility remain unchanged. No GAP classifications change; database, concurrency and provider acceptance remain deferred.

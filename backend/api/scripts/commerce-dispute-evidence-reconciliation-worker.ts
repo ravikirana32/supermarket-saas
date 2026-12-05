@@ -10,8 +10,9 @@ process.once("SIGINT",()=>{running=false;});process.once("SIGTERM",()=>{running=
 const sleep=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 async function runOnce(){
  const tenants=await sequelize.query<{id:string}>("SELECT id FROM tenant.tenants WHERE status='active' ORDER BY id",{type:QueryTypes.SELECT});
- let checked=0,accepted=0,rejected=0,pending=0,unknown=0,skipped=0,failed=0;
+ let checked=0,accepted=0,rejected=0,pending=0,unknown=0,skipped=0,failed=0,tenantErrors=0;
  for(const tenant of tenants){
+  try{
   const candidates=await withTenantTransaction(tenant.id,tx=>sequelize.query<any>(`SELECT s.id,s.submitted_by,d.store_id
    FROM commerce.order_dispute_evidence_submissions s JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
    WHERE s.tenant_id=:tenantId AND s.status IN ('pending','unknown') AND s.provider_submission_id IS NOT NULL
@@ -25,8 +26,9 @@ async function runOnce(){
     "Scheduled provider evidence status reconciliation");
    if(result.status==="accepted")accepted++;else if(result.status==="rejected")rejected++;else if(result.status==="pending")pending++;else if(result.status==="unknown")unknown++;else skipped++;
   }catch(error){failed++;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-reconciliation",tenantId:tenant.id,submissionId:row.id,error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}}
+  }catch(error){tenantErrors++;failed++;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-reconciliation",tenantId:tenant.id,scope:"tenant",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\\n");}
  }
- const summary={tenantCount:tenants.length,checked,accepted,rejected,pending,unknown,skipped,failed};
+ const summary={tenantCount:tenants.length,checked,accepted,rejected,pending,unknown,skipped,failed,tenantErrors};
  if(checked||failed)process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-reconciliation",...summary})+"\n");
  return summary;
 }
