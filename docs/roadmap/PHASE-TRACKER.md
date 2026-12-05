@@ -3880,3 +3880,12 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P641 implementation update — 2026-12-05
 - When provider snapshots include amountMinor/currencyCode, amount must be a non-negative integer within 18 digits and match the stored dispute; currency must be a three-letter code and match stored currency.
 - Added focused source contract, authored but not executed. Provider field compatibility/runtime acceptance remain owner-deferred. No GAP status changes.
+
+
+## Section F — P643 implementation update — 2026-12-05
+- Added a dedicated regression contract asserting the corrected provider snapshot regex source for event-ID CR/LF rejection, 18-digit non-negative minor-unit amounts, and explicit timezone offsets on occurredAt/evidenceDueAt.
+- Contract authored, not executed. Local test/build, PostgreSQL/RLS, provider sandbox and runtime acceptance remain owner-deferred. No GAP status changes.
+
+## Section F — P644 implementation update — 2026-12-05
+- Provider-supplied currency codes must now match exactly three uppercase ASCII letters before persisted-currency comparison; lowercase and mixed-case values no longer pass through normalization.
+- Added a focused source contract for the strict format and stored-currency comparison. Contract authored, not executed; provider compatibility and local validation remain owner-deferred. No GAP status changes.
