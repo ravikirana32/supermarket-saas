@@ -10,7 +10,7 @@ process.once("SIGINT",()=>{running=false;});process.once("SIGTERM",()=>{running=
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 async function runOnce(){
  const tenants=await sequelize.query<{id:string}>("SELECT id FROM tenant.tenants WHERE status='active' ORDER BY id",{type:QueryTypes.SELECT});
- let scanned=0,tenantErrors=0;
+ let scanned=0,tenantErrors=0,legacySnapshotCount=0,snapshotBackedCount=0;
  for(const tenant of tenants){try{
   const count=await withTenantTransaction(tenant.id,async tx=>{
    const rows=await sequelize.query<any>(`WITH stale AS (
@@ -28,10 +28,10 @@ async function runOnce(){
    for(const row of rows)await sequelize.query(`INSERT INTO commerce.order_dispute_evidence_submission_events
     (tenant_id,submission_id,event_type,detail) VALUES(:tenantId,:id,'provider_unknown',:detail)`,
     {replacements:{tenantId:tenant.id,id:row.id,detail:`Dispatch lease expired before durable provider outcome; automatic resend disabled because adapter idempotency is not declared. Manual provider review required. Snapshot SHA-256: ${row.snapshot_hash??"unavailable (legacy row)"}.`},transaction:tx});
-   return rows.length;
-  });scanned+=count;
+   return {count:rows.length,legacy:rows.filter((row:any)=>!row.snapshot_hash).length,snapshotBacked:rows.filter((row:any)=>Boolean(row.snapshot_hash)).length};
+  });scanned+=count.count;legacySnapshotCount+=count.legacy;snapshotBackedCount+=count.snapshotBacked;
  }catch(error){tenantErrors++;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",tenantId:tenant.id,error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}}
- const summary={tenantCount:tenants.length,scanned,tenantErrors,staleMinutes};
+ const summary={tenantCount:tenants.length,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,staleMinutes};
  if(scanned||tenantErrors)process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");
 }
 try{do{try{await runOnce();}catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}if(!once&&running)await sleep(pollMs);}while(!once&&running);}finally{await sequelize.close();}
