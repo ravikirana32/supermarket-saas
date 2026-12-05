@@ -13,3 +13,11 @@ test("P762 Superadmin recovery workspace can load and display access-audit histo
  assert.match(panel,/Recovery access audit/);
  assert.match(panel,/actorUserId/);
 });
+
+test("P763 Superadmin recovery audit supports actor/action filters and bounded paging",()=>{
+ assert.match(panel,/auditActor/);
+ assert.match(panel,/auditAction/);
+ assert.match(panel,/Apply audit filters/);
+ assert.match(panel,/auditOffset\+100/);
+ assert.match(panel,/auditTotal/);
+});
