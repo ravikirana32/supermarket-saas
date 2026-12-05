@@ -3115,3 +3115,7 @@ The provider poller's executable adapter parser now enforces the previously docu
 
 ## P627 source delivery note — 2026-12-05
 Provider event identifiers are now validated against the dispute-event persistence constraints before synchronization. This prevents repeated database errors from blank or overlong provider IDs but does not change GAP classifications; provider acceptance remains deferred.
+
+
+## P628 source delivery note — 2026-12-05
+Commerce dispute provider polling now isolates claim/batch failures per tenant and continues with subsequent active tenants. Existing per-dispute lease fencing, retry/backoff and canonical event synchronization are preserved. This resilience improvement does not change GAP classifications; PostgreSQL/RLS, multi-tenant failure-injection and provider acceptance remain deferred.

@@ -1391,3 +1391,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P627 delivered scope
 - Added provider event-ID shape validation before persistence: nonblank and capped at the database's 180-character column size.
 - Source contract updated; provider/runtime acceptance remains owner-deferred and global GAP classifications unchanged.
+
+
+## Section F — P628 delivered scope
+- Isolated commerce dispute provider polling at the tenant boundary: failures while claiming or processing one tenant no longer abort the complete polling cycle for other active tenants.
+- Tenant-scoped error logging and aggregate failure counting added; dispute-level retry/backoff, lease fencing and event synchronization remain unchanged.
+- P628 source contract authored, not executed. Local TypeScript/build, PostgreSQL/RLS, tenant failure-injection and provider sandbox acceptance remain owner-deferred. No global GAP classifications changed.
+- Next phase: P629.

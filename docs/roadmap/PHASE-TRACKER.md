@@ -3807,3 +3807,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P627 implementation update — 2026-12-05
 - Provider snapshot event IDs must now be nonblank and at most 180 characters, matching `commerce.order_dispute_events.provider_event_id`, before canonical synchronization. Extended the source contract.
 - No GAP status changes. Provider adapter compatibility and runtime acceptance remain owner-deferred.
+
+
+## Section F — P628 implementation update — 2026-12-05
+- Added tenant-level error isolation around provider polling claims and per-tenant batches. A tenant database/claim failure is logged and counted, then processing continues for subsequent active tenants.
+- Existing dispute-level retry/backoff, lease-token fencing and canonical event synchronization are preserved.
+- Added P628 source contract. Tests authored but not executed; PostgreSQL/RLS, multi-tenant failure injection, TypeScript/build and provider sandbox acceptance remain owner-deferred.
+- No GAP status changes.

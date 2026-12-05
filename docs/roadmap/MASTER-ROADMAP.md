@@ -2500,3 +2500,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P627 | Commerce dispute provider event identifier validation | Source delivered - runtime pending | Validate provider event IDs against nonblank and 180-character persistence constraints before synchronization |
+
+
+| P628 | Commerce dispute poller tenant failure isolation | Source delivered - runtime pending | Isolate claim/database failures per tenant so one tenant cannot starve later tenants; preserve dispute lease fencing and retry behavior |

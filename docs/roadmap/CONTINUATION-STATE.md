@@ -3,7 +3,7 @@
 Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P627
+Latest completed product phase at this checkpoint: P628
 Latest known commit: d2602b13fdabc857c803bc221322f4d2ae1712b2
 Next product phase: P628
 
@@ -32,6 +32,12 @@ Next product phase: P628
 - Local PostgreSQL/migrations/RLS, concurrency, TypeScript/build, API, browser/mobile and production acceptance remain owner-deferred unless actually run and verified.
 - Do not claim a phase, gap or application is 100% complete without evidence.
 
+## P628 checkpoint
+- Wrapped each tenant's claim-and-poll cycle in tenant-level error isolation. A claim/database failure for one tenant is logged with tenant context and counted without aborting polling for later active tenants.
+- Existing dispute-level retry/backoff, lease fencing, canonical event synchronization and per-dispute error recovery are unchanged.
+- Added P628 source contract. Contract authored but not executed; TypeScript build, PostgreSQL, RLS, multi-tenant failure injection and provider sandbox acceptance remain owner-deferred.
+- No gap status promotion. Next phase: P629.
+
 ## Chat efficiency protocol
 1. Start from this file and the current `main` head.
 2. Inspect the latest commit list (small page) and the current phase/gap entries.
@@ -41,10 +47,10 @@ Next product phase: P628
 6. If a new chat is needed, tell the user to continue with: "Continue Supermarket SaaS from the current main branch using docs/roadmap/CONTINUATION-STATE.md. Preserve all execution rules and continue Section F autonomously."
 
 ## Current checkpoint — reconciled 2026-12-05
-- Latest completed product phase: P627 — commerce dispute provider event identifier validation.
-- Latest verified main commit: `d2602b13fdabc857c803bc221322f4d2ae1712b2`.
-- Next product phase: P628.
-- P616–P627 extend tenant-scoped commerce dispute provider polling with lease fencing, operational visibility, PostgreSQL claim correctness, provider identity and payload bounds, retry jitter, configuration validation, clock-skew protection and event-ID persistence validation.
+- Latest completed product phase: P628 — tenant-isolated commerce dispute provider polling.
+- P627 product baseline commit: `d2602b13fdabc857c803bc221322f4d2ae1712b2`.
+- Next product phase: P629.
+- P616–P628 extend tenant-scoped commerce dispute provider polling with lease fencing, operational visibility, PostgreSQL claim correctness, provider identity and payload bounds, retry jitter, configuration validation, clock-skew protection and event-ID persistence validation.
 - These are source deliveries. Provider sandbox, database/RLS/concurrency, build, browser and production acceptance remain owner-deferred unless separately evidenced.
 - Continue from current `main`; do not replay earlier phases.
 
