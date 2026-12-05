@@ -2524,3 +2524,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P635 | Commerce dispute provider Content-Length validation | Source delivered - runtime pending | Reject malformed/negative Content-Length values before consuming bounded provider snapshot bodies |
+
+
+| P636 | Commerce dispute provider event-ID canonicalization | Source delivered - runtime pending | Reject padded or multiline event IDs before synchronization while retaining the 180-character persistence bound |

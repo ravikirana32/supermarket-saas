@@ -3147,3 +3147,7 @@ Provider polling bounds occurredAt/evidenceDueAt strings to 64 characters and va
 
 ## P635 source delivery note — 2026-12-05
 Provider polling validates Content-Length as a non-negative safe integer when present before applying the existing 64 KiB response limit. No GAP classifications change; provider acceptance remains deferred.
+
+
+## P636 source delivery note — 2026-12-05
+Provider event IDs must now be nonblank, trimmed, single-line and no longer than 180 characters before synchronization. No GAP classifications change; provider compatibility remains deferred.

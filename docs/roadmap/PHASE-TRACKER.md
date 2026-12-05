@@ -3850,3 +3850,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P635 implementation update — 2026-12-05
 - Validated provider Content-Length as a non-negative safe integer when supplied; malformed or negative values fail before stream consumption. Existing 64 KiB declared/streamed caps remain.
 - Added focused source contract, authored but not executed. Runtime/provider compatibility remains owner-deferred. No GAP status changes.
+
+
+## Section F — P636 implementation update — 2026-12-05
+- Provider event IDs must now be nonblank, already trimmed, single-line and at most 180 characters before canonical dispute synchronization.
+- Added focused source contract, authored but not executed. Provider ID compatibility/runtime acceptance remain owner-deferred. No GAP status changes.

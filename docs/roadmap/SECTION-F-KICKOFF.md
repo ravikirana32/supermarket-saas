@@ -1441,3 +1441,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Provider snapshot body reading now rejects malformed or negative Content-Length headers and retains the existing 64 KiB limit for declared and streamed bytes.
 - Source contract authored, not executed; provider/runtime acceptance remains owner-deferred. No global GAP classifications changed.
 - Next phase: P636.
+
+
+## Section F — P636 delivered scope
+- Tightened provider event ID validation to reject surrounding whitespace and CR/LF while retaining nonblank and 180-character constraints.
+- Source contract authored, not executed; provider compatibility and runtime acceptance remain owner-deferred. No global GAP classifications changed.
+- Next phase: P637.
