@@ -1044,3 +1044,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P618 checkpoint
 - Hardened P616 polling configuration to require HTTPS consistently with the provider-operation audit boundary. Corrected Superadmin polling diagnostic fallback expressions to match the panel's one-argument formatter.
 - Strengthened the source-level guard in the P616 contract. No GAP status changes. Latest phase P618; next P619. Validation remains owner-deferred.
+
+
+## P619 checkpoint
+- Corrected the polling claim CTE to apply the bounded LIMIT before PostgreSQL's row-lock clause, and replaced interval string casts with numeric interval arithmetic for lease/backoff timestamps. Strengthened the P616 worker source contract.
+- Latest phase P619; next P620. No GAP status changes. Database and worker execution remain owner-deferred.

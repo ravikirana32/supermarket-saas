@@ -3762,3 +3762,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P618 implementation update — 2026-12-05
 - Enforced HTTPS-only provider adapter configuration in the commerce dispute poller, matching the provider governance evidence schema even in development. Corrected Superadmin diagnostic fallback calls for the single-argument formatter and strengthened the worker contract.
 - No GAP status changes. Source contracts remain authored but unexecuted; local typecheck/build and provider/database/browser validation remain owner-deferred.
+
+
+## Section F — P619 implementation update — 2026-12-05
+- Corrected the due-dispute claim CTE to put LIMIT before `FOR UPDATE SKIP LOCKED` and changed lease/retry scheduling to numeric interval arithmetic. Strengthened the polling source contract to guard the SQL shape.
+- No GAP status changes. PostgreSQL migration/query execution, concurrent worker tests, provider sandbox, typecheck/build and browser acceptance remain owner-deferred.

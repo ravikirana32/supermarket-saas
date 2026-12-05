@@ -2473,3 +2473,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P618 | Commerce dispute polling transport/UI hardening | Source delivered - runtime pending | Enforce HTTPS at the worker boundary and correct diagnostic fallback rendering to preserve provider audit and UI type contracts |
+
+
+| P619 | Commerce dispute poller PostgreSQL claim correctness | Source delivered - runtime pending | Align bounded SKIP LOCKED claim ordering and lease/retry interval arithmetic with PostgreSQL query grammar |

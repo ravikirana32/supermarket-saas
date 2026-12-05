@@ -3079,3 +3079,7 @@ Store dispute review now exposes provider polling recency, next schedule, retry 
 
 ## P618 source delivery note — 2026-12-05
 Provider polling adapter validation now consistently requires HTTPS, matching the append-only provider operation audit schema; Superadmin polling diagnostic fallback expressions were corrected. This hardening does not change global GAP classifications. Typecheck/build and provider/database/browser acceptance remain owner-deferred.
+
+
+## P619 source delivery note — 2026-12-05
+The commerce dispute poller claim query now uses PostgreSQL's bounded `LIMIT`/`FOR UPDATE SKIP LOCKED` ordering and numeric interval arithmetic for lease and retry scheduling. This is source-level hardening only; database/concurrency acceptance remains deferred and no GAP classification changes.

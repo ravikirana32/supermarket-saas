@@ -1346,3 +1346,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P618 delivered scope
 - Hardened P616 provider polling to require HTTPS consistently with the audit-governance storage contract, and corrected the polling diagnostic fallback rendering expressions.
 - Strengthened the source contract. No functional GAP is claimed resolved; local typecheck/build, database and provider acceptance remain owner-deferred.
+
+
+## Section F — P619 delivered scope
+- Hardened the provider poller's PostgreSQL claim statement and lease/retry interval expressions to use bounded row-lock syntax and numeric interval arithmetic. Added source-contract assertions.
+- Runtime SQL and multi-worker validation remain owner-deferred; no global GAP status is changed.
