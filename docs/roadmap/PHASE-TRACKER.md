@@ -3957,3 +3957,23 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P660 implementation update — 2026-12-05
 - Extracted encoded dispute endpoint construction into a dedicated helper to keep path-prefix and identifier-encoding behavior consistent.
 - Source contract authored, not executed. Provider sandbox and local runtime acceptance remain owner-deferred. No GAP status changes.
+
+## Section F — P661 implementation update — 2026-12-05
+- Canonical provider event hashes now use an explicit normalized projection of consumed snapshot fields, avoiding property-order and unconsumed-extension differences.
+- Source contract authored, not executed. Provider event compatibility and local validation remain owner-deferred. No GAP status changes.
+
+## Section F — P662 implementation update — 2026-12-05
+- Malformed provider JSON now maps to a stable provider_snapshot_json_invalid diagnostic.
+- Source contract authored, not executed. Provider compatibility and local validation remain owner-deferred. No GAP status changes.
+
+## Section F — P663 implementation update — 2026-12-05
+- Added source contract coverage for every field included in the canonical provider event hash.
+- Contract authored, not executed. No GAP status changes.
+
+## Section F — P664 implementation update — 2026-12-05
+- Added source contract coverage proving unconsumed provider extension fields are excluded from canonical event hashing.
+- Contract authored, not executed. No GAP status changes.
+
+## Section F — P665 implementation update — 2026-12-05
+- Added source contract coverage for stable, bounded malformed-JSON diagnostics.
+- Contract authored, not executed. No GAP status changes.
