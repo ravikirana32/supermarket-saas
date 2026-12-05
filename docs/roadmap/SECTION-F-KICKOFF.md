@@ -1572,3 +1572,28 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Centralized provider dispute endpoint construction and identifier URL encoding in a dedicated helper.
 - Source contract authored, not executed; provider sandbox and local validation remain owner-deferred. No global GAP classifications changed.
 - Next phase: P661.
+
+## Section F — P661 delivered scope
+- Canonicalized provider event hashes from normalized consumed snapshot fields to avoid property-order/irrelevant-extension drift.
+- Source contract authored, not executed; provider event compatibility remains owner-deferred. No global GAP classifications changed.
+- Next phase: P662.
+
+## Section F — P662 delivered scope
+- Malformed provider JSON now returns a stable bounded diagnostic.
+- Source contract authored, not executed; provider compatibility remains owner-deferred. No global GAP classifications changed.
+- Next phase: P663.
+
+## Section F — P663 delivered scope
+- Added a regression contract for canonical hash coverage of all consumed provider snapshot fields.
+- Contract authored, not executed; no global GAP classifications changed.
+- Next phase: P664.
+
+## Section F — P664 delivered scope
+- Added a regression contract excluding unconsumed provider extension fields from canonical event hashing.
+- Contract authored, not executed; no global GAP classifications changed.
+- Next phase: P665.
+
+## Section F — P665 delivered scope
+- Added a regression contract for stable malformed-JSON diagnostics that do not expose parser-specific text.
+- Contract authored, not executed; no global GAP classifications changed.
+- Next phase: P666.
