@@ -1233,3 +1233,29 @@ Next product phase: P643
 - Content-Length now must use decimal digit syntax and parse as a safe integer before size comparisons. Whitespace, signs and exponent notation are rejected at the provider boundary.
 - Added a focused source contract. Contract authored, not executed; provider compatibility and local runtime acceptance remain owner-deferred. No GAP status promotion.
 - Latest completed phase: P655. Next phase: P656.
+
+
+## P656 checkpoint
+- Replaced permissive timezone-suffix/date parsing checks with a strict RFC3339-shaped provider timestamp validator for occurredAt and evidenceDueAt. Calendar/time components and explicit offsets are checked before Date.parse; event future-skew remains enforced.
+- Added a focused source contract. Contract authored, not executed; provider compatibility and local test/build/runtime acceptance remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P656. Next phase: P657.
+
+## P657 checkpoint
+- Corrected calendar validation to use Gregorian leap-year rules directly and reject year zero, avoiding Date.UTC's special coercion of years 0–99.
+- Added a focused source contract. Contract authored, not executed; timestamp provider compatibility and local validation remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P657. Next phase: P658.
+
+## P658 checkpoint
+- Provider event identifiers now reject Unicode line separator U+2028 and paragraph separator U+2029 in addition to C0, DEL and C1 controls, preventing multiline log/diagnostic ambiguity.
+- Added a focused source contract. Contract authored, not executed; provider compatibility and local validation remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P658. Next phase: P659.
+
+## P659 checkpoint
+- Provider dispute endpoint construction now resolves the dispute path relative to the configured adapter base URL, preserving provider API path prefixes such as /v1 instead of resetting to the host root.
+- Added a focused source contract. Contract authored, not executed; adapter URL compatibility and provider sandbox acceptance remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P659. Next phase: P660.
+
+## P660 checkpoint
+- Extracted provider dispute endpoint construction into a single helper that consistently preserves the configured base path and URL-encodes the dispute identifier.
+- Added a focused source contract. Contract authored, not executed; provider sandbox and local test/build/runtime acceptance remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P660. Next phase: P661.
