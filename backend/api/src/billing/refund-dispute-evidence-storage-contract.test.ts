@@ -55,4 +55,11 @@ describe("refund dispute evidence storage gateway contract", () => {
     }
   });
 
+  it("rejects Unicode control and line separators in evidence object keys", () => {
+    const base = { expectedPrefix: prefix, expectedSha256: sha256, expectedSizeBytes: 12, sha256, sizeBytes: 12 };
+    for (const objectKey of [`${prefix}/bad\\u0085key`, `${prefix}/bad\\u2028key`, `${prefix}/%E2%80%A8`]) {
+      expect(() => validateStoredEvidenceObject({ ...base, objectKey })).toThrow("DISPUTE_EVIDENCE_STORAGE_RESPONSE_INVALID");
+    }
+  });
+
 });
