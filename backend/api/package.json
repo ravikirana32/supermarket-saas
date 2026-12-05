@@ -283,7 +283,8 @@
     "test:p723-dispute-evidence-manual-review-integrity": "node --test scripts/p723-dispute-evidence-manual-review-integrity.test.mjs",
     "test:p724-dispute-evidence-manual-review-replay": "node --test scripts/p724-dispute-evidence-manual-review-replay.test.mjs",
     "test:p726-dispute-evidence-manual-review-http-replay": "node --test scripts/p726-dispute-evidence-manual-review-http-replay.test.mjs",
-    "test:p727-dispute-evidence-review-history-pagination": "node --test scripts/p727-dispute-evidence-review-history-pagination.test.mjs"
+    "test:p727-dispute-evidence-review-history-pagination": "node --test scripts/p727-dispute-evidence-review-history-pagination.test.mjs",
+    "test:p728-dispatch-recovery-multi-batch-drain": "node --test scripts/p728-dispatch-recovery-multi-batch-drain.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

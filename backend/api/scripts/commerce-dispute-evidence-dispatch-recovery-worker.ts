@@ -4,6 +4,7 @@ import {withTenantTransaction} from "../src/tenancy/context.js";
 const bounded=(v:string|undefined,d:number,min:number,max:number)=>{const n=Number(v??d);return Number.isFinite(n)?Math.min(Math.max(Math.trunc(n),min),max):d;};
 const pollMs=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_RECOVERY_POLL_MS,60000,10000,300000);
 const batchSize=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_RECOVERY_BATCH_SIZE,50,1,200);
+const maxBatchesPerTenant=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_RECOVERY_MAX_BATCHES_PER_TENANT,5,1,20);
 const tenantPageSize=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_RECOVERY_TENANT_PAGE_SIZE,200,20,1000);
 const staleMinutes=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_STALE_MINUTES,10,2,120);
 const once=process.argv.includes("--once");let running=true;
@@ -11,7 +12,7 @@ process.once("SIGINT",()=>{running=false;});process.once("SIGTERM",()=>{running=
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 async function runOnce(){
  let tenantCount=0,lastTenantId="",tenantEnumerationError:string|null=null;
- let scanned=0,tenantErrors=0,legacySnapshotCount=0,snapshotBackedCount=0;
+ let scanned=0,batches=0,tenantErrors=0,legacySnapshotCount=0,snapshotBackedCount=0;
  while(!tenantEnumerationError){
   let tenants:{id:string}[]=[];
   try{tenants=await sequelize.query<{id:string}>(`SELECT id FROM tenant.tenants WHERE status='active' AND id>:lastTenantId ORDER BY id LIMIT :tenantPageSize`,{replacements:{lastTenantId,tenantPageSize},type:QueryTypes.SELECT});}
@@ -19,6 +20,7 @@ async function runOnce(){
   if(!tenants.length)break;
   tenantCount+=tenants.length;
   for(const tenant of tenants){try{
+  for(let batch=0;batch<maxBatchesPerTenant;batch++){
   const count=await withTenantTransaction(tenant.id,async tx=>{
    const rows=await sequelize.query<any>(`WITH stale AS (
     SELECT id,request_snapshot_sha256 AS snapshot_hash FROM commerce.order_dispute_evidence_submissions
@@ -36,12 +38,14 @@ async function runOnce(){
     (tenant_id,submission_id,event_type,detail) VALUES(:tenantId,:id,'provider_unknown',:detail)`,
     {replacements:{tenantId:tenant.id,id:row.id,detail:`Dispatch lease expired before durable provider outcome; automatic resend disabled because adapter idempotency is not declared. Manual provider review required. Snapshot SHA-256: ${row.snapshot_hash??"unavailable (legacy row)"}.`},transaction:tx});
    return {count:rows.length,legacy:rows.filter((row:any)=>!row.snapshot_hash).length,snapshotBacked:rows.filter((row:any)=>Boolean(row.snapshot_hash)).length};
-  });scanned+=count.count;legacySnapshotCount+=count.legacy;snapshotBackedCount+=count.snapshotBacked;
+  });batches++;scanned+=count.count;legacySnapshotCount+=count.legacy;snapshotBackedCount+=count.snapshotBacked;
+  if(count.count===0)break;
+  }
  }catch(error){tenantErrors++;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",tenantId:tenant.id,error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}}
   lastTenantId=tenants[tenants.length-1].id;
   if(tenants.length<tenantPageSize)break;
  }
- const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,tenantPageSize,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,staleMinutes};
+ const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,tenantPageSize,maxBatchesPerTenant,batches,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,staleMinutes};
  process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");
 }
 try{do{try{await runOnce();}catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}if(!once&&running)await sleep(pollMs);}while(!once&&running);}finally{await sequelize.close();}
