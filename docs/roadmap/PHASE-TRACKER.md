@@ -3889,3 +3889,12 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P644 implementation update — 2026-12-05
 - Provider-supplied currency codes must now match exactly three uppercase ASCII letters before persisted-currency comparison; lowercase and mixed-case values no longer pass through normalization.
 - Added a focused source contract for the strict format and stored-currency comparison. Contract authored, not executed; provider compatibility and local validation remain owner-deferred. No GAP status changes.
+
+
+## Section F — P645 implementation update — 2026-12-05
+- Expanded provider event-ID validation to reject ASCII C0, DEL and C1 control characters while retaining trimming, nonblank and 180-character checks.
+- Updated P643 regression coverage and added a focused P645 contract. Authored, not executed; provider compatibility and local validation remain owner-deferred. No GAP status changes.
+
+## Section F — P646 implementation update — 2026-12-05
+- Provider amountMinor values represented as JSON numbers must now be safe integers before the existing non-negative, 18-digit and stored-amount identity checks.
+- Added focused source contract, authored but not executed. Provider compatibility and local validation remain owner-deferred. No GAP status changes.
