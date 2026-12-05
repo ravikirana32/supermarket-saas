@@ -290,7 +290,8 @@
     "test:p731-dispatch-recovery-durable-cursor": "node --test scripts/p731-dispatch-recovery-durable-cursor.test.mjs",
     "test:p732-dispatch-recovery-worker-lease": "node --test scripts/p732-dispatch-recovery-worker-lease.test.mjs",
     "test:p733-dispatch-recovery-lease-release": "node --test scripts/p733-dispatch-recovery-lease-release.test.mjs",
-    "test:p734-recovery-lease-contention": "node --test scripts/p734-dispatch-recovery-lease-contention.test.mjs"
+    "test:p734-recovery-lease-contention": "node --test scripts/p734-dispatch-recovery-lease-contention.test.mjs",
+    "test:p735-recovery-checkpoint-heartbeat": "node --test scripts/p735-dispatch-recovery-checkpoint-heartbeat.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
