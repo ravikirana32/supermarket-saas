@@ -2151,6 +2151,13 @@ platformRouter.post('/platform/evidence-providers/governance/:providerCode/revok
     }catch(e){return next(e);}
   });
 
+
+async function auditRecoveryRead(req: any, action: string, metadata: Record<string,unknown> = {}) {
+ await sequelize.query(`INSERT INTO commerce.commerce_worker_recovery_access_audit(actor_user_id,action,metadata)
+  VALUES(:actor,:action,CAST(:metadata AS jsonb))`,
+  {replacements:{actor:req.auth!.userId,action,metadata:JSON.stringify(metadata)}});
+}
+
 platformRouter.get('/platform/commerce/dispute-recovery/incidents', requirePlatformPermission('platform.commerce.dispute_recovery.incidents.read'), async(req,res,next)=>{
   const parsed=z.object({status:z.enum(['open','acknowledged','resolved']).optional(),severity:z.enum(['info','warning','critical']).optional(),actionRequired:z.enum(['true','false']).optional(),assigneeUserId:z.string().uuid().optional(),overdueOnly:z.enum(['true','false']).optional(),limit:z.coerce.number().int().min(1).max(200).default(50)}).safeParse(req.query);
   if(!parsed.success)return res.status(400).json({error:'VALIDATION_ERROR',details:parsed.error.flatten()});
@@ -2165,6 +2172,7 @@ platformRouter.get('/platform/commerce/dispute-recovery/incidents', requirePlatf
       const counts=await sequelize.query<any>(`SELECT count(*) FILTER(WHERE status='open')::int AS "open",count(*) FILTER(WHERE status='acknowledged')::int AS "acknowledged",count(*) FILTER(WHERE status='resolved')::int AS "resolved",count(*) FILTER(WHERE status IN ('open','acknowledged') AND severity='critical')::int AS "activeCritical",count(*) FILTER(WHERE status IN ('open','acknowledged') AND action_required)::int AS "activeActionRequired" FROM commerce.commerce_worker_failure_incidents`,{type:QueryTypes.SELECT,transaction});
       return {incidents,summary:counts[0]??{open:0,acknowledged:0,resolved:0,activeCritical:0,activeActionRequired:0},limit:parsed.data.limit};
     });
+    await auditRecoveryRead(req,'incident_list',{filters:parsed.data,resultCount:data.incidents.length});
     return res.json({data});
   }catch(error){return next(error);}
 });
@@ -2203,6 +2211,7 @@ platformRouter.get('/platform/commerce/dispute-recovery/incidents/:incidentId/hi
   const incident=await sequelize.query<any>(`SELECT worker_key AS "workerKey",failure_scope AS "failureScope",failure_code AS "failureCode" FROM commerce.commerce_worker_failure_incidents WHERE id=:id`,{replacements:{id:req.params.incidentId},type:QueryTypes.SELECT});
   if(!incident.length)return res.status(404).json({error:'RECOVERY_INCIDENT_NOT_FOUND'});
   const history=await sequelize.query<any>(`SELECT id,poll_id AS "pollId",failure_code AS "failureCode",failure_class AS "failureClass",severity,action_required AS "actionRequired",occurrences,error_summary AS "errorSummary",details,created_at AS "createdAt" FROM commerce.commerce_worker_failure_events WHERE worker_key=:workerKey AND failure_scope=:failureScope AND failure_code=:failureCode ORDER BY created_at DESC,id DESC LIMIT :limit`,{replacements:{...incident[0],limit:parsed.data.limit},type:QueryTypes.SELECT});
+  await auditRecoveryRead(req,'incident_history',{incidentId:req.params.incidentId,resultCount:history.length});
   return res.json({data:{incidentId:req.params.incidentId,history,limit:parsed.data.limit}});
  }catch(error){return next(error);}
 });
@@ -2231,6 +2240,7 @@ platformRouter.get('/platform/commerce/dispute-recovery/incidents/:incidentId/pl
    LEFT JOIN commerce.commerce_worker_recovery_playbooks p ON p.failure_code=i.failure_code AND p.enabled=true
    WHERE i.id=:id`,{replacements:{id:req.params.incidentId},type:QueryTypes.SELECT});
   if(!rows.length)return res.status(404).json({error:'RECOVERY_INCIDENT_NOT_FOUND'});
+  await auditRecoveryRead(req,'incident_playbook',{incidentId:req.params.incidentId,available:Boolean(rows[0].title)});
   return res.json({data:{...rows[0],available:Boolean(rows[0].title)}});
  }catch(error){return next(error);}
 });
@@ -2264,6 +2274,7 @@ platformRouter.get('/platform/commerce/dispute-recovery/analytics', requirePlatf
    sequelize.query<any>(`SELECT date_trunc('day',created_at)::date::text AS day,count(*)::int AS created,count(*) FILTER(WHERE status='resolved')::int AS resolved FROM commerce.commerce_worker_failure_incidents WHERE created_at>=now()-make_interval(days=>:days) GROUP BY 1 ORDER BY 1`,{replacements:{days:parsed.data.days},type:QueryTypes.SELECT}),
    sequelize.query<any>(`SELECT failure_code AS "failureCode",count(*)::int AS incidents,count(*) FILTER(WHERE status IN ('open','acknowledged'))::int AS active,count(*) FILTER(WHERE action_required)::int AS action_required FROM commerce.commerce_worker_failure_incidents WHERE created_at>=now()-make_interval(days=>:days) GROUP BY failure_code ORDER BY active DESC,incidents DESC LIMIT 20`,{replacements:{days:parsed.data.days},type:QueryTypes.SELECT})
   ]);
+  await auditRecoveryRead(req,'incident_analytics',{windowDays:parsed.data.days});
   return res.json({data:{windowDays:parsed.data.days,summary:summary[0]??{},bySeverity,daily,byCode}});
  }catch(error){return next(error);}
 });

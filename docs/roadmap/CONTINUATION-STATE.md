@@ -1720,3 +1720,10 @@ Next product phase: P740
 - Superadmin workspace now supports operator workload review and direct overdue incident triage without downloading the full incident list.
 - Source-level change only; API build, query/index performance, role access and browser acceptance remain owner-deferred.
 - Latest completed phase: P759. Next phase: P760.
+
+
+## Section F — P760 delivered scope
+- Added append-only platform access audit for recovery incident list, analytics, history and playbook reads. Each record captures the authenticated platform actor, action, bounded query metadata/result count and timestamp.
+- Added actor/action indexes and revoked public mutation privileges. This provides traceability for platform-wide recovery operations without exposing tenant-level data to tenant users.
+- Migration and rollback instructions added. Audit retention, actor identity schema alignment, RLS/privilege review, API runtime and security acceptance remain owner-deferred.
+- Latest completed phase: P760. Next phase: P761.
