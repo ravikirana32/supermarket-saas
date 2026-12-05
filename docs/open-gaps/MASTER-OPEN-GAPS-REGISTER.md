@@ -3178,3 +3178,10 @@ Added a focused regression contract for the P642 provider snapshot regex correct
 
 ## P644 source delivery note — 2026-12-05
 Provider snapshot currency validation now rejects lowercase or mixed-case codes rather than normalizing them before format validation. Only canonical uppercase three-letter values proceed to stored-identity comparison. No GAP classifications change; provider compatibility and runtime acceptance remain deferred.
+
+
+## P645 source delivery note — 2026-12-05
+Provider event IDs now reject C0, DEL and C1 control characters before synchronization. Existing nonblank, trimmed and 180-character constraints remain. No GAP classifications change; provider compatibility and runtime acceptance remain deferred.
+
+## P646 source delivery note — 2026-12-05
+Provider amountMinor JSON numbers must be safe integers before format and stored-identity validation, avoiding acceptance of imprecise numeric representations. No GAP classifications change; provider compatibility and runtime acceptance remain deferred.
