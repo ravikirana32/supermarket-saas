@@ -296,3 +296,5 @@ P345 adds multi-store marketplace delivery slot-window coordination during prefl
 
 
 P346 adds supplier payment maker-checker approval: requests queue under tenant isolation and a distinct MFA-verified finance user must approve/reject before the existing idempotent payment posting service executes. GAP-204 remains PARTIAL pending statutory TDS governance and supplier portal workflow.
+
+P700 adds stale commerce dispute evidence dispatch recovery. The bounded tenant-scoped worker moves abandoned dispatching submissions to unknown/manual review without unsafe provider replay. See [dispatch recovery runbook](docs/runbooks/commerce-dispute-evidence-dispatch-recovery.md). Latest Section F phase: P700; next P701.

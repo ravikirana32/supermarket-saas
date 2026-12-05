@@ -1655,3 +1655,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - P698 enforces dispute identity correlation when provider responses include a dispute ID; P699 corrects formatting discovered during source review.
 - These are targeted security/integrity fixes, not Section F closeout. Source tests remain unexecuted; database, provider, browser/mobile and production acceptance remain owner-deferred.
 - Next phase: P700. Prioritize end-to-end recovery/convergence workflows and multiple functional gaps per phase rather than isolated contracts.
+
+## Section F — P700 delivered scope
+- Added stale-dispatch recovery: abandoned dispatching rows move to unknown/manual review with append-only events; worker is tenant-isolated, bounded and concurrency-safe by design.
+- No automatic resend without proven adapter idempotency and immutable request snapshots. Source contract authored, not executed; local DB/build/provider/Superadmin acceptance remains owner-deferred. No GAP status promotion.
+- Next phase: P701.

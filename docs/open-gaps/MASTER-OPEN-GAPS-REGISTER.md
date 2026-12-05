@@ -3275,3 +3275,6 @@ Added secret-safe provider polling operations and recovery guidance. No GAP clas
 
 ## P675 source delivery note — 2026-12-05
 Reconciled README's latest cumulative phase and provider polling operational entry points. No GAP classifications change.
+
+## P700 source delivery note — 2026-12-05
+Commerce dispute evidence submissions abandoned in dispatching are now surfaced by a tenant-scoped stale-dispatch recovery worker. Rows transition to unknown/manual provider review with append-only event evidence; no automatic resend is attempted without a declared provider idempotency guarantee and immutable request snapshot. No GAP classifications change; source contract execution and database/provider/Superadmin acceptance remain deferred.
