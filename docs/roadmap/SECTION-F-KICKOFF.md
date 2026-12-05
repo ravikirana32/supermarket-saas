@@ -1864,3 +1864,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Recovery heartbeat now reports the configured lease duration. Lease-release logic is guarded so a process that never acquired or has already lost the lease cannot clear another worker's ownership.
 - Added P733 source-contract coverage and package test command. Contract authored, not executed. Signal/shutdown runtime, DB connectivity failure behavior, PostgreSQL concurrency, build and production scheduler acceptance remain owner-deferred. No global GAP classifications promoted.
 - Next phase: P734.
+
+
+## Section F — P734 delivered scope
+- Lease contention is now an expected idle condition: a worker that cannot acquire the active database lease emits a structured heartbeat with leaseAcquired=false/leaseHeld=true and skips cursor loading and tenant scans instead of logging a worker failure.
+- If ownership is lost between batches, the worker stops before claiming another batch. Checkpoint writes remain fenced to the current unexpired owner.
+- Added P734 source-contract coverage and package test command. Contract authored, not executed. Multi-instance PostgreSQL race/failover, runtime heartbeat ingestion, build and production scheduler acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P735.

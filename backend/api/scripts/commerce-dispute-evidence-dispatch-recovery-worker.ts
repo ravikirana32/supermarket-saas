@@ -20,8 +20,8 @@ const checkpointKey="commerce-dispute-evidence-dispatch-recovery";
 const workerInstanceId=String(process.pid)+":"+randomUUID();
 async function acquireOrRenewLease(){
  const rows=await sequelize.query("UPDATE commerce.commerce_worker_checkpoints SET lease_owner=:owner,lease_expires_at=now()+make_interval(secs => :leaseSeconds),updated_at=now() WHERE worker_key=:workerKey AND (lease_owner IS NULL OR lease_expires_at<=now() OR lease_owner=:owner) RETURNING worker_key",{replacements:{owner:workerInstanceId,leaseSeconds:checkpointLeaseSeconds,workerKey:checkpointKey},type:QueryTypes.SELECT});
- if(!rows.length)throw new Error("COMMERCE_DISPUTE_EVIDENCE_RECOVERY_LEASE_HELD");
- leaseAcquired=true;
+ if(!rows.length)return false;
+ leaseAcquired=true;return true;
 }
 async function releaseWorkerLease(){
  if(!leaseAcquired)return;
@@ -38,7 +38,8 @@ async function saveTenantCursor(){
  if(!rows.length)throw new Error("COMMERCE_DISPUTE_EVIDENCE_RECOVERY_CHECKPOINT_UPDATE_FAILED");
 }
 async function runOnce(){
- await acquireOrRenewLease();
+ const ownsLease=await acquireOrRenewLease();
+ if(!ownsLease){process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",processedAt:new Date().toISOString(),leaseAcquired:false,leaseHeld:true,checkpointLeaseSeconds})+"\n");return;}
  if(!cursorLoaded)await loadTenantCursor();
  let tenantCount=0,tenantEnumerationError:string|null=null,globalBatchLimitReached=false;
  let scanned=0,batches=0,tenantErrors=0,legacySnapshotCount=0,snapshotBackedCount=0;
@@ -50,7 +51,7 @@ async function runOnce(){
   tenantCount+=tenants.length;
   for(const tenant of tenants){const batchesBeforeTenant=batches;try{
   for(let batch=0;batch<maxBatchesPerTenant;batch++){
-  await acquireOrRenewLease();
+  if(!await acquireOrRenewLease())throw new Error("COMMERCE_DISPUTE_EVIDENCE_RECOVERY_LEASE_LOST");
   if(batches>=maxBatchesPerPoll){globalBatchLimitReached=true;break;}
   const count=await withTenantTransaction(tenant.id,async tx=>{
    const rows=await sequelize.query<any>(`WITH stale AS (
@@ -79,7 +80,7 @@ async function runOnce(){
   if(globalBatchLimitReached)break;
   if(tenants.length<tenantPageSize){tenantCursor=null;await saveTenantCursor();break;}
  }
- const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,checkpointLeaseSeconds,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,staleMinutes};
+ const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,leaseAcquired:true,leaseHeld:false,checkpointLeaseSeconds,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,staleMinutes};
  process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");
 }
 try{do{try{await runOnce();}catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}if(!once&&running)await sleep(pollMs);}while(!once&&running);}finally{try{await releaseWorkerLease();}finally{await sequelize.close();}}
