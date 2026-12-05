@@ -6,8 +6,13 @@ import {
 export type EvidenceSubmissionProviderResult={outcome:EvidenceSubmissionStatus;providerSubmissionId:string|null;statusCode:number;reason:string|null};
 export type ProviderOperationExecutor=<T>(action:"provider.read"|"provider.write",operation:(context:{operationId:string})=>Promise<T>)=>Promise<T>;
 function requireExecutor(execute:ProviderOperationExecutor|undefined):ProviderOperationExecutor{if(typeof execute!=="function")throw new Error("P212_PROVIDER_OPERATION_GATE_REQUIRED");return execute;}
+export function buildEvidenceSubmissionEndpoint(baseUrl:string,providerDisputeId:string,providerSubmissionId?:string){
+ const base=baseUrl.endsWith("/")?baseUrl:`${baseUrl}/`;
+ const suffix=providerSubmissionId===undefined?"":`/${encodeURIComponent(providerSubmissionId)}`;
+ return new URL(`disputes/${encodeURIComponent(providerDisputeId)}/evidence-submissions${suffix}`,base);
+}
 export async function submitEvidenceToProvider(adapter:EvidenceSubmissionAdapter,input:{providerDisputeId:string;evidence:Array<{fileName:string;contentType:string;sizeBytes:number;sha256:string;note:string;downloadUrl:string}>;note:string;idempotencyKey:string},execute?:ProviderOperationExecutor):Promise<EvidenceSubmissionProviderResult>{
- const gate=requireExecutor(execute),endpoint=new URL(`/disputes/${encodeURIComponent(input.providerDisputeId)}/evidence-submissions`,adapter.baseUrl);
+ const gate=requireExecutor(execute),endpoint=buildEvidenceSubmissionEndpoint(adapter.baseUrl,input.providerDisputeId);
  const response=await gate("provider.write",context=>fetch(endpoint,{method:"POST",redirect:"error",signal:AbortSignal.timeout(20000),headers:{"content-type":"application/json",authorization:`Bearer ${adapter.apiToken}`,"idempotency-key":input.idempotencyKey,"x-provider-operation-id":context.operationId},body:JSON.stringify({disputeId:input.providerDisputeId,evidence:input.evidence,note:input.note})}));
  if(!response.ok){const ambiguous=classifyEvidenceSubmissionHttpStatus(response.status)==="ambiguous";let providerSubmissionId:string|null=null;if(ambiguous){try{const body=await readBoundedStorageJsonObject(response,16*1024);if(isValidProviderSubmissionId(body.submissionId))providerSubmissionId=body.submissionId;}catch{}}else await response.body?.cancel().catch(()=>undefined);return{outcome:ambiguous?"unknown":"rejected",providerSubmissionId,statusCode:response.status,reason:`provider_http_${response.status}`};}
  let body:Record<string,unknown>;try{body=await readBoundedStorageJsonObject(response,16*1024);}catch{return{outcome:"unknown",providerSubmissionId:null,statusCode:response.status,reason:"provider_submission_response_invalid"};}
@@ -17,7 +22,7 @@ export async function submitEvidenceToProvider(adapter:EvidenceSubmissionAdapter
  return{outcome,providerSubmissionId,statusCode:response.status,reason};
 }
 export async function lookupEvidenceSubmissionAtProvider(adapter:EvidenceSubmissionAdapter,input:{providerDisputeId:string;providerSubmissionId:string},execute?:ProviderOperationExecutor):Promise<{outcome:EvidenceSubmissionStatus;providerSubmissionId:string;reason:string|null;statusCode:number}>{
- const gate=requireExecutor(execute),endpoint=new URL(`/disputes/${encodeURIComponent(input.providerDisputeId)}/evidence-submissions/${encodeURIComponent(input.providerSubmissionId)}`,adapter.baseUrl);
+ const gate=requireExecutor(execute),endpoint=buildEvidenceSubmissionEndpoint(adapter.baseUrl,input.providerDisputeId,input.providerSubmissionId);
  const response=await gate("provider.read",context=>fetch(endpoint,{method:"GET",redirect:"error",signal:AbortSignal.timeout(15000),headers:{authorization:`Bearer ${adapter.apiToken}`,accept:"application/json","x-provider-operation-id":context.operationId}}));
  if(!response.ok){await response.body?.cancel().catch(()=>undefined);const code=response.status===404?"PROVIDER_EVIDENCE_STATUS_NOT_FOUND":classifyEvidenceSubmissionHttpStatus(response.status)==="ambiguous"?"PROVIDER_EVIDENCE_STATUS_TEMPORARILY_UNAVAILABLE":"PROVIDER_EVIDENCE_STATUS_REJECTED";throw Object.assign(new Error(code),{statusCode:502});}
  let body:Record<string,unknown>;try{body=await readBoundedStorageJsonObject(response,8192);}catch{throw Object.assign(new Error("PROVIDER_EVIDENCE_STATUS_RESPONSE_INVALID"),{statusCode:502});}
