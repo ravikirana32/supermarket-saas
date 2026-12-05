@@ -1,11 +1,11 @@
 # Supermarket SaaS — Continuation State
 
-Last reconciled: 2026-12-04
+Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P615
-Latest known commit: P615 — see current main branch head
-Next product phase: P616
+Latest completed product phase at this checkpoint: P627
+Latest known commit: d2602b13fdabc857c803bc221322f4d2ae1712b2
+Next product phase: P628
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -40,9 +40,13 @@ Next product phase: P616
 5. Do not paste full historical roadmaps, source files or prior chat summaries into the conversation.
 6. If a new chat is needed, tell the user to continue with: "Continue Supermarket SaaS from the current main branch using docs/roadmap/CONTINUATION-STATE.md. Preserve all execution rules and continue Section F autonomously."
 
-## Current checkpoint
-P553 — Exchange carrier booking recovery worker. P554 adds concurrency-safe leased claims and lease-owner fencing to the separate exchange carrier tracking poller.
-P484 exposes reserve journal references and accounting exception count; P485 aligns live cash journal postings with the established platform payment-clearing account. Latest source checkpoint: see the current main branch head.
+## Current checkpoint — reconciled 2026-12-05
+- Latest completed product phase: P627 — commerce dispute provider event identifier validation.
+- Latest verified main commit: `d2602b13fdabc857c803bc221322f4d2ae1712b2`.
+- Next product phase: P628.
+- P616–P627 extend tenant-scoped commerce dispute provider polling with lease fencing, operational visibility, PostgreSQL claim correctness, provider identity and payload bounds, retry jitter, configuration validation, clock-skew protection and event-ID persistence validation.
+- These are source deliveries. Provider sandbox, database/RLS/concurrency, build, browser and production acceptance remain owner-deferred unless separately evidenced.
+- Continue from current `main`; do not replay earlier phases.
 
 
 ## P443 checkpoint
