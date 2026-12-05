@@ -3792,3 +3792,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P624 implementation update — 2026-12-05
 - Provider polling adapter keys now use the same lowercase provider-code grammar as P211 governance, failing fast for invalid configuration. Added source-contract coverage.
 - No GAP status changes; deployment configuration, provider sandbox, local build and runtime acceptance remain owner-deferred.
+
+
+## Section F — P625 implementation update — 2026-12-05
+- Added a five-minute maximum future-skew guard for provider dispute event timestamps before canonical synchronization. This prevents a faulty provider clock from moving the dispute event watermark into the future and causing valid subsequent events to be ignored as stale.
+- Added source-contract coverage. No GAP status changes; provider clock-skew and runtime acceptance remain owner-deferred.

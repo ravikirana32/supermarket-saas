@@ -1074,3 +1074,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 ## P624 checkpoint
 - Provider adapter map keys are now validated against the same lowercase provider-code grammar enforced by the provider-operation governance layer, so invalid codes fail at startup rather than entering repeated poll failures.
 - Latest phase P624; next P625. No GAP status changes; provider configuration validation remains owner-deferred.
+
+
+## P625 checkpoint
+- Provider snapshot event timestamps are now rejected when more than five minutes in the future, preventing skewed/faulty provider clocks from advancing the dispute event watermark and making legitimate later events appear stale.
+- Latest phase P625; next P626. No GAP status changes; provider clock-skew behavior and runtime validation remain owner-deferred.

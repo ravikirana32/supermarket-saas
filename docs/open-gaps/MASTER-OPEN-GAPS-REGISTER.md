@@ -3103,3 +3103,7 @@ Provider poller adapter configuration now rejects embedded URL credentials, quer
 
 ## P624 source delivery note — 2026-12-05
 Commerce dispute polling adapter keys now match the provider governance layer's lowercase code grammar and fail fast otherwise. This configuration guard does not change GAP classifications; deployment/provider acceptance remains deferred.
+
+
+## P625 source delivery note — 2026-12-05
+Commerce dispute polling now rejects provider event timestamps more than five minutes ahead of local time to protect event ordering from clock skew. This source guard does not change GAP classifications; provider/runtime acceptance remains deferred.

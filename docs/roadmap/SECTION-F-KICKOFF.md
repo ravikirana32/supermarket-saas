@@ -1376,3 +1376,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P624 delivered scope
 - Aligned provider adapter map-key validation with the provider-operation governance code grammar so unsupported codes fail fast at worker startup.
 - Source contract updated; deployment/provider acceptance remains owner-deferred and global GAP classifications unchanged.
+
+
+## Section F — P625 delivered scope
+- Provider polling now rejects snapshots with event timestamps more than five minutes in the future before synchronizing dispute status, protecting stale-event ordering from provider clock skew.
+- Source contract updated; provider/runtime acceptance remains owner-deferred and global GAP classifications unchanged.

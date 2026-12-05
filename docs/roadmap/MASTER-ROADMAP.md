@@ -2491,3 +2491,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P624 | Commerce dispute provider-code configuration guard | Source delivered - runtime pending | Validate adapter keys against the provider governance code grammar before starting scheduled polling |
+
+
+| P625 | Commerce dispute provider event clock-skew guard | Source delivered - runtime pending | Reject provider snapshots with event timestamps more than five minutes ahead of local time |
