@@ -9,6 +9,7 @@ const maxBatchesPerTenant=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH
 const maxBatchesPerPoll=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_RECOVERY_MAX_BATCHES_PER_POLL,500,1,2000);
 const tenantPageSize=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_RECOVERY_TENANT_PAGE_SIZE,200,20,1000);
 const staleMinutes=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_STALE_MINUTES,10,2,120);
+const tenantFailureAlertThreshold=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_RECOVERY_TENANT_FAILURE_ALERT_THRESHOLD,5,1,1000);
 const checkpointLeaseSeconds=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_RECOVERY_LEASE_SECONDS,900,60,3600);
 const once=process.argv.includes("--once");let running=true;
 process.once("SIGINT",()=>{running=false;});process.once("SIGTERM",()=>{running=false;});
@@ -94,14 +95,14 @@ async function runOnce(){
   });batches++;scanned+=count.count;legacySnapshotCount+=count.legacy;snapshotBackedCount+=count.snapshotBacked;
   if(count.count===0)break;
   }
- }catch(error){tenantErrors++;const failure=classifyWorkerFailure(error);tenantFailureCounts[failure.failureCode]=(tenantFailureCounts[failure.failureCode]??0)+1;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",outcome:"tenant_failed",tenantId:tenant.id,...failure})+"\\n");
+ }catch(error){tenantErrors++;const failure=classifyWorkerFailure(error);tenantFailureCounts[failure.failureCode]=(tenantFailureCounts[failure.failureCode]??0)+1;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",outcome:"tenant_failed",tenantId:tenant.id,...failure})+"\n");
   if(!(globalBatchLimitReached&&batches===batchesBeforeTenant)){tenantCursor=tenant.id;await saveTenantCursor();}
   if(globalBatchLimitReached)break;
  }
   if(globalBatchLimitReached)break;
   if(tenants.length<tenantPageSize){tenantCursor=null;await saveTenantCursor();break;}
  }
- const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,leaseAcquired:true,leaseHeld:false,checkpointLeaseSeconds,leaseGeneration,cursorPresent:tenantCursor!==null,completedCycles,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,tenantFailureCounts,staleMinutes};
+ const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,leaseAcquired:true,leaseHeld:false,checkpointLeaseSeconds,leaseGeneration,cursorPresent:tenantCursor!==null,completedCycles,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,tenantFailureCounts,tenantFailureAlertThreshold,tenantFailureAlert:tenantErrors>=tenantFailureAlertThreshold,staleMinutes};
  process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");
 }
-try{do{try{await runOnce();}catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",processedAt:new Date().toISOString(),outcome:"failed",leaseAcquired,leaseGeneration,...classifyWorkerFailure(error)})+"\\n");}if(!once&&running)await sleep(pollMs);}while(!once&&running);}finally{try{await releaseWorkerLease();}finally{await sequelize.close();}}
+try{do{try{await runOnce();}catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",processedAt:new Date().toISOString(),outcome:"failed",leaseAcquired,leaseGeneration,...classifyWorkerFailure(error)})+"\n");}if(!once&&running)await sleep(pollMs);}while(!once&&running);}finally{try{await releaseWorkerLease();}finally{await sequelize.close();}}

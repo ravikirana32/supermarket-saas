@@ -295,7 +295,8 @@
     "test:p736-recovery-lease-fencing": "node --test scripts/p736-dispatch-recovery-lease-fencing.test.mjs",
     "test:p737-recovery-checkpoint-integrity": "node --test scripts/p737-dispatch-recovery-checkpoint-integrity.test.mjs",
     "test:p738-recovery-failure-observability": "node --test scripts/p738-dispatch-recovery-failure-observability.test.mjs",
-    "test:p739-recovery-failure-aggregation": "node --test scripts/p739-dispatch-recovery-failure-aggregation.test.mjs"
+    "test:p739-recovery-failure-aggregation": "node --test scripts/p739-dispatch-recovery-failure-aggregation.test.mjs",
+    "test:p740-recovery-failure-threshold": "node --test scripts/p740-dispatch-recovery-failure-threshold.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
