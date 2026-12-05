@@ -16,7 +16,8 @@
     "test:p717-dispute-evidence-manual-review-pagination-ui": "node --test src/p717-dispute-evidence-manual-review-pagination-ui.test.mjs",
     "test:p719-dispute-evidence-manual-review-actions-ui": "node --test src/p719-dispute-evidence-manual-review-actions-ui.test.mjs",
     "test:p720-dispute-evidence-latest-review-ui": "node --test src/p720-dispute-evidence-latest-review-ui.test.mjs",
-    "test:p721-dispute-evidence-manual-review-idempotency-ui": "node --test src/p721-dispute-evidence-manual-review-idempotency-ui.test.mjs"
+    "test:p721-dispute-evidence-manual-review-idempotency-ui": "node --test src/p721-dispute-evidence-manual-review-idempotency-ui.test.mjs",
+    "test:p722-dispute-evidence-review-metrics-ui": "node --test src/p722-dispute-evidence-review-metrics-ui.test.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",

@@ -241,6 +241,10 @@ export async function listStoreDisputeEvidenceManualReview(tenantId:string,store
     count(*) FILTER(WHERE d.evidence_due_at>=now() AND d.evidence_due_at<now()+interval '24 hours')::int AS "dueWithin24Hours",
     count(*) FILTER(WHERE s.request_snapshot_sha256 IS NULL)::int AS "legacyWithoutSnapshot",
     count(*) FILTER(WHERE s.request_snapshot_sha256 IS NOT NULL)::int AS "snapshotBacked",
+    count(*) FILTER(WHERE EXISTS(SELECT 1 FROM commerce.order_dispute_evidence_manual_reviews r WHERE r.tenant_id=s.tenant_id AND r.submission_id=s.id))::int AS "reviewed",
+    count(*) FILTER(WHERE NOT EXISTS(SELECT 1 FROM commerce.order_dispute_evidence_manual_reviews r WHERE r.tenant_id=s.tenant_id AND r.submission_id=s.id))::int AS "unreviewed",
+    count(*) FILTER(WHERE EXISTS(SELECT 1 FROM commerce.order_dispute_evidence_manual_reviews r WHERE r.tenant_id=s.tenant_id AND r.submission_id=s.id AND r.action='escalated'))::int AS "escalated",
+    count(*) FILTER(WHERE EXISTS(SELECT 1 FROM commerce.order_dispute_evidence_manual_reviews r WHERE r.tenant_id=s.tenant_id AND r.submission_id=s.id AND r.action='awaiting_provider'))::int AS "awaitingProvider",
     min(s.updated_at) AS "oldestUpdatedAt"
    FROM commerce.order_dispute_evidence_submissions s
    JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
@@ -269,7 +273,7 @@ export async function listStoreDisputeEvidenceManualReview(tenantId:string,store
    {replacements:{...scope,cursor:cursor??null,fetchLimit:limit+1},type:QueryTypes.SELECT,transaction:tx});
   const hasMore=items.length>limit;
   const pageItems=hasMore?items.slice(0,limit):items;
-  return {summary:summaryRows[0]??{total:0,overdue:0,dueWithin24Hours:0,legacyWithoutSnapshot:0,snapshotBacked:0,oldestUpdatedAt:null},
+  return {summary:summaryRows[0]??{total:0,overdue:0,dueWithin24Hours:0,legacyWithoutSnapshot:0,snapshotBacked:0,reviewed:0,unreviewed:0,escalated:0,awaitingProvider:0,oldestUpdatedAt:null},
    items:pageItems,hasMore,nextCursor:hasMore?pageItems[pageItems.length-1]?.submissionId??null:null};
  });
 }
