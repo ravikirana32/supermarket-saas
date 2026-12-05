@@ -14,7 +14,7 @@ async function runOnce(){
  for(const tenant of tenants){try{
   const count=await withTenantTransaction(tenant.id,async tx=>{
    const rows=await sequelize.query<any>(`WITH stale AS (
-    SELECT id FROM commerce.order_dispute_evidence_submissions
+    SELECT id,request_snapshot_sha256 AS snapshot_hash FROM commerce.order_dispute_evidence_submissions
     WHERE tenant_id=:tenantId AND status='dispatching'
      AND updated_at < now()-(:staleMinutes * interval '1 minute')
     ORDER BY updated_at,id LIMIT :batchSize FOR UPDATE SKIP LOCKED
@@ -23,12 +23,11 @@ async function runOnce(){
     SET status='unknown',reason='DISPATCH_LEASE_EXPIRED_MANUAL_PROVIDER_REVIEW_REQUIRED',updated_at=now()
     FROM stale WHERE s.tenant_id=:tenantId AND s.id=stale.id AND s.status='dispatching'
     RETURNING s.id
-   ) SELECT id FROM changed`,
+   ) SELECT changed.id,stale.snapshot_hash FROM changed JOIN stale ON stale.id=changed.id`,
    {replacements:{tenantId:tenant.id,staleMinutes,batchSize},type:QueryTypes.SELECT,transaction:tx});
    for(const row of rows)await sequelize.query(`INSERT INTO commerce.order_dispute_evidence_submission_events
-    (tenant_id,submission_id,event_type,detail) VALUES(:tenantId,:id,'provider_unknown',
-    'Dispatch lease expired before durable provider outcome; automatic resend disabled because adapter idempotency is not declared. Manual provider review required.')`,
-    {replacements:{tenantId:tenant.id,id:row.id},transaction:tx});
+    (tenant_id,submission_id,event_type,detail) VALUES(:tenantId,:id,'provider_unknown',:detail)`,
+    {replacements:{tenantId:tenant.id,id:row.id,detail:`Dispatch lease expired before durable provider outcome; automatic resend disabled because adapter idempotency is not declared. Manual provider review required. Snapshot SHA-256: ${row.snapshot_hash??"unavailable (legacy row)"}.`},transaction:tx});
    return rows.length;
   });scanned+=count;
  }catch(error){tenantErrors++;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",tenantId:tenant.id,error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}}
