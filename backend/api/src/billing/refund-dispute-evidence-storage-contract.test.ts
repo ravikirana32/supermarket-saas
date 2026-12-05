@@ -62,4 +62,13 @@ describe("refund dispute evidence storage gateway contract", () => {
     }
   });
 
+  it("releases the response reader lock after a stream read failure", async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) { controller.error(new Error("stream_failed")); }
+    });
+    const response = new Response(body, { headers: { "content-type": "application/json" } });
+    await expect(readBoundedStorageJsonObject(response)).rejects.toThrow("stream_failed");
+    expect(() => response.body!.getReader()).not.toThrow();
+  });
+
 });
