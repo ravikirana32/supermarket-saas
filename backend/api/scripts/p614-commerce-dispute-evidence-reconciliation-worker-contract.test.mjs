@@ -1,0 +1,11 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/commerce/dispute-provider-evidence-service.ts",import.meta.url),"utf8");
+const worker=fs.readFileSync(new URL("./commerce-dispute-evidence-reconciliation-worker.ts",import.meta.url),"utf8");
+const migration=fs.readFileSync(new URL("../../../database/migrations/202612050100-commerce-dispute-evidence-reconciliation-leases.sql",import.meta.url),"utf8");
+const rollback=fs.readFileSync(new URL("../../../database/migrations/rollback/202612050100-commerce-dispute-evidence-reconciliation-leases.rollback.sql",import.meta.url),"utf8");
+const api=JSON.parse(fs.readFileSync(new URL("../package.json",import.meta.url),"utf8"));
+const root=JSON.parse(fs.readFileSync(new URL("../../../package.json",import.meta.url),"utf8"));
+test("P614 provider reconciliation uses an expiring owner-token lease",()=>{assert.match(service,/reconciliation_lease_token=:token/);assert.match(service,/reconciliation_lease_expires_at=now\(\)\+interval '2 minutes'/);assert.match(service,/reconciliation_lease_token=NULL,reconciliation_lease_expires_at=NULL/);assert.match(migration,/reconciliation_lease_token UUID/);});
+test("P614 persists bounded attempts and capped retry scheduling",()=>{assert.match(migration,/reconcile_attempts INTEGER NOT NULL DEFAULT 0 CHECK\(reconcile_attempts BETWEEN 0 AND 10\)/);assert.match(service,/reconcile_attempts>=10 THEN NULL/);assert.match(service,/LEAST\(3600,300\*power\(2,LEAST\(reconcile_attempts-1,4\)\)\)/);});
+test("P614 worker polls only due referenced pending/unknown submissions",()=>{assert.match(worker,/status IN \('pending','unknown'\)/);assert.match(worker,/provider_submission_id IS NOT NULL/);assert.match(worker,/reconcile_attempts<10/);assert.match(worker,/reconcileCommerceOrderDisputeEvidenceSubmission\(/);});
+test("P614 commands and rollback are registered",()=>{assert.equal(api.scripts["commerce:dispute-evidence-reconciliation-worker"],"tsx scripts/commerce-dispute-evidence-reconciliation-worker.ts");assert.equal(root.scripts["commerce:dispute-evidence-reconciliation-worker"],"pnpm --dir backend/api commerce:dispute-evidence-reconciliation-worker");assert.match(rollback,/DROP COLUMN IF EXISTS reconciliation_lease_token/);});

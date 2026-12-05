@@ -1,4 +1,4 @@
-import {createHash} from "node:crypto";import {QueryTypes} from "sequelize";import {env} from "../config/env.js";import {sequelize} from "../db/index.js";import {withTenantTransaction} from "../tenancy/context.js";import {evaluateCommerceDisputeEvidenceReadiness} from "./dispute-evidence-readiness.js";import {parseEvidenceSubmissionAdapters,type EvidenceSubmissionAdapter} from "../billing/refund-dispute-evidence-submission-contract.js";import {submitEvidenceToProvider,lookupEvidenceSubmissionAtProvider} from "../billing/refund-dispute-evidence-provider-client.js";import {createAuditIntegrityP212Repository} from "../platform/audit-integrity-p212-repository.mjs";
+import {createHash,randomUUID} from "node:crypto";import {QueryTypes} from "sequelize";import {env} from "../config/env.js";import {sequelize} from "../db/index.js";import {withTenantTransaction} from "../tenancy/context.js";import {evaluateCommerceDisputeEvidenceReadiness} from "./dispute-evidence-readiness.js";import {parseEvidenceSubmissionAdapters,type EvidenceSubmissionAdapter} from "../billing/refund-dispute-evidence-submission-contract.js";import {submitEvidenceToProvider,lookupEvidenceSubmissionAtProvider} from "../billing/refund-dispute-evidence-provider-client.js";import {createAuditIntegrityP212Repository} from "../platform/audit-integrity-p212-repository.mjs";
 const fail=(code:string,statusCode=409):never=>{throw Object.assign(new Error(code),{statusCode});};const fingerprint=(v:unknown)=>createHash("sha256").update(JSON.stringify(v)).digest("hex");const governance=createAuditIntegrityP212Repository({db:sequelize as any,queryTypes:{SELECT:QueryTypes.SELECT}});
 function providerExecutor(tenantId:string,providerCode:string,actorId:string,baseUrl:string){const endpointOrigin=new URL(baseUrl).origin;return <T>(action:"provider.read"|"provider.write",operation:()=>Promise<T>)=>governance.executeProviderOperation({tenantId,providerCode,actorId,action,endpointOrigin},operation).then(result=>result.value as T);}
 function adapters():Record<string,EvidenceSubmissionAdapter>{try{return parseEvidenceSubmissionAdapters(env.REFUND_DISPUTE_EVIDENCE_SUBMISSION_ADAPTERS_JSON,env.NODE_ENV==="development");}catch{fail("COMMERCE_DISPUTE_EVIDENCE_ADAPTERS_INVALID",503);}}
@@ -29,7 +29,7 @@ export async function reconcileCommerceOrderDisputeEvidenceSubmission(tenantId:s
  if(note.trim().length<8)fail("COMMERCE_DISPUTE_EVIDENCE_RECONCILIATION_NOTE_REQUIRED",400);
  const claim=await withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`SELECT s.id,s.status,s.provider_code,s.provider_dispute_id,s.provider_submission_id,
-   d.id AS dispute_id,d.store_id FROM commerce.order_dispute_evidence_submissions s
+   s.reconciliation_lease_expires_at,s.reconcile_attempts,d.id AS dispute_id,d.store_id FROM commerce.order_dispute_evidence_submissions s
    JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
    WHERE s.tenant_id=:tenantId AND s.id=:id AND d.store_id=:storeId FOR UPDATE OF s,d`,
    {replacements:{tenantId,id:submissionId,storeId},type:QueryTypes.SELECT,transaction:tx});
@@ -37,9 +37,18 @@ export async function reconcileCommerceOrderDisputeEvidenceSubmission(tenantId:s
   const row=rows[0];
   if(!["pending","unknown"].includes(String(row.status)))fail("COMMERCE_DISPUTE_EVIDENCE_SUBMISSION_NOT_RECONCILABLE",409);
   if(!row.provider_submission_id)fail("PROVIDER_SUBMISSION_REFERENCE_UNAVAILABLE_MANUAL_REVIEW_REQUIRED",409);
+  if(row.reconciliation_lease_expires_at&&new Date(row.reconciliation_lease_expires_at).getTime()>Date.now())fail("COMMERCE_DISPUTE_EVIDENCE_RECONCILIATION_IN_PROGRESS",409);
   const adapter=adapters()[String(row.provider_code)];
   if(!adapter)fail("COMMERCE_DISPUTE_PROVIDER_ADAPTER_NOT_CONFIGURED",503);
-  return {row,adapter};
+  const leaseToken=randomUUID();
+  const claimed=await sequelize.query<any>(`UPDATE commerce.order_dispute_evidence_submissions
+   SET reconciliation_lease_token=:token,reconciliation_lease_expires_at=now()+interval '2 minutes',
+    reconcile_attempts=reconcile_attempts+1,last_reconciled_at=now(),next_reconcile_at=NULL,last_reconcile_error=NULL,updated_at=now()
+   WHERE tenant_id=:tenantId AND id=:id AND status IN ('pending','unknown')
+    AND (reconciliation_lease_expires_at IS NULL OR reconciliation_lease_expires_at<=now())
+   RETURNING reconcile_attempts`,{replacements:{tenantId,id:submissionId,token:leaseToken},type:QueryTypes.SELECT,transaction:tx});
+  if(!claimed.length)fail("COMMERCE_DISPUTE_EVIDENCE_RECONCILIATION_IN_PROGRESS",409);
+  return {row,adapter,leaseToken};
  });
  let result:any;
  try{
@@ -49,8 +58,13 @@ export async function reconcileCommerceOrderDisputeEvidenceSubmission(tenantId:s
  }catch(error:any){
   const reason=String(error?.message??"PROVIDER_EVIDENCE_STATUS_UNKNOWN").replace(/[\u0000-\u001f\u007f]/g," ").slice(0,240);
   await withTenantTransaction(tenantId,async tx=>{
-   await sequelize.query(`UPDATE commerce.order_dispute_evidence_submissions SET status='unknown',reason=:reason,updated_at=now()
-    WHERE tenant_id=:tenantId AND id=:id AND status IN ('pending','unknown')`,{replacements:{tenantId,id:submissionId,reason},transaction:tx});
+   const updated=await sequelize.query<any>(`UPDATE commerce.order_dispute_evidence_submissions
+    SET status='unknown',reason=:reason,last_reconcile_error=:reason,
+     next_reconcile_at=CASE WHEN reconcile_attempts>=10 THEN NULL ELSE now()+(LEAST(3600,300*power(2,LEAST(reconcile_attempts-1,4)))::int*interval '1 second') END,
+     reconciliation_lease_token=NULL,reconciliation_lease_expires_at=NULL,updated_at=now()
+    WHERE tenant_id=:tenantId AND id=:id AND status IN ('pending','unknown') AND reconciliation_lease_token=:token
+    RETURNING id`,{replacements:{tenantId,id:submissionId,reason,token:claim.leaseToken},type:QueryTypes.SELECT,transaction:tx});
+   if(!updated.length)return;
    await sequelize.query(`INSERT INTO commerce.order_dispute_evidence_submission_events(tenant_id,submission_id,event_type,status_code,provider_submission_id,detail,actor_user_id)
     VALUES(:tenantId,:id,'provider_unknown',:statusCode,:providerId,:detail,:actorId)`,
     {replacements:{tenantId,id:submissionId,statusCode:Number(error?.statusCode)||null,providerId:claim.row.provider_submission_id,detail:reason,actorId},transaction:tx});
@@ -59,10 +73,15 @@ export async function reconcileCommerceOrderDisputeEvidenceSubmission(tenantId:s
  }
  const status=result.outcome==="accepted"?"accepted":result.outcome==="rejected"?"rejected":result.outcome==="pending"?"pending":"unknown";
  return withTenantTransaction(tenantId,async tx=>{
-  await sequelize.query(`UPDATE commerce.order_dispute_evidence_submissions SET status=:status,http_status=:httpStatus,reason=:reason,
+  const updated=await sequelize.query<any>(`UPDATE commerce.order_dispute_evidence_submissions SET status=:status,http_status=:httpStatus,reason=:reason,
+   next_reconcile_at=CASE WHEN :status IN ('pending','unknown') AND reconcile_attempts<10 THEN now()+(LEAST(3600,300*power(2,LEAST(reconcile_attempts-1,4)))::int*interval '1 second') ELSE NULL END,
+   last_reconcile_error=CASE WHEN :status='unknown' THEN :reason ELSE NULL END,
+   reconciliation_lease_token=NULL,reconciliation_lease_expires_at=NULL,
    updated_at=now(),resolved_at=CASE WHEN :status IN ('accepted','rejected') THEN now() ELSE resolved_at END
-   WHERE tenant_id=:tenantId AND id=:id AND status IN ('pending','unknown')`,
-   {replacements:{tenantId,id:submissionId,status,httpStatus:result.statusCode,reason:result.reason},transaction:tx});
+   WHERE tenant_id=:tenantId AND id=:id AND status IN ('pending','unknown') AND reconciliation_lease_token=:token
+   RETURNING id`,
+   {replacements:{tenantId,id:submissionId,status,httpStatus:result.statusCode,reason:result.reason,token:claim.leaseToken},type:QueryTypes.SELECT,transaction:tx});
+  if(!updated.length)fail("COMMERCE_DISPUTE_EVIDENCE_RECONCILIATION_LEASE_LOST",409);
   const eventType=status==="accepted"?"provider_accepted":status==="rejected"?"provider_rejected":status==="pending"?"provider_pending":"provider_unknown";
   await sequelize.query(`INSERT INTO commerce.order_dispute_evidence_submission_events(tenant_id,submission_id,event_type,status_code,provider_submission_id,detail,actor_user_id)
    VALUES(:tenantId,:id,:eventType,:statusCode,:providerId,:detail,:actorId)`,

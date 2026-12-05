@@ -319,7 +319,8 @@
     "test:p436-supplier-foreign-tax-identity": "node --test backend/api/scripts/p436-supplier-foreign-tax-identity-contract.test.mjs",
     "test:p438-supplier-tds-document-storage": "node --test backend/api/scripts/p438-supplier-tds-secure-document-storage-contract.test.mjs",
     "test:p440-supplier-invoice-match-exceptions": "node --test backend/api/scripts/p440-supplier-invoice-match-exceptions-contract.test.mjs",
-    "commerce:chargeback-posting-worker": "pnpm --dir backend/api commerce:chargeback-posting-worker"
+    "commerce:chargeback-posting-worker": "pnpm --dir backend/api commerce:chargeback-posting-worker",
+    "commerce:dispute-evidence-reconciliation-worker": "pnpm --dir backend/api commerce:dispute-evidence-reconciliation-worker"
   },
   "devDependencies": {
     "turbo": "^2.3.0",

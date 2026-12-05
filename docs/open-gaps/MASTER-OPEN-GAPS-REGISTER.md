@@ -3057,3 +3057,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P613 implementation update — Scheduled commerce chargeback posting worker
 - Added a dedicated worker process that scans active tenants and delegates due reserve/release/write-off events to the existing idempotent lease-fenced posting service. Added bounded configuration, one-shot execution, graceful shutdown, per-tenant error isolation, package commands and runbook.
 - GAP-139 remains PARTIAL; no gap count/status promotion is made. Worker runtime, PostgreSQL/RLS, multi-worker concurrency, finance and provider acceptance remain outstanding.
+
+
+## P614 implementation update — Commerce dispute evidence reconciliation governance
+- Added durable tenant-scoped reconciliation leases and owner-token fencing for provider evidence status lookups. Added reconciliation attempt history fields, capped retry scheduling and a ten-attempt automatic ceiling; pending/unknown records remain available for manual review.
+- GAP-139 remains PARTIAL; no gap count/status promotion is made. PostgreSQL/RLS, multi-worker, provider sandbox, API/build/browser and finance acceptance remain outstanding.

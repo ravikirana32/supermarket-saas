@@ -1315,3 +1315,11 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Delegate to existing row-lock/lease-fenced posting logic; preserve reserve prerequisite, retry budget, capped backoff and dead-letter controls.
 - Provide bounded poll/batch configuration, one-shot mode, graceful shutdown and per-tenant failure isolation.
 - Provider webhooks remain authoritative for dispute outcomes. GAP-139 remains PARTIAL pending runtime, finance and provider acceptance.
+
+
+## P614 delivered scope
+- Add tenant-scoped two-minute lease fencing to commerce order-dispute evidence status reconciliation.
+- Reject concurrent operator/worker provider lookups; only the lease owner may persist a result.
+- Persist reconciliation attempt count, last reconciliation time/error and next due time.
+- Apply capped retry backoff and stop automatic polling after ten attempts while retaining manual review.
+- GAP-139 remains PARTIAL pending PostgreSQL/RLS, multi-worker, provider and finance acceptance.

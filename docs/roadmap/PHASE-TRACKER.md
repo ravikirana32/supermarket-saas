@@ -3736,3 +3736,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P613 implementation update — 2026-12-05
 - Added a dedicated scheduled commerce chargeback posting worker with active-tenant iteration, bounded polling/batch configuration, one-shot execution, graceful shutdown and per-tenant error isolation.
 - Added package commands, operational runbook and source contract. Contract authored, not executed; GAP-139 remains PARTIAL.
+
+
+## Section F — P614 implementation update — 2026-12-05
+- Added durable expiring leases and bounded retry scheduling to commerce dispute evidence provider reconciliation. Manual and scheduled operations share the same owner-token fenced service path.
+- Pending/unknown lookups use capped backoff and stop automatic polling after ten attempts; provider status remains authoritative. Contract authored, not executed; GAP-139 remains PARTIAL.

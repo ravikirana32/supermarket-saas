@@ -2453,3 +2453,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added a dedicated bounded polling worker for active tenants, delegating chargeback reserve/release/write-off posting to the existing lease-fenced idempotent service.
 - Added API/root package commands, one-shot mode, bounded polling/batch settings, graceful shutdown, per-tenant error isolation and an operational runbook.
 - Provider dispute webhooks remain authoritative for won/lost outcomes. GAP-139 remains PARTIAL pending worker/runtime, PostgreSQL/RLS, finance and provider acceptance.
+
+
+## P614 — Commerce dispute evidence reconciliation leases
+- Added durable tenant-scoped expiring leases to provider evidence status reconciliation. Manual and scheduled reconciliation share the same lease-fenced service path.
+- Reconciliation attempts now have bounded retry scheduling and a ten-attempt automatic ceiling; pending/unknown provider outcomes remain visible for manual review after the ceiling.
+- GAP-139 remains PARTIAL pending worker runtime, PostgreSQL/RLS, multi-worker, provider and finance acceptance.
