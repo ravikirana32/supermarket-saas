@@ -232,16 +232,34 @@ export async function listCustomerOrderDisputes(tenantId:string,userId:string,or
 }
 
 export async function listStoreDisputeEvidenceManualReview(tenantId:string,storeId:string,limit=50){
- return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
-  SELECT s.id AS "submissionId",s.dispute_id AS "disputeId",o.order_number AS "orderNumber",
-   d.provider_code AS "providerCode",d.provider_dispute_id AS "providerDisputeId",
-   d.evidence_due_at AS "evidenceDueAt",s.status,s.provider_submission_id AS "providerSubmissionId",
-   s.http_status AS "httpStatus",s.reason,s.request_snapshot_sha256 AS "requestSnapshotSha256",
-   s.submitted_by AS "submittedBy",s.created_at AS "createdAt",s.updated_at AS "updatedAt"
-  FROM commerce.order_dispute_evidence_submissions s
-  JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
-  JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
-  WHERE s.tenant_id=:tenantId AND d.store_id=:storeId AND s.status='unknown'
-  ORDER BY d.evidence_due_at NULLS LAST,s.updated_at DESC,s.id DESC LIMIT :limit`,
-  {replacements:{tenantId,storeId,limit},type:QueryTypes.SELECT,transaction:tx}));
+ return withTenantTransaction(tenantId,async tx=>{
+  const scope={tenantId,storeId};
+  const summaryRows=await sequelize.query<any>(`
+   SELECT count(*)::int AS "total",
+    count(*) FILTER(WHERE d.evidence_due_at<now())::int AS "overdue",
+    count(*) FILTER(WHERE d.evidence_due_at>=now() AND d.evidence_due_at<now()+interval '24 hours')::int AS "dueWithin24Hours",
+    count(*) FILTER(WHERE s.request_snapshot_sha256 IS NULL)::int AS "legacyWithoutSnapshot",
+    count(*) FILTER(WHERE s.request_snapshot_sha256 IS NOT NULL)::int AS "snapshotBacked",
+    min(s.updated_at) AS "oldestUpdatedAt"
+   FROM commerce.order_dispute_evidence_submissions s
+   JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
+   WHERE s.tenant_id=:tenantId AND d.store_id=:storeId AND s.status='unknown'`,
+   {replacements:scope,type:QueryTypes.SELECT,transaction:tx});
+  const items=await sequelize.query<any>(`
+   SELECT s.id AS "submissionId",s.dispute_id AS "disputeId",o.order_number AS "orderNumber",
+    d.provider_code AS "providerCode",d.provider_dispute_id AS "providerDisputeId",
+    d.evidence_due_at AS "evidenceDueAt",s.status,s.provider_submission_id AS "providerSubmissionId",
+    s.http_status AS "httpStatus",s.reason,s.request_snapshot_sha256 AS "requestSnapshotSha256",
+    s.submitted_by AS "submittedBy",s.created_at AS "createdAt",s.updated_at AS "updatedAt",
+    (d.evidence_due_at IS NOT NULL AND d.evidence_due_at<now()) AS "deadlinePassed",
+    (d.evidence_due_at IS NOT NULL AND d.evidence_due_at>=now() AND d.evidence_due_at<now()+interval '24 hours') AS "deadlineWithin24Hours",
+    (s.request_snapshot_sha256 IS NULL) AS "legacyWithoutSnapshot"
+   FROM commerce.order_dispute_evidence_submissions s
+   JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
+   JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+   WHERE s.tenant_id=:tenantId AND d.store_id=:storeId AND s.status='unknown'
+   ORDER BY d.evidence_due_at NULLS LAST,s.updated_at DESC,s.id DESC LIMIT :limit`,
+   {replacements:{...scope,limit},type:QueryTypes.SELECT,transaction:tx});
+  return {summary:summaryRows[0]??{total:0,overdue:0,dueWithin24Hours:0,legacyWithoutSnapshot:0,snapshotBacked:0,oldestUpdatedAt:null},items};
+ });
 }
