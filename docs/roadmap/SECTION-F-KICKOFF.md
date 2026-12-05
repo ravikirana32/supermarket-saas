@@ -1673,3 +1673,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Provider dispatch reads back the persisted JSONB request snapshot and validates its canonical SHA-256 digest before outbound I/O. Integrity mismatch is quarantined as unknown/manual review with an append-only event; provider I/O is suppressed.
 - Source contract authored, not executed. PostgreSQL/RLS, build/typecheck, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
 - Next phase: P703.
+
+
+## Section F — P703 delivered scope
+- Idempotent evidence-submission replay now verifies the stored request snapshot and canonical SHA-256 digest before returning a prior result. Corrupt snapshots fail closed; legacy submissions without snapshots are routed to manual review rather than silently treated as replay-safe.
+- Source contract authored, not executed. PostgreSQL/RLS, typecheck/build, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P704.

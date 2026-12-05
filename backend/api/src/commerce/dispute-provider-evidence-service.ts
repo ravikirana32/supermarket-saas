@@ -14,8 +14,13 @@ export async function submitCommerceOrderDisputeEvidence(tenantId:string,storeId
   const requestSnapshotJson=JSON.stringify(requestSnapshot);
   if(Buffer.byteLength(requestSnapshotJson,"utf8")>262144)fail("COMMERCE_DISPUTE_EVIDENCE_REQUEST_SNAPSHOT_TOO_LARGE",413);
   const requestSnapshotSha256=snapshotFingerprint(requestSnapshot);
-  const prior=await sequelize.query<any>(`SELECT id,status,request_fingerprint AS fingerprint,provider_submission_id AS "providerSubmissionId",http_status AS "httpStatus",reason FROM commerce.order_dispute_evidence_submissions WHERE tenant_id=:tenantId AND idempotency_key=:key FOR UPDATE`,{replacements:{tenantId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
-  if(prior.length){if(prior[0].fingerprint!==fp)fail("COMMERCE_DISPUTE_EVIDENCE_IDEMPOTENCY_CONFLICT",409);return {existing:prior[0]};}
+  const prior=await sequelize.query<any>(`SELECT id,status,request_fingerprint AS fingerprint,request_snapshot AS "requestSnapshot",request_snapshot_sha256 AS "requestSnapshotSha256",provider_submission_id AS "providerSubmissionId",http_status AS "httpStatus",reason FROM commerce.order_dispute_evidence_submissions WHERE tenant_id=:tenantId AND idempotency_key=:key FOR UPDATE`,{replacements:{tenantId,key:input.idempotencyKey},type:QueryTypes.SELECT,transaction:tx});
+  if(prior.length){
+   if(prior[0].fingerprint!==fp)fail("COMMERCE_DISPUTE_EVIDENCE_IDEMPOTENCY_CONFLICT",409);
+   if(prior[0].requestSnapshot===null||prior[0].requestSnapshotSha256===null)fail("COMMERCE_DISPUTE_EVIDENCE_LEGACY_SNAPSHOT_MANUAL_REVIEW_REQUIRED",409);
+   if(snapshotFingerprint(prior[0].requestSnapshot)!==String(prior[0].requestSnapshotSha256))fail("COMMERCE_DISPUTE_EVIDENCE_REQUEST_SNAPSHOT_INTEGRITY_FAILED",409);
+   return {existing:prior[0]};
+  }
   const inserted=await sequelize.query<any>(`INSERT INTO commerce.order_dispute_evidence_submissions(tenant_id,dispute_id,provider_code,provider_dispute_id,idempotency_key,request_fingerprint,request_snapshot,request_snapshot_sha256,status,submitted_by) VALUES(:tenantId,:disputeId,:providerCode,:providerDisputeId,:key,:fp,CAST(:requestSnapshot AS jsonb),:requestSnapshotSha256,'dispatching',:actorId) RETURNING id,request_snapshot AS "requestSnapshot",request_snapshot_sha256 AS "requestSnapshotSha256"`,{replacements:{tenantId,disputeId,providerCode:d.provider_code,providerDisputeId:d.provider_dispute_id,key:input.idempotencyKey,fp,requestSnapshot:requestSnapshotJson,requestSnapshotSha256,actorId},type:QueryTypes.SELECT,transaction:tx});
   await sequelize.query(`INSERT INTO commerce.order_dispute_evidence_submission_events(tenant_id,submission_id,event_type,detail,actor_user_id) VALUES(:tenantId,:id,'dispatch_started','Provider evidence submission started',:actorId)`,{replacements:{tenantId,id:inserted[0].id,actorId},transaction:tx});return {id:inserted[0].id,adapter,requestSnapshot:inserted[0].requestSnapshot,requestSnapshotSha256:String(inserted[0].requestSnapshotSha256),fp};
  });

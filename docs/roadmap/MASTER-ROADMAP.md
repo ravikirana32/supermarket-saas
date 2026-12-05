@@ -2602,3 +2602,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Provider dispatch now reads back the JSONB request snapshot and verifies its canonical SHA-256 digest before outbound I/O. Integrity mismatch transitions the claim to unknown/manual review with an append-only diagnostic event; no provider call is made.
 - Source contract authored, not executed. PostgreSQL/RLS, build/typecheck, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
 - Next phase: P703.
+
+
+## Section F — P703 delivered scope
+- Idempotent evidence-submission replay now verifies the stored request snapshot and canonical SHA-256 digest before returning a prior result. Corrupt snapshots fail closed; legacy submissions without snapshots are routed to manual review rather than silently treated as replay-safe.
+- Source contract authored, not executed. PostgreSQL/RLS, typecheck/build, concurrency and provider sandbox acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P704.
