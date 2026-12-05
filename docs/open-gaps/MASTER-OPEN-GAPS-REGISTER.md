@@ -3185,3 +3185,16 @@ Provider event IDs now reject C0, DEL and C1 control characters before synchroni
 
 ## P646 source delivery note — 2026-12-05
 Provider amountMinor JSON numbers must be safe integers before format and stored-identity validation, avoiding acceptance of imprecise numeric representations. No GAP classifications change; provider compatibility and runtime acceptance remain deferred.
+
+
+## P647 source delivery note — 2026-12-05
+Provider responses with malformed/negative Content-Length or declared sizes above the 64 KiB cap are cancelled before validation errors are raised. No GAP classifications change; runtime acceptance remains deferred.
+
+## P648 source delivery note — 2026-12-05
+Non-successful provider HTTP response bodies are cancelled before the worker raises a bounded HTTP error. No GAP classifications change; provider/runtime acceptance remains deferred.
+
+## P649 source delivery note — 2026-12-05
+Provider response bodies rejected by media-type validation are cancelled before returning the content-type error. No GAP classifications change; provider/runtime acceptance remains deferred.
+
+## P650 source delivery note — 2026-12-05
+The bounded provider response reader lock is released in a finally block on all paths. No GAP classifications change; runtime acceptance remains deferred.
