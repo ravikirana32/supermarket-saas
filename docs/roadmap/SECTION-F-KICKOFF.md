@@ -1499,3 +1499,24 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Unsafe JavaScript numeric amountMinor values are rejected before string-based minor-unit format and identity validation.
 - Source contract authored, not executed; provider and runtime acceptance remain owner-deferred. No global GAP classifications changed.
 - Next phase: P647.
+
+
+## Section F — P647 delivered scope
+- Cancel provider response streams for malformed/negative Content-Length and declared bodies above the response limit.
+- Source contract authored, not executed. Runtime/provider acceptance remains owner-deferred; no global GAP classifications changed.
+- Next phase: P648.
+
+## Section F — P648 delivered scope
+- Cancel non-successful provider HTTP response bodies before emitting the bounded HTTP error.
+- Source contract authored, not executed. Runtime/provider acceptance remains owner-deferred; no global GAP classifications changed.
+- Next phase: P649.
+
+## Section F — P649 delivered scope
+- Cancel provider response bodies rejected by media-type validation before returning the content-type error.
+- Source contract authored, not executed. Runtime/provider acceptance remains owner-deferred; no global GAP classifications changed.
+- Next phase: P650.
+
+## Section F — P650 delivered scope
+- Release the bounded provider response reader lock in a finally block to ensure deterministic stream resource cleanup.
+- Source contract authored, not executed. Runtime/provider acceptance remains owner-deferred; no global GAP classifications changed.
+- Next phase: P651.
