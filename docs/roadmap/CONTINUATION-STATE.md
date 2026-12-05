@@ -5,7 +5,7 @@ Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P730
 Latest known commit: 871f93376ab49230c3583a4a1522e1379aa1708f
-Next product phase: P733
+Next product phase: P734
 
 ## Latest continuation delta — P730–P731
 - P695 requires exact provider submission ID matching on successful status lookups.
@@ -1543,3 +1543,8 @@ Next product phase: P733
 - Added an expiring database lease with unique process ownership, renewal at poll and batch boundaries, and lease-owner fencing on checkpoint writes. Expired leases permit crash recovery by a replacement worker.
 - Corrected and tested durable cursor restoration before the first tenant query. Migration/rollback and source contract committed; tests and database/runtime acceptance remain owner-deferred.
 - No GAP status promotion. Next phase: P733.
+
+## P733 checkpoint
+- Graceful shutdown and one-shot completion release the checkpoint lease only for the current instance owner; abrupt termination remains recoverable through lease expiry. Heartbeat reports configured lease duration.
+- Source contract authored, not executed. Shutdown/runtime, DB, concurrency, build and production acceptance remain owner-deferred. No GAP status promotion.
+- Next phase: P734.

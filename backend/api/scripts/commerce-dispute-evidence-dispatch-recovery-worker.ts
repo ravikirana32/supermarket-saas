@@ -15,11 +15,18 @@ process.once("SIGINT",()=>{running=false;});process.once("SIGTERM",()=>{running=
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 let tenantCursor:string|null=null;
 let cursorLoaded=false;
+let leaseAcquired=false;
 const checkpointKey="commerce-dispute-evidence-dispatch-recovery";
 const workerInstanceId=String(process.pid)+":"+randomUUID();
 async function acquireOrRenewLease(){
  const rows=await sequelize.query("UPDATE commerce.commerce_worker_checkpoints SET lease_owner=:owner,lease_expires_at=now()+make_interval(secs => :leaseSeconds),updated_at=now() WHERE worker_key=:workerKey AND (lease_owner IS NULL OR lease_expires_at<=now() OR lease_owner=:owner) RETURNING worker_key",{replacements:{owner:workerInstanceId,leaseSeconds:checkpointLeaseSeconds,workerKey:checkpointKey},type:QueryTypes.SELECT});
  if(!rows.length)throw new Error("COMMERCE_DISPUTE_EVIDENCE_RECOVERY_LEASE_HELD");
+ leaseAcquired=true;
+}
+async function releaseWorkerLease(){
+ if(!leaseAcquired)return;
+ await sequelize.query("UPDATE commerce.commerce_worker_checkpoints SET lease_owner=NULL,lease_expires_at=NULL,updated_at=now() WHERE worker_key=:workerKey AND lease_owner=:owner",{replacements:{workerKey:checkpointKey,owner:workerInstanceId}});
+ leaseAcquired=false;
 }
 async function loadTenantCursor(){
  const rows=await sequelize.query<{last_tenant_id:string|null}>(`SELECT last_tenant_id::text AS last_tenant_id FROM commerce.commerce_worker_checkpoints WHERE worker_key=:workerKey`,{replacements:{workerKey:checkpointKey},type:QueryTypes.SELECT});
@@ -72,7 +79,7 @@ async function runOnce(){
   if(globalBatchLimitReached)break;
   if(tenants.length<tenantPageSize){tenantCursor=null;await saveTenantCursor();break;}
  }
- const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,staleMinutes};
+ const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,checkpointLeaseSeconds,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,staleMinutes};
  process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");
 }
-try{do{try{await runOnce();}catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}if(!once&&running)await sleep(pollMs);}while(!once&&running);}finally{await sequelize.close();}
+try{do{try{await runOnce();}catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}if(!once&&running)await sleep(pollMs);}while(!once&&running);}finally{try{await releaseWorkerLease();}finally{await sequelize.close();}}

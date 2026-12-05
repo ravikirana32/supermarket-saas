@@ -288,7 +288,8 @@
     "test:p729-dispatch-recovery-global-batch-cap": "node --test scripts/p729-dispatch-recovery-global-batch-cap.test.mjs",
     "test:p730-dispatch-recovery-fair-tenant-cursor": "node --test scripts/p730-dispatch-recovery-fair-tenant-cursor.test.mjs",
     "test:p731-dispatch-recovery-durable-cursor": "node --test scripts/p731-dispatch-recovery-durable-cursor.test.mjs",
-    "test:p732-dispatch-recovery-worker-lease": "node --test scripts/p732-dispatch-recovery-worker-lease.test.mjs"
+    "test:p732-dispatch-recovery-worker-lease": "node --test scripts/p732-dispatch-recovery-worker-lease.test.mjs",
+    "test:p733-dispatch-recovery-lease-release": "node --test scripts/p733-dispatch-recovery-lease-release.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

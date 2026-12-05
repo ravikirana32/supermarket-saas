@@ -2786,3 +2786,10 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Corrected the P731 integration boundary by invoking checkpoint restoration before the first tenant query; P732 regression coverage asserts this startup ordering.
 - Added lease migration/rollback and source contracts. Contracts authored, not executed. PostgreSQL locking/lease expiry, multi-instance races, migration/rollback, worker runtime, TypeScript build and production scheduler acceptance remain owner-deferred. No global GAP classifications promoted.
 - Next phase: P733.
+
+
+## Section F — P733 delivered scope
+- Added graceful lease release for the commerce dispute-evidence recovery worker. On normal shutdown and one-shot completion, the process clears the checkpoint lease only when the stored owner still matches its unique instance ID; abrupt termination remains covered by lease expiry/takeover.
+- Recovery heartbeat now reports the configured lease duration. Lease-release logic is guarded so a process that never acquired or has already lost the lease cannot clear another worker's ownership.
+- Added P733 source-contract coverage and package test command. Contract authored, not executed. Signal/shutdown runtime, DB connectivity failure behavior, PostgreSQL concurrency, build and production scheduler acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P734.
