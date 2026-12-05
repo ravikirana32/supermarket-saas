@@ -3977,3 +3977,23 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P665 implementation update — 2026-12-05
 - Added source contract coverage for stable, bounded malformed-JSON diagnostics.
 - Contract authored, not executed. No GAP status changes.
+
+## Section F — P666 implementation update — 2026-12-05
+- Canonical event hashes now use persisted dispute/payment identity and financial values as fallbacks when optional provider fields are omitted.
+- Source contract authored, not executed. Provider compatibility and local validation remain owner-deferred. No GAP status changes.
+
+## Section F — P667 implementation update — 2026-12-05
+- Optional amountMinor and currencyCode provider fields now require scalar JSON types before format and identity validation; arrays/objects cannot pass through String coercion.
+- Source contract authored, not executed. Provider compatibility and local validation remain owner-deferred. No GAP status changes.
+
+## Section F — P668 implementation update — 2026-12-05
+- Updated Snapshot.amountMinor to string | number to match accepted JSON representations while preserving runtime safe-integer validation.
+- Source contract authored, not executed. Typecheck/build remains owner-deferred. No GAP status changes.
+
+## Section F — P669 implementation update — 2026-12-05
+- Added focused regression coverage for canonical uppercase currency typing and stored-currency identity matching.
+- Contract authored, not executed. No GAP status changes.
+
+## Section F — P670 implementation update — 2026-12-05
+- Added focused regression coverage for safe integer numbers, bounded decimal strings and persisted amount identity.
+- Contract authored, not executed. No GAP status changes.
