@@ -1531,3 +1531,19 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added a consolidated regression contract for provider snapshot financial identity, supported dispute statuses and timestamp-skew validation.
 - Contract authored, not executed; provider compatibility and runtime acceptance remain owner-deferred. No global GAP classifications changed.
 - Next phase: P653.
+
+
+## Section F — P653 delivered scope
+- Centralized best-effort response cancellation so cancellation errors do not overwrite the primary provider validation/transport error.
+- Source contract authored, not executed; runtime acceptance remains owner-deferred. No global GAP classifications changed.
+- Next phase: P654.
+
+## Section F — P654 delivered scope
+- Provider response streams are cancelled after read failures/oversized payloads and their reader locks are always released.
+- Source contract authored, not executed; runtime acceptance remains owner-deferred. No global GAP classifications changed.
+- Next phase: P655.
+
+## Section F — P655 delivered scope
+- Content-Length headers must be decimal digit strings and safe integers before declared-size checks.
+- Source contract authored, not executed; provider compatibility remains owner-deferred. No global GAP classifications changed.
+- Next phase: P656.
