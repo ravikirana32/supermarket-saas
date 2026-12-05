@@ -3042,3 +3042,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P610 implementation update — Chargeback reserve and terminal-outcome integrity
 - Extended the existing chargeback posting integrity audit with reserve/terminal lifecycle correlation, including missing reserve, reserve-not-posted, amount/currency mismatch and conflicting won/lost terminal outcome diagnostics.
 - Audit is read-only and tenant-scoped. GAP-139 remains PARTIAL; no gap count/status promotion is made. PostgreSQL/RLS, finance, API/UI, build and provider acceptance remain outstanding.
+
+
+## P611 implementation update — Dispute-to-chargeback posting reconciliation
+- Extended the chargeback integrity projection to audit provider dispute records directly, detecting missing/unposted expected terminal journals and terminal financial postings inconsistent with provider dispute status.
+- Findings are returned by the existing tenant-scoped finance integrity endpoint. GAP-139 remains PARTIAL; no gap count/status promotion is made. PostgreSQL/RLS, finance, API/UI, build and provider acceptance remain outstanding.

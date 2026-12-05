@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-04
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P610
-Latest known commit: P610 — see current main branch head
-Next product phase: P611
+Latest completed product phase at this checkpoint: P611
+Latest known commit: P611 — see current main branch head
+Next product phase: P612
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -998,3 +998,9 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Extended the chargeback posting integrity audit to correlate terminal outbox entries with reserve postings, detect missing/unposted reserves, amount/currency drift and contradictory won/lost terminal outcomes.
 - Audit remains read-only. GAP-139 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS, finance, API/UI, build and provider acceptance remain deferred.
 - Next phase: P611. Continue from current main without replaying earlier phases.
+
+
+## P611 checkpoint
+- Extended the chargeback finance integrity audit to start from provider dispute records, finding missing or unposted expected terminal journals and terminal financial outcomes inconsistent with provider dispute status.
+- Findings are exposed through the existing tenant-scoped finance integrity endpoint. Audit remains read-only. GAP-139 remains PARTIAL. Contract authored, not executed; PostgreSQL/RLS, finance, API/UI, build and provider acceptance remain deferred.
+- Next phase: P612. Continue from current main without replaying earlier phases.

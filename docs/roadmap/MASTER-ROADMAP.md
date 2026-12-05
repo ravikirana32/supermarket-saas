@@ -2436,3 +2436,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Extended the existing chargeback posting integrity projection to correlate terminal postings with their reserve outbox event.
 - Added detection for missing reserve events, terminal postings before reserve completion, reserve/terminal amount or currency drift, and contradictory won/lost financial outcomes.
 - Audit is read-only and tenant-scoped. GAP-139 remains PARTIAL pending PostgreSQL/RLS, finance, API/UI, build and provider acceptance.
+
+
+## P611 — Dispute-to-chargeback journal outcome reconciliation
+- Extended the existing chargeback integrity endpoint to start from commerce disputes as well as outbox rows, making missing expected terminal postings visible.
+- Detects won/lost disputes whose release/write-off journal is missing or not posted, terminal postings on nonterminal disputes, and provider-outcome/financial-outcome contradictions.
+- Read-only and tenant-scoped. GAP-139 remains PARTIAL pending PostgreSQL/RLS, finance, API/UI, build and provider acceptance.

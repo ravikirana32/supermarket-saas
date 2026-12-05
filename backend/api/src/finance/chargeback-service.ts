@@ -103,7 +103,8 @@ export async function retryCommerceChargebackPosting(tenantId:string,outboxId:st
 /** Read-only audit of chargeback outbox-to-ledger posting integrity. */
 export async function listCommerceChargebackPostingIntegrity(tenantId:string,limit=100){
  const take=Number.isInteger(limit)?Math.max(1,Math.min(100,limit)):100;
- return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
+ return withTenantTransaction(tenantId,async tx=>{
+ const postingIssues=await sequelize.query<any>(`
  SELECT o.id AS "outboxId",o.dispute_id AS "disputeId",o.event_type AS "eventType",
    o.status AS "outboxStatus",o.amount_minor::text AS "amountMinor",o.currency_code AS "currencyCode",
    cl.id AS "chargebackLedgerId",cl.journal_entry_id AS "journalEntryId",
@@ -142,5 +143,35 @@ export async function listCommerceChargebackPostingIntegrity(tenantId:string,lim
     OR (o.event_type<>'reserve' AND r.id IS NOT NULL AND (r.amount_minor<>o.amount_minor OR upper(trim(r.currency_code))<>upper(trim(o.currency_code))))
     OR opposite.id IS NOT NULL
  ORDER BY o.created_at DESC,o.id LIMIT :take`,
- {replacements:{tenantId,take},type:QueryTypes.SELECT,transaction:tx}));
+ {replacements:{tenantId,take},type:QueryTypes.SELECT,transaction:tx});
+ const disputeIssues=await sequelize.query<any>(`
+ SELECT NULL::uuid AS "outboxId",d.id AS "disputeId",NULL::text AS "eventType",NULL::text AS "outboxStatus",
+ d.amount_minor::text AS "amountMinor",d.currency_code AS "currencyCode",
+ NULL::uuid AS "chargebackLedgerId",NULL::uuid AS "journalEntryId",NULL::text AS "journalStatus",
+ NULL::text AS "journalSourceType",NULL::text AS "journalSourceId",
+ r.status AS "reserveStatus",r.amount_minor::text AS "reserveAmountMinor",r.currency_code AS "reserveCurrencyCode",
+ NULL::uuid AS "oppositeTerminalOutboxId",NULL::text AS "expectedDebitMinor",NULL::text AS "expectedCreditMinor",
+ NULL::text AS "totalDebitMinor",NULL::text AS "totalCreditMinor",0::int AS "lineCount",
+ ARRAY_REMOVE(ARRAY[
+ CASE WHEN d.status='won' AND w.id IS NULL THEN 'DISPUTE_WON_MISSING_RELEASE_POSTING' END,
+ CASE WHEN d.status='lost' AND l.id IS NULL THEN 'DISPUTE_LOST_MISSING_WRITEOFF_POSTING' END,
+ CASE WHEN d.status='won' AND w.id IS NOT NULL AND w.status<>'posted' THEN 'DISPUTE_WON_RELEASE_NOT_POSTED' END,
+ CASE WHEN d.status='lost' AND l.id IS NOT NULL AND l.status<>'posted' THEN 'DISPUTE_LOST_WRITEOFF_NOT_POSTED' END,
+ CASE WHEN d.status NOT IN ('won','lost') AND (w.id IS NOT NULL OR l.id IS NOT NULL) THEN 'NONTERMINAL_DISPUTE_HAS_TERMINAL_POSTING' END,
+ CASE WHEN d.status='won' AND l.id IS NOT NULL THEN 'DISPUTE_OUTCOME_CONFLICTS_WITH_WRITE_OFF' END,
+ CASE WHEN d.status='lost' AND w.id IS NOT NULL THEN 'DISPUTE_OUTCOME_CONFLICTS_WITH_RELEASE' END
+ ],NULL) AS "issueCodes"
+ FROM commerce.order_disputes d
+ LEFT JOIN finance.chargeback_posting_outbox r ON r.tenant_id=d.tenant_id AND r.dispute_id=d.id AND r.event_type='reserve'
+ LEFT JOIN finance.chargeback_posting_outbox w ON w.tenant_id=d.tenant_id AND w.dispute_id=d.id AND w.event_type='won_release'
+ LEFT JOIN finance.chargeback_posting_outbox l ON l.tenant_id=d.tenant_id AND l.dispute_id=d.id AND l.event_type='lost_writeoff'
+ WHERE d.tenant_id=:tenantId AND (
+ (d.status='won' AND (w.id IS NULL OR w.status<>'posted'))
+ OR (d.status='lost' AND (l.id IS NULL OR l.status<>'posted'))
+ OR (d.status NOT IN ('won','lost') AND (w.id IS NOT NULL OR l.id IS NOT NULL))
+ OR (d.status='won' AND l.id IS NOT NULL) OR (d.status='lost' AND w.id IS NOT NULL))
+ ORDER BY d.updated_at DESC,d.id LIMIT :take
+ `,{replacements:{tenantId,take},type:QueryTypes.SELECT,transaction:tx});
+ return [...postingIssues,...disputeIssues].slice(0,take);
+ });
 }

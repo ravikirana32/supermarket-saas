@@ -3721,3 +3721,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P610 implementation update — 2026-12-05
 - Extended the chargeback posting integrity audit to detect reserve/terminal lifecycle inconsistencies in addition to journal balancing errors.
 - Regression contract authored, not executed. GAP-139 remains PARTIAL; local PostgreSQL/RLS, finance, build/API/UI and provider acceptance remain deferred.
+
+
+## Section F — P611 implementation update — 2026-12-05
+- Extended chargeback integrity checks from outbox rows to provider dispute records so missing terminal outbox/journal events can be identified.
+- Added findings for unposted expected terminal journals and provider outcome versus financial posting conflicts. Contract authored, not executed; GAP-139 remains PARTIAL.
