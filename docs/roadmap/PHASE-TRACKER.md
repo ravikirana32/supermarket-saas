@@ -4302,3 +4302,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P743 implementation update — 2026-12-05
 - Tenant enumeration failures now use the shared stable failure classifier and appear as structured heartbeat diagnostics. Action-required enumeration failures elevate severity to critical; existing tenant warning thresholds are preserved.
 - Added P743 source-contract coverage and package command. Contract authored, not executed. Runtime and production acceptance remain owner-deferred.
+
+
+## Section F — P744 implementation update — 2026-12-05
+- Aligned the recovery heartbeat alert boolean with critical action-required tenant-enumeration failures, preventing a critical severity record from carrying a false alert flag.
+- Added P744 source-contract coverage and package command. Contract authored, not executed; runtime and alert routing remain owner-deferred.

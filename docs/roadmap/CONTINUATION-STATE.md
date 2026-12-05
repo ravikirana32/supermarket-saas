@@ -1609,3 +1609,9 @@ Next product phase: P740
 - Action-required enumeration failures elevate heartbeat severity to critical, while the existing tenant failure warning threshold and tenant-isolated per-code breakdown remain unchanged.
 - Added P743 source-contract coverage and package command. Contract authored, not executed. Runtime, PostgreSQL fault injection, TypeScript build, alert routing and production operations acceptance remain owner-deferred. No functional GAP status promoted.
 - Latest completed phase: P743. Next phase: P744.
+
+
+## Section F — P744 delivered scope
+- Corrected the recovery heartbeat alert boolean so action-required tenant-enumeration failures set both critical severity and the alert signal. Previously severity could be critical while the boolean alert remained false when tenant-level error volume was below threshold.
+- Preserved the existing threshold-based warning behavior for ordinary tenant failures. Added P744 source-contract coverage and package command. Contract authored, not executed; runtime, build, PostgreSQL fault injection and alert-routing acceptance remain owner-deferred. No functional GAP status promoted.
+- Latest completed phase: P744. Next phase: P745.

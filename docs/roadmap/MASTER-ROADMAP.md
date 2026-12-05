@@ -2858,3 +2858,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Expose structured classification for failures while enumerating active tenants in the dispute evidence dispatch recovery worker.
 - Ensure action-required enumeration failures elevate the heartbeat to critical without changing tenant-level warning thresholds.
 - Acceptance: focused source contract; local worker/runtime, database fault injection, build and alert-routing acceptance remain owner-deferred.
+
+
+## P744 — Recovery enumeration alert consistency
+- Ensure action-required tenant-enumeration failures set both critical severity and the heartbeat alert boolean, without changing threshold-based warning semantics.
+- Acceptance: focused source contract; runtime, build, PostgreSQL and alert-routing checks remain owner-deferred.

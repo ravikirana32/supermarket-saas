@@ -3545,3 +3545,7 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 
 ## P743 recovery operations note — 2026-12-05
 - Tenant enumeration failures are now surfaced with the shared recovery failure classification in poll heartbeats. Action-required enumeration failures produce critical severity. No GAP status or register count is promoted by this observability-only change.
+
+
+## P744 recovery alert consistency note — 2026-12-05
+- Critical action-required tenant-enumeration failures now also set the heartbeat alert boolean. No GAP status or count is promoted by this monitoring correction.
