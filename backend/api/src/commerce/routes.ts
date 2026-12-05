@@ -11,7 +11,7 @@ import {listStorePickupWindows,createStorePickupWindow,cancelStorePickupWindow} 
 import {env} from "../config/env.js";
 import {rateLimit} from "../security/rate-limit.js";
 import {verifyRefundDisputeWebhookSignature} from "../billing/refund-dispute-webhook-contract.js";
-import {syncCommerceOrderDisputeWebhook,listStoreOrderDisputes,getStoreOrderDispute,addOrderDisputeEvidence,transitionOrderDispute,listCustomerOrderDisputes} from "./dispute-service.js";
+import {syncCommerceOrderDisputeWebhook,listStoreOrderDisputes,getStoreOrderDispute,addOrderDisputeEvidence,transitionOrderDispute,listCustomerOrderDisputes,listStoreDisputeEvidenceManualReview} from "./dispute-service.js";
 import {submitCommerceOrderDisputeEvidence,reconcileCommerceOrderDisputeEvidenceSubmission} from "./dispute-provider-evidence-service.js";
 import {listAvailableDeliverySlots} from "../delivery/service.js";
 import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,quoteCartDelivery,checkoutCart,
@@ -612,4 +612,13 @@ commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/reconcil
 commerceRouter.get("/commerce/orders/:orderId/exchange-quotes/:quoteId/fulfilment-status",requireTenantPermission("commerce.order.read"),async(req,res,next)=>{
  try{const p=z.object({orderId:z.string().uuid(),quoteId:z.string().uuid()}).safeParse(req.params);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
  return res.json({data:await getCustomerOrderExchangeFulfilmentStatus(req.tenant!.tenantId,req.auth!.userId,p.data.orderId,p.data.quoteId)});}catch(e){return next(e);}
+});
+
+commerceRouter.get("/commerce/stores/:storeId/order-disputes/evidence/manual-review",resolveStoreContext,
+ requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
+ try{
+  const p=z.object({limit:z.coerce.number().int().min(1).max(100).default(50)}).strict().safeParse(req.query);
+  if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+  return res.json({data:await listStoreDisputeEvidenceManualReview(req.tenant!.tenantId,req.store!.id,p.data.limit)});
+ }catch(e){return next(e);}
 });

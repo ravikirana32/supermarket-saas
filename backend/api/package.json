@@ -271,7 +271,8 @@
     "test:p709-dispatch-recovery-snapshot-metrics": "node --test scripts/p709-dispatch-recovery-snapshot-metrics.test.mjs",
     "test:p710-dispatch-recovery-heartbeat": "node --test scripts/p710-dispatch-recovery-heartbeat.test.mjs",
     "test:p711-dispatch-recovery-tenant-enumeration": "node --test scripts/p711-dispatch-recovery-tenant-enumeration.test.mjs",
-    "test:p712-dispatch-recovery-tenant-pagination": "node --test scripts/p712-dispatch-recovery-tenant-pagination.test.mjs"
+    "test:p712-dispatch-recovery-tenant-pagination": "node --test scripts/p712-dispatch-recovery-tenant-pagination.test.mjs",
+    "test:p713-dispute-evidence-manual-review-api": "node --test scripts/p713-dispute-evidence-manual-review-api.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -225,3 +225,18 @@ export async function listCustomerOrderDisputes(tenantId:string,userId:string,or
    AND (:storeId IS NULL OR d.store_id=:storeId) ORDER BY d.opened_at DESC LIMIT 20`,
   {replacements:{tenantId,userId,orderId,storeId:storeId??null},type:QueryTypes.SELECT,transaction:tx}));
 }
+
+export async function listStoreDisputeEvidenceManualReview(tenantId:string,storeId:string,limit=50){
+ return withTenantTransaction(tenantId,tx=>sequelize.query<any>(`
+  SELECT s.id AS "submissionId",s.dispute_id AS "disputeId",o.order_number AS "orderNumber",
+   d.provider_code AS "providerCode",d.provider_dispute_id AS "providerDisputeId",
+   d.evidence_due_at AS "evidenceDueAt",s.status,s.provider_submission_id AS "providerSubmissionId",
+   s.http_status AS "httpStatus",s.reason,s.request_snapshot_sha256 AS "requestSnapshotSha256",
+   s.submitted_by AS "submittedBy",s.created_at AS "createdAt",s.updated_at AS "updatedAt"
+  FROM commerce.order_dispute_evidence_submissions s
+  JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
+  JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+  WHERE s.tenant_id=:tenantId AND d.store_id=:storeId AND s.status='unknown'
+  ORDER BY d.evidence_due_at NULLS LAST,s.updated_at DESC,s.id DESC LIMIT :limit`,
+  {replacements:{tenantId,storeId,limit},type:QueryTypes.SELECT,transaction:tx}));
+}
