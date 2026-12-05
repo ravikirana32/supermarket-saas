@@ -38,6 +38,9 @@ export async function readBoundedStorageJsonObject(
       }
       chunks.push(value);
     }
+  } catch (error) {
+    try { await reader.cancel(); } catch { /* Preserve the primary stream-read error. */ }
+    throw error;
   } finally {
     reader.releaseLock();
   }
