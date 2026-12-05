@@ -1344,3 +1344,10 @@ Next product phase: P700
 ## P675 checkpoint
 - Reconciled the repository README with the current Section F checkpoint and linked the aggregate contract command and provider polling runbook.
 - Latest completed phase: P675. Next phase: P676.
+
+## P700 checkpoint — 2026-12-05
+- Latest completed product phase: P700. Next phase: P701.
+- Added a tenant-scoped, bounded stale-dispatch recovery worker. Abandoned commerce dispute evidence rows transition from dispatching to unknown/manual review with append-only provider-unknown events. Database-time stale detection, SKIP LOCKED concurrency, tenant-level failure isolation, partial index and rollback are included.
+- Automatic resend is intentionally disabled: the adapter contract does not declare provider idempotency or lookup-by-idempotency-key, and the original request body is not immutably snapshotted. Do not replay until these prerequisites are implemented and verified.
+- Added package commands, source contract and operator runbook. Contract authored, not executed; PostgreSQL/RLS/concurrency/build/Superadmin/provider acceptance remains owner-deferred.
+- Section F remains incomplete; no GAP classifications promoted.

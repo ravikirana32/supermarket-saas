@@ -257,7 +257,9 @@
     "test:commerce-dispute-evidence-provider-contracts": "node --test scripts/p680-commerce-dispute-evidence-base-path-contract.test.mjs scripts/p683-commerce-dispute-evidence-provider-boundary-contract.test.mjs",
     "test:commerce-dispute-evidence-storage": "vitest run src/billing/refund-dispute-evidence-storage-contract.test.ts",
     "test:commerce-dispute-evidence-provider": "vitest run src/billing/refund-dispute-evidence-provider-client.test.ts",
-    "test:commerce-dispute-evidence-hardening": "vitest run src/commerce/dispute-evidence-readiness.test.ts src/billing/refund-dispute-evidence-storage-contract.test.ts src/billing/refund-dispute-evidence-provider-client.test.ts && node --test scripts/p680-commerce-dispute-evidence-base-path-contract.test.mjs scripts/p683-commerce-dispute-evidence-provider-boundary-contract.test.mjs scripts/p694-commerce-dispute-evidence-hardening-contract.test.mjs"
+    "test:commerce-dispute-evidence-hardening": "vitest run src/commerce/dispute-evidence-readiness.test.ts src/billing/refund-dispute-evidence-storage-contract.test.ts src/billing/refund-dispute-evidence-provider-client.test.ts && node --test scripts/p680-commerce-dispute-evidence-base-path-contract.test.mjs scripts/p683-commerce-dispute-evidence-provider-boundary-contract.test.mjs scripts/p694-commerce-dispute-evidence-hardening-contract.test.mjs",
+    "commerce:dispute-evidence-dispatch-recovery-worker": "tsx scripts/commerce-dispute-evidence-dispatch-recovery-worker.ts",
+    "test:commerce-dispute-evidence-dispatch-recovery-contract": "node --test scripts/commerce-dispute-evidence-dispatch-recovery-contract.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

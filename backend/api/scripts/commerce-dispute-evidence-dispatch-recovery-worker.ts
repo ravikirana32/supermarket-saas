@@ -1,0 +1,38 @@
+import {QueryTypes} from "sequelize";
+import {sequelize} from "../src/db/index.js";
+import {withTenantTransaction} from "../src/tenancy/context.js";
+const bounded=(v:string|undefined,d:number,min:number,max:number)=>{const n=Number(v??d);return Number.isFinite(n)?Math.min(Math.max(Math.trunc(n),min),max):d;};
+const pollMs=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_RECOVERY_POLL_MS,60000,10000,300000);
+const batchSize=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_RECOVERY_BATCH_SIZE,50,1,200);
+const staleMinutes=bounded(process.env.COMMERCE_DISPUTE_EVIDENCE_DISPATCH_STALE_MINUTES,10,2,120);
+const once=process.argv.includes("--once");let running=true;
+process.once("SIGINT",()=>{running=false;});process.once("SIGTERM",()=>{running=false;});
+const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
+async function runOnce(){
+ const tenants=await sequelize.query<{id:string}>("SELECT id FROM tenant.tenants WHERE status='active' ORDER BY id",{type:QueryTypes.SELECT});
+ let scanned=0,tenantErrors=0;
+ for(const tenant of tenants){try{
+  const count=await withTenantTransaction(tenant.id,async tx=>{
+   const rows=await sequelize.query<any>(`WITH stale AS (
+    SELECT id FROM commerce.order_dispute_evidence_submissions
+    WHERE tenant_id=:tenantId AND status='dispatching'
+     AND updated_at < now()-(:staleMinutes * interval '1 minute')
+    ORDER BY updated_at,id LIMIT :batchSize FOR UPDATE SKIP LOCKED
+   ), changed AS (
+    UPDATE commerce.order_dispute_evidence_submissions s
+    SET status='unknown',reason='DISPATCH_LEASE_EXPIRED_MANUAL_PROVIDER_REVIEW_REQUIRED',updated_at=now()
+    FROM stale WHERE s.tenant_id=:tenantId AND s.id=stale.id AND s.status='dispatching'
+    RETURNING s.id
+   ) SELECT id FROM changed`,
+   {replacements:{tenantId:tenant.id,staleMinutes,batchSize},type:QueryTypes.SELECT,transaction:tx});
+   for(const row of rows)await sequelize.query(`INSERT INTO commerce.order_dispute_evidence_submission_events
+    (tenant_id,submission_id,event_type,detail) VALUES(:tenantId,:id,'provider_unknown',
+    'Dispatch lease expired before durable provider outcome; automatic resend disabled because adapter idempotency is not declared. Manual provider review required.')`,
+    {replacements:{tenantId:tenant.id,id:row.id},transaction:tx});
+   return rows.length;
+  });scanned+=count;
+ }catch(error){tenantErrors++;process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",tenantId:tenant.id,error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}}
+ const summary={tenantCount:tenants.length,scanned,tenantErrors,staleMinutes};
+ if(scanned||tenantErrors)process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");
+}
+try{do{try{await runOnce();}catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",error:String(error instanceof Error?error.message:error).slice(0,160)})+"\n");}if(!once&&running)await sleep(pollMs);}while(!once&&running);}finally{await sequelize.close();}
