@@ -1,0 +1,7 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const worker=fs.readFileSync(new URL("./commerce-dispute-provider-poll-worker.ts",import.meta.url),"utf8");
+test("P658 rejects Unicode line and paragraph separators in provider event IDs",()=>{
+ assert.ok(worker.includes(String.raw`/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/.test(body.eventId)`));
+});
