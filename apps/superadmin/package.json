@@ -12,7 +12,8 @@
     "verify:p170-evidence-provider-ui": "node scripts/verify-p170-evidence-provider-ui.mjs",
     "test:p714-dispute-evidence-manual-review-ui": "node --test src/p714-dispute-evidence-manual-review-ui.test.mjs",
     "test:p715-dispute-evidence-reconciliation-detail-ui": "node --test src/p715-dispute-evidence-reconciliation-detail-ui.test.mjs",
-    "test:p716-dispute-evidence-manual-review-summary-ui": "node --test src/p716-dispute-evidence-manual-review-summary-ui.test.mjs"
+    "test:p716-dispute-evidence-manual-review-summary-ui": "node --test src/p716-dispute-evidence-manual-review-summary-ui.test.mjs",
+    "test:p717-dispute-evidence-manual-review-pagination-ui": "node --test src/p717-dispute-evidence-manual-review-pagination-ui.test.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",

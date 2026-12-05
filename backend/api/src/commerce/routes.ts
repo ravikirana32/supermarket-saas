@@ -617,8 +617,8 @@ commerceRouter.get("/commerce/orders/:orderId/exchange-quotes/:quoteId/fulfilmen
 commerceRouter.get("/commerce/stores/:storeId/order-disputes/evidence/manual-review",resolveStoreContext,
  requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
  try{
-  const p=z.object({limit:z.coerce.number().int().min(1).max(100).default(50)}).strict().safeParse(req.query);
+  const p=z.object({limit:z.coerce.number().int().min(1).max(100).default(50),cursor:z.string().uuid().optional()}).strict().safeParse(req.query);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
-  return res.json({data:await listStoreDisputeEvidenceManualReview(req.tenant!.tenantId,req.store!.id,p.data.limit)});
+  return res.json({data:await listStoreDisputeEvidenceManualReview(req.tenant!.tenantId,req.store!.id,p.data.limit,p.data.cursor)});
  }catch(e){return next(e);}
 });

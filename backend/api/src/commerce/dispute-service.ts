@@ -231,7 +231,7 @@ export async function listCustomerOrderDisputes(tenantId:string,userId:string,or
   {replacements:{tenantId,userId,orderId,storeId:storeId??null},type:QueryTypes.SELECT,transaction:tx}));
 }
 
-export async function listStoreDisputeEvidenceManualReview(tenantId:string,storeId:string,limit=50){
+export async function listStoreDisputeEvidenceManualReview(tenantId:string,storeId:string,limit=50,cursor?:string){
  return withTenantTransaction(tenantId,async tx=>{
   const scope={tenantId,storeId};
   const summaryRows=await sequelize.query<any>(`
@@ -258,8 +258,12 @@ export async function listStoreDisputeEvidenceManualReview(tenantId:string,store
    JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
    JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
    WHERE s.tenant_id=:tenantId AND d.store_id=:storeId AND s.status='unknown'
-   ORDER BY d.evidence_due_at NULLS LAST,s.updated_at DESC,s.id DESC LIMIT :limit`,
-   {replacements:{...scope,limit},type:QueryTypes.SELECT,transaction:tx});
-  return {summary:summaryRows[0]??{total:0,overdue:0,dueWithin24Hours:0,legacyWithoutSnapshot:0,snapshotBacked:0,oldestUpdatedAt:null},items};
+    AND (:cursor IS NULL OR s.id<CAST(:cursor AS uuid))
+   ORDER BY s.id DESC LIMIT :fetchLimit`,
+   {replacements:{...scope,cursor:cursor??null,fetchLimit:limit+1},type:QueryTypes.SELECT,transaction:tx});
+  const hasMore=items.length>limit;
+  const pageItems=hasMore?items.slice(0,limit):items;
+  return {summary:summaryRows[0]??{total:0,overdue:0,dueWithin24Hours:0,legacyWithoutSnapshot:0,snapshotBacked:0,oldestUpdatedAt:null},
+   items:pageItems,hasMore,nextCursor:hasMore?pageItems[pageItems.length-1]?.submissionId??null:null};
  });
 }
