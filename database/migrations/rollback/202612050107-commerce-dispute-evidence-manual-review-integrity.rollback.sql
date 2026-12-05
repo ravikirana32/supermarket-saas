@@ -1,0 +1,9 @@
+BEGIN;
+ALTER TABLE commerce.order_dispute_evidence_manual_reviews
+ DROP CONSTRAINT IF EXISTS order_dispute_evidence_manual_review_idempotency_pair_ck;
+ALTER TABLE commerce.order_dispute_evidence_manual_reviews
+ DROP CONSTRAINT IF EXISTS order_dispute_evidence_manual_reviews_actor_user_id_fkey;
+ALTER TABLE commerce.order_dispute_evidence_manual_reviews
+ ADD CONSTRAINT order_dispute_evidence_manual_reviews_actor_user_id_fkey
+ FOREIGN KEY(actor_user_id) REFERENCES identity.users(id) ON DELETE SET NULL;
+COMMIT;
