@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P632
-Latest known commit: e5d857dad9762f4d8e60a8d7a82154893e960ec6
-Next product phase: P642
+Latest completed product phase at this checkpoint: P642
+Latest known commit: 43840786d5a435cb7485b70364be1d519eba4416
+Next product phase: P643
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -95,6 +95,11 @@ Next product phase: P642
 ## P641 checkpoint
 - Provider snapshot amountMinor values, when supplied, must be non-negative integer minor-unit strings/numbers within the 18-digit bound and match the stored dispute amount. Supplied currency codes must be three-letter ISO-style codes and match the stored currency.
 - P641 source contract authored, not executed; configured provider field compatibility remains owner-deferred. No GAP status promotion.
+
+## P642 checkpoint
+- Corrected over-escaped regex character classes in provider polling validation for event-ID CR/LF rejection, integer minor-unit digits and explicit timestamp timezone offsets.
+- P636/P640/P641 contracts still need alignment with these corrected source expressions; next phase P643 should update those assertions and add a combined regression contract.
+- Source contracts are authored but not executed. Provider format compatibility, PostgreSQL/RLS, build and runtime acceptance remain owner-deferred. No GAP status promotion.
 
 ## Chat efficiency protocol
 1. Start from this file and the current `main` head.
