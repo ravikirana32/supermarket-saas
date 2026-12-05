@@ -3245,3 +3245,18 @@ Added a regression contract ensuring unconsumed provider extension fields do not
 
 ## P665 source delivery note — 2026-12-05
 Added a regression contract for stable malformed-JSON diagnostics. No GAP classifications change.
+
+## P666 source delivery note — 2026-12-05
+Canonical provider event hashes now use persisted dispute/payment identity and financial values when optional provider fields are omitted. No GAP classifications change; provider compatibility remains deferred.
+
+## P667 source delivery note — 2026-12-05
+Optional provider amount/currency fields now require scalar JSON types before validation, rejecting array/object coercion. No GAP classifications change; provider compatibility remains deferred.
+
+## P668 source delivery note — 2026-12-05
+Aligned the provider Snapshot amount type with accepted string-or-number JSON values. No GAP classifications change; local typecheck remains deferred.
+
+## P669 source delivery note — 2026-12-05
+Added regression coverage for strict canonical currency validation. No GAP classifications change.
+
+## P670 source delivery note — 2026-12-05
+Added regression coverage for safe numeric and bounded decimal-string amount validation. No GAP classifications change.
