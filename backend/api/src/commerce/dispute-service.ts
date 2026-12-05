@@ -201,7 +201,7 @@ export async function transitionOrderDispute(tenantId:string,storeId:string,acto
     WHERE tenant_id=:tenantId AND dispute_id=:id ORDER BY created_at,id`,
     {replacements:{tenantId,id:disputeId},type:QueryTypes.SELECT,transaction:tx});
    const readiness=evaluateCommerceDisputeEvidenceReadiness({reasonCode:rows[0].reason_code,fulfilmentMethod:rows[0].fulfilment_method,evidenceTypes:evidence.map((item:any)=>String(item.evidenceType)),evidenceDueAt:rows[0].evidence_due_at});
-   if(readiness.deadlinePassed)fail("DISPUTE_EVIDENCE_DEADLINE_PASSED",409);
+   if(readiness.deadlineInvalid)fail("DISPUTE_EVIDENCE_DEADLINE_INVALID",409);if(readiness.deadlinePassed)fail("DISPUTE_EVIDENCE_DEADLINE_PASSED",409);
    if(!readiness.ready)fail("DISPUTE_EVIDENCE_INCOMPLETE:"+readiness.missingEvidenceTypes.join(","),409);
   }
   await sequelize.query(`UPDATE commerce.order_disputes SET status=:status,updated_at=now()
