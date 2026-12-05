@@ -1488,3 +1488,14 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Provider snapshot currency values must be canonical uppercase three-letter codes before they can be compared with the stored dispute currency. This avoids silently accepting malformed casing at the provider boundary.
 - Source contract authored, not executed. Provider compatibility and local validation remain owner-deferred; no global GAP classifications changed.
 - Next phase: P645.
+
+
+## Section F — P645 delivered scope
+- Provider event IDs now reject C0, DEL and C1 control characters in addition to existing whitespace and length guards.
+- Source contracts authored, not executed; provider compatibility and local validation remain owner-deferred. No global GAP classifications changed.
+- Next phase: P646.
+
+## Section F — P646 delivered scope
+- Unsafe JavaScript numeric amountMinor values are rejected before string-based minor-unit format and identity validation.
+- Source contract authored, not executed; provider and runtime acceptance remain owner-deferred. No global GAP classifications changed.
+- Next phase: P647.
