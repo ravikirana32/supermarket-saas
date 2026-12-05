@@ -267,3 +267,38 @@ export async function listStoreDisputeEvidenceManualReview(tenantId:string,store
    items:pageItems,hasMore,nextCursor:hasMore?pageItems[pageItems.length-1]?.submissionId??null:null};
  });
 }
+
+export async function recordStoreDisputeEvidenceManualReview(tenantId:string,storeId:string,submissionId:string,actorId:string,input:{
+ action:"provider_contacted"|"awaiting_provider"|"evidence_corrected"|"escalated";note:string;
+}){
+ const note=input.note.trim();if(note.length<8||note.length>500)fail("DISPUTE_EVIDENCE_MANUAL_REVIEW_NOTE_REQUIRED",400);
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`SELECT s.id,s.status FROM commerce.order_dispute_evidence_submissions s
+   JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
+   WHERE s.tenant_id=:tenantId AND d.store_id=:storeId AND s.id=:submissionId FOR UPDATE OF s,d`,
+   {replacements:{tenantId,storeId,submissionId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)fail("COMMERCE_DISPUTE_EVIDENCE_SUBMISSION_NOT_FOUND",404);
+  if(rows[0].status!=="unknown")fail("COMMERCE_DISPUTE_EVIDENCE_MANUAL_REVIEW_REQUIRES_UNKNOWN_OUTCOME",409);
+  const inserted=await sequelize.query<any>(`INSERT INTO commerce.order_dispute_evidence_manual_reviews
+   (tenant_id,submission_id,actor_user_id,action,note) VALUES(:tenantId,:submissionId,:actorId,:action,:note)
+   RETURNING id,submission_id AS "submissionId",action,note,actor_user_id AS "actorUserId",created_at AS "createdAt"`,
+   {replacements:{tenantId,submissionId,actorId,action:input.action,note},type:QueryTypes.SELECT,transaction:tx});
+  return inserted[0];
+ });
+}
+export async function listStoreDisputeEvidenceManualReviewHistory(tenantId:string,storeId:string,submissionId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const owned=await sequelize.query<any>(`SELECT s.id FROM commerce.order_dispute_evidence_submissions s
+   JOIN commerce.order_disputes d ON d.id=s.dispute_id AND d.tenant_id=s.tenant_id
+   WHERE s.tenant_id=:tenantId AND d.store_id=:storeId AND s.id=:submissionId`,
+   {replacements:{tenantId,storeId,submissionId},type:QueryTypes.SELECT,transaction:tx});
+  if(!owned.length)fail("COMMERCE_DISPUTE_EVIDENCE_SUBMISSION_NOT_FOUND",404);
+  return sequelize.query<any>(`SELECT r.id,r.action,r.note,r.actor_user_id AS "actorUserId",
+   u.email AS "actorEmail",r.created_at AS "createdAt"
+   FROM commerce.order_dispute_evidence_manual_reviews r
+   LEFT JOIN identity.users u ON u.id=r.actor_user_id
+   WHERE r.tenant_id=:tenantId AND r.submission_id=:submissionId
+   ORDER BY r.created_at DESC,r.id DESC LIMIT 100`,
+   {replacements:{tenantId,submissionId},type:QueryTypes.SELECT,transaction:tx});
+ });
+}

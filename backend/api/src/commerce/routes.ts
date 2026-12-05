@@ -11,7 +11,7 @@ import {listStorePickupWindows,createStorePickupWindow,cancelStorePickupWindow} 
 import {env} from "../config/env.js";
 import {rateLimit} from "../security/rate-limit.js";
 import {verifyRefundDisputeWebhookSignature} from "../billing/refund-dispute-webhook-contract.js";
-import {syncCommerceOrderDisputeWebhook,listStoreOrderDisputes,getStoreOrderDispute,addOrderDisputeEvidence,transitionOrderDispute,listCustomerOrderDisputes,listStoreDisputeEvidenceManualReview} from "./dispute-service.js";
+import {syncCommerceOrderDisputeWebhook,listStoreOrderDisputes,getStoreOrderDispute,addOrderDisputeEvidence,transitionOrderDispute,listCustomerOrderDisputes,listStoreDisputeEvidenceManualReview,recordStoreDisputeEvidenceManualReview,listStoreDisputeEvidenceManualReviewHistory} from "./dispute-service.js";
 import {submitCommerceOrderDisputeEvidence,reconcileCommerceOrderDisputeEvidenceSubmission} from "./dispute-provider-evidence-service.js";
 import {listAvailableDeliverySlots} from "../delivery/service.js";
 import {getCustomerProfile,getOrCreateCart,addCartLine,updateCartLine,getCart,quoteCartDelivery,checkoutCart,
@@ -620,5 +620,22 @@ commerceRouter.get("/commerce/stores/:storeId/order-disputes/evidence/manual-rev
   const p=z.object({limit:z.coerce.number().int().min(1).max(100).default(50),cursor:z.string().uuid().optional()}).strict().safeParse(req.query);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.json({data:await listStoreDisputeEvidenceManualReview(req.tenant!.tenantId,req.store!.id,p.data.limit,p.data.cursor)});
+ }catch(e){return next(e);}
+});
+
+commerceRouter.get("/commerce/stores/:storeId/order-disputes/evidence/manual-review/:submissionId/history",resolveStoreContext,
+ requireStorePermission("commerce.order.manage"),async(req,res,next)=>{
+ try{
+  const p=z.string().uuid().safeParse(req.params.submissionId);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await listStoreDisputeEvidenceManualReviewHistory(req.tenant!.tenantId,req.store!.id,p.data)});
+ }catch(e){return next(e);}
+});
+commerceRouter.post("/commerce/stores/:storeId/order-disputes/evidence/manual-review/:submissionId",resolveStoreContext,
+ requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
+ try{
+  const id=z.string().uuid().safeParse(req.params.submissionId);
+  const p=z.object({action:z.enum(["provider_contacted","awaiting_provider","evidence_corrected","escalated"]),note:z.string().trim().min(8).max(500)}).strict().safeParse(req.body);
+  if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
+  return res.status(201).json({data:await recordStoreDisputeEvidenceManualReview(req.tenant!.tenantId,req.store!.id,id.data,req.auth!.userId,p.data)});
  }catch(e){return next(e);}
 });

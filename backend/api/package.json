@@ -275,7 +275,8 @@
     "test:p713-dispute-evidence-manual-review-api": "node --test scripts/p713-dispute-evidence-manual-review-api.test.mjs",
     "test:p715-dispute-evidence-reconciliation-detail": "node --test scripts/p715-dispute-evidence-reconciliation-detail.test.mjs",
     "test:p716-dispute-evidence-manual-review-summary": "node --test scripts/p716-dispute-evidence-manual-review-summary.test.mjs",
-    "test:p717-dispute-evidence-manual-review-pagination": "node --test scripts/p717-dispute-evidence-manual-review-pagination.test.mjs"
+    "test:p717-dispute-evidence-manual-review-pagination": "node --test scripts/p717-dispute-evidence-manual-review-pagination.test.mjs",
+    "test:p718-dispute-evidence-manual-review-events": "node --test scripts/p718-dispute-evidence-manual-review-events.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

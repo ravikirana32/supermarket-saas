@@ -1,0 +1,5 @@
+BEGIN;
+DROP TRIGGER IF EXISTS order_dispute_evidence_manual_reviews_immutable ON commerce.order_dispute_evidence_manual_reviews;
+DROP FUNCTION IF EXISTS commerce.reject_dispute_evidence_manual_review_mutation();
+DROP TABLE IF EXISTS commerce.order_dispute_evidence_manual_reviews;
+COMMIT;
