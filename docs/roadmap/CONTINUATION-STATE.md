@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P730
-Latest known commit: 871f93376ab49230c3583a4a1522e1379aa1708f
-Next product phase: P737
+Latest completed product phase at this checkpoint: P737
+Latest known commit: P737_COMMIT_SHA
+Next product phase: P738
 
 ## Latest continuation delta — P730–P731
 - P695 requires exact provider submission ID matching on successful status lookups.
@@ -1563,3 +1563,10 @@ Next product phase: P737
 - Added monotonic lease-generation fencing. Ownership changes increment the generation; checkpoint writes require the current owner and generation. Heartbeat exposes the generation.
 - Migration/rollback and source contract committed; DB concurrency, migration and runtime acceptance remain owner-deferred. No GAP status promotion.
 - Next phase: P737.
+
+
+## Section F — P737 delivered scope
+- Recovery lease acquisition now checks the durable checkpoint row when the conditional lease update returns no rows. A missing checkpoint raises the explicit `COMMERCE_DISPUTE_EVIDENCE_RECOVERY_CHECKPOINT_MISSING` error instead of appearing as normal contention.
+- Only a live lease held by another worker is treated as expected idle contention. Unexpected non-acquisition states fail with `COMMERCE_DISPUTE_EVIDENCE_RECOVERY_LEASE_ACQUIRE_FAILED`; the worker does not scan tenants without a valid lease.
+- Added P737 source-contract coverage and package command. Contract authored, not executed. PostgreSQL race/failure injection, migration state, worker runtime, TypeScript build and production scheduler acceptance remain owner-deferred. No global GAP classifications promoted.
+- Next phase: P738.

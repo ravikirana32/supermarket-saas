@@ -22,7 +22,14 @@ const checkpointKey="commerce-dispute-evidence-dispatch-recovery";
 const workerInstanceId=String(process.pid)+":"+randomUUID();
 async function acquireOrRenewLease(){
  const rows=await sequelize.query("UPDATE commerce.commerce_worker_checkpoints SET lease_owner=:owner,lease_expires_at=now()+make_interval(secs => :leaseSeconds),updated_at=now(),lease_generation=lease_generation+CASE WHEN lease_owner IS DISTINCT FROM :owner THEN 1 ELSE 0 END WHERE worker_key=:workerKey AND (lease_owner IS NULL OR lease_expires_at<=now() OR lease_owner=:owner) RETURNING lease_generation",{replacements:{owner:workerInstanceId,leaseSeconds:checkpointLeaseSeconds,workerKey:checkpointKey},type:QueryTypes.SELECT});
- if(!rows.length)return false;
+ if(!rows.length){
+  const checkpoint=await sequelize.query<{lease_owner:string|null;lease_expires_at:Date|string|null}>(`SELECT lease_owner,lease_expires_at FROM commerce.commerce_worker_checkpoints WHERE worker_key=:workerKey`,{replacements:{workerKey:checkpointKey},type:QueryTypes.SELECT});
+  if(!checkpoint.length)throw new Error("COMMERCE_DISPUTE_EVIDENCE_RECOVERY_CHECKPOINT_MISSING");
+  const activeOwner=checkpoint[0].lease_owner;
+  const expiresAt=checkpoint[0].lease_expires_at?new Date(checkpoint[0].lease_expires_at).getTime():0;
+  if(activeOwner&&activeOwner!==workerInstanceId&&expiresAt>Date.now())return false;
+  throw new Error("COMMERCE_DISPUTE_EVIDENCE_RECOVERY_LEASE_ACQUIRE_FAILED");
+ }
  leaseGeneration=Number(rows[0].lease_generation);leaseAcquired=true;return true;
 }
 async function releaseWorkerLease(){
