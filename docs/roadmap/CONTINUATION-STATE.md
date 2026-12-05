@@ -1713,3 +1713,10 @@ Next product phase: P740
 - Added an on-demand 30-day analytics view to the Superadmin incident workspace with summary metrics, severity table and top failure codes.
 - Query/runtime, date-boundary, performance/index and browser acceptance remain owner-deferred. No functional gap count promoted.
 - Latest completed phase: P758. Next phase: P759.
+
+
+## Section F — P759 delivered scope
+- Extended Superadmin incident search with assignee and overdue-only filters. API validates assignee UUIDs and applies filters server-side while retaining existing status, severity and action-required filters.
+- Superadmin workspace now supports operator workload review and direct overdue incident triage without downloading the full incident list.
+- Source-level change only; API build, query/index performance, role access and browser acceptance remain owner-deferred.
+- Latest completed phase: P759. Next phase: P760.

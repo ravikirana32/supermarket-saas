@@ -2152,14 +2152,14 @@ platformRouter.post('/platform/evidence-providers/governance/:providerCode/revok
   });
 
 platformRouter.get('/platform/commerce/dispute-recovery/incidents', requirePlatformPermission('platform.commerce.dispute_recovery.incidents.read'), async(req,res,next)=>{
-  const parsed=z.object({status:z.enum(['open','acknowledged','resolved']).optional(),severity:z.enum(['info','warning','critical']).optional(),actionRequired:z.enum(['true','false']).optional(),limit:z.coerce.number().int().min(1).max(200).default(50)}).safeParse(req.query);
+  const parsed=z.object({status:z.enum(['open','acknowledged','resolved']).optional(),severity:z.enum(['info','warning','critical']).optional(),actionRequired:z.enum(['true','false']).optional(),assigneeUserId:z.string().uuid().optional(),overdueOnly:z.enum(['true','false']).optional(),limit:z.coerce.number().int().min(1).max(200).default(50)}).safeParse(req.query);
   if(!parsed.success)return res.status(400).json({error:'VALIDATION_ERROR',details:parsed.error.flatten()});
   try{
-    const replacements={...parsed.data,actionRequired:parsed.data.actionRequired===undefined?null:parsed.data.actionRequired==='true'};
+    const replacements={...parsed.data,actionRequired:parsed.data.actionRequired===undefined?null:parsed.data.actionRequired==='true',assigneeUserId:parsed.data.assigneeUserId??null,overdueOnly:parsed.data.overdueOnly==='true'};
     const data=await sequelize.transaction(async transaction=>{
       const incidents=await sequelize.query<any>(`SELECT id,worker_key AS "workerKey",failure_scope AS "failureScope",failure_code AS "failureCode",failure_class AS "failureClass",severity,action_required AS "actionRequired",status,first_seen_at AS "firstSeenAt",last_seen_at AS "lastSeenAt",occurrences,last_poll_id AS "lastPollId",last_error_summary AS "lastErrorSummary",assigned_to AS "assignedTo",assigned_at AS "assignedAt",assignment_note AS "assignmentNote",sla_due_at AS "slaDueAt",CASE WHEN status IN ('open','acknowledged') AND sla_due_at<=now() THEN 'breached' WHEN status IN ('open','acknowledged') THEN 'within_sla' ELSE 'closed' END AS "slaStatus",acknowledged_at AS "acknowledgedAt",acknowledged_by AS "acknowledgedBy",resolved_at AS "resolvedAt",resolved_by AS "resolvedBy"
        FROM commerce.commerce_worker_failure_incidents
-       WHERE (:status IS NULL OR status=:status) AND (:severity IS NULL OR severity=:severity) AND (:actionRequired IS NULL OR action_required=:actionRequired)
+       WHERE (:status IS NULL OR status=:status) AND (:severity IS NULL OR severity=:severity) AND (:actionRequired IS NULL OR action_required=:actionRequired) AND (:assigneeUserId IS NULL OR assigned_to=:assigneeUserId) AND (NOT :overdueOnly OR (status IN ('open','acknowledged') AND sla_due_at<=now()))
        ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'acknowledged' THEN 1 ELSE 2 END,CASE severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END,last_seen_at DESC
        LIMIT :limit`,{replacements,type:QueryTypes.SELECT,transaction});
       const counts=await sequelize.query<any>(`SELECT count(*) FILTER(WHERE status='open')::int AS "open",count(*) FILTER(WHERE status='acknowledged')::int AS "acknowledged",count(*) FILTER(WHERE status='resolved')::int AS "resolved",count(*) FILTER(WHERE status IN ('open','acknowledged') AND severity='critical')::int AS "activeCritical",count(*) FILTER(WHERE status IN ('open','acknowledged') AND action_required)::int AS "activeActionRequired" FROM commerce.commerce_worker_failure_incidents`,{type:QueryTypes.SELECT,transaction});
