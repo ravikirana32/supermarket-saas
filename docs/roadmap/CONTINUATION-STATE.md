@@ -1285,3 +1285,30 @@ Next product phase: P643
 - Added a regression contract ensuring malformed provider JSON is reported through the stable bounded diagnostic rather than raw parser text.
 - Contract authored, not executed. No GAP status promotion; local validation remains owner-deferred.
 - Latest completed phase: P665. Next phase: P666.
+
+
+## P666 checkpoint
+- Canonical provider event hashes now fall back to the persisted dispute/payment identity, amount and currency when optional provider snapshot identity fields are omitted. Equivalent status snapshots no longer conflict solely because an adapter omits optional fields already known locally.
+- Source contract authored, not executed; provider event compatibility and local validation remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P666. Next phase: P667.
+
+## P667 checkpoint
+- Optional provider amountMinor and currencyCode values must now be JSON scalar types: amount is a string or safe integer number, currency is a string. Arrays/objects that stringify into apparently valid values are rejected.
+- Currency validation remains canonical uppercase three-letter format; amount remains non-negative, bounded to 18 digits and matched to the stored amount.
+- Source contract authored, not executed; provider compatibility and local validation remain owner-deferred. No GAP status promotion.
+- Latest completed phase: P667. Next phase: P668.
+
+## P668 checkpoint
+- Updated the provider Snapshot TypeScript contract to represent the validated JSON amountMinor string-or-number input while retaining runtime safety checks.
+- Source contract authored, not executed; local typecheck/build remains owner-deferred. No GAP status promotion.
+- Latest completed phase: P668. Next phase: P669.
+
+## P669 checkpoint
+- Added a focused regression contract for canonical uppercase currency typing and exact stored-currency identity comparison.
+- Contract authored, not executed; local validation remains owner-deferred. No GAP status promotion.
+- Latest completed phase: P669. Next phase: P670.
+
+## P670 checkpoint
+- Added a focused regression contract for safe numeric minor-unit values, bounded decimal string syntax and exact stored-amount identity matching.
+- Contract authored, not executed; local validation remains owner-deferred. No GAP status promotion.
+- Latest completed phase: P670. Next phase: P671.
