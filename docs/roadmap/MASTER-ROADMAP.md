@@ -2552,3 +2552,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 | P645 | Commerce dispute provider event control-character guard | Source delivered - runtime pending | Reject C0, DEL and C1 control characters in provider event IDs before persistence |
 
 | P646 | Commerce dispute provider safe numeric amount guard | Source delivered - runtime pending | Reject unsafe JavaScript numeric minor-unit values before format and stored-identity validation |
+
+
+| P647 | Commerce dispute rejected declared-body cancellation | Source delivered - runtime pending | Cancel provider response streams on malformed or oversized declared Content-Length |
+| P648 | Commerce dispute unsuccessful HTTP body cancellation | Source delivered - runtime pending | Cancel non-successful provider HTTP response bodies before raising bounded errors |
+| P649 | Commerce dispute unsupported media-type body cancellation | Source delivered - runtime pending | Cancel provider response bodies rejected by media-type validation |
+| P650 | Commerce dispute response reader lock lifecycle | Source delivered - runtime pending | Release bounded response reader locks on all success and failure paths |
