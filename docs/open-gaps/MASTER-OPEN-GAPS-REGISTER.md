@@ -3569,3 +3569,7 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 
 ## P749 incident management note — 2026-12-05
 - Added protected acknowledgement and resolution actions with reason and audit capture. Operational runtime acceptance remains open; no GAP status/count promoted.
+
+
+## P750 recovery incident UI note — 2026-12-05
+- Added Superadmin incident list and management actions. Browser and integrated acceptance remain open; no GAP status/count is promoted.

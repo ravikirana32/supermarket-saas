@@ -1650,3 +1650,10 @@ Next product phase: P740
 - Operator actions write platform audit events with actor, incident and reason. Repeated acknowledgement is idempotent; resolved incidents cannot be acknowledged/resolved again through these transitions. Added role grants, rollback and focused route contracts.
 - Contract authored, not executed. Migration, MFA/API integration, audit persistence, concurrency and browser acceptance remain owner-deferred.
 - Latest completed phase: P749. Next phase: P750.
+
+
+## Section F — P750 delivered scope
+- Added a dedicated Superadmin Recovery Incidents workspace with status, severity and action-required filters, summary cards, prioritized incident rows, occurrence and timestamp visibility, diagnostic/poll correlation and refresh.
+- Added reason-captured acknowledge/resolve actions wired to P749 MFA-protected APIs. Resolved incidents remain visible in history without active actions.
+- Added P750 UI source-contract coverage and package command. Contract authored, not executed. Browser, role/MFA, API integration, responsive layout and production build acceptance remain owner-deferred.
+- Latest completed phase: P750. Next phase: P751.

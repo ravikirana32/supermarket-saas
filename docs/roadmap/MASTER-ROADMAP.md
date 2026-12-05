@@ -2888,3 +2888,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P749 — Recovery incident acknowledgement and resolution
 - Add MFA-protected, permission-gated operator actions with reason capture, guarded lifecycle transitions and platform audit evidence.
 - Acceptance: route contract authored; permission migration, API/MFA runtime, audit persistence and browser validation remain required.
+
+
+## P750 — Superadmin recovery incident workspace
+- Add incident monitoring UI with severity/state filters, actionable summary, diagnostics and reason-captured lifecycle actions.
+- Acceptance: source contract authored; browser, responsive, API/MFA and build validation remain required.

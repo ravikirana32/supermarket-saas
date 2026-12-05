@@ -4332,3 +4332,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P749 implementation update — 2026-12-05
 - Added MFA-protected acknowledge/resolve actions with dedicated platform permission, reason validation, guarded lifecycle transitions and audit events. Provisioned role grants and rollback.
 - Route contract authored but not executed. Runtime, migration, audit and browser acceptance remain deferred.
+
+
+## Section F — P750 implementation update — 2026-12-05
+- Added Superadmin Recovery Incidents workspace with filters, aggregate counters, incident diagnostics and lifecycle actions connected to the P747/P749 APIs.
+- UI contract authored but not executed. Browser, responsive, role/MFA and production build acceptance remain deferred.
