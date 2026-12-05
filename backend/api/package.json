@@ -312,7 +312,8 @@
     "test:p755-recovery-notification-outbox": "node --test scripts/p755-dispatch-recovery-notification-outbox.test.mjs",
     "test:p761-recovery-access-audit": "node --test scripts/p761-dispatch-recovery-access-audit.test.mjs",
     "test:p762-p764-recovery-audit-ui": "node --test ../../apps/superadmin/src/p750-recovery-incidents-ui.test.mjs",
-    "test:p765-recovery-audit-index-rollback": "node --test scripts/p765-dispatch-recovery-access-audit-index-rollback.test.mjs"
+    "test:p765-recovery-audit-index-rollback": "node --test scripts/p765-dispatch-recovery-access-audit-index-rollback.test.mjs",
+    "test:p767-carrier-shipment-operations": "node --test scripts/p767-carrier-shipment-operations-contract.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -3598,3 +3598,9 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 
 ## Section F — P766 recovery audit test command note — 2026-12-05
 - Added package scripts for the P761 API contract, P762–P764 Superadmin UI contracts and P765 index rollback contract. Registration does not imply execution or acceptance.
+
+
+## P767 update — carrier shipment operations — 2026-12-05
+- Added a tenant/store-scoped carrier shipment list endpoint and Store Admin operations UI for booking, ambiguous-outcome reconciliation, tracking refresh and authenticated label download. Existing provider credential isolation, idempotency and signed webhook safeguards are reused.
+- GAP-196 remains PARTIAL: named carrier-specific connectors, rate shopping, carrier settlement and provider certification remain. GAP-198 remains PARTIAL: named carrier certification and exceptional manual release remain. No gap is marked RESOLVED by this Store Admin vertical slice.
+- Test authored and registered, not executed. API/database/browser/provider/mobile acceptance remains owner-deferred.

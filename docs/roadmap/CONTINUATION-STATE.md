@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P739
-Latest known commit: 953d37641d1044cd2084286d4ffb2d9a0ec560ab (P741 parent; P742 is the next commit on main).
-Next product phase: P740
+Latest completed product phase at this checkpoint: P767
+Latest known commit: P767 commit (see latest continuation checkpoint below).
+Next product phase: P768
 
 ## Latest continuation delta — P730–P731
 - P695 requires exact provider submission ID matching on successful status lookups.
@@ -1762,3 +1762,9 @@ Next product phase: P740
 ## Section F — P766 delivered scope
 - Registered package scripts for the recovery access-audit API contract, Superadmin UI contracts and audit-index migration/rollback contract. Scripts are registered but not executed; runtime/dependency/test acceptance remains owner-deferred.
 - No functional GAP status promotion. Latest completed phase: P766. Next phase: P767.
+
+
+## P767 checkpoint — carrier shipment operations
+- Latest completed source phase: P767. Store Admin now has a complete operational UI over existing carrier booking/reconciliation/tracking/label APIs, with a new bounded shipment-list endpoint. API/UI contract test registered but not executed.
+- No provider certification or external acceptance claimed. GAP-196 and GAP-198 remain PARTIAL for their explicit residuals.
+- Next phase: P768. Continue with a complete feature vertical slice, not isolated micro-increments.

@@ -257,3 +257,17 @@ export async function createExchangeReplacementCarrierShipment(tenantId:string,s
   throw error;
  }
 }
+
+
+export async function listCarrierShipments(tenantId:string,storeId:string){
+ return withTenantTransaction(tenantId,async tx=>sequelize.query<any>(`SELECT s.id,s.delivery_id AS "deliveryId",s.carrier_code AS "carrierCode",s.status,
+  s.provider_shipment_id AS "providerShipmentId",s.tracking_code AS "trackingCode",(s.label_url IS NOT NULL) AS "hasLabel",
+  s.attempts,s.last_error AS "lastError",s.last_http_status AS "lastHttpStatus",s.created_at AS "createdAt",s.updated_at AS "updatedAt",
+  d.status AS "deliveryStatus",o.order_number AS "orderNumber"
+  FROM delivery.carrier_shipments s
+  LEFT JOIN delivery.deliveries d ON d.id=s.delivery_id AND d.tenant_id=s.tenant_id AND d.store_id=s.store_id
+  LEFT JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
+  WHERE s.tenant_id=:tenantId AND s.store_id=:storeId
+  ORDER BY s.updated_at DESC,s.id DESC LIMIT 100`,
+  {replacements:{tenantId,storeId},type:QueryTypes.SELECT,transaction:tx}));
+}

@@ -2012,3 +2012,10 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## Section F — P766 delivered scope
 - Registered focused P761 recovery access-audit API, P762–P764 Superadmin audit UI and P765 migration/rollback source-contract suites as runnable backend API package scripts.
 - This makes the newly authored contracts discoverable and repeatable through the repository's package tooling. Commands are registered but not executed; dependency installation, Node runtime and test results remain owner-deferred. No functional GAP status promotion. Latest completed phase: P766. Next phase: P767.
+
+
+## P767 — Store Admin carrier shipment operations (end-to-end source delivery)
+- Added a tenant/store-scoped, newest-first carrier shipment list API with a hard 100-row bound and order/delivery status context.
+- Added a Store Admin carrier operations workspace in the Delivery Dispatch view: select an eligible delivery, book using a configured carrier code, inspect booking status/tracking/attempt diagnostics, reconcile ambiguous outcomes, refresh provider tracking events and download validated labels through an authenticated API response.
+- Reuses the existing server-only carrier credential configuration, idempotent shipment creation, provider lookup identity checks, signed webhook processing, bounded response/label handling and tenant/store permission guards. No provider secrets are sent to the browser. Customer mobile tracking remains on the existing parent-order tracking surface; no mobile booking controls are introduced.
+- Added P767 source-contract coverage and a package script. Test authored but not executed. Provider credentials/sandbox, API build, PostgreSQL/RLS, browser download, webhook replay and mobile E2E remain owner-deferred. GAP-196 remains PARTIAL for named carrier-specific adapters, rate shopping, carrier settlement and provider certification; GAP-198 remains PARTIAL for named provider certification and exceptional manual release.
