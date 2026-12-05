@@ -2521,3 +2521,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P634 | Commerce dispute provider timestamp bounds | Source delivered - runtime pending | Bound occurredAt/evidenceDueAt string lengths and validate evidence due-date type before parsing |
+
+
+| P635 | Commerce dispute provider Content-Length validation | Source delivered - runtime pending | Reject malformed/negative Content-Length values before consuming bounded provider snapshot bodies |

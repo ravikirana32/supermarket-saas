@@ -4,8 +4,8 @@ Last reconciled: 2026-12-05
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
 Latest completed product phase at this checkpoint: P632
-Latest known commit: a1045ec033d94b7e0fb1af1d3bb0b03b2d33f911
-Next product phase: P635
+Latest known commit: 92be9d45194a84137c9785a81384a7b3ddfe22d0
+Next product phase: P636
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.
@@ -67,6 +67,10 @@ Next product phase: P635
 ## P634 checkpoint
 - Bounded provider occurredAt/evidenceDueAt timestamp strings to 64 characters before parsing; evidenceDueAt must be a string when present. Existing invalid-date and five-minute future-skew guards remain.
 - P634 source contract authored, not executed. Provider-specific timestamp compatibility and runtime acceptance remain owner-deferred. No GAP status promotion.
+
+## P635 checkpoint
+- Provider response Content-Length is now validated as a non-negative safe integer when present; malformed/negative values fail with `provider_snapshot_content_length_invalid` before body consumption. The 64 KiB declared and streamed byte ceilings remain.
+- P635 source contract authored, not executed. Provider/runtime acceptance remains owner-deferred; no GAP status promotion.
 
 ## Chat efficiency protocol
 1. Start from this file and the current `main` head.

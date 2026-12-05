@@ -3143,3 +3143,7 @@ Provider polling rejects responses without application/json or application/*+jso
 
 ## P634 source delivery note — 2026-12-05
 Provider polling bounds occurredAt/evidenceDueAt strings to 64 characters and validates evidenceDueAt type before parsing. Existing invalid-date and future-skew protections remain. No GAP classifications change; provider compatibility remains deferred.
+
+
+## P635 source delivery note — 2026-12-05
+Provider polling validates Content-Length as a non-negative safe integer when present before applying the existing 64 KiB response limit. No GAP classifications change; provider acceptance remains deferred.

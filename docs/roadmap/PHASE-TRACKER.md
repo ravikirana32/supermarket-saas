@@ -3845,3 +3845,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P634 implementation update — 2026-12-05
 - Bounded provider occurredAt/evidenceDueAt strings to 64 characters before date parsing and explicitly validates evidenceDueAt type. Existing invalid-date and five-minute future-skew guards remain.
 - Added focused source contract. Authored, not executed; provider timestamp compatibility and runtime acceptance remain owner-deferred. No GAP status changes.
+
+
+## Section F — P635 implementation update — 2026-12-05
+- Validated provider Content-Length as a non-negative safe integer when supplied; malformed or negative values fail before stream consumption. Existing 64 KiB declared/streamed caps remain.
+- Added focused source contract, authored but not executed. Runtime/provider compatibility remains owner-deferred. No GAP status changes.
