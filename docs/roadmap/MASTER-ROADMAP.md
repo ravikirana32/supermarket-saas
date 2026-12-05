@@ -2467,3 +2467,6 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 
 
 | P616 | Commerce order-dispute provider polling | Source delivered - runtime pending | Lease-fenced tenant-scoped polling of open disputes; provider-read governance; canonical webhook sync, idempotent events and capped retry backoff |
+
+
+| P617 | Commerce dispute polling operations visibility | Source delivered - runtime pending | Expose provider poll recency, schedule, retry count, lease expiry and bounded error diagnostics in Store Admin/Superadmin dispute review |

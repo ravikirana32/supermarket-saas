@@ -1034,3 +1034,8 @@ P484 exposes reserve journal references and accounting exception count; P485 ali
 - Added scheduled provider polling for active commerce order disputes through existing provider-read governance and canonical `syncCommerceOrderDisputeWebhook`. Tenant-scoped claims use `FOR UPDATE SKIP LOCKED` and expiring lease tokens; retries use capped backoff.
 - Added migration/rollback, worker command, runbook and source contract. Migration must be applied before enabling the worker. Provider sandbox, PostgreSQL/RLS, concurrency, TypeScript/build and browser validation remain owner-deferred.
 - Latest completed phase: P616. Next phase: P617. Section F remains in progress; no global gap status/count changed.
+
+
+## P617 checkpoint
+- Store dispute list/detail APIs and Superadmin dispute review now expose last/next provider poll, retry count, current lease expiry and last polling error. This is operational visibility only; it does not trigger or bypass provider polling.
+- Added focused source contract. Local TypeScript/build, API/browser and migration-backed runtime acceptance remain owner-deferred. Latest phase P617; next P618.

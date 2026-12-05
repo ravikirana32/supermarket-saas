@@ -1336,3 +1336,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - Added tenant-scoped lease-fenced polling for open/evidence-submitted commerce disputes using the configured provider adapter map and existing provider-read governance.
 - Provider snapshots reuse the canonical webhook synchronizer; terminal disputes are excluded and failed polls receive capped exponential backoff. Migration, rollback, worker command, runbook and source contract are included.
 - This is source delivery, not provider certification. Local migration/RLS/concurrency/build/browser and provider sandbox acceptance remain owner-deferred; global gap counts/statuses are unchanged.
+
+
+## Section F — P617 delivered scope
+- Added operational visibility for P616 provider polling in the store dispute list/detail APIs and Superadmin panel: last/next poll, retry count, lease expiry and last error.
+- The UI is read-only and does not bypass the provider webhook/synchronization authority. Local build/API/browser acceptance remains owner-deferred; global gap classifications unchanged.

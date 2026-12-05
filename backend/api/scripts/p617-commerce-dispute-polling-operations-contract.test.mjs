@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";
+const service=fs.readFileSync(new URL("../src/commerce/dispute-service.ts",import.meta.url),"utf8"),ui=fs.readFileSync(new URL("../../../../apps/superadmin/src/CommerceDisputesPanel.tsx",import.meta.url),"utf8");
+test("store dispute APIs and Superadmin expose provider polling diagnostics",()=>{for(const x of ['"lastProviderPollAt"','"nextProviderPollAt"','"providerPollAttempts"','"providerPollError"','"providerPollLeaseExpiresAt"'])assert.ok(service.includes(x),x);for(const x of ["Provider polling","lastProviderPollAt","nextProviderPollAt","providerPollAttempts","providerPollError"])assert.ok(ui.includes(x),x);});

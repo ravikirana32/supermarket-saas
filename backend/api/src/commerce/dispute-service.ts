@@ -116,7 +116,7 @@ export async function listStoreOrderDisputes(tenantId:string,storeId:string,stat
   SELECT d.id,d.order_id AS "orderId",o.order_number AS "orderNumber",d.provider_code AS "providerCode",
    d.provider_dispute_id AS "providerDisputeId",d.amount_minor::text AS "amountMinor",d.currency_code AS "currencyCode",
    d.reason_code AS "reasonCode",d.status,d.evidence_due_at AS "evidenceDueAt",d.opened_at AS "openedAt",
-   d.last_provider_event_at AS "lastProviderEventAt",c.display_name AS "customerName",c.phone AS "customerPhone",
+   d.last_provider_event_at AS "lastProviderEventAt",d.last_provider_poll_at AS "lastProviderPollAt",d.next_provider_poll_at AS "nextProviderPollAt",d.provider_poll_attempts AS "providerPollAttempts",d.provider_poll_error AS "providerPollError",d.provider_poll_lease_expires_at AS "providerPollLeaseExpiresAt",c.display_name AS "customerName",c.phone AS "customerPhone",
    (SELECT count(*)::int FROM commerce.order_dispute_evidence e WHERE e.tenant_id=d.tenant_id AND e.dispute_id=d.id) AS "evidenceCount"
   FROM commerce.order_disputes d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
   JOIN commerce.customers c ON c.id=d.customer_id AND c.tenant_id=d.tenant_id
@@ -131,6 +131,7 @@ export async function getStoreOrderDispute(tenantId:string,storeId:string,disput
    d.provider_dispute_id AS "providerDisputeId",d.provider_payment_reference AS "providerPaymentReference",
    d.amount_minor::text AS "amountMinor",d.currency_code AS "currencyCode",d.reason_code AS "reasonCode",
    d.status,d.evidence_due_at AS "evidenceDueAt",d.opened_at AS "openedAt",
+   d.last_provider_poll_at AS "lastProviderPollAt",d.next_provider_poll_at AS "nextProviderPollAt",d.provider_poll_attempts AS "providerPollAttempts",d.provider_poll_error AS "providerPollError",d.provider_poll_lease_expires_at AS "providerPollLeaseExpiresAt",
    o.order_number AS "orderNumber",o.status AS "orderStatus",o.payment_status AS "paymentStatus",o.fulfilment_method AS "fulfilmentMethod",
    c.display_name AS "customerName",c.phone AS "customerPhone"
    FROM commerce.order_disputes d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id

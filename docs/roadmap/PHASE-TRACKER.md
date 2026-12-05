@@ -3752,3 +3752,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added scheduled polling for active commerce disputes. Due rows use `FOR UPDATE SKIP LOCKED` and expiring owner-token leases; bounded HTTPS provider reads use existing provider-operation governance. Snapshots are applied only through `syncCommerceOrderDisputeWebhook`, preserving event idempotency, stale-event handling, chargeback posting and customer notifications.
 - Added retry diagnostics/backoff, migration/rollback, worker commands, runbook and source contract. GAP classifications remain unchanged pending audit and acceptance evidence.
 - Migration, PostgreSQL/RLS, multi-worker concurrency, provider sandbox, TypeScript/build and browser acceptance remain owner-deferred.
+
+
+## Section F — P617 implementation update — 2026-12-05
+- Store dispute list/detail responses now expose provider poll timestamps, retry count, lease expiry and last error. Superadmin dispute review displays the polling diagnostics without adding a manual override or changing webhook authority.
+- Added a focused source contract. Local typecheck/build, API/browser and migration-backed runtime validation remain owner-deferred. No global GAP status is changed.

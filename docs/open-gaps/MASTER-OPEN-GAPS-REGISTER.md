@@ -3071,3 +3071,7 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## P616 source delivery note — 2026-12-05
 Commerce order disputes now have scheduled provider polling with expiring tenant-scoped leases, provider-read governance, bounded HTTPS responses, canonical webhook synchronization and retry/backoff diagnostics. This improves reconciliation coverage but does not independently resolve marketplace chargeback/seller-settlement or provider-certification gaps. No GAP status is changed by this phase; PostgreSQL/RLS, multi-worker concurrency, provider sandbox, build and browser acceptance remain owner-deferred.
+
+
+## P617 source delivery note — 2026-12-05
+Store dispute review now exposes provider polling recency, next schedule, retry count, lease expiry and last error for operational diagnosis. This is visibility, not a provider acceptance or functional-gap closure. No GAP status is changed; local build, API/browser and migration-backed runtime validation remain owner-deferred.
