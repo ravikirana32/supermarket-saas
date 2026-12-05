@@ -148,7 +148,12 @@ export async function getStoreOrderDispute(tenantId:string,storeId:string,disput
    WHERE tenant_id=:tenantId AND dispute_id=:id ORDER BY occurred_at,id`,
    {replacements:{tenantId,id:disputeId},type:QueryTypes.SELECT,transaction:tx});
   const evidenceSubmissions=await sequelize.query<any>(`SELECT id,status,provider_code AS "providerCode",provider_submission_id AS "providerSubmissionId",
-   http_status AS "httpStatus",reason,created_at AS "createdAt" FROM commerce.order_dispute_evidence_submissions
+   http_status AS "httpStatus",reason,request_snapshot_sha256 AS "requestSnapshotSha256",
+   reconcile_attempts AS "reconcileAttempts",last_reconciled_at AS "lastReconciledAt",
+   next_reconcile_at AS "nextReconcileAt",last_reconcile_error AS "lastReconcileError",
+   reconciliation_lease_expires_at AS "reconciliationLeaseExpiresAt",
+   submitted_by AS "submittedBy",created_at AS "createdAt",updated_at AS "updatedAt"
+   FROM commerce.order_dispute_evidence_submissions
    WHERE tenant_id=:tenantId AND dispute_id=:id ORDER BY created_at DESC,id DESC LIMIT 20`,
    {replacements:{tenantId,id:disputeId},type:QueryTypes.SELECT,transaction:tx});
   const evidenceReadiness=evaluateCommerceDisputeEvidenceReadiness({reasonCode:rows[0].reasonCode,fulfilmentMethod:rows[0].fulfilmentMethod,evidenceTypes:evidence.map((item:any)=>String(item.evidenceType)),evidenceDueAt:rows[0].evidenceDueAt});
