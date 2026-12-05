@@ -3230,3 +3230,18 @@ Provider dispute endpoint resolution preserves configured adapter base-path pref
 
 ## P660 source delivery note — 2026-12-05
 Provider dispute endpoint construction is centralized in a helper that encodes the dispute ID and preserves the adapter base path. No GAP classifications change; provider sandbox acceptance remains deferred.
+
+## P661 source delivery note — 2026-12-05
+Provider snapshot payload hashes now use a normalized explicit projection of consumed fields, avoiding key-order and irrelevant-extension differences. No GAP classifications change; provider compatibility remains deferred.
+
+## P662 source delivery note — 2026-12-05
+Malformed provider JSON now produces a stable bounded diagnostic rather than raw parser-specific text. No GAP classifications change; provider compatibility remains deferred.
+
+## P663 source delivery note — 2026-12-05
+Added a regression contract for canonical event hash coverage of all consumed snapshot fields. No GAP classifications change.
+
+## P664 source delivery note — 2026-12-05
+Added a regression contract ensuring unconsumed provider extension fields do not affect canonical event hashes. No GAP classifications change.
+
+## P665 source delivery note — 2026-12-05
+Added a regression contract for stable malformed-JSON diagnostics. No GAP classifications change.
