@@ -3549,3 +3549,7 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 
 ## P744 recovery alert consistency note — 2026-12-05
 - Critical action-required tenant-enumeration failures now also set the heartbeat alert boolean. No GAP status or count is promoted by this monitoring correction.
+
+
+## P745 recovery failure history note — 2026-12-05
+- Added append-only poll-correlated worker failure history for tenant and tenant-enumeration failures. This is observability foundation only; no functional GAP status or register count is promoted.

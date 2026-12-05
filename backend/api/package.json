@@ -300,7 +300,8 @@
     "test:p741-recovery-alert-severity": "node --test scripts/p741-dispatch-recovery-alert-severity.test.mjs",
     "test:p742-recovery-action-required-breakdown": "node --test scripts/p742-dispatch-recovery-action-required-breakdown.test.mjs",
     "test:p743-recovery-enumeration-failure": "node --test scripts/p743-dispatch-recovery-enumeration-failure.test.mjs",
-    "test:p744-recovery-enumeration-alert": "node --test scripts/p744-dispatch-recovery-enumeration-alert.test.mjs"
+    "test:p744-recovery-enumeration-alert": "node --test scripts/p744-dispatch-recovery-enumeration-alert.test.mjs",
+    "test:p745-recovery-failure-history": "node --test scripts/p745-dispatch-recovery-failure-history.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

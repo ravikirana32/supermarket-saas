@@ -4307,3 +4307,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## Section F — P744 implementation update — 2026-12-05
 - Aligned the recovery heartbeat alert boolean with critical action-required tenant-enumeration failures, preventing a critical severity record from carrying a false alert flag.
 - Added P744 source-contract coverage and package command. Contract authored, not executed; runtime and alert routing remain owner-deferred.
+
+
+## Section F — P745 implementation update — 2026-12-05
+- Persisted poll-correlated recovery failure events for tenant-level and tenant-enumeration failures, including stable codes, severity, action-required status and occurrence counts. Added unique poll/scope/code protection and append-only mutation privileges.
+- Source contract authored but not executed. Migration, runtime, PostgreSQL privileges, retention and Superadmin UI acceptance remain deferred.

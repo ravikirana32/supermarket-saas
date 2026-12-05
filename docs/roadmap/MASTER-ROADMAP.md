@@ -2863,3 +2863,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 ## P744 — Recovery enumeration alert consistency
 - Ensure action-required tenant-enumeration failures set both critical severity and the heartbeat alert boolean, without changing threshold-based warning semantics.
 - Acceptance: focused source contract; runtime, build, PostgreSQL and alert-routing checks remain owner-deferred.
+
+
+## P745 — Durable recovery failure history
+- Persist worker poll failure summaries with stable codes, scope, severity, action-required state and occurrence counts. Make writes replay-safe and history append-only.
+- Acceptance: focused source contract; migration/rollback, runtime, PostgreSQL privilege review, retention and operational UI remain deferred.

@@ -60,6 +60,7 @@ async function saveTenantCursor(){
  if(!rows.length)throw new Error("COMMERCE_DISPUTE_EVIDENCE_RECOVERY_CHECKPOINT_UPDATE_FAILED");
 }
 async function runOnce(){
+ const pollId=randomUUID();
  const ownsLease=await acquireOrRenewLease();
  if(!ownsLease){process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",processedAt:new Date().toISOString(),leaseAcquired:false,leaseHeld:true,checkpointLeaseSeconds})+"\n");return;}
  if(!cursorLoaded)await loadTenantCursor();
@@ -103,6 +104,17 @@ async function runOnce(){
   if(tenants.length<tenantPageSize){tenantCursor=null;await saveTenantCursor();break;}
  }
  const tenantEnumerationFailure=tenantEnumerationError?classifyWorkerFailure(new Error(tenantEnumerationError)):null;
+ const pollFailureRows=Object.entries(tenantFailureCounts).map(([failureCode,occurrences])=>({failureScope:"tenant",failureCode,occurrences,actionRequired:(actionRequiredFailureCounts[failureCode]??0)>0,actionRequiredOccurrences:actionRequiredFailureCounts[failureCode]??0}));
+ if(tenantEnumerationFailure)pollFailureRows.push({failureScope:"tenant_enumeration",failureCode:tenantEnumerationFailure.failureCode,occurrences:1,actionRequired:tenantEnumerationFailure.actionRequired,actionRequiredOccurrences:tenantEnumerationFailure.actionRequired?1:0});
+ for(const failure of pollFailureRows){
+  const classified=classifyWorkerFailure(new Error(failure.failureCode));
+  try{await sequelize.query(`INSERT INTO commerce.commerce_worker_failure_events
+   (poll_id,worker_key,failure_scope,failure_code,failure_class,severity,action_required,occurrences,error_summary,details)
+   VALUES(CAST(:pollId AS uuid),:workerKey,:failureScope,:failureCode,:failureClass,:severity,:actionRequired,:occurrences,:errorSummary,CAST(:details AS jsonb))
+   ON CONFLICT(poll_id,failure_scope,failure_code) DO NOTHING`,
+   {replacements:{pollId,workerKey:checkpointKey,failureScope:failure.failureScope,failureCode:failure.failureCode,failureClass:classified.failureClass,severity:failure.actionRequired?"critical":tenantErrors>=tenantFailureAlertThreshold?"warning":"info",actionRequired:failure.actionRequired,occurrences:failure.occurrences,errorSummary:failure.failureScope==="tenant_enumeration"?tenantEnumerationError:"Tenant recovery processing failed; inspect structured worker logs for tenant-specific context.",details:JSON.stringify({actionRequiredOccurrences:failure.actionRequiredOccurrences,tenantFailureAlertThreshold,leaseGeneration})}});}
+  catch(error){process.stderr.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",outcome:"failure_history_persist_failed",pollId,failureCode:failure.failureCode,error:String(error instanceof Error?error.message:error).slice(0,160)})+"\\n");}
+ }
  const summary={processedAt:new Date().toISOString(),pollIntervalMs:pollMs,leaseAcquired:true,leaseHeld:false,checkpointLeaseSeconds,leaseGeneration,cursorPresent:tenantCursor!==null,completedCycles,tenantPageSize,maxBatchesPerTenant,maxBatchesPerPoll,batches,globalBatchLimitReached,tenantCount,tenantEnumerationFailed:Boolean(tenantEnumerationError),tenantEnumerationError,tenantEnumerationFailure,scanned,legacySnapshotCount,snapshotBackedCount,tenantErrors,tenantFailureCounts,actionRequiredFailureCounts,tenantFailureAlertThreshold,tenantFailureAlert:tenantErrors>=tenantFailureAlertThreshold||tenantEnumerationFailure?.actionRequired===true,actionRequiredTenantErrors,tenantFailureAlertSeverity:actionRequiredTenantErrors>0||tenantEnumerationFailure?.actionRequired?"critical":tenantErrors>=tenantFailureAlertThreshold?"warning":"healthy",staleMinutes};
  process.stdout.write(JSON.stringify({worker:"commerce-dispute-evidence-dispatch-recovery",...summary})+"\n");
 }
