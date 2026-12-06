@@ -82,7 +82,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    o.placed_at AS "placedAt",o.subtotal_minor AS "subtotalMinor",o.payment_method AS "paymentMethod",
    cu.display_name AS "customerName",cu.email AS "customerEmail",cu.phone AS "customerPhone",
    st.name AS "storeName",s.id AS "storeId",
-   (SELECT COALESCE(jsonb_agg(jsonb_build_object('name',ol.product_name,'sku',ol.sku,'quantity',ol.quantity,'unit_price_minor',ol.unit_price_minor,'total_minor',ol.total_minor,'tax_minor',ol.tax_minor) ORDER BY ol.line_number),'[]'::jsonb) FROM commerce.order_lines ol WHERE ol.order_id=o.id AND ol.tenant_id=o.tenant_id) AS "orderItems"
+   (SELECT COALESCE(jsonb_agg(jsonb_build_object('name',ol.product_name,'sku',ol.sku,'quantity',ol.quantity,'unit_price_minor',ol.unit_price_minor,'total_minor',ol.total_minor,'tax_bps',(ol.cgst_bps+ol.sgst_bps+ol.igst_bps+ol.cess_bps)) ORDER BY ol.line_number),'[]'::jsonb) FROM commerce.order_lines ol WHERE ol.order_id=o.id AND ol.tenant_id=o.tenant_id) AS "orderItems"
    FROM delivery.deliveries d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
    JOIN commerce.customers cu ON cu.id=o.customer_id AND cu.tenant_id=o.tenant_id
    JOIN store.stores st ON st.id=d.store_id AND st.tenant_id=d.tenant_id
@@ -114,13 +114,15 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
   const name=String(d.recipientName??d.customerName??"").trim();
   const phone=String(d.recipientPhone??d.customerPhone??"").trim();
   const email=String(d.customerEmail??"").trim();
-  const state=String(addr?.stateCode??"").trim();
+  const stateCodes:Record<string,string>={AP:"Andhra Pradesh",AR:"Arunachal Pradesh",AS:"Assam",BR:"Bihar",CG:"Chhattisgarh",GA:"Goa",GJ:"Gujarat",HR:"Haryana",HP:"Himachal Pradesh",JH:"Jharkhand",KA:"Karnataka",KL:"Kerala",MP:"Madhya Pradesh",MH:"Maharashtra",MN:"Manipur",ML:"Meghalaya",MZ:"Mizoram",NL:"Nagaland",OD:"Odisha",PB:"Punjab",RJ:"Rajasthan",SK:"Sikkim",TN:"Tamil Nadu",TS:"Telangana",TR:"Tripura",UP:"Uttar Pradesh",UK:"Uttarakhand",WB:"West Bengal",AN:"Andaman and Nicobar Islands",CH:"Chandigarh",DN:"Dadra and Nagar Haveli and Daman and Diu",DL:"Delhi",JK:"Jammu and Kashmir",LA:"Ladakh",LD:"Lakshadweep",PY:"Puducherry"};
+  const stateCode=String(addr?.stateCode??"").trim().toUpperCase();
+  const state=String(addr?.stateName??stateCodes[stateCode]??"").trim();
   const city=String(addr?.city??"").trim();
   const postcode=String(addr?.postalCode??"").trim();
   const items=(d.orderItems??[]).map((item:any)=>({
    name:String(item.name??"").trim(),sku:String(item.sku??"").trim(),
    units:Number(item.quantity),sellingPrice:Number(BigInt(String(item.unit_price_minor??"0")))/100,
-   tax:Number(BigInt(String(item.tax_minor??"0")))/100
+   tax:Number(item.tax_bps??0)/100
   }));
   const input:ShiprocketOrderInput={
    orderId:String(d.orderNumber),orderDate:new Date(d.placedAt).toISOString().slice(0,10),

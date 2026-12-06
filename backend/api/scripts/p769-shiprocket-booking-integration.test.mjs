@@ -19,7 +19,7 @@ test("P769 booking maps immutable commerce order snapshots and persists provider
   assert.ok(adapter.includes("commerce.customers cu"));
   assert.ok(adapter.includes("o.subtotal_minor"));
   assert.ok(adapter.includes("o.payment_method"));
-  assert.ok(adapter.includes("ol.tax_minor"));
+  assert.ok(adapter.includes("ol.cgst_bps"));
   assert.ok(adapter.indexOf("provider_order_id=:orderId") < adapter.indexOf("await assignShiprocketAwb"));
   assert.ok(rollback.includes("DROP COLUMN IF EXISTS provider_order_id"));
 });
