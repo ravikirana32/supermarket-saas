@@ -10,12 +10,20 @@ async function boundedJson(response:Response){
  try{while(true){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>RESPONSE_LIMIT){await reader.cancel();throw fail("DELHIVERY_RESPONSE_TOO_LARGE");}chunks.push(part.value);}}finally{reader.releaseLock();}
  try{return JSON.parse(Buffer.concat(chunks.map(x=>Buffer.from(x))).toString("utf8"));}catch{throw fail("DELHIVERY_RESPONSE_INVALID_JSON");}
 }
-async function request(tenantId:string,path:string,query:Record<string,string>){
- const credentials=await getDelhiveryCredentials(tenantId),url=new URL(path,origin(credentials.environment));
+async function requestWithCredentials(credentials:{apiToken:string;environment:DelhiveryEnvironment},path:string,query:Record<string,string>){
+ const url=new URL(path,origin(credentials.environment));
  for(const [key,value] of Object.entries(query))url.searchParams.set(key,value);
  const response=await fetch(url,{method:"GET",headers:{authorization:"Token "+credentials.apiToken,accept:"application/json"},signal:AbortSignal.timeout(15000)});
  if(!response.ok){await response.body?.cancel();throw fail(response.status===401||response.status===403?"DELHIVERY_AUTHENTICATION_FAILED":"DELHIVERY_PROVIDER_REQUEST_FAILED",response.status===401||response.status===403?401:502);}
  return boundedJson(response);
+}
+async function request(tenantId:string,path:string,query:Record<string,string>){return requestWithCredentials(await getDelhiveryCredentials(tenantId),path,query);}
+export async function testDelhiveryCredentials(credentials:{apiToken:string;environment:DelhiveryEnvironment},pincode:string){
+ if(!/^\\d{6}$/.test(pincode))throw fail("DELHIVERY_PINCODE_INVALID",422);
+ const payload=await requestWithCredentials(credentials,"/c/api/pin-codes/json/",{filter_codes:pincode});
+ const entries=Array.isArray(payload?.delivery_codes)?payload.delivery_codes:[];
+ const match=entries.find((item:any)=>String(item?.postal_code?.pin??"")===pincode);
+ return {connectionVerified:true,pincode,serviceable:Boolean(match),provider:"delhivery"};
 }
 export async function checkDelhiveryPincodeServiceability(tenantId:string,pincode:string){
  if(!/^\\d{6}$/.test(pincode))throw fail("DELHIVERY_PINCODE_INVALID",422);
