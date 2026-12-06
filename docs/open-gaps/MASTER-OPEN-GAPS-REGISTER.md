@@ -3724,7 +3724,7 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 
 
 ## P771 — Delhivery native connector progress (working branch; not resolved)
-- Native Delhivery B2C source is being implemented across tenant-encrypted credentials, Store Admin, Superadmin, serviceability, shipment manifestation, waybill persistence, tracking, PDF labels, pickup requests, cancellation, supported NDR actions and scan-push webhook authentication.
+- Native Delhivery B2C source is being implemented across tenant-encrypted credentials, Store Admin, customer-mobile carrier/AWB tracking, Superadmin, serviceability, shipment manifestation, waybill persistence, tracking, PDF labels, pickup requests, cancellation, supported NDR actions and scan-push webhook authentication.
 - The connector enforces seller GSTIN and order-line HSN snapshots, serializes one HSN per order unit as a comma-separated field, and requires an e-waybill above ₹50,000. Confirm multi-HSN field interpretation with the merchant's Delhivery staging account before production.
 - Manifestation ambiguity remains manual-review only when no waybill was durably captured. No blind rebooking is allowed.
 - Source contract tests are registered but not executed. PostgreSQL migration/RLS, API typecheck/build, Store Admin/Superadmin browser acceptance and Delhivery staging/webhook UAT remain owner-deferred.
