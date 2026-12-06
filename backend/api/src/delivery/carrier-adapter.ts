@@ -193,7 +193,6 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
   };
   let requestStarted=false;
   try{
-   if(totalAmount>50000&&!packageDetails.ewaybill)throw fail("DELHIVERY_EWAYBILL_REQUIRED",422);
    await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_channel_order_id=:channelOrderId,provider_status='order_create_requested',updated_at=now() WHERE tenant_id=:t AND id=:id",
     {replacements:{channelOrderId:input.orderId,t:tenantId,id:claim.shipment.id},transaction:tx}));
    mapShiprocketOrder(input);
@@ -254,6 +253,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
     orderId:String(d.orderNumber),orderDate:new Date(d.placedAt).toISOString().slice(0,10),name,address:addressLine,city,state,pincode,phone,country,
     paymentMode,codAmount:paymentMode==="COD"?totalAmount:0,totalAmount,productsDescription,quantity,weightGrams:Math.round(packageDetails.weightKg*1000),
     lengthCm:packageDetails.lengthCm,widthCm:packageDetails.widthCm,heightCm:packageDetails.heightCm,hsnCode:hsnCodes.join(","),invoiceReference};
+   if(totalAmount>50000&&!packageDetails.ewaybill)throw fail("DELHIVERY_EWAYBILL_REQUIRED",422);
    await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_channel_order_id=:orderRef,provider_status='manifest_requested',updated_at=now() WHERE tenant_id=:t AND id=:id",
     {replacements:{orderRef:manifestInput.orderId,t:tenantId,id:claim.shipment.id},transaction:tx}));
    requestStarted=true;
