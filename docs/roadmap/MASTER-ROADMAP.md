@@ -2952,3 +2952,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - The existing delivery booking path now branches to a dedicated Shiprocket lifecycle: validated order snapshot mapping → adhoc order creation → immediate provider ID persistence → AWB assignment → pickup request → label generation.
 - Database records now retain provider order ID, provider shipment ID, AWB, courier name, provider status and pickup-request timestamp. Ambiguous post-booking failures remain outcome_unknown to prevent duplicate booking attempts.
 - Remaining P769 scope: safe provider reconciliation, webhook/event normalization, tracking refresh and label download, Store Admin serviceability/rate/courier UI, customer-facing tracking and Superadmin operational monitoring. No Section F gap is closed by this increment.
+
+
+## P769 — Shiprocket tracking and webhook integration increment
+- Native Shiprocket tracking refresh now retrieves AWB tracking activities, generates stable event identities and feeds normalized provider updates into the existing append-only, idempotent carrier webhook application service.
+- Native webhook normalization accepts common nested Shiprocket event shapes, derives stable fallback event IDs and maps pickup, transit, delivery, RTO, cancellation and undelivered statuses. Unknown provider statuses are safely ignored rather than coerced.
+- Shiprocket label download enforces HTTPS, a provider-domain allowlist, allowed media types and a 5 MB response cap. Provider sandbox payload compatibility and full event delivery certification remain deferred. P769 remains open for Store Admin serviceability/rates and Superadmin operational monitoring.

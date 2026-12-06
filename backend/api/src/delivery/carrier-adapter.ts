@@ -2,7 +2,7 @@ import {createHash} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
-import {createShiprocketOrder,assignShiprocketAwb,requestShiprocketPickup,generateShiprocketLabel,ShiprocketOrderInput} from "./shiprocket-client.js";
+import {createShiprocketOrder,assignShiprocketAwb,requestShiprocketPickup,generateShiprocketLabel,trackShiprocketAwb,ShiprocketOrderInput} from "./shiprocket-client.js";
 
 const fail=(code:string,statusCode=409)=>Object.assign(new Error(code),{statusCode});
 type CarrierConfig={baseUrl:string;apiKey:string;supportsShipmentCreate:boolean;supportsTracking:boolean;supportsLabels:boolean;supportsIdempotencyKey?:boolean;shipmentLookupPath?:string;statusMap?:Record<string,string>;webhookFieldMap?:{eventId:string;trackingCode:string;status:string;note?:string};headers?:Record<string,string>};
@@ -208,7 +208,21 @@ export async function refreshCarrierTracking(tenantId:string,storeId:string,ship
    {replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);return rows[0];
  });
- if(row.carrierCode==="shiprocket")throw fail("SHIPROCKET_TRACKING_ADAPTER_PENDING",409);
+ if(row.carrierCode==="shiprocket"){
+  if(!row.trackingCode)throw fail("SHIPROCKET_TRACKING_AWB_MISSING",409);
+  const result=await trackShiprocketAwb(tenantId,row.trackingCode);
+  const trackingData=result.tracking_data??result.data?.tracking_data??result.data??result;
+  const activities=Array.isArray(trackingData.shipment_track_activities)?trackingData.shipment_track_activities:Array.isArray(trackingData.activities)?trackingData.activities:[];
+  const events=activities.slice(0,100).map((event:any,index:number)=>{
+   const status=String(event.status??event.activity??event["sr-status-label"]??"unknown");
+   const note=String(event.activity??event.location??event["sr-status-label"]??status).slice(0,500);
+   const occurred=String(event.date??event.datetime??event.created_at??index);
+   const eventId=String(event.id??createHash("sha256").update([row.trackingCode,status,occurred,note].join("|")).digest("hex"));
+   return {eventId,trackingCode:row.trackingCode,status,note};
+  });
+  for(const event of events)await applyCarrierDeliveryWebhook(tenantId,"shiprocket",event);
+  return {shipmentId,trackingCode:row.trackingCode,eventCount:events.length,currentStatus:trackingData.track_status??trackingData.current_status??null};
+ }
  const c=config(tenantId,row.carrierCode);if(!c.supportsTracking)throw fail("CARRIER_TRACKING_UNSUPPORTED",422);
  const result=await request(c,"shipments/"+encodeURIComponent(row.providerShipmentId)+"/tracking","GET");
  if(!result.ok)throw fail("CARRIER_TRACKING_LOOKUP_FAILED",502);
@@ -225,7 +239,17 @@ export async function getCarrierLabel(tenantId:string,storeId:string,shipmentId:
   FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id`,
   {replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
  if(!rows.length||!rows[0].labelUrl)throw fail("CARRIER_LABEL_NOT_READY",404);
- if(rows[0].carrierCode==="shiprocket")throw fail("SHIPROCKET_LABEL_DOWNLOAD_ADAPTER_PENDING",409);
+ if(rows[0].carrierCode==="shiprocket"){
+  const url=rows[0].labelUrl;
+  if(!url)throw fail("CARRIER_LABEL_NOT_READY",404);
+  let parsed:URL;try{parsed=new URL(url);}catch{throw fail("SHIPROCKET_LABEL_URL_INVALID",502);}
+  if(parsed.protocol!=="https:"||parsed.username||parsed.password||!/(^|\.)shiprocket\.(in|com)$/.test(parsed.hostname))throw fail("SHIPROCKET_LABEL_URL_UNTRUSTED",502);
+  const response=await fetch(url,{signal:AbortSignal.timeout(15000),headers:{accept:"application/pdf,image/png,image/jpeg"}});
+  if(!response.ok)throw fail("SHIPROCKET_LABEL_DOWNLOAD_FAILED",502);
+  const type=response.headers.get("content-type")??"";
+  if(!["application/pdf","image/png","image/jpeg"].some(x=>type.includes(x)))throw fail("SHIPROCKET_LABEL_CONTENT_TYPE_INVALID",502);
+  return {bytes:Buffer.from(await readBoundedBytes(response,5*1024*1024)),contentType:type};
+ }
  const c=config(tenantId,rows[0].carrierCode);if(!c.supportsLabels)throw fail("CARRIER_LABEL_UNSUPPORTED",422);
  const url=safeUrl(rows[0].labelUrl,c.baseUrl),response=await fetch(url,{headers:{authorization:"Bearer "+c.apiKey},signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw fail("CARRIER_LABEL_DOWNLOAD_FAILED",502);
@@ -235,13 +259,27 @@ export async function getCarrierLabel(tenantId:string,storeId:string,shipmentId:
  return {bytes,contentType:type};
 }
 function readCarrierField(payload:any,path:string){return path.split(".").reduce((value,key)=>value==null?undefined:value[key],payload);}
+function mapShiprocketStatus(value:string):string|null{
+ const status=value.trim().toLowerCase().replace(/[_-]+/g," ").replace(/\s+/g," ");
+ const map:Record<string,string>={"pickup scheduled":"accepted","pickup generated":"accepted","pickup booked":"accepted","picked up":"picked_up","pickup done":"picked_up","in transit":"in_transit","shipped":"in_transit","out for delivery":"in_transit","delivered":"delivered","rto initiated":"returned","rto delivered":"returned","returned":"returned","cancelled":"failed","canceled":"failed","undelivered":"failed","pickup error":"failed","lost":"failed","damaged":"failed"};
+ return map[status]??null;
+}
 export function normalizeCarrierWebhook(tenantId:string,carrierCode:string,payload:any){
+ if(carrierCode==="shiprocket"){
+  const data=payload?.payload??payload?.data??payload;
+  const awb=data?.awb??data?.awb_code??data?.awb_number??data?.tracking_data?.awb;
+  const status=data?.current_status??data?.status??data?.shipment_status??data?.tracking_data?.track_status;
+  const eventId=data?.event_id??data?.id??createHash("sha256").update(JSON.stringify({awb,status,date:data?.updated_at??data?.date,activity:data?.activity})).digest("hex");
+  const note=data?.activity??data?.status_description??data?.current_status??null;
+  return {eventId:String(eventId??""),trackingCode:String(awb??""),status:String(status??""),note:note==null?null:String(note)};
+ }
  const c=config(tenantId,carrierCode),m=c.webhookFieldMap??{eventId:"eventId",trackingCode:"trackingCode",status:"status",note:"note"};
  const eventId=readCarrierField(payload,m.eventId),trackingCode=readCarrierField(payload,m.trackingCode),status=readCarrierField(payload,m.status),note=m.note?readCarrierField(payload,m.note):null;
  return {eventId:eventId==null?"":String(eventId),trackingCode:trackingCode==null?"":String(trackingCode),status:status==null?"":String(status),note:note==null?null:String(note)};
 }
 export async function applyCarrierDeliveryWebhook(tenantId:string,carrierCode:string,input:{eventId:string;trackingCode:string;status:string;note?:string|null}){
- const c=config(tenantId,carrierCode),normalized=c.statusMap?.[input.status.trim().toLowerCase()]??input.status;
+ const normalized=carrierCode==="shiprocket"?mapShiprocketStatus(input.status):(config(tenantId,carrierCode).statusMap?.[input.status.trim().toLowerCase()]??input.status);
+ if(carrierCode==="shiprocket"&&!normalized)return {ignored:true,outcome:"ignored_unknown_status"};
  const {applyCarrierDeliveryWebhook:apply}=await import("./service.js");return apply(tenantId,carrierCode,{...input,status:normalized});
 }
 

@@ -4395,3 +4395,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Integrated native Shiprocket order creation, AWB assignment, pickup request and label generation into the existing delivery carrier booking service. The mapping uses the immutable commerce order/customer/address/line snapshots and existing package details.
 - Persist provider order ID and shipment ID immediately after order creation, then AWB/courier and pickup milestone. A failure after external booking is retained as outcome_unknown to prevent duplicate provider orders.
 - Added migration/rollback and source-contract coverage. Store Admin serviceability/courier selection, customer tracking, webhook normalization and retry-safe provider reconciliation remain open. P769 is not complete.
+
+
+## P769 — Shiprocket tracking and webhook integration increment
+- Native Shiprocket tracking refresh now retrieves AWB tracking activities, generates stable event identities and feeds normalized provider updates into the existing append-only, idempotent carrier webhook application service.
+- Native webhook normalization accepts common nested Shiprocket event shapes, derives stable fallback event IDs and maps pickup, transit, delivery, RTO, cancellation and undelivered statuses. Unknown provider statuses are safely ignored rather than coerced.
+- Shiprocket label download enforces HTTPS, a provider-domain allowlist, allowed media types and a 5 MB response cap. Provider sandbox payload compatibility and full event delivery certification remain deferred. P769 remains open for Store Admin serviceability/rates and Superadmin operational monitoring.

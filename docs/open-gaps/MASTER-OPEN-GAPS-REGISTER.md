@@ -3622,3 +3622,9 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 - Native booking is now connected to the existing carrier booking service and immutable order/customer/address/line snapshots. Provider order/shipment IDs are durably stored before AWB/pickup operations; courier, AWB and pickup milestones are also persisted.
 - Provider reconciliation after partial failure, provider webhook and tracking synchronization, label download, Store Admin rate/courier experience, customer tracking and Superadmin monitoring are still open. Keep GAP-196 and GAP-198 PARTIAL; do not promote them to resolved.
 - Migration and rollback are authored. Tests are authored but not executed. Database/build/provider sandbox/browser/mobile acceptance remain owner-deferred.
+
+
+## P769 progress — Shiprocket tracking and provider events
+- Native tracking refresh and webhook normalization now route carrier events into the existing tenant-scoped idempotent event application path. Status mapping covers pickup, transit, delivery, RTO, cancellation and undelivered cases; unknown statuses are ignored safely.
+- Label download is restricted to HTTPS Shiprocket hosts and bounded content types/size. Real Shiprocket webhook samples, provider sandbox verification, Store Admin serviceability/rate selection and Superadmin provider health remain open. Keep GAP-196 and GAP-198 PARTIAL.
+- Tests are authored and registered, not executed. Do not claim provider certification or full Section F closure.
