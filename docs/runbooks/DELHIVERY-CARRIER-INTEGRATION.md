@@ -77,7 +77,7 @@ An ambiguous manifestation result is marked `outcome_unknown`. The system does n
 
 - The shipment is manifested first and the waybill is stored as the provider shipment ID and tracking code.
 - Download the Delhivery PDF packing slip from the label action.
-- Request pickup with the registered pickup location, pickup date, pickup time and expected package count. Pickup requests are per warehouse and should be scheduled during the account's working hours.
+- Request pickup with the registered pickup location, pickup date, pickup time and expected package count. Pickup requests are grouped by registered warehouse within the selected store. The connector blocks another request while a previous pickup group for that tenant warehouse remains open; tracking scans must show pickup before the next group is scheduled. Schedule during the account's working hours.
 - Tracking can be refreshed manually; Delhivery scan-push events use the same delivery event pipeline.
 - Cancellation is allowed only in provider-supported pre-pickup states. The connector checks the current provider status before sending cancellation. Delhivery may represent cancellation of forward COD/Prepaid shipments as Returned, so do not equate the initial cancellation request with final shipment state.
 
