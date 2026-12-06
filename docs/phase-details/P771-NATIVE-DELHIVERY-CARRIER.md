@@ -22,7 +22,7 @@ Add Delhivery as a first-class native B2C carrier alongside Shiprocket, preservi
 ## Deliberate fail-closed boundaries
 
 - Multiple HSN codes are serialized one per order unit as a comma-separated HSN string, following Delhivery's allowance for multiple HSN values. This exact serialization still requires staging-account acceptance before production.
-- Deferred-delivery NDR is not exposed until the connector can reliably establish the provider's first pending date and enforce the six-day maximum.
+- Deferred-delivery NDR is enabled only when the tracking response contains a valid first-pending scan; the requested date is checked against the provider's six-day maximum.
 - A manifestation timeout without a persisted waybill remains manual-review only; the connector does not re-manifest blindly.
 - Delhivery scan-push registration is an account-side Delhivery operation. The application provides the endpoint and custom header token but cannot register the webhook with Delhivery automatically.
 
