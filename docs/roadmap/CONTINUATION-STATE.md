@@ -1854,3 +1854,11 @@ Next product phase: P769
 - A different Platform Operations/Security operator must complete recent MFA and approve. Approval recomputes the proof under parent-user and per-tenant RLS context; any changed delivery, provider reference or carrier shipment blocks release.
 - Successful approval atomically marks the parent run cancelled (returning queued child fulfilment to store-level dispatch) and appends immutable platform and marketplace run events. Superadmin now has request and independent-approval UI.
 - Tests authored and registered, not executed. PostgreSQL migration/RLS/concurrency, API build and Superadmin browser acceptance remain owner-deferred. GAP-198 remains PARTIAL pending provider certification and exceptional release acceptance.
+
+
+## Current continuation checkpoint — P770 main / P771 in progress
+- Latest verified main baseline remains P770 at commit 48dca1b940257a32c34afda17407d1a580421f06.
+- P771 work is isolated on branch `p771-delhivery-native-carrier`; incremental working-branch commits are not phase closeout. Final delivery must be a single squash commit on main after implementation and review.
+- P771 now includes Delhivery tenant credentials, serviceability, manifestation, tracking, labels, pickup, cancellation, supported NDR actions, scan-push webhook authentication, Store Admin and Superadmin workflows, plus migration/rollback and contract tests.
+- Outstanding before P771 closeout: verify full source consistency and typecheck/build, resolve or explicitly scope provider-confirmed multi-HSN serialization, add any remaining contract tests, verify migration/RLS, and complete Delhivery staging acceptance. Local execution and provider certification are not claimed.
+- GAP-196 remains PARTIAL until connector scope and acceptance residuals are closed. Continue with end-to-end feature work; do not inflate phase numbers with docs/tests-only changes.
