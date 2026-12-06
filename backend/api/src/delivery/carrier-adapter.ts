@@ -236,9 +236,11 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    const city=String(addr?.city??addr?.district??"").trim(),stateCode=String(addr?.stateCode??"").trim().toUpperCase(),state=String(addr?.stateName??({AP:"Andhra Pradesh",AR:"Arunachal Pradesh",AS:"Assam",BR:"Bihar",CG:"Chhattisgarh",GA:"Goa",GJ:"Gujarat",HR:"Haryana",HP:"Himachal Pradesh",JH:"Jharkhand",KA:"Karnataka",KL:"Kerala",MP:"Madhya Pradesh",MH:"Maharashtra",MN:"Manipur",ML:"Meghalaya",MZ:"Mizoram",NL:"Nagaland",OD:"Odisha",PB:"Punjab",RJ:"Rajasthan",SK:"Sikkim",TN:"Tamil Nadu",TS:"Telangana",TR:"Tripura",UP:"Uttar Pradesh",UK:"Uttarakhand",WB:"West Bengal",AN:"Andaman and Nicobar Islands",CH:"Chandigarh",DN:"Dadra and Nagar Haveli and Daman and Diu",DL:"Delhi",JK:"Jammu and Kashmir",LA:"Ladakh",LD:"Lakshadweep",PY:"Puducherry"} as Record<string,string>)[stateCode]??"").trim();
    const pincode=String(addr?.postalCode??"").trim(),country=String(addr?.countryCode??"IN")==="IN"?"India":String(addr?.countryCode??"India");
    const items=Array.isArray(d.orderItems)?d.orderItems:[];
-   const hsnCodes=[...new Set(items.map((item:any)=>String(item.hsn_sac_code??"").trim()).filter(Boolean))];
+   if(!items.length||items.some((item:any)=>!Number.isInteger(Number(item.quantity))||Number(item.quantity)<1||Number(item.quantity)>5000||!/^\\d{4}(?:\\d{2})?(?:\\d{2})?$/.test(String(item.hsn_sac_code??"").trim())))throw fail("DELHIVERY_HSN_OR_QUANTITY_INVALID",422);
+   const hsnCodes=items.flatMap((item:any)=>Array.from({length:Number(item.quantity)},()=>String(item.hsn_sac_code).trim()));
+   if(hsnCodes.length>5000)throw fail("DELHIVERY_HSN_QUANTITY_LIMIT_EXCEEDED",422);
    if(!name||!addressLine||!city||!state||!/^\d{6}$/.test(pincode)||!/^\d{10}$/.test(phone))throw fail("DELHIVERY_DELIVERY_ADDRESS_INCOMPLETE",422);
-   if(!items.length||items.some((item:any)=>!/^\\d{4}(?:\\d{2})?(?:\\d{2})?$/.test(String(item.hsn_sac_code??"").trim())))throw fail("DELHIVERY_HSN_REQUIRED_ON_EVERY_ORDER_LINE",422);
+   
    const serviceability=await checkDelhiveryPincodeServiceability(tenantId,pincode);
    if(!serviceability.serviceable)throw fail("DELHIVERY_DESTINATION_PINCODE_NOT_SERVICEABLE",422);
    const paymentMode=d.paymentMethod==="cash_on_delivery"?"COD":"Prepaid";
