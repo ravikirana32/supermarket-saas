@@ -335,6 +335,7 @@
     "test:p774-delhivery-exchange-operations": "node --test scripts/p774-delhivery-exchange-operations-contract.test.mjs",
     "test:p775-delhivery-cancellation-recovery": "node --test scripts/p775-delhivery-cancellation-recovery-contract.test.mjs",
     "test:p776-delhivery-action-recovery": "node --test scripts/p776-delhivery-action-recovery-contract.test.mjs",
+    "test:p777-customer-carrier-tracking": "node --test scripts/p777-customer-carrier-tracking-contract.test.mjs",
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

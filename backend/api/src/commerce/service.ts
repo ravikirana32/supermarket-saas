@@ -1048,10 +1048,15 @@ export async function getCustomerOrder(tenantId:string,userId:string,orderId:str
    const deliveryEvents=await sequelize.query<any>(`SELECT event_type,to_status,note,occurred_at AS "occurredAt"
     FROM delivery.delivery_events WHERE tenant_id=:tenantId AND delivery_id=:deliveryId ORDER BY occurred_at`,
     {replacements:{tenantId,deliveryId:deliveryRows[0].id},type:QueryTypes.SELECT,transaction:tx});
-   const carrierRows=await sequelize.query<any>(`SELECT carrier_code AS "carrierCode",status AS "carrierBookingStatus",provider_status AS "providerStatus",tracking_code AS "carrierTrackingCode",pickup_requested_at AS "pickupRequestedAt"
+   const carrierRows=await sequelize.query<any>(`SELECT carrier_code AS "carrierCode",status AS "carrierBookingStatus",provider_status AS "providerStatus",
+     tracking_code AS "carrierTrackingCode",courier_name AS "courierName",pickup_requested_at AS "pickupRequestedAt"
     FROM delivery.carrier_shipments WHERE tenant_id=:tenantId AND delivery_id=:deliveryId ORDER BY updated_at DESC,id DESC LIMIT 1`,
     {replacements:{tenantId,deliveryId:deliveryRows[0].id},type:QueryTypes.SELECT,transaction:tx});
-   delivery={...deliveryRows[0],...(carrierRows[0]??{}),events:deliveryEvents};
+   const publicCarrierEvents=carrierRows.length?await sequelize.query<any>(`SELECT event_type AS "eventType",to_status AS "status",note,occurred_at AS "occurredAt"
+    FROM delivery.delivery_events WHERE tenant_id=:tenantId AND delivery_id=:deliveryId
+    AND event_type='carrier_status_update' ORDER BY occurred_at DESC LIMIT 100`,
+    {replacements:{tenantId,deliveryId:deliveryRows[0].id},type:QueryTypes.SELECT,transaction:tx}):[];
+   delivery={...deliveryRows[0],...(carrierRows[0]??{}),events:deliveryEvents,carrierEvents:publicCarrierEvents};
   }
   return {order:rows[0],lines,events,delivery};
  });
