@@ -3643,3 +3643,8 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 ## P769 progress — Shiprocket partial-booking repair
 - For bookings with a persisted provider shipment ID, reconciliation now confirms provider shipment/order identity and can repair missing AWB, pickup and label stages without issuing a second order-creation request.
 - Ambiguous order-create outcomes without a persisted provider shipment ID remain manual-review cases. Do not retry creation automatically. Provider sandbox verification remains required.
+
+
+## P769 — Shiprocket webhook authentication compatibility
+- Shiprocket's documented webhook security token is delivered in the x-api-key header, not the generic HMAC x-carrier-signature header. The delivery webhook route now validates tenant-specific DELIVERY_SHIPROCKET_WEBHOOK_SECRETS_JSON secrets using constant-time comparison for Shiprocket while preserving HMAC SHA-256 validation for other carrier adapters.
+- This prevents Shiprocket callbacks from being rejected by the generic signature contract. Provider callback samples and production webhook delivery confirmation remain deferred to sandbox acceptance.

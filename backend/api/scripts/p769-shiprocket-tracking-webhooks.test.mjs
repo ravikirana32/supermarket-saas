@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const source=await readFile(new URL("../src/delivery/carrier-adapter.ts",import.meta.url),"utf8");
+const routes=await readFile(new URL("../src/delivery/routes.ts",import.meta.url),"utf8");
 test("P769 Shiprocket tracking refresh applies provider activity events",()=>{
  assert.ok(source.includes("trackShiprocketAwb"));
  assert.ok(source.includes("shipment_track_activities"));

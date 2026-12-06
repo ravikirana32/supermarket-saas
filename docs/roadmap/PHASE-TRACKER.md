@@ -4418,3 +4418,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Provider reconciliation now looks up the persisted Shiprocket shipment ID and verifies both provider shipment and order IDs before changing local state.
 - When the provider confirms the shipment exists, reconciliation repairs missing AWB assignment, pickup scheduling and label generation in sequence, persisting each resulting identifier/milestone without recreating the provider order.
 - If the initial create-order call failed before any provider shipment ID was persisted, automatic rebooking remains blocked; that case requires manual provider-account investigation.
+
+
+## P769 — Shiprocket webhook authentication compatibility
+- Shiprocket's documented webhook security token is delivered in the x-api-key header, not the generic HMAC x-carrier-signature header. The delivery webhook route now validates tenant-specific DELIVERY_SHIPROCKET_WEBHOOK_SECRETS_JSON secrets using constant-time comparison for Shiprocket while preserving HMAC SHA-256 validation for other carrier adapters.
+- This prevents Shiprocket callbacks from being rejected by the generic signature contract. Provider callback samples and production webhook delivery confirmation remain deferred to sandbox acceptance.
