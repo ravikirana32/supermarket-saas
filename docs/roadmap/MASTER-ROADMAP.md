@@ -3064,3 +3064,11 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Connected Store Admin credential and shipment workflows, customer-mobile and storefront web external carrier/AWB tracking, and Superadmin carrier recovery/monitoring. Added provider pickup/action reference persistence and rollback.
 - Delhivery multi-HSN values are serialized one per order unit as a comma-separated HSN string and require staging-account acceptance. Deferred-delivery NDR is guarded by first-pending-scan availability and the six-day provider limit; asynchronous UPL results can be polled and correlated. Provider account-side webhook registration and live staging certification remain owner acceptance.
 - P771 was squash-merged to main as `21f903da2f681458ce1be291701def50806f1e0e` (PR #78), exactly one commit for the phase. Source tests are authored and registered but not executed. API build, migrations/RLS, browser/mobile acceptance and provider certification remain deferred; do not describe P771 as production-certified.
+
+
+## P772 — Delhivery reverse pickup for approved customer returns (in progress)
+- Extends the native Delhivery manifest contract with reverse Pickup package/payment modes and a dedicated tenant/store-scoped return-shipment ledger.
+- Adds approved-return validation, original delivery-proof checks, return-line HSN/value snapshots, pickup-PIN serviceability, reverse AWB persistence, immutable scan history and webhook routing.
+- Adds Store Admin return approval, reverse pickup booking, tracking and inspection controls; customer mobile/storefront AWB visibility; Superadmin reverse pickup health aggregates.
+- Return inspection completion is blocked until a booked reverse pickup reaches delivered-to-warehouse/DTO. Ambiguous provider outcomes cannot be blindly re-manifested.
+- Tests and migration/rollback are authored but not executed. Local API build, PostgreSQL/RLS, browser/mobile and Delhivery reverse-pickup UAT remain owner-deferred. GAP-058 and GAP-196 remain PARTIAL.
