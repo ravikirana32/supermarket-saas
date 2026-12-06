@@ -19,14 +19,14 @@ async function requestWithCredentials(credentials:{apiToken:string;environment:D
 }
 async function request(tenantId:string,path:string,query:Record<string,string>){return requestWithCredentials(await getDelhiveryCredentials(tenantId),path,query);}
 export async function testDelhiveryCredentials(credentials:{apiToken:string;environment:DelhiveryEnvironment},pincode:string){
- if(!/^\\d{6}$/.test(pincode))throw fail("DELHIVERY_PINCODE_INVALID",422);
+ if(!/^\d{6}$/.test(pincode))throw fail("DELHIVERY_PINCODE_INVALID",422);
  const payload=await requestWithCredentials(credentials,"/c/api/pin-codes/json/",{filter_codes:pincode});
  const entries=Array.isArray(payload?.delivery_codes)?payload.delivery_codes:[];
  const match=entries.find((item:any)=>String(item?.postal_code?.pin??"")===pincode);
  return {connectionVerified:true,pincode,serviceable:Boolean(match),provider:"delhivery"};
 }
 export async function checkDelhiveryPincodeServiceability(tenantId:string,pincode:string){
- if(!/^\\d{6}$/.test(pincode))throw fail("DELHIVERY_PINCODE_INVALID",422);
+ if(!/^\d{6}$/.test(pincode))throw fail("DELHIVERY_PINCODE_INVALID",422);
  const payload=await request(tenantId,"/c/api/pin-codes/json/",{filter_codes:pincode});
  const entries=Array.isArray(payload?.delivery_codes)?payload.delivery_codes:[];
  const match=entries.find((item:any)=>String(item?.postal_code?.pin??"")===pincode);
@@ -53,7 +53,7 @@ export async function trackDelhiveryWaybill(tenantId:string,waybill:string,order
 export type DelhiveryManifestInput={clientName:string;pickupLocation:string;sellerName:string;sellerGstTin:string;ewaybill?:string;orderId:string;orderDate:string;name:string;address:string;city:string;state:string;pincode:string;phone:string;country:string;paymentMode:"Prepaid"|"COD";codAmount:number;totalAmount:number;productsDescription:string;quantity:number;weightGrams:number;lengthCm:number;widthCm:number;heightCm:number;hsnCode:string;invoiceReference:string};
 export async function manifestDelhiveryShipment(tenantId:string,input:DelhiveryManifestInput){
  const credentials=await getDelhiveryCredentials(tenantId);
- if(input.clientName!==credentials.clientName||input.sellerGstTin!==credentials.sellerGstTin||!input.sellerName.trim()||!input.pickupLocation.trim()||(input.totalAmount>50000&&!/^\\d{12}$/.test(input.ewaybill??""))||!input.orderId.trim()||!/^\\d{6}$/.test(input.pincode)||!/^\\d{10}$/.test(input.phone.replace(/^\\+91/,"").replace(/^91/,"").replace(/^0/,""))||!input.hsnCode||!credentials.sellerGstTin)throw fail("DELHIVERY_MANIFEST_INPUT_INVALID",422);
+ if(input.clientName!==credentials.clientName||input.sellerGstTin!==credentials.sellerGstTin||!input.sellerName.trim()||!input.pickupLocation.trim()||(input.totalAmount>50000&&!/^\d{12}$/.test(input.ewaybill??""))||!input.orderId.trim()||!/^\d{6}$/.test(input.pincode)||!/^\d{10}$/.test(input.phone.replace(/^\\+91/,"").replace(/^91/,"").replace(/^0/,""))||!input.hsnCode||!credentials.sellerGstTin)throw fail("DELHIVERY_MANIFEST_INPUT_INVALID",422);
  const shipment={name:input.name,add:input.address,city:input.city,state:input.state,country:input.country,pin:input.pincode,phone:input.phone,order:input.orderId,order_date:input.orderDate+" 00:00:00",payment_mode:input.paymentMode,total_amount:String(input.totalAmount),cod_amount:String(input.codAmount),products_desc:input.productsDescription,quantity:String(input.quantity),weight:String(input.weightGrams),shipment_length:input.lengthCm,shipment_width:input.widthCm,shipment_height:input.heightCm,seller_name:input.sellerName,seller_gst_tin:credentials.sellerGstTin,hsn_code:input.hsnCode,...(input.ewaybill?{ewbn:input.ewaybill}:{}),invoice_reference:input.invoiceReference,waybill:""};
  const url=new URL("/api/cmu/create.json",origin(credentials.environment));
  const body=new URLSearchParams({format:"json",data:JSON.stringify({client:credentials.clientName,pickup_location:{name:input.pickupLocation},shipments:[shipment]})});
@@ -61,7 +61,7 @@ export async function manifestDelhiveryShipment(tenantId:string,input:DelhiveryM
  if(!response.ok){await response.body?.cancel();throw fail("DELHIVERY_MANIFEST_REQUEST_FAILED",response.status>=400&&response.status<500?422:502);}
  const payload=await boundedJson(response),pkg=Array.isArray(payload?.packages)?payload.packages[0]:null;
  const waybill=String(pkg?.waybill??"").trim();
- if(payload?.success!==true||!pkg||String(pkg.status??"").toLowerCase()!=="success"||!/^\\d{8,20}$/.test(waybill))throw fail("DELHIVERY_MANIFEST_REJECTED",422);
+ if(payload?.success!==true||!pkg||String(pkg.status??"").toLowerCase()!=="success"||!/^\d{8,20}$/.test(waybill))throw fail("DELHIVERY_MANIFEST_REJECTED",422);
  return {waybill,uploadId:String(payload.upload_wbn??""),providerStatus:String(pkg.status),reference:String(pkg.refnum??input.orderId),rawStatus:payload.status??null};
 }
 export async function createDelhiveryPickupRequest(tenantId:string,input:{pickupDate:string;pickupTime:string;pickupLocation:string;expectedPackageCount:number}){
@@ -75,7 +75,7 @@ export async function createDelhiveryPickupRequest(tenantId:string,input:{pickup
  return {pickupId,status:String(payload?.status??"scheduled"),providerResponse:payload};
 }
 export async function downloadDelhiveryLabel(tenantId:string,waybill:string){
- if(!/^\\d{8,20}$/.test(waybill))throw fail("DELHIVERY_WAYBILL_INVALID",422);
+ if(!/^\d{8,20}$/.test(waybill))throw fail("DELHIVERY_WAYBILL_INVALID",422);
  const credentials=await getDelhiveryCredentials(tenantId),url=new URL("/api/p/packing_slip",origin(credentials.environment));
  url.searchParams.set("wbns",waybill);url.searchParams.set("pdf","True");
  const response=await fetch(url,{headers:{authorization:"Token "+credentials.apiToken,accept:"application/pdf"},signal:AbortSignal.timeout(15000)});
@@ -108,7 +108,7 @@ export async function performDelhiveryNdrAction(tenantId:string,input:{waybill:s
  const statusCode=String(tracking.statusCode??"");
  if((input.action==="reattempt"||input.action==="defer_delivery")&&!/pending/i.test(tracking.currentStatus))throw fail("DELHIVERY_NDR_REQUIRES_PENDING_STATUS",409);
  if(input.action==="reattempt"&&!["EOD-74","EOD-15","EOD-104","EOD-43","EOD-86","EOD-11","EOD-16","EOD-69","EOD-6","ST-108"].includes(statusCode))throw fail("DELHIVERY_NDR_REATTEMPT_STATUS_NOT_ALLOWED",409);
- if(input.action==="defer_delivery"){const allowed=["EOD-74","EOD-15","EOD-11","EOD-3","EOD-16","EOD-6","ST-108"];if(!allowed.includes(statusCode))throw fail("DELHIVERY_NDR_DEFER_STATUS_NOT_ALLOWED",409);if(!input.deferredDate||!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.deferredDate)||!tracking.firstPendingDate)throw fail("DELHIVERY_NDR_FIRST_PENDING_DATE_UNAVAILABLE",409);const pendingDate=String(tracking.firstPendingDate).slice(0,10),pendingTime=Date.parse(pendingDate+"T00:00:00Z"),requestedTime=Date.parse(input.deferredDate+"T00:00:00Z");if(!Number.isFinite(pendingTime)||!Number.isFinite(requestedTime)||new Date(pendingTime).toISOString().slice(0,10)!==pendingDate||new Date(requestedTime).toISOString().slice(0,10)!==input.deferredDate)throw fail("DELHIVERY_NDR_DEFER_DATE_INVALID",422);const maxDate=new Date(pendingTime+6*86400000).toISOString().slice(0,10);const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date());if(input.deferredDate<today||input.deferredDate>maxDate)throw fail("DELHIVERY_NDR_DEFER_DATE_OUT_OF_RANGE",422);}
+ if(input.action==="defer_delivery"){const allowed=["EOD-74","EOD-15","EOD-11","EOD-3","EOD-16","EOD-6","ST-108"];if(!allowed.includes(statusCode))throw fail("DELHIVERY_NDR_DEFER_STATUS_NOT_ALLOWED",409);if(!input.deferredDate||!/^\d{4}-\d{2}-\d{2}$/.test(input.deferredDate)||!tracking.firstPendingDate)throw fail("DELHIVERY_NDR_FIRST_PENDING_DATE_UNAVAILABLE",409);const pendingDate=String(tracking.firstPendingDate).slice(0,10),pendingTime=Date.parse(pendingDate+"T00:00:00Z"),requestedTime=Date.parse(input.deferredDate+"T00:00:00Z");if(!Number.isFinite(pendingTime)||!Number.isFinite(requestedTime)||new Date(pendingTime).toISOString().slice(0,10)!==pendingDate||new Date(requestedTime).toISOString().slice(0,10)!==input.deferredDate)throw fail("DELHIVERY_NDR_DEFER_DATE_INVALID",422);const maxDate=new Date(pendingTime+6*86400000).toISOString().slice(0,10);const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date());if(input.deferredDate<today||input.deferredDate>maxDate)throw fail("DELHIVERY_NDR_DEFER_DATE_OUT_OF_RANGE",422);}
  if(input.action==="edit_details"&&!/pending|open/i.test(tracking.currentStatus))throw fail("DELHIVERY_NDR_EDIT_REQUIRES_PENDING_STATUS",409);
  if(input.action==="edit_details"&&![input.name,input.phone,input.address].some(v=>Boolean(v?.trim())))throw fail("DELHIVERY_NDR_EDIT_DETAILS_REQUIRED",422);
  const phoneDigits=input.phone?.replace(/\D/g,"")??"";const normalizedPhone=phoneDigits.length===12&&phoneDigits.startsWith("91")?phoneDigits.slice(2):phoneDigits.length===11&&phoneDigits.startsWith("0")?phoneDigits.slice(1):phoneDigits;if(input.phone&&!/^[6-9]\d{9}$/.test(normalizedPhone))throw fail("DELHIVERY_NDR_PHONE_INVALID",422);
