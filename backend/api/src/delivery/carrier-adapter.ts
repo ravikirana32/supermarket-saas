@@ -248,7 +248,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    if((paymentMode==="COD"&&!serviceability.cod)||(paymentMode==="Prepaid"&&!serviceability.prepaid))throw fail("DELHIVERY_PAYMENT_MODE_NOT_SERVICEABLE",422);
    const totalAmount=Number(BigInt(String(d.totalMinor??d.subtotalMinor??"0")))/100;
    const quantity=items.reduce((sum:number,item:any)=>sum+Number(item.quantity??0),0);
-   const orderId=String(d.orderNumber??"");if(!orderId||orderId.length>50||/[&%#;\\\\]/.test(orderId))throw fail("DELHIVERY_ORDER_REFERENCE_INVALID",422);
+   const rawOrderId=String(d.orderNumber??""),storePrefix=String(d.storeId??"").replace(/-/g,"").slice(0,8),orderId=storePrefix+"-"+rawOrderId;if(!storePrefix||!rawOrderId||rawOrderId.length>40||orderId.length>50||/[&%#;\\]/.test(rawOrderId))throw fail("DELHIVERY_ORDER_REFERENCE_INVALID",422);
    const productsDescription=safeText(items.map((item:any)=>String(item.name??"")+" x"+String(item.quantity??1)).join(", ")).slice(0,250);
    const invoiceReference=orderId;
    const manifestInput={clientName:credentials.clientName,pickupLocation:packageDetails.pickupLocation.trim(),sellerName:safeText(String(d.storeName??credentials.clientName)),sellerGstTin:credentials.sellerGstTin,ewaybill:packageDetails.ewaybill??undefined,
