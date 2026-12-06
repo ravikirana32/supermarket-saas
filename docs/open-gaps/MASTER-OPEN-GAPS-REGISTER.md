@@ -3729,3 +3729,9 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 - Manifestation ambiguity remains manual-review only when no waybill was durably captured. No blind rebooking is allowed.
 - Source contract tests are registered but not executed. PostgreSQL migration/RLS, API typecheck/build, Store Admin/Superadmin browser acceptance and Delhivery staging/webhook UAT remain owner-deferred.
 - P771 merged to main in one commit (`21f903da2f681458ce1be291701def50806f1e0e`, PR #78). GAP-196 remains PARTIAL; provider staging, migration/RLS, API/browser/mobile verification and production certification are owner-deferred.
+
+
+## P772 update — Delhivery reverse pickup for approved returns
+- P772 adds native reverse Pickup manifestation, tenant-scoped return AWB/event records, pickup-PIN serviceability, scan-push webhook routing, Store Admin approval/booking/inspection, customer tracking and Superadmin health aggregates.
+- Return inspection is gated on a delivered-to-warehouse/DTO scan when a reverse pickup exists. Ambiguous manifest outcomes cannot be automatically replayed.
+- GAP-058 and GAP-196 remain PARTIAL: further named carriers, settlement/reconciliation coverage and provider staging certification remain. Runtime builds, migrations/RLS and browser/mobile acceptance remain owner-deferred.
