@@ -1817,3 +1817,9 @@ Next product phase: P769
 - Shiprocket order payloads are built from the exchange replacement fulfilment's reserved replacement lines, tax snapshots, replacement value and shipping address. Provider order/shipment IDs are persisted before AWB assignment, pickup scheduling and label generation. Successful bookings update exchange fulfilment tracking and append its carrier-booked event.
 - Recovery reuses the existing identity-checked Shiprocket reconciliation path. Unknown create outcomes without a persisted provider shipment ID remain manual-review-only; local validation failures are marked failed rather than outcome_unknown. Added source-contract tests; tests authored, not executed.
 - P769 remains IN PROGRESS. Verify package payload mapping, fractional quantities, customer contact/address completeness, Shiprocket sandbox order creation, exchange tracking/customer mobile convergence, and full builds/runtime. GAP-196/GAP-198 remain PARTIAL.
+
+
+## P769 — versioned credential encryption key rotation
+- Added a versioned AES-256-GCM keyring using DELIVERY_CREDENTIALS_ENCRYPTION_KEYS_JSON and DELIVERY_CREDENTIALS_ENCRYPTION_ACTIVE_KEY_ID, retaining backward compatibility with the original v1 DELIVERY_CREDENTIALS_ENCRYPTION_KEY configuration.
+- Added tenant-transactional re-encryption with row locking, stored key IDs, audit events and a recent-MFA-protected Store Admin action. Existing credentials can be decrypted with their recorded key ID and re-encrypted under the active key without changing account/webhook secrets.
+- Added migration/rollback, multi-key crypto tests and an operator rotation runbook. Tests authored, not executed. API build, DB migration/RLS and two-key deployment rollout remain deferred. P769 remains IN PROGRESS; GAP-196/GAP-198 remain PARTIAL.

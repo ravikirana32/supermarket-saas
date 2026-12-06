@@ -2,13 +2,13 @@
 
 ## Required server configuration
 
-Set `DELIVERY_CREDENTIALS_ENCRYPTION_KEY` on every API instance to the same 32-byte key encoded as 64 hexadecimal characters. Generate a new key in a trusted secrets-management environment, for example:
+Set `DELIVERY_CREDENTIALS_ENCRYPTION_KEY` on every API instance to the same 32-byte key encoded as 64 hexadecimal characters for the original `v1` key. Generate a new key in a trusted secrets-management environment, for example:
 
 ```sh
 openssl rand -hex 32
 ```
 
-Do not commit the key, place it in frontend build variables, print it in logs, or share it with store users. Store it in the deployment secret manager and restrict read access to the API runtime. All API replicas that serve the same database must use the same key.
+Do not commit the key, place it in frontend build variables, print it in logs, or share it with store users. Store it in the deployment secret manager and restrict read access to the API runtime. All API replicas that serve the same database must use the same keyring and active key ID. For multi-key operation, configure `DELIVERY_CREDENTIALS_ENCRYPTION_KEYS_JSON` as a JSON map of key IDs to 64-character hex keys and `DELIVERY_CREDENTIALS_ENCRYPTION_ACTIVE_KEY_ID` as the current key ID. Keep the `v1` entry available until all tenants have been re-encrypted and all backups encrypted with v1 have expired.
 
 ## Deployment sequence
 
