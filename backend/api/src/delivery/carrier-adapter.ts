@@ -543,11 +543,11 @@ export async function createExchangeReplacementCarrierShipment(tenantId:string,s
    const addressLine=[addr?.line1,addr?.line2,addr?.locality].filter(Boolean).join(", ").trim();
    const state=String(addr?.stateName??addr?.stateCode??"").trim(),city=String(addr?.city??"").trim(),pincode=String(addr?.postalCode??"").trim();
    const name=String(f.recipientName??f.customerName??"").trim();
-   const phone=String(f.recipientPhone??f.customerPhone??"").replace(/[^0-9]/g,"").replace(/^91(?=\\d{10}$)/,"").replace(/^0(?=\\d{10}$)/,"");
+   const phone=String(f.recipientPhone??f.customerPhone??"").replace(/[^0-9]/g,"").replace(/^91(?=\d{10}$)/,"").replace(/^0(?=\d{10}$)/,"");
    const items=(f.orderItems??[]) as any[];
-   if(!name||!addressLine||!city||!state||!/^\\d{6}$/.test(pincode)||!/^\\d{10}$/.test(phone)||!items.length)throw fail("DELHIVERY_EXCHANGE_ADDRESS_OR_LINES_INVALID",422);
+   if(!name||!addressLine||!city||!state||!/^\d{6}$/.test(pincode)||!/^\d{10}$/.test(phone)||!items.length)throw fail("DELHIVERY_EXCHANGE_ADDRESS_OR_LINES_INVALID",422);
    const hsnCodes:string[]=[];
-   for(const item of items){const hsn=String(item.hsnCode??"").trim(),quantity=Number(item.quantity);if(!/^\\d{4,8}$/.test(hsn)||!Number.isInteger(quantity)||quantity<1||quantity>5000)throw fail("DELHIVERY_EXCHANGE_HSN_OR_QUANTITY_INVALID",422);for(let unit=0;unit<quantity;unit++)hsnCodes.push(hsn);}
+   for(const item of items){const hsn=String(item.hsnCode??"").trim(),quantity=Number(item.quantity);if(!/^\d{4,8}$/.test(hsn)||!Number.isInteger(quantity)||quantity<1||quantity>5000)throw fail("DELHIVERY_EXCHANGE_HSN_OR_QUANTITY_INVALID",422);for(let unit=0;unit<quantity;unit++)hsnCodes.push(hsn);}
    const quantity=hsnCodes.length,description=items.map(item=>String(item.name??"Replacement item").trim()).join(", ").slice(0,250);
    const amount=Number(BigInt(String(f.replacementValueMinor??"0")))/100;if(!Number.isFinite(amount)||amount<=0)throw fail("DELHIVERY_EXCHANGE_VALUE_INVALID",422);
    const orderId=(String(f.orderNumber??"ORDER").slice(0,30)+"-EX-"+String(f.id).replace(/-/g,"").slice(0,8)).slice(0,50);
@@ -691,11 +691,11 @@ export async function reconcileDelhiveryCarrierCancellation(tenantId:string,stor
  if(!rows.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);
  const shipment=rows[0];
  if(!["cancellation_outcome_unknown","cancellation_started","cancellation_requested"].includes(String(shipment.providerStatus)))return {shipmentId,status:shipment.providerStatus??"not_pending",reconciled:false,retrySafe:false};
- if(!/^\\d{8,20}$/.test(String(shipment.trackingCode??"")))throw fail("DELHIVERY_CANCELLATION_WAYBILL_REQUIRED",409);
+ if(!/^\d{8,20}$/.test(String(shipment.trackingCode??"")))throw fail("DELHIVERY_CANCELLATION_WAYBILL_REQUIRED",409);
  const tracking=await trackDelhiveryWaybill(tenantId,String(shipment.trackingCode));
  if(!tracking.found)return {shipmentId,status:"outcome_unknown",providerStatus:"not_found",reconciled:false,retrySafe:false};
  const status=String(tracking.currentStatus??"").trim().toLowerCase();
- if(/\\b(cancelled|canceled)\\b/.test(status)){
+ if(/\b(cancelled|canceled)\b/.test(status)){
   const eventId="delhivery-cancel-reconcile:"+createHash("sha256").update([shipmentId,tracking.waybill,status].join("|")).digest("hex");
   const applied=await applyCarrierDeliveryWebhook(tenantId,"delhivery",{eventId,trackingCode:tracking.waybill,status:"cancelled",note:"Cancellation confirmed by Delhivery tracking reconciliation"});
   await withTenantTransaction(tenantId,async tx=>{
@@ -709,7 +709,7 @@ export async function reconcileDelhiveryCarrierCancellation(tenantId:string,stor
   });
   return {shipmentId,status:"cancelled",providerStatus:tracking.currentStatus,reconciled:true,retrySafe:false,webhookOutcome:applied.outcome};
  }
- if(/\\b(picked|dispatched|in transit|out for delivery|delivered|rto|returned)\\b/.test(status)){
+ if(/\b(picked|dispatched|in transit|out for delivery|delivered|rto|returned)\b/.test(status)){
   const dispatchEventId="delhivery-cancel-dispatch:"+createHash("sha256").update([shipmentId,tracking.waybill,status].join("|")).digest("hex");
   const webhookOutcome=await applyCarrierDeliveryWebhook(tenantId,"delhivery",{eventId:dispatchEventId,trackingCode:tracking.waybill,status:tracking.currentStatus,note:"Provider tracking shows shipment progressed; cancellation was not effective"});
   await withTenantTransaction(tenantId,async tx=>{
@@ -768,9 +768,11 @@ export async function performDelhiveryCarrierNdrAction(tenantId:string,storeId:s
   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='ndr_action_started',updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
   requestStarted=true;
   const result=await performDelhiveryNdrAction(tenantId,{waybill:String(shipment.tracking_code),action:input.action,...(input.name?{name:input.name}:{}),...(input.phone?{phone:input.phone}:{}),...(input.address?{address:input.address}:{}),...(input.deferredDate?{deferredDate:input.deferredDate}:{})});
+  // Persist the provider operation reference before any subsequent local state transition.
+  // If a later database write fails, the operator can still poll this exact UPL id safely.
+  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipment_actions SET provider_action_id=:providerActionId WHERE tenant_id=:t AND id=:id",{replacements:{providerActionId:result.providerActionId,t:tenantId,id:actionId},transaction:tx}));
   await finishCarrierAction(tenantId,actionId,"accepted",result);
   await withTenantTransaction(tenantId,async tx=>{
-   await sequelize.query("UPDATE delivery.carrier_shipment_actions SET provider_action_id=:providerActionId WHERE tenant_id=:t AND id=:id",{replacements:{providerActionId:result.providerActionId,t:tenantId,id:actionId},transaction:tx});
    await sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='ndr_action_submitted',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx});
    if(shipment.exchange_fulfilment_id)await sequelize.query(`INSERT INTO commerce.order_exchange_replacement_fulfilment_events
     (tenant_id,fulfilment_id,event_type,from_status,to_status,carrier_code,tracking_code,note)
@@ -799,7 +801,7 @@ export async function getDelhiveryCarrierNdrActionStatus(tenantId:string,storeId
  const providerStatus=succeeded?"succeeded":failed?"failed":result.completed?"completed_other_shipments":"pending";
  if(succeeded||failed)await withTenantTransaction(tenantId,async tx=>{
   await sequelize.query("UPDATE delivery.carrier_shipment_actions SET status=:status,last_error=:error,updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{status:succeeded?"accepted":"failed",error:failed?String(result.remark??"Delhivery rejected NDR action").slice(0,120):null,t:tenantId,id:actionId},transaction:tx});
-  await sequelize.query("UPDATE delivery.carrier_shipments SET provider_status=:status,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:shipment AND provider_status='ndr_action_submitted'",{replacements:{status:succeeded?"ndr_action_confirmed":"ndr_action_rejected",t:tenantId,s:storeId,shipment:shipmentId},transaction:tx});
+  await sequelize.query("UPDATE delivery.carrier_shipments SET provider_status=:status,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:shipment AND provider_status IN ('ndr_action_submitted','ndr_action_outcome_unknown')",{replacements:{status:succeeded?"ndr_action_confirmed":"ndr_action_rejected",t:tenantId,s:storeId,shipment:shipmentId},transaction:tx});
   if(action.exchangeFulfilmentId)await sequelize.query(`INSERT INTO commerce.order_exchange_replacement_fulfilment_events
    (tenant_id,fulfilment_id,event_type,from_status,to_status,carrier_code,tracking_code,note)
    SELECT :t,:f,'carrier_ndr_action_result','shipped','shipped','delhivery',:tracking,:note
