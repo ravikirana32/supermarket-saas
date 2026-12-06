@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { getShiprocketCredentials } from "./credential-vault.js";
 
 const API_ORIGIN = "https://apiv2.shiprocket.in";
 const TOKEN_REFRESH_SKEW_MS = 60 * 60 * 1000;
@@ -26,14 +27,9 @@ const fail = (code: string, statusCode = 502) => Object.assign(new Error(code), 
 const validText = (v: unknown, max = 200) => typeof v === "string" && v.trim().length > 0 && v.trim().length <= max;
 const validNumber = (v: unknown, min = 0) => typeof v === "number" && Number.isFinite(v) && v > min;
 
-function credentialsFor(tenantId: string): Credentials {
-  let config: any;
-  try { config = JSON.parse(process.env.DELIVERY_SHIPROCKET_CREDENTIALS_JSON ?? "{}"); }
-  catch { throw fail("SHIPROCKET_CONFIGURATION_INVALID", 503); }
-  const entry = config?.[tenantId];
-  if (!entry || !validText(entry.email, 254) || !validText(entry.password, 512))
-    throw fail("SHIPROCKET_NOT_CONFIGURED", 503);
-  return { email: entry.email.trim(), password: entry.password };
+async function credentialsFor(tenantId: string): Promise<Credentials> {
+  try { return await getShiprocketCredentials(tenantId); }
+  catch (error) { if (error instanceof Error && error.message === "SHIPROCKET_NOT_CONFIGURED") throw fail("SHIPROCKET_NOT_CONFIGURED",503); throw fail("SHIPROCKET_CREDENTIAL_VAULT_UNAVAILABLE",503); }
 }
 
 function credentialKey(tenantId: string, credentials: Credentials) {
@@ -57,7 +53,7 @@ async function parseResponse(response: Response): Promise<ShiprocketEnvelope> {
 }
 
 async function authenticate(tenantId: string): Promise<string> {
-  const credentials = credentialsFor(tenantId);
+  const credentials = await credentialsFor(tenantId);
   const key = credentialKey(tenantId, credentials);
   const cached = tokenCache.get(key);
   if (cached && cached.expiresAt - TOKEN_REFRESH_SKEW_MS > Date.now()) return cached.token;
@@ -133,6 +129,15 @@ export function mapShiprocketOrder(input: ShiprocketOrderInput) {
     payment_method: input.paymentMethod, sub_total: input.subTotal,
     length: input.length, breadth: input.breadth, height: input.height, weight: input.weight
   };
+}
+
+
+export async function testShiprocketCredentials(credentials: {email:string;password:string}) {
+  if (!validText(credentials.email,254) || !validText(credentials.password,512)) throw fail("SHIPROCKET_CREDENTIALS_INVALID",422);
+  const response=await fetch(API_ORIGIN+"/v1/external/auth/login",{method:"POST",headers:{accept:"application/json","content-type":"application/json"},body:JSON.stringify(credentials),signal:AbortSignal.timeout(15000)});
+  const payload=await parseResponse(response);
+  if(!validText(payload.token??payload.data?.token,4096)) throw fail("SHIPROCKET_AUTH_TOKEN_MISSING");
+  return {connected:true};
 }
 
 export async function checkShiprocketServiceability(tenantId: string, input: {

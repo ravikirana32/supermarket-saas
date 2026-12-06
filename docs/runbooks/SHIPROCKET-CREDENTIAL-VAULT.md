@@ -1,0 +1,40 @@
+# Shiprocket tenant credential vault operations
+
+## Required server configuration
+
+Set `DELIVERY_CREDENTIALS_ENCRYPTION_KEY` on every API instance to the same 32-byte key encoded as 64 hexadecimal characters. Generate a new key in a trusted secrets-management environment, for example:
+
+```sh
+openssl rand -hex 32
+```
+
+Do not commit the key, place it in frontend build variables, print it in logs, or share it with store users. Store it in the deployment secret manager and restrict read access to the API runtime. All API replicas that serve the same database must use the same key.
+
+## Deployment sequence
+
+1. Back up the existing Shiprocket credential environment configuration securely.
+2. Provision the master key in the deployment secret manager before enabling the new settings UI.
+3. Apply migration `202612060003-tenant-shiprocket-credential-vault.sql`.
+4. Deploy the API and Store Admin changes.
+5. For each tenant, use Store Admin → Delivery → Shiprocket account connection, enter the account email/password and optional webhook security token, test the connection, then save. Saving is protected by recent MFA.
+6. Confirm the settings page reports the connection configured. Confirm API logs and responses contain no credential values.
+7. After all tenants are migrated and webhook delivery is verified, remove the corresponding legacy entries from `DELIVERY_SHIPROCKET_CREDENTIALS_JSON` and `DELIVERY_SHIPROCKET_WEBHOOK_SECRETS_JSON`.
+
+## Key custody and recovery
+
+The database stores AES-256-GCM ciphertext, a random 12-byte nonce, and an authentication tag. The master key is not stored in the database. Back up the master key separately from database backups; loss of the key makes stored provider credentials unrecoverable. Restoring a database without its matching master key must be treated as an integration outage and credentials must be re-entered.
+
+Key rotation is not yet automated. Do not replace the key on a running deployment while encrypted credentials exist. A future rotation procedure must decrypt and re-encrypt all tenant records transactionally with a new key and verify every record before retiring the old key.
+
+## Security behavior
+
+- Secret write and connection-test endpoints require `delivery.manage` and recent MFA.
+- Status responses expose metadata only; secrets cannot be read back.
+- Tenant RLS is enabled and forced on both credential and credential-audit tables.
+- Shiprocket authentication reads the encrypted tenant credential first; legacy environment maps are a temporary migration fallback.
+- Webhook authentication uses the encrypted tenant webhook token when configured and compares the supplied `x-api-key` in constant time.
+- Authentication/decryption failures do not trigger shipment rebooking and must be investigated without logging secrets.
+
+## Acceptance still required
+
+Run API typecheck/build and the credential-vault Vitest suite, apply and roll back the migration in a disposable PostgreSQL environment, test two-tenant RLS isolation, test MFA denial/approval, verify no secrets in browser/network responses, and certify login, webhook and shipment lifecycle against Shiprocket sandbox. These checks have not been executed by this source-only change.

@@ -1771,7 +1771,7 @@ Next product phase: P769
 
 
 ## Current continuation checkpoint — P769 in progress
-- Latest committed main checkpoint: 9c746683255a10b74261ced5f65c82f541b685ab.
+- Latest committed main checkpoint: 70df2016929342f0fef08f6d5638dd70bd03cda0.
 - P769 includes native Shiprocket client/auth, adhoc order creation, AWB/pickup/label booking path, provider identifiers and lifecycle persistence, tracking refresh and webhook status normalization, guarded label download, Store Admin serviceability/courier selection, and Superadmin cross-tenant carrier operations visibility.
 - Existing customer order detail UI already displays delivery tracking status and delivery event history; carrier webhook updates flow through the existing append-only delivery event service and notification outbox.
 - P769 is NOT complete. Outstanding: provider-side reconciliation of ambiguous Shiprocket booking outcomes; confirm real Shiprocket webhook/tracking payloads and status variants in sandbox; test label URL/media handling with actual provider responses; expose operational drill-down/action workflows beyond aggregate Superadmin monitoring; ensure carrier booking paths for exchange replacement fulfillments are integrated or explicitly scoped; verify tenant RLS, migrations, API/mobile builds, browser flows and provider certification.
@@ -1782,3 +1782,11 @@ Next product phase: P769
 ## P769 — provider shipment identity reconciliation increment
 - Added provider shipment detail lookup and tracking-by-shipment-ID endpoints using Shiprocket's documented shipment and tracking resources. This allows recovery when the provider shipment ID was durably persisted but AWB assignment or the API response was interrupted.
 - Reconciliation verifies both Shiprocket shipment ID and provider order ID before updating the local carrier record; mismatched provider records are rejected. Known shipment IDs can be tracked even before an AWB is returned. If the initial order-create call timed out before any provider IDs were received, the system continues to block automatic rebooking and requires manual investigation.
+
+
+## P769 — tenant-managed Shiprocket credentials (in progress)
+- Added a tenant-scoped encrypted provider credential vault using AES-256-GCM with a mandatory 32-byte server master key (DELIVERY_CREDENTIALS_ENCRYPTION_KEY). Credentials and the Shiprocket webhook token are encrypted before persistence; ciphertext, nonce and authentication tag are stored under tenant RLS. Secret values are never returned by the configuration API.
+- Added credential audit events, strict save/test/status endpoints protected by delivery.manage and recent-MFA step-up for writes and connection tests, and a Store Admin connection panel. The existing legacy environment credential map remains a migration fallback until each tenant saves its credentials in the vault.
+- Shiprocket API authentication and webhook verification now read tenant vault credentials first. The browser only receives configured/last-updated metadata. Password and webhook token inputs are cleared after a successful save.
+- Added cryptographic contract tests for round-trip, tamper detection, invalid master key and unsupported ciphertext version. Tests are authored/registered, not executed. Do not deploy until DELIVERY_CREDENTIALS_ENCRYPTION_KEY is provisioned securely and migration is applied.
+- Follow-up fix preserves the existing webhook token when the account password is rotated without resubmitting it, and vault decryption failures fail closed. Outstanding: credential deletion/disable and explicit secret rotation workflow; controlled master-key rotation; validate tenant RLS, API build, Store Admin browser flow and Shiprocket sandbox. P769 remains IN PROGRESS; GAP-196/GAP-198 remain PARTIAL.

@@ -3648,3 +3648,19 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 ## P769 — Shiprocket webhook authentication compatibility
 - Shiprocket's documented webhook security token is delivered in the x-api-key header, not the generic HMAC x-carrier-signature header. The delivery webhook route now validates tenant-specific DELIVERY_SHIPROCKET_WEBHOOK_SECRETS_JSON secrets using constant-time comparison for Shiprocket while preserving HMAC SHA-256 validation for other carrier adapters.
 - This prevents Shiprocket callbacks from being rejected by the generic signature contract. Provider callback samples and production webhook delivery confirmation remain deferred to sandbox acceptance.
+
+
+## P769 — tenant-managed Shiprocket credentials (in progress)
+- Added a tenant-scoped encrypted provider credential vault using AES-256-GCM with a mandatory 32-byte server master key (DELIVERY_CREDENTIALS_ENCRYPTION_KEY). Credentials and the Shiprocket webhook token are encrypted before persistence; ciphertext, nonce and authentication tag are stored under tenant RLS. Secret values are never returned by the configuration API.
+- Added credential audit events, strict save/test/status endpoints protected by delivery.manage and recent-MFA step-up for writes and connection tests, and a Store Admin connection panel. The existing legacy environment credential map remains a migration fallback until each tenant saves its credentials in the vault.
+- Shiprocket API authentication and webhook verification now read tenant vault credentials first. The browser only receives configured/last-updated metadata. Password and webhook token inputs are cleared after a successful save.
+- Added cryptographic contract tests for round-trip, tamper detection, invalid master key and unsupported ciphertext version. Tests are authored/registered, not executed. Do not deploy until DELIVERY_CREDENTIALS_ENCRYPTION_KEY is provisioned securely and migration is applied.
+- Outstanding: preserve webhook secret when rotating account password without resubmitting the token; implement credential deletion/rotation workflow and explicit disable state; verify key rotation/backup recovery; validate tenant RLS, API build, Store Admin browser flow and Shiprocket sandbox. P769 remains IN PROGRESS; GAP-196/GAP-198 remain PARTIAL.
+
+
+## P769 — tenant-managed Shiprocket credentials (in progress)
+- Added a tenant-scoped encrypted provider credential vault using AES-256-GCM with a mandatory 32-byte server master key (DELIVERY_CREDENTIALS_ENCRYPTION_KEY). Credentials and the Shiprocket webhook token are encrypted before persistence; ciphertext, nonce and authentication tag are stored under tenant RLS. Secret values are never returned by the configuration API.
+- Added credential audit events, strict save/test/status endpoints protected by delivery.manage and recent-MFA step-up for writes and connection tests, and a Store Admin connection panel. The existing legacy environment credential map remains a migration fallback until each tenant saves its credentials in the vault.
+- Shiprocket API authentication and webhook verification now read tenant vault credentials first. The browser only receives configured/last-updated metadata. Rotating the account password while omitting the webhook token preserves the existing encrypted token; vault decryption failures fail closed.
+- Added cryptographic contract tests for round-trip, tamper detection, invalid master key and unsupported ciphertext version. Tests are authored/registered, not executed. Do not deploy until DELIVERY_CREDENTIALS_ENCRYPTION_KEY is provisioned securely and migration is applied.
+- Outstanding: credential deletion/disable and explicit secret rotation workflow; documented master-key backup and controlled key rotation; validate tenant RLS, API build, Store Admin browser flow and Shiprocket sandbox. P769 remains IN PROGRESS; GAP-196/GAP-198 remain PARTIAL.
