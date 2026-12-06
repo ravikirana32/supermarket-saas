@@ -46,8 +46,25 @@ async function request(c:CarrierConfig,path:string,method:"POST"|"GET",body?:unk
  const data=await readBoundedJson(response);
  return {status:response.status,ok:response.ok,ambiguous:ambiguousCarrierStatus(response.status),data};
 }
+async function submitShiprocketPickupSafely(tenantId:string,storeId:string,shipmentId:string,providerShipmentId:number){
+ const claimed=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`UPDATE delivery.carrier_shipments
+  SET provider_status='pickup_request_started',last_error=NULL,updated_at=now()
+  WHERE tenant_id=:t AND store_id=:s AND id=:id AND carrier_code='shiprocket'
+   AND provider_shipment_id=:providerShipmentId AND pickup_requested_at IS NULL
+   AND COALESCE(provider_status,'') NOT IN ('pickup_request_started','pickup_request_outcome_unknown','pickup_requested','cancellation_started','cancellation_outcome_unknown','cancellation_requested','cancelled','ndr_action_started','ndr_action_outcome_unknown')
+  RETURNING id`,{replacements:{t:tenantId,s:storeId,id:shipmentId,providerShipmentId:String(providerShipmentId)},type:QueryTypes.SELECT,transaction:tx}));
+ if(!claimed.length)throw fail("SHIPROCKET_PICKUP_REQUEST_ALREADY_CLAIMED_OR_NOT_ELIGIBLE",409);
+ try{
+  const result=await requestShiprocketPickup(tenantId,providerShipmentId);
+  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE delivery.carrier_shipments SET pickup_requested_at=COALESCE(pickup_requested_at,now()),provider_status='pickup_requested',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id AND provider_status='pickup_request_started'`,{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
+  return result;
+ }catch(error){
+  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE delivery.carrier_shipments SET provider_status='pickup_request_outcome_unknown',last_error=:error,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id AND provider_status='pickup_request_started'`,{replacements:{error:error instanceof Error?error.message.slice(0,120):"SHIPROCKET_PICKUP_REQUEST_FAILED",t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
+  throw error;
+ }
+}
 export async function reconcileCarrierShipment(tenantId:string,storeId:string,shipmentId:string,allowManualReview=false){
- const row=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,delivery_id,exchange_fulfilment_id,carrier_code,status,idempotency_key,provider_order_id,provider_shipment_id,provider_channel_order_id,tracking_code,courier_id,pickup_requested_at FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
+ const row=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,delivery_id,exchange_fulfilment_id,carrier_code,status,idempotency_key,provider_order_id,provider_shipment_id,provider_channel_order_id,tracking_code,courier_id,pickup_requested_at,provider_status FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
  if(!row.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);
  const shipment=row[0];if(["created","label_ready","tracking"].includes(shipment.status))return {shipmentId,status:shipment.status,providerShipmentId:shipment.provider_shipment_id,replayed:true};
  if(shipment.carrier_code==="shiprocket"){
@@ -76,10 +93,8 @@ export async function reconcileCarrierShipment(tenantId:string,storeId:string,sh
   }
   const providerStatusCode=Number(data.status_code??data.shipment_status_id??data.status);
   const pickupAlreadyScheduled=Boolean(data.pickup_generated_date||data.pickup_token_number||([3,4,5,6,7,9,10,15,17,18,19,21,22,27,42].includes(providerStatusCode)));
-  if(!pickupRequestedAt&&!pickupAlreadyScheduled){
-   await requestShiprocketPickup(tenantId,Number(shipment.provider_shipment_id));
-   pickupRequestedAt=new Date().toISOString();providerStatus="pickup_requested";
-  }
+  if(["pickup_request_started","pickup_request_outcome_unknown"].includes(String(shipment.provider_status??"")))return {shipmentId,status:String(shipment.provider_status),providerOrderId:shipment.provider_order_id,providerShipmentId:shipment.provider_shipment_id,reconciled:false,retrySafe:false,reason:"SHIPROCKET_PICKUP_RECOVERY_REQUIRED"};
+  if(!pickupRequestedAt&&!pickupAlreadyScheduled){await submitShiprocketPickupSafely(tenantId,storeId,String(shipment.id),Number(shipment.provider_shipment_id));pickupRequestedAt=new Date().toISOString();providerStatus="pickup_requested";}
   if(!labelUrl){
    const label=await generateShiprocketLabel(tenantId,Number(shipment.provider_shipment_id));
    labelUrl=label.labelUrl;
@@ -205,7 +220,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    await withTenantTransaction(tenantId,tx=>sequelize.query(
     "UPDATE delivery.carrier_shipments SET tracking_code=:awb,courier_name=:courier,provider_status='awb_assigned',updated_at=now() WHERE tenant_id=:t AND id=:id",
     {replacements:{awb:awb.awb,courier:awb.courierName,t:tenantId,id:claim.shipment.id},transaction:tx}));
-   await requestShiprocketPickup(tenantId,Number(order.shipmentId));
+   await submitShiprocketPickupSafely(tenantId,storeId,claim.shipment.id,Number(order.shipmentId));
    await withTenantTransaction(tenantId,tx=>sequelize.query(
     "UPDATE delivery.carrier_shipments SET pickup_requested_at=now(),provider_status='pickup_requested',updated_at=now() WHERE tenant_id=:t AND id=:id",
     {replacements:{t:tenantId,id:claim.shipment.id},transaction:tx}));
@@ -516,7 +531,7 @@ export async function createExchangeReplacementCarrierShipment(tenantId:string,s
    const awb=await assignShiprocketAwb(tenantId,Number(order.shipmentId),packageDetails!.courierId??undefined);
    await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET tracking_code=:awb,courier_name=:courier,provider_status='awb_assigned',updated_at=now() WHERE tenant_id=:t AND id=:id",
     {replacements:{awb:awb.awb,courier:awb.courierName,t:tenantId,id:claim.shipment.id},transaction:tx}));
-   await requestShiprocketPickup(tenantId,Number(order.shipmentId));
+   await submitShiprocketPickupSafely(tenantId,storeId,claim.shipment.id,Number(order.shipmentId));
    await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET pickup_requested_at=now(),provider_status='pickup_requested',updated_at=now() WHERE tenant_id=:t AND id=:id",
     {replacements:{t:tenantId,id:claim.shipment.id},transaction:tx}));
    const label=await generateShiprocketLabel(tenantId,Number(order.shipmentId)),labelUrl=label.labelUrl?String(label.labelUrl):null;
@@ -747,6 +762,25 @@ export async function cancelShiprocketCarrierShipment(tenantId:string,storeId:st
   if(requestStarted)await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='cancellation_outcome_unknown',last_error=:error,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{error:error instanceof Error?error.message.slice(0,120):"SHIPROCKET_CANCELLATION_FAILED",t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
   throw error;
  }
+}
+export async function reconcileShiprocketPickupRequest(tenantId:string,storeId:string,shipmentId:string){
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,provider_order_id AS "providerOrderId",provider_shipment_id AS "providerShipmentId",provider_status AS "providerStatus",pickup_requested_at AS "pickupRequestedAt",exchange_fulfilment_id AS "exchangeFulfilmentId",tracking_code AS "trackingCode" FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id AND carrier_code='shiprocket' FOR UPDATE`,{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);const shipment=rows[0];
+ if(!["pickup_request_started","pickup_request_outcome_unknown"].includes(String(shipment.providerStatus)))return {shipmentId,status:shipment.providerStatus??"not_pending",reconciled:Boolean(shipment.pickupRequestedAt),retrySafe:false};
+ if(!shipment.providerShipmentId||!shipment.providerOrderId)return {shipmentId,status:"pickup_request_outcome_unknown",reconciled:false,retrySafe:false,reason:"SHIPROCKET_PROVIDER_IDENTIFIERS_INCOMPLETE"};
+ const details=await getShiprocketShipmentDetails(tenantId,Number(shipment.providerShipmentId)),data=details.data??details;
+ if(String(data.id??"")!==String(shipment.providerShipmentId)||String(data.order_id??"")!==String(shipment.providerOrderId))throw fail("SHIPROCKET_PICKUP_RECOVERY_IDENTITY_MISMATCH",409);
+ const code=Number(data.status_code??data.shipment_status_id??data.status),statusText=String(data.status??data.shipment_status??"").toLowerCase();
+ const confirmed=Boolean(data.pickup_generated_date||data.pickup_token_number||[3,4,5,6,7,9,10,15,17,18,19,21,22,27,42].includes(code)||/pickup.{0,20}(scheduled|generated|booked)|ready for pickup|picked up/.test(statusText));
+ if(!confirmed)return {shipmentId,status:"pickup_request_outcome_unknown",reconciled:false,retrySafe:false,reason:"SHIPROCKET_PICKUP_NOT_CONFIRMED"};
+ const pickupAt=data.pickup_generated_date?new Date(data.pickup_generated_date):new Date();if(Number.isNaN(pickupAt.getTime()))throw fail("SHIPROCKET_PICKUP_TIMESTAMP_INVALID",502);
+ await withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query(`UPDATE delivery.carrier_shipments SET pickup_requested_at=COALESCE(pickup_requested_at,:pickupAt),provider_status='pickup_requested',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id AND provider_status IN ('pickup_request_started','pickup_request_outcome_unknown')`,{replacements:{pickupAt:pickupAt.toISOString(),t:tenantId,s:storeId,id:shipmentId},transaction:tx});
+  if(shipment.exchangeFulfilmentId){const note=("Shiprocket pickup confirmed by provider reconciliation"+(data.pickup_token_number?"; token "+String(data.pickup_token_number).slice(0,80):"")).slice(0,500);
+   await sequelize.query(`INSERT INTO commerce.order_exchange_replacement_fulfilment_events(tenant_id,fulfilment_id,event_type,from_status,to_status,carrier_code,tracking_code,note)
+    SELECT :t,:f,'carrier_pickup_confirmed','shipped','shipped','shiprocket',:tracking,:note WHERE NOT EXISTS(SELECT 1 FROM commerce.order_exchange_replacement_fulfilment_events e WHERE e.tenant_id=:t AND e.fulfilment_id=:f AND e.event_type='carrier_pickup_confirmed' AND e.carrier_code='shiprocket' AND e.tracking_code=:tracking)`,{replacements:{t:tenantId,f:shipment.exchangeFulfilmentId,tracking:shipment.trackingCode??"",note},transaction:tx});}
+ });
+ return {shipmentId,status:"pickup_requested",reconciled:true,retrySafe:false};
 }
 export async function reconcileShiprocketCarrierCancellation(tenantId:string,storeId:string,shipmentId:string){
  const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT s.id,s.provider_order_id AS "providerOrderId",s.provider_shipment_id AS "providerShipmentId",

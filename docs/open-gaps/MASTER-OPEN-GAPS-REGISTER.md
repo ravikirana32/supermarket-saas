@@ -3775,3 +3775,9 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 - Exchange replacement shipments append idempotent submitted and unknown-outcome NDR events. A tenant/store-authorized read-only status endpoint re-reads Shiprocket NDR details, settles only recognized provider terminal states, and leaves ambiguous results unresolved with retrySafe=false; it never resubmits the action.
 - Store Admin exposes NDR outcome reconciliation alongside Delhivery action polling. Focused source-contract coverage and an API package command are added. Tests are authored but not executed; API typecheck/build, PostgreSQL/RLS, concurrency, browser and Shiprocket sandbox acceptance remain owner-deferred. GAP-196/GAP-198 remain PARTIAL; no production certification or gap closure is claimed.
 - Latest completed phase: P779. Next phase: continue the Section F carrier and operational lifecycle review with a single end-to-end feature slice.
+
+
+## P780 — Shiprocket pickup request recovery lifecycle
+- Standard delivery and exchange replacement booking now claim pickup submission atomically and persist `pickup_request_started` before the provider mutation. Transport/provider failures persist `pickup_request_outcome_unknown`; duplicate and concurrent submissions are blocked.
+- Carrier reconciliation no longer resubmits pickup for started/unknown states. Added tenant/store-scoped read-only recovery that verifies Shiprocket shipment/order identity and converges only provider-confirmed pickup evidence. Exchange replacement confirmation is appended idempotently to fulfilment event history.
+- Store Admin exposes recovery for ambiguous pickup outcomes. Focused source-contract tests and an API package command are registered but not executed. TypeScript build, PostgreSQL/RLS/concurrency, browser and Shiprocket sandbox acceptance remain owner-deferred. GAP-196/GAP-198 remain PARTIAL; no production certification or gap closure is claimed.
