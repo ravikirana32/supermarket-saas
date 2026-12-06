@@ -137,7 +137,7 @@ export function mapShiprocketOrder(input: ShiprocketOrderInput) {
 
 export async function checkShiprocketServiceability(tenantId: string, input: {
   pickupPostcode: string; deliveryPostcode: string; weight: number; cod: boolean; declaredValue?: number; }): Promise<any> {
-  if (!/^\\d{6}$/.test(input.pickupPostcode) || !/^\\d{6}$/.test(input.deliveryPostcode) ||
+  if (!/^\d{6}$/.test(input.pickupPostcode) || !/^\d{6}$/.test(input.deliveryPostcode) ||
       !validNumber(input.weight) || (input.declaredValue !== undefined && !validNumber(input.declaredValue)))
     throw fail("SHIPROCKET_SERVICEABILITY_INPUT_INVALID", 422);
   const query = new URLSearchParams({ pickup_postcode: input.pickupPostcode,
