@@ -1,4 +1,5 @@
 import {createHash} from "node:crypto";
+import {getDelhiveryCredentials,checkDelhiveryPincodeServiceability,manifestDelhiveryShipment,trackDelhiveryWaybill,downloadDelhiveryLabel,createDelhiveryPickupRequest} from "./delhivery-client.js";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
@@ -116,17 +117,17 @@ export async function getShiprocketCourierOptions(tenantId:string,input:{pickupP
 }
 export type CarrierPackageDetails={weightKg:number;lengthCm:number;widthCm:number;heightCm:number;pickupLocation:string;courierId:number|null};
 export async function createCarrierShipment(tenantId:string,storeId:string,deliveryId:string,carrierCode:string,actorId:string,packageDetails:CarrierPackageDetails){
- const nativeShiprocket=carrierCode==="shiprocket";
- const c=nativeShiprocket?({} as CarrierConfig):config(tenantId,carrierCode);
- if(!nativeShiprocket&&!c.supportsShipmentCreate)throw fail("CARRIER_SHIPMENT_CREATE_UNSUPPORTED",422);
+ const nativeShiprocket=carrierCode==="shiprocket",nativeDelhivery=carrierCode==="delhivery";
+ const c=nativeShiprocket||nativeDelhivery?({} as CarrierConfig):config(tenantId,carrierCode);
+ if(!nativeShiprocket&&!nativeDelhivery&&!c.supportsShipmentCreate)throw fail("CARRIER_SHIPMENT_CREATE_UNSUPPORTED",422);
  if(!Number.isFinite(packageDetails.weightKg)||packageDetails.weightKg<=0||packageDetails.weightKg>1000||![packageDetails.lengthCm,packageDetails.widthCm,packageDetails.heightCm].every(v=>Number.isFinite(v)&&v>0&&v<=500)||!packageDetails.pickupLocation.trim()||packageDetails.pickupLocation.trim().length>100||!(packageDetails.courierId===null||(Number.isInteger(packageDetails.courierId)&&packageDetails.courierId>0&&packageDetails.courierId<=100000)))throw fail("CARRIER_PACKAGE_DETAILS_INVALID",422);
  const claim=await withTenantTransaction(tenantId,async tx=>{
   const d=await sequelize.query<any>(`SELECT d.id,d.tracking_code AS "trackingCode",d.status,d.address_snapshot AS address,
    d.recipient_name AS "recipientName",d.recipient_phone AS "recipientPhone",o.order_number AS "orderNumber",
-   o.placed_at AS "placedAt",o.subtotal_minor AS "subtotalMinor",o.payment_method AS "paymentMethod",
+   o.placed_at AS "placedAt",o.subtotal_minor AS "subtotalMinor",o.total_minor AS "totalMinor",o.payment_method AS "paymentMethod",
    cu.display_name AS "customerName",cu.email AS "customerEmail",cu.phone AS "customerPhone",
    st.name AS "storeName",s.id AS "storeId",
-   (SELECT COALESCE(jsonb_agg(jsonb_build_object('name',ol.product_name,'sku',ol.sku,'quantity',ol.quantity,'unit_price_minor',ol.unit_price_minor,'total_minor',ol.total_minor,'tax_bps',(ol.cgst_bps+ol.sgst_bps+ol.igst_bps+ol.cess_bps)) ORDER BY ol.line_number),'[]'::jsonb) FROM commerce.order_lines ol WHERE ol.order_id=o.id AND ol.tenant_id=o.tenant_id) AS "orderItems"
+   (SELECT COALESCE(jsonb_agg(jsonb_build_object('name',ol.product_name,'sku',ol.sku,'quantity',ol.quantity,'unit_price_minor',ol.unit_price_minor,'total_minor',ol.total_minor,'tax_bps',(ol.cgst_bps+ol.sgst_bps+ol.igst_bps+ol.cess_bps),'hsn_sac_code',ol.hsn_sac_code) ORDER BY ol.line_number),'[]'::jsonb) FROM commerce.order_lines ol WHERE ol.order_id=o.id AND ol.tenant_id=o.tenant_id) AS "orderItems"
    FROM delivery.deliveries d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
    JOIN commerce.customers cu ON cu.id=o.customer_id AND cu.tenant_id=o.tenant_id
    JOIN store.stores st ON st.id=d.store_id AND st.tenant_id=d.tenant_id
@@ -151,7 +152,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
   return {replayed:false,shipment:row,delivery:d[0],key};
  });
  if(claim.replayed)return claim.shipment;
- if((claim as any).reconcileFirst){const recovered=await reconcileCarrierShipment(tenantId,storeId,claim.shipment.id);if(["created","label_ready","tracking"].includes(String((recovered as any).status)))return recovered;if(nativeShiprocket)throw fail("SHIPROCKET_SHIPMENT_MANUAL_REVIEW_REQUIRED",409);if(!c.supportsIdempotencyKey)throw fail("CARRIER_SHIPMENT_REQUIRES_PROVIDER_LOOKUP_OR_IDEMPOTENCY",409);await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET status=:status,attempts=attempts+1,last_error=NULL,updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{status:"creating",t:tenantId,id:claim.shipment.id},transaction:tx}));}
+ if((claim as any).reconcileFirst){const recovered=await reconcileCarrierShipment(tenantId,storeId,claim.shipment.id);if(["created","label_ready","tracking"].includes(String((recovered as any).status)))return recovered;if(nativeShiprocket)throw fail("SHIPROCKET_SHIPMENT_MANUAL_REVIEW_REQUIRED",409);if(nativeDelhivery)throw fail("DELHIVERY_SHIPMENT_MANUAL_REVIEW_REQUIRED",409);if(!c.supportsIdempotencyKey)throw fail("CARRIER_SHIPMENT_REQUIRES_PROVIDER_LOOKUP_OR_IDEMPOTENCY",409);await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET status=:status,attempts=attempts+1,last_error=NULL,updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{status:"creating",t:tenantId,id:claim.shipment.id},transaction:tx}));}
  const d=claim.delivery,addr=typeof d.address==="string"?JSON.parse(d.address):d.address;
  if(nativeShiprocket){
   const addressLine=[addr?.line1,addr?.line2,addr?.locality].filter(Boolean).join(", ");
@@ -209,6 +210,49 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    await withTenantTransaction(tenantId,tx=>sequelize.query(
     "UPDATE delivery.carrier_shipments SET status=:status,last_error=:error,updated_at=now() WHERE tenant_id=:t AND id=:id",
     {replacements:{status:requestStarted?"outcome_unknown":"failed",error:String(error?.message??"SHIPROCKET_BOOKING_FAILED").slice(0,100),t:tenantId,id:claim.shipment.id},transaction:tx}));
+   throw error;
+  }
+ }
+ if(nativeDelhivery){
+  let requestStarted=false;
+  try{
+   const credentials=await getDelhiveryCredentials(tenantId);
+   const addressLine=[addr?.line1,addr?.line2,addr?.locality].filter(Boolean).join(", ");
+   const name=String(d.recipientName??d.customerName??"").trim(),rawPhone=String(d.recipientPhone??d.customerPhone??"").replace(/[^0-9+]/g,"");
+   const phone=rawPhone.replace(/^\+91/,"").replace(/^91/,"").replace(/^0/,"");
+   const city=String(addr?.city??addr?.district??"").trim(),state=String(addr?.stateName??addr?.stateCode??"").trim();
+   const pincode=String(addr?.postalCode??"").trim(),country=String(addr?.countryCode??"IN")==="IN"?"India":String(addr?.countryCode??"India");
+   const items=Array.isArray(d.orderItems)?d.orderItems:[];
+   const hsnCodes=[...new Set(items.map((item:any)=>String(item.hsn_sac_code??"").trim()).filter(Boolean))];
+   if(!name||!addressLine||!city||!state||!/^\d{6}$/.test(pincode)||!/^\d{10}$/.test(phone))throw fail("DELHIVERY_DELIVERY_ADDRESS_INCOMPLETE",422);
+   if(!items.length||items.some((item:any)=>!String(item.hsn_sac_code??"").trim()))throw fail("DELHIVERY_HSN_REQUIRED_ON_EVERY_ORDER_LINE",422);
+   if(hsnCodes.length!==1)throw fail("DELHIVERY_MULTIPLE_HSN_CODES_REQUIRE_PROVIDER_FIELD_MAPPING",422);
+   const serviceability=await checkDelhiveryPincodeServiceability(tenantId,pincode);
+   if(!serviceability.serviceable)throw fail("DELHIVERY_DESTINATION_PINCODE_NOT_SERVICEABLE",422);
+   const paymentMode=d.paymentMethod==="cash_on_delivery"?"COD":"Prepaid";
+   if((paymentMode==="COD"&&!serviceability.cod)||(paymentMode==="Prepaid"&&!serviceability.prepaid))throw fail("DELHIVERY_PAYMENT_MODE_NOT_SERVICEABLE",422);
+   const totalAmount=Number(BigInt(String(d.totalMinor??d.subtotalMinor??"0")))/100;
+   const quantity=items.reduce((sum:number,item:any)=>sum+Number(item.quantity??0),0);
+   const productsDescription=items.map((item:any)=>String(item.name??"").trim()+" x"+String(item.quantity??1)).join(", ").slice(0,500);
+   const invoiceReference=String(d.orderNumber??claim.shipment.idempotency_key).slice(0,50);
+   const manifestInput={clientName:credentials.clientName,pickupLocation:packageDetails.pickupLocation.trim(),sellerGstTin:credentials.sellerGstTin,
+    orderId:String(d.orderNumber),orderDate:new Date(d.placedAt).toISOString().slice(0,10),name,address:addressLine,city,state,pincode,phone,country,
+    paymentMode,codAmount:paymentMode==="COD"?totalAmount:0,totalAmount,productsDescription,quantity,weightGrams:Math.round(packageDetails.weightKg*1000),
+    lengthCm:packageDetails.lengthCm,widthCm:packageDetails.widthCm,heightCm:packageDetails.heightCm,hsnCode:hsnCodes[0],invoiceReference};
+   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_channel_order_id=:orderRef,provider_status='manifest_requested',updated_at=now() WHERE tenant_id=:t AND id=:id",
+    {replacements:{orderRef:manifestInput.orderId,t:tenantId,id:claim.shipment.id},transaction:tx}));
+   requestStarted=true;
+   const manifested=await manifestDelhiveryShipment(tenantId,manifestInput);
+   await withTenantTransaction(tenantId,async tx=>{
+    await sequelize.query("UPDATE delivery.carrier_shipments SET provider_order_id=:uploadId,provider_shipment_id=:waybill,tracking_code=:waybill,provider_status='manifested',status='created',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND id=:id",
+     {replacements:{uploadId:manifested.uploadId||null,waybill:manifested.waybill,t:tenantId,id:claim.shipment.id},transaction:tx});
+    await sequelize.query("UPDATE delivery.deliveries SET tracking_code=:waybill,updated_at=now() WHERE tenant_id=:t AND id=:deliveryId",
+     {replacements:{waybill:manifested.waybill,t:tenantId,deliveryId},transaction:tx});
+   });
+   return {shipmentId:claim.shipment.id,providerOrderId:manifested.uploadId,providerShipmentId:manifested.waybill,trackingCode:manifested.waybill,status:"created",providerStatus:"manifested"};
+  }catch(error:any){
+   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET status=:status,last_error=:error,updated_at=now() WHERE tenant_id=:t AND id=:id",
+    {replacements:{status:requestStarted?"outcome_unknown":"failed",error:String(error?.message??"DELHIVERY_MANIFEST_FAILED").slice(0,100),t:tenantId,id:claim.shipment.id},transaction:tx}));
    throw error;
   }
  }
