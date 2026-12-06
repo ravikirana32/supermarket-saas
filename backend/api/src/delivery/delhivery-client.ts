@@ -97,7 +97,7 @@ export async function cancelDelhiveryWaybill(tenantId:string,waybill:string,orde
  if(!response.ok){await response.body?.cancel();throw fail("DELHIVERY_CANCELLATION_FAILED",502);}
  const payload=await boundedJson(response);
  const status=String(payload?.status??payload?.Status??"").toLowerCase();
- if(payload?.success===false||status==="failure"||payload?.error)throw fail("DELHIVERY_CANCELLATION_REJECTED",409);
+ if(payload?.success===false||payload?.status===false||status==="false"||status==="failure"||payload?.error)throw fail("DELHIVERY_CANCELLATION_REJECTED",409);
  return {waybill,status:"cancellation_requested",providerResponse:payload};
 }
 
