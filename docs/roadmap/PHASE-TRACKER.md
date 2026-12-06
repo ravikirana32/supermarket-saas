@@ -4389,3 +4389,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added a dedicated server-side Shiprocket client foundation with tenant-scoped credential lookup, single-flight authentication, in-memory token caching with early refresh, bounded JSON responses and request timeouts.
 - Added validated Shiprocket request mapping for adhoc order creation, courier serviceability, AWB assignment, pickup request, AWB tracking and order cancellation. This module is not yet wired into the carrier shipment workflow or Store Admin; P769 remains IN PROGRESS and is not counted as completed.
 - Added a source-contract suite and package command. The test command is registered but has not been executed. Credentials, API build, PostgreSQL integration, provider sandbox and operational acceptance remain owner-deferred. GAP-196 and GAP-198 remain PARTIAL.
+
+
+## P769 — Shiprocket booking lifecycle integration (in progress)
+- Integrated native Shiprocket order creation, AWB assignment, pickup request and label generation into the existing delivery carrier booking service. The mapping uses the immutable commerce order/customer/address/line snapshots and existing package details.
+- Persist provider order ID and shipment ID immediately after order creation, then AWB/courier and pickup milestone. A failure after external booking is retained as outcome_unknown to prevent duplicate provider orders.
+- Added migration/rollback and source-contract coverage. Store Admin serviceability/courier selection, customer tracking, webhook normalization and retry-safe provider reconciliation remain open. P769 is not complete.

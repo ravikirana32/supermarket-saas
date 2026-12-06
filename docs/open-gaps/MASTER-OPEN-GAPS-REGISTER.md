@@ -3616,3 +3616,9 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 - A dedicated tenant-scoped Shiprocket client foundation now exists for server-side authentication, token caching, serviceability, adhoc order creation, AWB assignment, pickup generation, AWB tracking and cancellation. Provider credentials are server-side only.
 - This is not yet an end-to-end carrier workflow: existing shipment booking, persistence of Shiprocket order/shipment/AWB identifiers, provider webhook normalization, Store Admin and customer tracking integration, and Superadmin monitoring remain open. GAP-196 and GAP-198 remain PARTIAL. No functional GAP status/count is promoted by this increment.
 - Source-contract test is authored and registered, not executed. Build, database, provider sandbox, browser/mobile and production certification remain owner-deferred.
+
+
+## P769 progress — Shiprocket native booking path
+- Native booking is now connected to the existing carrier booking service and immutable order/customer/address/line snapshots. Provider order/shipment IDs are durably stored before AWB/pickup operations; courier, AWB and pickup milestones are also persisted.
+- Provider reconciliation after partial failure, provider webhook and tracking synchronization, label download, Store Admin rate/courier experience, customer tracking and Superadmin monitoring are still open. Keep GAP-196 and GAP-198 PARTIAL; do not promote them to resolved.
+- Migration and rollback are authored. Tests are authored but not executed. Database/build/provider sandbox/browser/mobile acceptance remain owner-deferred.

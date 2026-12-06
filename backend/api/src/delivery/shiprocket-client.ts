@@ -182,3 +182,12 @@ export async function cancelShiprocketOrders(tenantId: string, orderIds: number[
       orderIds.some(id => !Number.isInteger(id) || id <= 0)) throw fail("SHIPROCKET_CANCEL_INPUT_INVALID", 422);
   return call(tenantId, "/v1/external/orders/cancel", "POST", { ids: orderIds });
 }
+
+export async function generateShiprocketLabel(tenantId: string, shipmentId: number) {
+  if (!Number.isInteger(shipmentId) || shipmentId <= 0) throw fail("SHIPROCKET_LABEL_INPUT_INVALID", 422);
+  const result = await call(tenantId, "/v1/external/courier/generate/label", "POST", { shipment_id: [shipmentId] });
+  const data = result.label_url ? result : result.data ?? result;
+  const labelUrl = data.label_url ?? data.labelUrl ?? data.url ?? null;
+  if (labelUrl !== null && !validText(labelUrl, 2048)) throw fail("SHIPROCKET_LABEL_RESPONSE_INVALID");
+  return { labelUrl, raw: result };
+}

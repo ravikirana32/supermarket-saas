@@ -2946,3 +2946,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Introduced a dedicated Shiprocket client module with server-only tenant credential configuration, auth token cache and single-flight refresh. Credentials are read from DELIVERY_SHIPROCKET_CREDENTIALS_JSON and are never sent to client applications.
 - Added request mapping and guarded methods for courier serviceability, adhoc order creation, AWB assignment, pickup generation, AWB tracking and cancellation. Provider responses are bounded and outbound calls have explicit timeouts.
 - This is a backend integration foundation only. The module is not yet connected to carrier shipment persistence, Store Admin controls, webhook normalization, customer tracking or Superadmin monitoring. P769 remains open until the full lifecycle is integrated and verified. No GAP status promotion.
+
+
+## P769 — Native Shiprocket booking integration increment
+- The existing delivery booking path now branches to a dedicated Shiprocket lifecycle: validated order snapshot mapping → adhoc order creation → immediate provider ID persistence → AWB assignment → pickup request → label generation.
+- Database records now retain provider order ID, provider shipment ID, AWB, courier name, provider status and pickup-request timestamp. Ambiguous post-booking failures remain outcome_unknown to prevent duplicate booking attempts.
+- Remaining P769 scope: safe provider reconciliation, webhook/event normalization, tracking refresh and label download, Store Admin serviceability/rate/courier UI, customer-facing tracking and Superadmin operational monitoring. No Section F gap is closed by this increment.

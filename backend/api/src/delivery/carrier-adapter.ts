@@ -2,6 +2,7 @@ import {createHash} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
+import {createShiprocketOrder,assignShiprocketAwb,requestShiprocketPickup,generateShiprocketLabel,ShiprocketOrderInput} from "./shiprocket-client.js";
 
 const fail=(code:string,statusCode=409)=>Object.assign(new Error(code),{statusCode});
 type CarrierConfig={baseUrl:string;apiKey:string;supportsShipmentCreate:boolean;supportsTracking:boolean;supportsLabels:boolean;supportsIdempotencyKey?:boolean;shipmentLookupPath?:string;statusMap?:Record<string,string>;webhookFieldMap?:{eventId:string;trackingCode:string;status:string;note?:string};headers?:Record<string,string>};
@@ -70,13 +71,17 @@ export async function reconcileCarrierShipment(tenantId:string,storeId:string,sh
 }
 export type CarrierPackageDetails={weightKg:number;lengthCm:number;widthCm:number;heightCm:number;pickupLocation:string;courierId:number|null};
 export async function createCarrierShipment(tenantId:string,storeId:string,deliveryId:string,carrierCode:string,actorId:string,packageDetails:CarrierPackageDetails){
- const c=config(tenantId,carrierCode);if(!c.supportsShipmentCreate)throw fail("CARRIER_SHIPMENT_CREATE_UNSUPPORTED",422);
+ const nativeShiprocket=carrierCode==="shiprocket";
+ const c=nativeShiprocket?null:config(tenantId,carrierCode);
+ if(!nativeShiprocket&&!c!.supportsShipmentCreate)throw fail("CARRIER_SHIPMENT_CREATE_UNSUPPORTED",422);
  if(!Number.isFinite(packageDetails.weightKg)||packageDetails.weightKg<=0||packageDetails.weightKg>1000||![packageDetails.lengthCm,packageDetails.widthCm,packageDetails.heightCm].every(v=>Number.isFinite(v)&&v>0&&v<=500)||!packageDetails.pickupLocation.trim()||packageDetails.pickupLocation.trim().length>100||!(packageDetails.courierId===null||(Number.isInteger(packageDetails.courierId)&&packageDetails.courierId>0&&packageDetails.courierId<=100000)))throw fail("CARRIER_PACKAGE_DETAILS_INVALID",422);
  const claim=await withTenantTransaction(tenantId,async tx=>{
   const d=await sequelize.query<any>(`SELECT d.id,d.tracking_code AS "trackingCode",d.status,d.address_snapshot AS address,
    d.recipient_name AS "recipientName",d.recipient_phone AS "recipientPhone",o.order_number AS "orderNumber",
+   o.placed_at AS "placedAt",o.subtotal_minor AS "subtotalMinor",o.payment_method AS "paymentMethod",
+   cu.display_name AS "customerName",cu.email AS "customerEmail",cu.phone AS "customerPhone",
    st.name AS "storeName",s.id AS "storeId",
-   (SELECT COALESCE(jsonb_agg(jsonb_build_object('name',ol.product_name,'sku',ol.sku,'quantity',ol.quantity,'unit_price_minor',ol.unit_price_minor,'total_minor',ol.total_minor) ORDER BY ol.line_number),'[]'::jsonb) FROM commerce.order_lines ol WHERE ol.order_id=o.id AND ol.tenant_id=o.tenant_id) AS "orderItems"
+   (SELECT COALESCE(jsonb_agg(jsonb_build_object('name',ol.product_name,'sku',ol.sku,'quantity',ol.quantity,'unit_price_minor',ol.unit_price_minor,'total_minor',ol.total_minor,'tax_minor',ol.tax_minor) ORDER BY ol.line_number),'[]'::jsonb) FROM commerce.order_lines ol WHERE ol.order_id=o.id AND ol.tenant_id=o.tenant_id) AS "orderItems"
    FROM delivery.deliveries d JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id
    JOIN store.stores st ON st.id=d.store_id AND st.tenant_id=d.tenant_id
    JOIN store.stores s ON s.id=d.store_id AND s.tenant_id=d.tenant_id
@@ -100,8 +105,60 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
   return {replayed:false,shipment:row,delivery:d[0],key};
  });
  if(claim.replayed)return claim.shipment;
- if((claim as any).reconcileFirst){const recovered=await reconcileCarrierShipment(tenantId,storeId,claim.shipment.id);if(["created","label_ready","tracking"].includes(String((recovered as any).status)))return recovered;if(!c.supportsIdempotencyKey)throw fail("CARRIER_SHIPMENT_REQUIRES_PROVIDER_LOOKUP_OR_IDEMPOTENCY",409);await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET status=:status,attempts=attempts+1,last_error=NULL,updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{status:"creating",t:tenantId,id:claim.shipment.id},transaction:tx}));}
+ if((claim as any).reconcileFirst){if(nativeShiprocket)throw fail("SHIPROCKET_SHIPMENT_RECONCILIATION_REQUIRED",409);const recovered=await reconcileCarrierShipment(tenantId,storeId,claim.shipment.id);if(["created","label_ready","tracking"].includes(String((recovered as any).status)))return recovered;if(!c!.supportsIdempotencyKey)throw fail("CARRIER_SHIPMENT_REQUIRES_PROVIDER_LOOKUP_OR_IDEMPOTENCY",409);await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET status=:status,attempts=attempts+1,last_error=NULL,updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{status:"creating",t:tenantId,id:claim.shipment.id},transaction:tx}));}
  const d=claim.delivery,addr=typeof d.address==="string"?JSON.parse(d.address):d.address;
+ if(nativeShiprocket){
+  const addressLine=[addr?.line1,addr?.line2,addr?.locality].filter(Boolean).join(", ");
+  const name=String(d.recipientName??d.customerName??"").trim();
+  const phone=String(d.recipientPhone??d.customerPhone??"").trim();
+  const email=String(d.customerEmail??"").trim();
+  const state=String(addr?.stateCode??"").trim();
+  const city=String(addr?.city??"").trim();
+  const postcode=String(addr?.postalCode??"").trim();
+  const items=(d.orderItems??[]).map((item:any)=>({
+   name:String(item.name??"").trim(),sku:String(item.sku??"").trim(),
+   units:Number(item.quantity),sellingPrice:Number(BigInt(String(item.unit_price_minor??"0")))/100,
+   tax:Number(BigInt(String(item.tax_minor??"0")))/100
+  }));
+  const input:ShiprocketOrderInput={
+   orderId:String(d.orderNumber),orderDate:new Date(d.placedAt).toISOString().slice(0,10),
+   pickupLocation:packageDetails.pickupLocation.trim(),billingCustomerName:name,
+   billingAddress:addressLine,billingCity:city,billingPincode:postcode,billingState:state,
+   billingCountry:"India",billingEmail:email,billingPhone:phone,shippingIsBilling:true,
+   orderItems:items,paymentMethod:d.paymentMethod==="cash_on_delivery"?"COD":"Prepaid",
+   subTotal:Number(BigInt(String(d.subtotalMinor??"0")))/100,
+   length:packageDetails.lengthCm,breadth:packageDetails.widthCm,height:packageDetails.heightCm,weight:packageDetails.weightKg
+  };
+  try{
+   const order=await createShiprocketOrder(tenantId,input);
+   await withTenantTransaction(tenantId,tx=>sequelize.query(
+    "UPDATE delivery.carrier_shipments SET provider_order_id=:orderId,provider_shipment_id=:shipmentId,provider_status='order_created',updated_at=now() WHERE tenant_id=:t AND id=:id",
+    {replacements:{orderId:order.orderId,shipmentId:order.shipmentId,t:tenantId,id:claim.shipment.id},transaction:tx}));
+   const awb=await assignShiprocketAwb(tenantId,Number(order.shipmentId),packageDetails.courierId??undefined);
+   await withTenantTransaction(tenantId,tx=>sequelize.query(
+    "UPDATE delivery.carrier_shipments SET tracking_code=:awb,courier_name=:courier,provider_status='awb_assigned',updated_at=now() WHERE tenant_id=:t AND id=:id",
+    {replacements:{awb:awb.awb,courier:awb.courierName,t:tenantId,id:claim.shipment.id},transaction:tx}));
+   await requestShiprocketPickup(tenantId,Number(order.shipmentId));
+   await withTenantTransaction(tenantId,tx=>sequelize.query(
+    "UPDATE delivery.carrier_shipments SET pickup_requested_at=now(),provider_status='pickup_requested',updated_at=now() WHERE tenant_id=:t AND id=:id",
+    {replacements:{t:tenantId,id:claim.shipment.id},transaction:tx}));
+   const label=await generateShiprocketLabel(tenantId,Number(order.shipmentId));
+   const labelUrl=label.labelUrl?String(label.labelUrl):null;
+   await withTenantTransaction(tenantId,async tx=>{
+    await sequelize.query("UPDATE delivery.carrier_shipments SET status=:status,label_url=:label,provider_status='label_ready',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND id=:id",
+     {replacements:{status:labelUrl?"label_ready":"created",label:labelUrl,t:tenantId,id:claim.shipment.id},transaction:tx});
+    await sequelize.query("UPDATE delivery.deliveries SET tracking_code=:awb,updated_at=now() WHERE tenant_id=:t AND id=:d",
+     {replacements:{awb:awb.awb,t:tenantId,d:deliveryId},transaction:tx});
+   });
+   return {shipmentId:claim.shipment.id,providerOrderId:order.orderId,providerShipmentId:order.shipmentId,
+    trackingCode:awb.awb,courierName:awb.courierName,labelUrl,status:labelUrl?"label_ready":"created"};
+  }catch(error:any){
+   await withTenantTransaction(tenantId,tx=>sequelize.query(
+    "UPDATE delivery.carrier_shipments SET status='outcome_unknown',last_error=:error,updated_at=now() WHERE tenant_id=:t AND id=:id",
+    {replacements:{error:String(error?.message??"SHIPROCKET_BOOKING_FAILED").slice(0,100),t:tenantId,id:claim.shipment.id},transaction:tx}));
+   throw error;
+  }
+ }
  let providerRequestStarted=false;
  try{
   providerRequestStarted=true;
@@ -147,6 +204,7 @@ export async function refreshCarrierTracking(tenantId:string,storeId:string,ship
    {replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);return rows[0];
  });
+ if(row.carrierCode==="shiprocket")throw fail("SHIPROCKET_TRACKING_ADAPTER_PENDING",409);
  const c=config(tenantId,row.carrierCode);if(!c.supportsTracking)throw fail("CARRIER_TRACKING_UNSUPPORTED",422);
  const result=await request(c,"shipments/"+encodeURIComponent(row.providerShipmentId)+"/tracking","GET");
  if(!result.ok)throw fail("CARRIER_TRACKING_LOOKUP_FAILED",502);
@@ -163,6 +221,7 @@ export async function getCarrierLabel(tenantId:string,storeId:string,shipmentId:
   FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id`,
   {replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
  if(!rows.length||!rows[0].labelUrl)throw fail("CARRIER_LABEL_NOT_READY",404);
+ if(rows[0].carrierCode==="shiprocket")throw fail("SHIPROCKET_LABEL_DOWNLOAD_ADAPTER_PENDING",409);
  const c=config(tenantId,rows[0].carrierCode);if(!c.supportsLabels)throw fail("CARRIER_LABEL_UNSUPPORTED",422);
  const url=safeUrl(rows[0].labelUrl,c.baseUrl),response=await fetch(url,{headers:{authorization:"Bearer "+c.apiKey},signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw fail("CARRIER_LABEL_DOWNLOAD_FAILED",502);
