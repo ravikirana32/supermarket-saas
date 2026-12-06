@@ -257,7 +257,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    requestStarted=true;
    const manifested=await manifestDelhiveryShipment(tenantId,manifestInput);
    await withTenantTransaction(tenantId,async tx=>{
-    await sequelize.query("UPDATE delivery.carrier_shipments SET provider_order_id=:uploadId,provider_shipment_id=:waybill,tracking_code=:waybill,provider_status='manifested',status='created',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND id=:id",
+    await sequelize.query("UPDATE delivery.carrier_shipments SET provider_order_id=:uploadId,provider_shipment_id=:waybill,tracking_code=:waybill,provider_status='manifested',status='created',label_url='delhivery-packing-slip',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND id=:id",
      {replacements:{uploadId:manifested.uploadId||null,waybill:manifested.waybill,t:tenantId,id:claim.shipment.id},transaction:tx});
     await sequelize.query("UPDATE delivery.deliveries SET tracking_code=:waybill,updated_at=now() WHERE tenant_id=:t AND id=:deliveryId",
      {replacements:{waybill:manifested.waybill,t:tenantId,deliveryId},transaction:tx});
