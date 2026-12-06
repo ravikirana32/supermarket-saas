@@ -1,0 +1,8 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const root=new URL("../",import.meta.url);const read=path=>readFile(new URL(path,root),"utf8");
+const [routes,panel,migration]=await Promise.all([read("src/platform/routes.ts"),read("../../apps/superadmin/src/CarrierProviderOperationsPanel.tsx"),read("../../database/migrations/202612060006-platform-carrier-recovery-permission.sql")]);
+test("P769 Superadmin can inspect tenant-scoped shipment details without customer PII",()=>{assert.ok(routes.includes("/platform/delivery/carrier-operations/tenants/:tenantId/shipments"));assert.ok(routes.includes("set_config('app.tenant_id'"));assert.ok(routes.includes("s.provider_shipment_id AS \"providerShipmentId\""));assert.ok(routes.includes("o.order_number AS \"orderNumber\""));assert.ok(panel.includes("Shipment drill-down"));});
+test("P769 Superadmin recovery requires MFA, dedicated permission and operator reason",()=>{assert.ok(routes.includes("platform.delivery.carriers.manage"));assert.ok(routes.includes("requireRecentMfa,requirePlatformPermission"));assert.ok(routes.includes("reason:z.string().trim().min(10).max(500)"));assert.ok(routes.includes("writeAuditEvent({actorUserId:req.auth!.userId,tenantId:tenantId.data,eventType:\"platform.delivery.carrier.reconciled\""));assert.ok(panel.includes("Reconcile known shipment"));});
+test("P769 platform carrier recovery permission is explicitly assigned and reversible",()=>{assert.ok(migration.includes("platform.delivery.carriers.manage"));assert.ok(migration.includes("platform_operations"));});

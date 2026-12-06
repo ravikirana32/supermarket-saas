@@ -49,3 +49,9 @@ Run API typecheck/build and the credential-vault Vitest suite, apply and roll ba
 - Shipment cancellation is allowed only before Shiprocket reports Out for Pickup or later movement/delivery/RTO states. The application performs a provider detail lookup before submitting cancellation. Shiprocket cancellation is asynchronous; the local state records a cancellation request, not a final cancellation confirmation.
 - NDR listing is filtered to AWBs belonging to the selected store. Store Admin exposes only re-attempt and return-to-origin. RTO requires explicit confirmation and an operator comment. Fake-attempt is intentionally not exposed until proof-audio/image handling is implemented and reviewed.
 - Each carrier action requires recent MFA and an idempotency key and is retained in the tenant-scoped carrier shipment action history. Review provider tracking/webhook events before treating a cancellation or RTO request as completed.
+
+
+## Superadmin carrier operations
+
+Platform Operations and Platform Security users with the separate `platform.delivery.carriers.manage` permission can reconcile a Shiprocket shipment only when its provider shipment ID is already persisted. The action requires recent MFA and an operator reason and is recorded in the platform audit log. A shipment whose Shiprocket order-create outcome is unknown and has no provider shipment ID must remain under manual provider-account investigation; do not retry order creation automatically.
+

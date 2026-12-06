@@ -3005,3 +3005,10 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added tenant/store-filtered NDR listing by matching provider AWBs against the store's locally recorded Shiprocket shipments. Store Admin can request re-attempt or return-to-origin; RTO requires a second explicit confirmation and comments. The fake-attempt action is intentionally not exposed because it requires additional proof evidence.
 - Added a tenant-RLS action history table with idempotency keys, operator, reason, provider result hash and outcome. Shipment operations now show recent cancellation/NDR actions. Added migration/rollback and source-contract tests; tests authored, not executed.
 - P769 remains IN PROGRESS. PostgreSQL migration/RLS, API build, real provider payload compatibility, browser/MFA and Shiprocket sandbox acceptance are deferred. GAP-196/GAP-198 remain PARTIAL; no Section F gap is promoted.
+
+
+## P769 — Superadmin carrier shipment drill-down and controlled recovery (in progress)
+- Added a tenant-scoped shipment detail endpoint with pagination, carrier/status/search filters, order number, AWB/provider identifiers, failure reason and operator action history. It returns no recipient contact or address fields and sets tenant RLS context for each request.
+- Superadmin Carrier Provider Operations now drills from tenant aggregates into individual shipment records and displays provider IDs, status, error and action history.
+- Added a separate platform.delivery.carriers.manage permission. Controlled reconciliation requires recent MFA and a 10+ character operator reason, only accepts Shiprocket shipments with a persisted provider shipment ID, and writes a platform audit event. It reuses the existing identity-checked reconciliation flow; unknown initial order-create outcomes without a provider ID remain manual-review-only.
+- Added permission migration/rollback and source-contract tests; tests authored, not executed. API build, permission/RLS, browser and Shiprocket sandbox acceptance remain deferred. P769 remains IN PROGRESS; GAP-196/GAP-198 remain PARTIAL.

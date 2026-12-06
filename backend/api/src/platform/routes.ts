@@ -17,6 +17,7 @@ import { isValidRecoveryProgressAnalyticsRange } from "../notifications/notifica
 import { fingerprintCycleReconciliationFindings, cycleReconciliationExpectedRepairCount } from "../notifications/notification-oncall-cycle-reconciliation-operations-contract.mjs";
 import { canRequestVerificationRetry } from "../notifications/notification-oncall-p147-verification-hardening-contract.mjs";
 import { validateEvidenceProviderConfiguration, runEvidenceProviderHealthCheck, buildEvidenceProviderContractTestMatrix } from "../notifications/notification-oncall-p154-evidence-provider-contract.mjs";
+import { reconcileCarrierShipment } from "../delivery/carrier-adapter.js";
 import { validateEvidenceProviderDossier } from "../notifications/notification-oncall-p157-evidence-provider-onboarding.mjs";
 
 export const platformRouter = Router();
@@ -36,6 +37,35 @@ platformRouter.get("/platform/delivery/carrier-operations",requirePlatformPermis
   return res.json({data:{items,summary,tenantCount:tenants.length,tenantLimit:500,truncated:tenants.length===500}});
  }catch(e){return next(e);}
 });
+
+
+platformRouter.get("/platform/delivery/carrier-operations/tenants/:tenantId/shipments",requirePlatformPermission("platform.delivery.carriers.read"),async(req,res,next)=>{
+ try{
+  const tenantId=z.string().uuid().safeParse(req.params.tenantId);
+  const query=z.object({page:z.coerce.number().int().min(1).max(10000).default(1),perPage:z.coerce.number().int().min(1).max(100).default(50),carrierCode:z.string().regex(/^[A-Za-z0-9_-]{2,60}$/).optional(),status:z.string().regex(/^[a-z_]{1,40}$/).optional(),search:z.string().trim().min(1).max(80).optional()}).strict().safeParse(req.query);
+  if(!tenantId.success||!query.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const data=await sequelize.transaction(async transaction=>{
+   await sequelize.query("SELECT set_config('app.tenant_id',:tenantId,true)",{replacements:{tenantId:tenantId.data},transaction});
+   const count=await sequelize.query<any>(`SELECT COUNT(*)::int AS total FROM delivery.carrier_shipments s LEFT JOIN delivery.deliveries d ON d.id=s.delivery_id AND d.tenant_id=s.tenant_id LEFT JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id WHERE s.tenant_id=:tenantId AND (:carrierCode IS NULL OR s.carrier_code=:carrierCode) AND (:status IS NULL OR s.status=:status) AND (:search IS NULL OR COALESCE(o.order_number,'') ILIKE '%'||:search||'%' OR COALESCE(s.tracking_code,'') ILIKE '%'||:search||'%')`,{replacements:{tenantId:tenantId.data,carrierCode:query.data.carrierCode??null,status:query.data.status??null,search:query.data.search??null},type:QueryTypes.SELECT,transaction});
+   const items=await sequelize.query<any>(`SELECT s.id,s.store_id AS "storeId",s.delivery_id AS "deliveryId",o.order_number AS "orderNumber",s.carrier_code AS "carrierCode",s.status,COALESCE(s.provider_status,'unknown') AS "providerStatus",s.provider_order_id AS "providerOrderId",s.provider_shipment_id AS "providerShipmentId",s.tracking_code AS "trackingCode",s.attempts,s.last_error AS "lastError",s.updated_at AS "updatedAt",s.pickup_requested_at AS "pickupRequestedAt",(SELECT COALESCE(jsonb_agg(jsonb_build_object('actionCode',a.action_code,'status',a.status,'reason',a.reason,'createdAt',a.created_at) ORDER BY a.created_at DESC),'[]'::jsonb) FROM delivery.carrier_shipment_actions a WHERE a.tenant_id=s.tenant_id AND a.carrier_shipment_id=s.id) AS actions FROM delivery.carrier_shipments s LEFT JOIN delivery.deliveries d ON d.id=s.delivery_id AND d.tenant_id=s.tenant_id LEFT JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id WHERE s.tenant_id=:tenantId AND (:carrierCode IS NULL OR s.carrier_code=:carrierCode) AND (:status IS NULL OR s.status=:status) AND (:search IS NULL OR COALESCE(o.order_number,'') ILIKE '%'||:search||'%' OR COALESCE(s.tracking_code,'') ILIKE '%'||:search||'%') ORDER BY s.updated_at DESC,s.id DESC LIMIT :limit OFFSET :offset`,{replacements:{tenantId:tenantId.data,carrierCode:query.data.carrierCode??null,status:query.data.status??null,search:query.data.search??null,limit:query.data.perPage,offset:(query.data.page-1)*query.data.perPage},type:QueryTypes.SELECT,transaction});
+   return {items,total:count[0]?.total??0,page:query.data.page,perPage:query.data.perPage};
+  });
+  return res.json({data});
+ }catch(e){return next(e);}
+});
+platformRouter.post("/platform/delivery/carrier-operations/tenants/:tenantId/shipments/:shipmentId/reconcile",requireRecentMfa,requirePlatformPermission("platform.delivery.carriers.manage"),async(req,res,next)=>{
+ try{
+  const tenantId=z.string().uuid().safeParse(req.params.tenantId),shipmentId=z.string().uuid().safeParse(req.params.shipmentId),body=z.object({reason:z.string().trim().min(10).max(500)}).strict().safeParse(req.body);
+  if(!tenantId.success||!shipmentId.success||!body.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  const rows=await sequelize.transaction(async transaction=>{await sequelize.query("SELECT set_config('app.tenant_id',:tenantId,true)",{replacements:{tenantId:tenantId.data},transaction});return sequelize.query<any>("SELECT id,store_id,carrier_code,provider_shipment_id,status FROM delivery.carrier_shipments WHERE tenant_id=:tenantId AND id=:shipmentId",{replacements:{tenantId:tenantId.data,shipmentId:shipmentId.data},type:QueryTypes.SELECT,transaction});});
+  if(!rows.length)return res.status(404).json({error:"CARRIER_SHIPMENT_NOT_FOUND"});
+  if(rows[0].carrier_code!=="shiprocket"||!rows[0].provider_shipment_id)return res.status(409).json({error:"PROVIDER_SHIPMENT_ID_REQUIRED_FOR_SAFE_RECONCILIATION"});
+  const result=await reconcileCarrierShipment(tenantId.data,rows[0].store_id,shipmentId.data);
+  await writeAuditEvent({actorUserId:req.auth!.userId,tenantId:tenantId.data,eventType:"platform.delivery.carrier.reconciled",entityType:"carrier_shipment",entityId:shipmentId.data,request:req,metadata:{reason:body.data.reason,status:result.status}});
+  return res.json({data:result});
+ }catch(e){return next(e);}
+});
+
 
 
 platformRouter.post('/platform/notifications/delivery/:outboxId/recover', requireRecentMfa, requirePlatformPermission('platform.notifications.delivery.recover'), async (req,res,next)=>{
