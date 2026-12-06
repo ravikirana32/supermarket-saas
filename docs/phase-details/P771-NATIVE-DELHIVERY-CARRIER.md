@@ -1,5 +1,7 @@
 # P771 — Native Delhivery B2C carrier integration
 
+Customer-facing tracking is included in the customer-mobile order detail; driver-mobile workflows remain unchanged because Delhivery performs the external carrier leg.
+
 ## Objective
 
 Add Delhivery as a first-class native B2C carrier alongside Shiprocket, preserving existing Shiprocket behavior and generic adapters. Complete the provider workflow across tenant credentials, serviceability, shipment manifestation, tracking, label, pickup, cancellation, NDR, webhooks, Store Admin and Superadmin operations.
