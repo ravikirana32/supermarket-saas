@@ -23,3 +23,11 @@ test("P769 booking maps immutable commerce order snapshots and persists provider
   assert.ok(adapter.indexOf("provider_order_id=:orderId") < adapter.indexOf("await assignShiprocketAwb"));
   assert.ok(rollback.includes("DROP COLUMN IF EXISTS provider_order_id"));
 });
+
+test("P769 Shiprocket known-ID reconciliation repairs AWB, pickup and label stages without recreating the order",()=>{
+ assert.ok(adapter.includes("assignShiprocketAwb(tenantId,Number(shipment.provider_shipment_id)"));
+ assert.ok(adapter.includes("requestShiprocketPickup(tenantId,Number(shipment.provider_shipment_id)"));
+ assert.ok(adapter.includes("generateShiprocketLabel(tenantId,Number(shipment.provider_shipment_id)"));
+ assert.ok(adapter.includes("SHIPROCKET_RECONCILIATION_IDENTITY_MISMATCH"));
+ assert.ok(adapter.includes("if(shipment.carrier_code===\"shiprocket\")"));
+});

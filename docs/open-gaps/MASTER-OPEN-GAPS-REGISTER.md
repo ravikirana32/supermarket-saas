@@ -3638,3 +3638,8 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 ## P769 progress — Superadmin carrier operations
 - Superadmin can inspect tenant-level carrier shipment status aggregates and unresolved/unknown outcomes using a dedicated platform permission and tenant-scoped RLS reads. The UI exposes carrier health counts without customer personal data.
 - Provider sandbox certification, retry-safe Shiprocket reconciliation, end-to-end mobile/customer tracking and operational alerting remain outstanding. GAP-196 and GAP-198 remain PARTIAL.
+
+
+## P769 progress — Shiprocket partial-booking repair
+- For bookings with a persisted provider shipment ID, reconciliation now confirms provider shipment/order identity and can repair missing AWB, pickup and label stages without issuing a second order-creation request.
+- Ambiguous order-create outcomes without a persisted provider shipment ID remain manual-review cases. Do not retry creation automatically. Provider sandbox verification remains required.

@@ -4412,3 +4412,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P769 — Superadmin carrier operations visibility increment
 - Added a platform-permission-protected cross-tenant carrier operations endpoint. It enumerates tenants from the platform registry and sets tenant RLS context separately for each tenant before aggregating shipment states, provider statuses, unknown outcomes and action-required counts.
 - Added a Superadmin Carrier Provider Operations tab with tenant/carrier filtering and operational metrics. The view excludes recipient PII and addresses. P769 remains open for provider certification and end-to-end verification.
+
+
+## P769 — Recover known Shiprocket shipment IDs after partial booking failures
+- Provider reconciliation now looks up the persisted Shiprocket shipment ID and verifies both provider shipment and order IDs before changing local state.
+- When the provider confirms the shipment exists, reconciliation repairs missing AWB assignment, pickup scheduling and label generation in sequence, persisting each resulting identifier/milestone without recreating the provider order.
+- If the initial create-order call failed before any provider shipment ID was persisted, automatic rebooking remains blocked; that case requires manual provider-account investigation.

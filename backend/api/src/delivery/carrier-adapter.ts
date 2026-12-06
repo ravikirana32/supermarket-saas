@@ -46,7 +46,7 @@ async function request(c:CarrierConfig,path:string,method:"POST"|"GET",body?:unk
  return {status:response.status,ok:response.ok,ambiguous:ambiguousCarrierStatus(response.status),data};
 }
 export async function reconcileCarrierShipment(tenantId:string,storeId:string,shipmentId:string,allowManualReview=false){
- const row=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,delivery_id,exchange_fulfilment_id,carrier_code,status,idempotency_key,provider_order_id,provider_shipment_id,tracking_code FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
+ const row=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,delivery_id,exchange_fulfilment_id,carrier_code,status,idempotency_key,provider_order_id,provider_shipment_id,tracking_code,courier_id,pickup_requested_at FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
  if(!row.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);
  const shipment=row[0];if(["created","label_ready","tracking"].includes(shipment.status))return {shipmentId,status:shipment.status,providerShipmentId:shipment.provider_shipment_id,replayed:true};
  if(shipment.carrier_code==="shiprocket"){
@@ -55,17 +55,32 @@ export async function reconcileCarrierShipment(tenantId:string,storeId:string,sh
   const data=details.data??details;
   if(String(data.id??"")!==String(shipment.provider_shipment_id)||String(data.order_id??"")!==String(shipment.provider_order_id??""))
    throw fail("SHIPROCKET_RECONCILIATION_IDENTITY_MISMATCH",409);
-  const awb=String(data.awb??data.awb_code??shipment.tracking_code??"").trim();
-  const courier=String(data.courier??data.courier_name??"").trim()||null;
-  const providerStatus=String(data.status??data.shipment_status??"shipment_found").slice(0,40);
-  const labelUrl=data.label_url??data.labelUrl??null;
+  let awb=String(data.awb??data.awb_code??shipment.tracking_code??"").trim();
+  let courier=String(data.courier??data.courier_name??"").trim()||null;
+  let providerStatus=String(data.status??data.shipment_status??"shipment_found").slice(0,40);
+  let labelUrl=data.label_url??data.labelUrl??null;
+  let pickupRequestedAt=shipment.pickup_requested_at??data.pickup_generated_date??null;
+  if(!awb){
+   const assigned=await assignShiprocketAwb(tenantId,Number(shipment.provider_shipment_id),shipment.courier_id==null?undefined:Number(shipment.courier_id));
+   awb=assigned.awb;courier=assigned.courierName??courier;providerStatus="awb_assigned";
+  }
+  const providerStatusCode=Number(data.status_code??data.shipment_status_id??data.status);
+  const pickupAlreadyScheduled=Boolean(data.pickup_generated_date||data.pickup_token_number||([3,4,5,6,7,9,10,17,18,21,22,42].includes(providerStatusCode)));
+  if(!pickupRequestedAt&&!pickupAlreadyScheduled){
+   await requestShiprocketPickup(tenantId,Number(shipment.provider_shipment_id));
+   pickupRequestedAt=new Date().toISOString();providerStatus="pickup_requested";
+  }
+  if(!labelUrl&&providerStatusCode<2){
+   const label=await generateShiprocketLabel(tenantId,Number(shipment.provider_shipment_id));
+   labelUrl=label.labelUrl;
+  }
   await withTenantTransaction(tenantId,async tx=>{
-   await sequelize.query("UPDATE delivery.carrier_shipments SET tracking_code=:awb,courier_name=:courier,provider_status=:providerStatus,label_url=COALESCE(:label,label_url),status=CASE WHEN :awb<>'' AND COALESCE(:label,label_url) IS NOT NULL THEN 'label_ready' WHEN :awb<>'' THEN 'created' ELSE status END,last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",
-    {replacements:{awb,courier,providerStatus,label:labelUrl,t:tenantId,s:storeId,id:shipmentId},transaction:tx});
+   await sequelize.query("UPDATE delivery.carrier_shipments SET tracking_code=:awb,courier_name=:courier,provider_status=:providerStatus,label_url=COALESCE(:label,label_url),pickup_requested_at=COALESCE(pickup_requested_at,:pickupAt),status=CASE WHEN :awb<>'' AND COALESCE(:label,label_url) IS NOT NULL THEN 'label_ready' WHEN :awb<>'' THEN 'created' ELSE status END,last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",
+    {replacements:{awb,courier,providerStatus,label:labelUrl,pickupAt:pickupRequestedAt,t:tenantId,s:storeId,id:shipmentId},transaction:tx});
    if(shipment.delivery_id&&awb)await sequelize.query("UPDATE delivery.deliveries SET tracking_code=:awb,updated_at=now() WHERE tenant_id=:t AND id=:d",
     {replacements:{awb,t:tenantId,d:shipment.delivery_id},transaction:tx});
   });
-  return {shipmentId,status:awb?(labelUrl?"label_ready":"created"):"provider_shipment_found_awb_pending",providerOrderId:shipment.provider_order_id,providerShipmentId:shipment.provider_shipment_id,trackingCode:awb||null,courierName:courier,providerStatus,reconciled:true,retrySafe:false};
+  return {shipmentId,status:labelUrl?"label_ready":"created",providerOrderId:shipment.provider_order_id,providerShipmentId:shipment.provider_shipment_id,trackingCode:awb,courierName:courier,providerStatus,pickupRequestedAt,reconciled:true,retrySafe:false};
  }
  const operatorReview=shipment.status==="manual_review"&&allowManualReview;
  if(!["creating","outcome_unknown"].includes(shipment.status)&&!operatorReview)return {shipmentId,status:shipment.status,manualReview:true};
