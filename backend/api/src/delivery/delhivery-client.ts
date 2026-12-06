@@ -46,7 +46,7 @@ export async function trackDelhiveryWaybill(tenantId:string,waybill:string,order
   const detail=scan?.ScanDetail??scan;
   return {eventId:String(detail?.Scan??detail?.ScanDateTime??index)+"|"+String(detail?.ScanDateTime??""),status:String(detail?.Scan??detail?.Status??"unknown").slice(0,80),note:String(detail?.Instructions??detail?.ScannedLocation??"").slice(0,500),occurredAt:detail?.ScanDateTime??null,location:detail?.ScannedLocation??null};
  });
- return {found:true,waybill:String(shipment?.AWB??waybill),orderReference:shipment?.ReferenceNo??orderReference??null,currentStatus:String(shipment?.Status?.Status??shipment?.Status??"unknown").slice(0,80),events};
+ return {found:true,waybill:String(shipment?.AWB??waybill),orderReference:shipment?.ReferenceNo??orderReference??null,currentStatus:String(shipment?.Status?.Status??shipment?.Status??"unknown").slice(0,80),statusCode:String(shipment?.Status?.StatusCode??shipment?.Status?.StatusCode??""),events};
 }
 
 export type DelhiveryManifestInput={clientName:string;pickupLocation:string;sellerName:string;sellerGstTin:string;ewaybill?:string;orderId:string;orderDate:string;name:string;address:string;city:string;state:string;pincode:string;phone:string;country:string;paymentMode:"Prepaid"|"COD";codAmount:number;totalAmount:number;productsDescription:string;quantity:number;weightGrams:number;lengthCm:number;widthCm:number;heightCm:number;hsnCode:string;invoiceReference:string};
@@ -98,4 +98,20 @@ export async function cancelDelhiveryWaybill(tenantId:string,waybill:string,orde
  const status=String(payload?.status??payload?.Status??"").toLowerCase();
  if(payload?.success===false||status==="failure"||payload?.error)throw fail("DELHIVERY_CANCELLATION_REJECTED",409);
  return {waybill,status:"cancellation_requested",providerResponse:payload};
+}
+
+export async function performDelhiveryNdrAction(tenantId:string,input:{waybill:string;action:"reattempt"|"edit_details";name?:string;phone?:string;address?:string}){
+ const credentials=await getDelhiveryCredentials(tenantId),tracking=await trackDelhiveryWaybill(tenantId,input.waybill);
+ if(!tracking.found)throw fail("DELHIVERY_NDR_SHIPMENT_NOT_FOUND",404);
+ const statusCode=String(tracking.statusCode??"");
+ if(input.action==="reattempt"&&!["EOD-74","EOD-15","EOD-104","EOD-43","EOD-86","EOD-11","EOD-16","EOD-69","EOD-6","ST-108"].includes(statusCode))throw fail("DELHIVERY_NDR_REATTEMPT_STATUS_NOT_ALLOWED",409);
+ if(input.action==="edit_details"&&!/pending|open/i.test(tracking.currentStatus))throw fail("DELHIVERY_NDR_EDIT_REQUIRES_PENDING_STATUS",409);
+ if(input.action==="edit_details"&&![input.name,input.phone,input.address].some(v=>Boolean(v?.trim())))throw fail("DELHIVERY_NDR_EDIT_DETAILS_REQUIRED",422);
+ if(input.phone&&!/^\\+?91?[- ]?0?[6-9]\\d{9}$/.test(input.phone.replace(/\\s/g,"")))throw fail("DELHIVERY_NDR_PHONE_INVALID",422);
+ const payload={waybill:input.waybill,act:input.action==="reattempt"?"RE-ATTEMPT":"EDIT_DETAILS",...(input.name?{name:input.name.trim().slice(0,120)}:{}),...(input.phone?{phone:input.phone.trim()}:{}),...(input.address?{add:input.address.trim().slice(0,300)}:{})};
+ const response=await fetch(new URL("/api/p/update",origin(credentials.environment)),{method:"POST",headers:{authorization:"Token "+credentials.apiToken,accept:"application/json","content-type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
+ if(!response.ok){await response.body?.cancel();throw fail("DELHIVERY_NDR_ACTION_FAILED",502);}
+ const result=await boundedJson(response),uplId=String(result?.upl_id??result?.upload_id??result?.upload_wbn??"").trim();
+ if(!uplId||result?.success===false)throw fail("DELHIVERY_NDR_ACTION_RESPONSE_INVALID",502);
+ return {waybill:input.waybill,action:input.action,providerActionId:uplId,status:"submitted",providerResponse:result};
 }
