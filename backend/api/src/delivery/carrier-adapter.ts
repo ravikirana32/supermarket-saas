@@ -154,7 +154,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    {replacements:{t:tenantId,d:deliveryId,c:carrierCode},type:QueryTypes.SELECT,transaction:tx});
   if(old.length&&["created","label_ready","tracking"].includes(old[0].status))return {replayed:true,shipment:old[0],delivery:d[0]};
   const key="delivery-carrier:"+tenantId+":"+deliveryId+":"+carrierCode;
-  if(old.length&&["creating","outcome_unknown"].includes(old[0].status))return {replayed:false,reconcileFirst:true,shipment:old[0],delivery:d[0],key};
+  if(old.length&&["creating","outcome_unknown","manual_review"].includes(old[0].status))return {replayed:false,reconcileFirst:true,shipment:old[0],delivery:d[0],key};
   const row=old[0]??(await sequelize.query<any>(`INSERT INTO delivery.carrier_shipments
    (tenant_id,store_id,delivery_id,carrier_code,idempotency_key,status,requested_by,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,pickup_location,courier_id)
    VALUES(:t,:s,:d,:c,:key,'creating',:u,:weight,:length,:width,:height,:pickup,:courier) RETURNING id,status`,
