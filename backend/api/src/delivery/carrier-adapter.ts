@@ -94,7 +94,7 @@ export async function reconcileCarrierShipment(tenantId:string,storeId:string,sh
  }
  if(shipment.carrier_code==="delhivery"){
   const waybill=String(shipment.tracking_code??shipment.provider_shipment_id??"");
-  if(!/^\\d{8,20}$/.test(waybill))return {shipmentId,status:shipment.status,manualReview:true,retrySafe:false,reason:"DELHIVERY_WAYBILL_NOT_PERSISTED_PROVIDER_LOOKUP_REQUIRED"};
+  if(!/^\d{8,20}$/.test(waybill))return {shipmentId,status:shipment.status,manualReview:true,retrySafe:false,reason:"DELHIVERY_WAYBILL_NOT_PERSISTED_PROVIDER_LOOKUP_REQUIRED"};
   const tracking=await trackDelhiveryWaybill(tenantId,waybill,String(shipment.provider_channel_order_id??""));
   if(!tracking.found)return {shipmentId,status:shipment.status,manualReview:true,retrySafe:false,reason:"DELHIVERY_TRACKING_NOT_FOUND"};
   await withTenantTransaction(tenantId,async tx=>{
@@ -237,7 +237,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    const city=String(addr?.city??addr?.district??"").trim(),stateCode=String(addr?.stateCode??"").trim().toUpperCase(),state=String(addr?.stateName??({AP:"Andhra Pradesh",AR:"Arunachal Pradesh",AS:"Assam",BR:"Bihar",CG:"Chhattisgarh",GA:"Goa",GJ:"Gujarat",HR:"Haryana",HP:"Himachal Pradesh",JH:"Jharkhand",KA:"Karnataka",KL:"Kerala",MP:"Madhya Pradesh",MH:"Maharashtra",MN:"Manipur",ML:"Meghalaya",MZ:"Mizoram",NL:"Nagaland",OD:"Odisha",PB:"Punjab",RJ:"Rajasthan",SK:"Sikkim",TN:"Tamil Nadu",TS:"Telangana",TR:"Tripura",UP:"Uttar Pradesh",UK:"Uttarakhand",WB:"West Bengal",AN:"Andaman and Nicobar Islands",CH:"Chandigarh",DN:"Dadra and Nagar Haveli and Daman and Diu",DL:"Delhi",JK:"Jammu and Kashmir",LA:"Ladakh",LD:"Lakshadweep",PY:"Puducherry"} as Record<string,string>)[stateCode]??"").trim();
    const pincode=String(addr?.postalCode??"").trim(),country=String(addr?.countryCode??"IN")==="IN"?"India":String(addr?.countryCode??"India");
    const items=Array.isArray(d.orderItems)?d.orderItems:[];
-   if(!items.length||items.some((item:any)=>!Number.isInteger(Number(item.quantity))||Number(item.quantity)<1||Number(item.quantity)>5000||!/^\\d{4}(?:\\d{2})?(?:\\d{2})?$/.test(String(item.hsn_sac_code??"").trim())))throw fail("DELHIVERY_HSN_OR_QUANTITY_INVALID",422);
+   if(!items.length||items.some((item:any)=>!Number.isInteger(Number(item.quantity))||Number(item.quantity)<1||Number(item.quantity)>5000||!/^\d{4}(?:\d{2})?(?:\d{2})?$/.test(String(item.hsn_sac_code??"").trim())))throw fail("DELHIVERY_HSN_OR_QUANTITY_INVALID",422);
    const hsnCodes=items.flatMap((item:any)=>Array.from({length:Number(item.quantity)},()=>String(item.hsn_sac_code).trim()));
    if(hsnCodes.length>5000)throw fail("DELHIVERY_HSN_QUANTITY_LIMIT_EXCEEDED",422);
    if(!name||!addressLine||!city||!state||!/^\d{6}$/.test(pincode)||!/^\d{10}$/.test(phone))throw fail("DELHIVERY_DELIVERY_ADDRESS_INCOMPLETE",422);
@@ -319,7 +319,8 @@ export async function refreshCarrierTracking(tenantId:string,storeId:string,ship
  if(row.carrierCode==="shiprocket"){
   if(!row.trackingCode&&!row.providerShipmentId)throw fail("SHIPROCKET_TRACKING_IDENTIFIER_MISSING",409);
   const result=row.trackingCode?await trackShiprocketAwb(tenantId,row.trackingCode):await trackShiprocketShipment(tenantId,Number(row.providerShipmentId));
-  const trackingData=result.tracking_data??result.data?.tracking_data??result.data??result;\n  const resolvedAwb=String(trackingData.shipment_track?.[0]?.awb_code??trackingData.shipment_track?.[0]?.awb??row.trackingCode??"");
+  const trackingData=result.tracking_data??result.data?.tracking_data??result.data??result;
+  const resolvedAwb=String(trackingData.shipment_track?.[0]?.awb_code??trackingData.shipment_track?.[0]?.awb??row.trackingCode??"");
   const activities=Array.isArray(trackingData.shipment_track_activities)?trackingData.shipment_track_activities:Array.isArray(trackingData.activities)?trackingData.activities:[];
   const events=activities.slice(0,100).map((event:any,index:number)=>{
    const status=String(event.status??event.activity??event["sr-status-label"]??"unknown");
