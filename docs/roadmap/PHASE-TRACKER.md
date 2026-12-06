@@ -4503,3 +4503,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - A different Platform Operations/Security operator must complete recent MFA and approve. Approval recomputes the proof under parent-user and per-tenant RLS context; any changed delivery, provider reference or carrier shipment blocks release.
 - Successful approval atomically marks the parent run cancelled (returning queued child fulfilment to store-level dispatch) and appends immutable platform and marketplace run events. Superadmin now has request and independent-approval UI.
 - Tests authored and registered, not executed. PostgreSQL migration/RLS/concurrency, API build and Superadmin browser acceptance remain owner-deferred. GAP-198 remains PARTIAL pending provider certification and exceptional release acceptance.
+
+
+## Section F — P771 implementation update — 2026-12-06
+- Working branch adds native Delhivery B2C integration across tenant-encrypted credentials, serviceability, manifestation, waybill/tracking, PDF labels, pickup, cancellation, NDR reattempt/detail edits, scan-push webhook authentication, Store Admin and Superadmin operations.
+- Shipment manifestation fails closed for missing HSN/GSTIN, unsupported multiple-HSN serialization and missing e-waybill on orders above ₹50,000. Ambiguous creates are not automatically replayed.
+- Added migration/rollback and registered Delhivery client/vault contract tests. Tests/build/migration/RLS/browser/provider sandbox acceptance have not been executed.
+- P771 remains IN PROGRESS on a working branch; GAP-196 remains PARTIAL. Do not mark carrier integration resolved or production-certified.
