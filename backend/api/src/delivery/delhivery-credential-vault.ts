@@ -22,9 +22,9 @@ export async function saveDelhiveryCredentials(tenantId:string,actorId:string,va
 }
 export async function getDelhiveryCredentialStatus(tenantId:string){
  const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT configured_by,updated_at,is_enabled,key_id,ciphertext_version,nonce,auth_tag,ciphertext FROM tenant.integration_credentials WHERE tenant_id=:t AND provider_code='delhivery'`,{replacements:{t:tenantId},type:QueryTypes.SELECT,transaction:tx}));
- if(!rows.length)return {providerCode:"delhivery",configured:false,enabled:false,environment:null,updatedAt:null};
+ if(!rows.length)return {providerCode:"delhivery",configured:false,enabled:false,environment:null,webhookEndpoint:"/api/carriers/delhivery/tenants/"+tenantId+"/webhooks",updatedAt:null};
  const row=rows[0],value=decryptProviderCredentials({version:row.ciphertext_version,keyId:row.key_id,nonce:row.nonce,tag:row.auth_tag,ciphertext:row.ciphertext});
- const metadata=JSON.parse(value.webhookSecret??"{}");return {providerCode:"delhivery",configured:true,enabled:Boolean(row.is_enabled),environment:value.email as DelhiveryEnvironment,clientName:metadata.clientName??null,sellerGstTinMasked:typeof metadata.sellerGstTin==="string"?metadata.sellerGstTin.slice(0,2)+"********"+metadata.sellerGstTin.slice(-3):null,keyId:row.key_id,updatedAt:row.updated_at,configuredBy:row.configured_by};
+ const metadata=JSON.parse(value.webhookSecret??"{}");return {providerCode:"delhivery",configured:true,enabled:Boolean(row.is_enabled),environment:value.email as DelhiveryEnvironment,webhookEndpoint:"/api/carriers/delhivery/tenants/"+tenantId+"/webhooks",clientName:metadata.clientName??null,sellerGstTinMasked:typeof metadata.sellerGstTin==="string"?metadata.sellerGstTin.slice(0,2)+"********"+metadata.sellerGstTin.slice(-3):null,keyId:row.key_id,updatedAt:row.updated_at,configuredBy:row.configured_by};
 }
 export async function getDelhiveryCredentials(tenantId:string):Promise<DelhiveryCredentials>{
  const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT is_enabled,key_id,ciphertext_version,nonce,auth_tag,ciphertext FROM tenant.integration_credentials WHERE tenant_id=:t AND provider_code='delhivery'`,{replacements:{t:tenantId},type:QueryTypes.SELECT,transaction:tx}));
