@@ -62,17 +62,17 @@ export async function createDelhiveryReversePickup(tenantId:string,storeId:strin
   const city=clean(String(address.city??address.district??""));
   const state=clean(String(address.stateName??stateNames[String(address.stateCode??"").toUpperCase()]??""));
   if(!name||!addressLine||!city||!state||!/^[6-9]\d{9}$/.test(phone)||!/^\d{6}$/.test(pincode))throw fail("RETURN_PICKUP_CUSTOMER_ADDRESS_INCOMPLETE",422);
-  const lines=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT rl.quantity::text AS quantity,ol.product_name AS "productName",ol.hsn_sac_code AS "hsnSacCode",ol.unit_price_minor::text AS "unitPriceMinor"
+  const lines=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT rl.quantity::text AS quantity,ol.product_name AS "productName",ol.hsn_sac_code AS "hsnSacCode",ol.quantity::text AS "orderedQuantity",ol.total_minor::text AS "totalMinor"
    FROM commerce.order_return_requested_lines rl JOIN commerce.order_lines ol ON ol.id=rl.order_line_id AND ol.tenant_id=rl.tenant_id
    WHERE rl.tenant_id=:t AND rl.request_id=:r ORDER BY rl.created_at,ol.line_number`,{replacements:{t:tenantId,r:requestId},type:QueryTypes.SELECT,transaction:tx}));
   if(!lines.length||lines.some((line:any)=>!Number.isInteger(Number(line.quantity))||Number(line.quantity)<1||Number(line.quantity)>5000||!/^\d{4}(?:\d{2})?(?:\d{2})?$/.test(String(line.hsnSacCode??""))))throw fail("RETURN_PICKUP_HSN_OR_QUANTITY_INVALID",422);
   const quantity=lines.reduce((sum:number,line:any)=>sum+Number(line.quantity),0);if(quantity>5000)throw fail("RETURN_PICKUP_QUANTITY_LIMIT_EXCEEDED",422);
   const hsnCode=lines.flatMap((line:any)=>Array.from({length:Number(line.quantity)},()=>String(line.hsnSacCode))).join(",");
-  const totalMinor=lines.reduce((sum:bigint,line:any)=>sum+BigInt(line.unitPriceMinor)*BigInt(Number(line.quantity)),0n);
+  const totalMinor=lines.reduce((sum:bigint,line:any)=>{const denominator=BigInt(Number(line.orderedQuantity));if(denominator<=0n)throw fail("RETURN_PICKUP_ORDER_QUANTITY_INVALID",409);const value=BigInt(line.totalMinor)*BigInt(Number(line.quantity));return sum+(value+denominator-1n)/denominator;},0n);
   const totalAmount=Number(totalMinor)/100;
   const credentials=await getDelhiveryCredentials(tenantId);
   const serviceability=await checkDelhiveryPincodeServiceability(tenantId,pincode);
-  if(!serviceability.serviceable)throw fail("DELHIVERY_REVERSE_PICKUP_PINCODE_NOT_SERVICEABLE",422);
+  if(!serviceability.pickup)throw fail("DELHIVERY_REVERSE_PICKUP_PINCODE_NOT_PICKUP_SERVICEABLE",422);
   const orderId="RVP-"+storeId.replace(/-/g,"").slice(0,8)+"-"+requestId.replace(/-/g,"").slice(0,12);
   const providerInput={clientName:credentials.clientName,sellerGstTin:credentials.sellerGstTin,orderId,orderDate:new Date(request.placedAt).toISOString().slice(0,10),name,address:addressLine,city,state,pincode,phone,country:"India",productsDescription:clean(lines.map((line:any)=>String(line.productName)+" x"+String(line.quantity)).join(", ")).slice(0,250),quantity,hsnCode,totalAmount,codAmount:0,weightGrams:Math.round(input.packageWeightKg*1000),lengthCm:input.lengthCm,widthCm:input.widthCm,heightCm:input.heightCm,sellerName:clean(String(request.storeName)),pickupLocation:input.pickupLocation.trim(),paymentMode:"Pickup" as const,packageType:"Pickup" as const,ewaybill:input.ewaybill,invoiceReference:orderId};
   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_return_shipments SET status='failed',last_error='DELHIVERY_REVERSE_PICKUP_PREFLIGHT',updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{t:tenantId,id:claim.row.id},transaction:tx}));
