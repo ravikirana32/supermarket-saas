@@ -4507,6 +4507,6 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 
 ## Section F — P771 implementation update — 2026-12-06
 - Working branch adds native Delhivery B2C integration across tenant-encrypted credentials, serviceability, manifestation, waybill/tracking, PDF labels, pickup, cancellation, NDR reattempt, deferred delivery, detail edits and asynchronous UPL status polling, scan-push webhook authentication, Store Admin and Superadmin operations.
-- Shipment manifestation fails closed for missing HSN/GSTIN, unsupported multi-HSN mapping and missing e-waybill on orders above ₹50,000. Ambiguous creates are not automatically replayed.
+- Shipment manifestation fails closed for missing HSN/GSTIN and missing e-waybill on orders above ₹50,000. Multiple HSN values are serialized per order unit and require staging acceptance. Ambiguous creates are not automatically replayed.
 - Added migration/rollback and registered Delhivery client/vault contract tests. Tests/build/migration/RLS/browser/provider sandbox acceptance have not been executed.
 - P771 remains IN PROGRESS on a working branch; GAP-196 remains PARTIAL. Do not mark carrier integration resolved or production-certified.
