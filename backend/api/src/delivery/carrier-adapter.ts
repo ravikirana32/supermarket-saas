@@ -233,7 +233,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    const addressLine=[addr?.line1,addr?.line2,addr?.locality].filter(Boolean).join(", ");
    const name=String(d.recipientName??d.customerName??"").trim(),rawPhone=String(d.recipientPhone??d.customerPhone??"").replace(/[^0-9+]/g,"");
    const phone=rawPhone.replace(/^\+91/,"").replace(/^91/,"").replace(/^0/,"");
-   const city=String(addr?.city??addr?.district??"").trim(),state=String(addr?.stateName??addr?.stateCode??"").trim();
+   const city=String(addr?.city??addr?.district??"").trim(),stateCode=String(addr?.stateCode??"").trim().toUpperCase(),state=String(addr?.stateName??({AP:"Andhra Pradesh",AR:"Arunachal Pradesh",AS:"Assam",BR:"Bihar",CG:"Chhattisgarh",GA:"Goa",GJ:"Gujarat",HR:"Haryana",HP:"Himachal Pradesh",JH:"Jharkhand",KA:"Karnataka",KL:"Kerala",MP:"Madhya Pradesh",MH:"Maharashtra",MN:"Manipur",ML:"Meghalaya",MZ:"Mizoram",NL:"Nagaland",OD:"Odisha",PB:"Punjab",RJ:"Rajasthan",SK:"Sikkim",TN:"Tamil Nadu",TS:"Telangana",TR:"Tripura",UP:"Uttar Pradesh",UK:"Uttarakhand",WB:"West Bengal",AN:"Andaman and Nicobar Islands",CH:"Chandigarh",DN:"Dadra and Nagar Haveli and Daman and Diu",DL:"Delhi",JK:"Jammu and Kashmir",LA:"Ladakh",LD:"Lakshadweep",PY:"Puducherry"} as Record<string,string>)[stateCode]??"").trim();
    const pincode=String(addr?.postalCode??"").trim(),country=String(addr?.countryCode??"IN")==="IN"?"India":String(addr?.countryCode??"India");
    const items=Array.isArray(d.orderItems)?d.orderItems:[];
    const hsnCodes=[...new Set(items.map((item:any)=>String(item.hsn_sac_code??"").trim()).filter(Boolean))];
