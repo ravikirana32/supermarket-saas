@@ -2,7 +2,7 @@ import {createHash} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
-import {createShiprocketOrder,assignShiprocketAwb,requestShiprocketPickup,generateShiprocketLabel,trackShiprocketAwb,checkShiprocketServiceability,ShiprocketOrderInput} from "./shiprocket-client.js";
+import {createShiprocketOrder,assignShiprocketAwb,requestShiprocketPickup,generateShiprocketLabel,trackShiprocketAwb,trackShiprocketShipment,getShiprocketShipmentDetails,checkShiprocketServiceability,ShiprocketOrderInput} from "./shiprocket-client.js";
 
 const fail=(code:string,statusCode=409)=>Object.assign(new Error(code),{statusCode});
 type CarrierConfig={baseUrl:string;apiKey:string;supportsShipmentCreate:boolean;supportsTracking:boolean;supportsLabels:boolean;supportsIdempotencyKey?:boolean;shipmentLookupPath?:string;statusMap?:Record<string,string>;webhookFieldMap?:{eventId:string;trackingCode:string;status:string;note?:string};headers?:Record<string,string>};
@@ -49,7 +49,24 @@ export async function reconcileCarrierShipment(tenantId:string,storeId:string,sh
  const row=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,delivery_id,exchange_fulfilment_id,carrier_code,status,idempotency_key,provider_order_id,provider_shipment_id,tracking_code FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
  if(!row.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);
  const shipment=row[0];if(["created","label_ready","tracking"].includes(shipment.status))return {shipmentId,status:shipment.status,providerShipmentId:shipment.provider_shipment_id,replayed:true};
- if(shipment.carrier_code==="shiprocket")return {shipmentId,status:shipment.status,providerOrderId:shipment.provider_order_id??null,providerShipmentId:shipment.provider_shipment_id??null,trackingCode:shipment.tracking_code??null,manualReview:true,retrySafe:false};
+ if(shipment.carrier_code==="shiprocket"){
+  if(!shipment.provider_shipment_id)return {shipmentId,status:shipment.status,providerOrderId:shipment.provider_order_id??null,providerShipmentId:null,manualReview:true,retrySafe:false,reason:"SHIPROCKET_PROVIDER_SHIPMENT_ID_UNKNOWN"};
+  const details=await getShiprocketShipmentDetails(tenantId,Number(shipment.provider_shipment_id));
+  const data=details.data??details;
+  if(String(data.id??"")!==String(shipment.provider_shipment_id)||String(data.order_id??"")!==String(shipment.provider_order_id??""))
+   throw fail("SHIPROCKET_RECONCILIATION_IDENTITY_MISMATCH",409);
+  const awb=String(data.awb??data.awb_code??shipment.tracking_code??"").trim();
+  const courier=String(data.courier??data.courier_name??"").trim()||null;
+  const providerStatus=String(data.status??data.shipment_status??"shipment_found").slice(0,40);
+  const labelUrl=data.label_url??data.labelUrl??null;
+  await withTenantTransaction(tenantId,async tx=>{
+   await sequelize.query("UPDATE delivery.carrier_shipments SET tracking_code=:awb,courier_name=:courier,provider_status=:providerStatus,label_url=COALESCE(:label,label_url),status=CASE WHEN :awb<>'' AND COALESCE(:label,label_url) IS NOT NULL THEN 'label_ready' WHEN :awb<>'' THEN 'created' ELSE status END,last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",
+    {replacements:{awb,courier,providerStatus,label:labelUrl,t:tenantId,s:storeId,id:shipmentId},transaction:tx});
+   if(shipment.delivery_id&&awb)await sequelize.query("UPDATE delivery.deliveries SET tracking_code=:awb,updated_at=now() WHERE tenant_id=:t AND id=:d",
+    {replacements:{awb,t:tenantId,d:shipment.delivery_id},transaction:tx});
+  });
+  return {shipmentId,status:awb?(labelUrl?"label_ready":"created"):"provider_shipment_found_awb_pending",providerOrderId:shipment.provider_order_id,providerShipmentId:shipment.provider_shipment_id,trackingCode:awb||null,courierName:courier,providerStatus,reconciled:true,retrySafe:false};
+ }
  const operatorReview=shipment.status==="manual_review"&&allowManualReview;
  if(!["creating","outcome_unknown"].includes(shipment.status)&&!operatorReview)return {shipmentId,status:shipment.status,manualReview:true};
  const cfgRows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT carrier_code FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
@@ -212,19 +229,19 @@ export async function refreshCarrierTracking(tenantId:string,storeId:string,ship
   if(!rows.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);return rows[0];
  });
  if(row.carrierCode==="shiprocket"){
-  if(!row.trackingCode)throw fail("SHIPROCKET_TRACKING_AWB_MISSING",409);
-  const result=await trackShiprocketAwb(tenantId,row.trackingCode);
-  const trackingData=result.tracking_data??result.data?.tracking_data??result.data??result;
+  if(!row.trackingCode&&!row.providerShipmentId)throw fail("SHIPROCKET_TRACKING_IDENTIFIER_MISSING",409);
+  const result=row.trackingCode?await trackShiprocketAwb(tenantId,row.trackingCode):await trackShiprocketShipment(tenantId,Number(row.providerShipmentId));
+  const trackingData=result.tracking_data??result.data?.tracking_data??result.data??result;\n  const resolvedAwb=String(trackingData.shipment_track?.[0]?.awb_code??trackingData.shipment_track?.[0]?.awb??row.trackingCode??"");
   const activities=Array.isArray(trackingData.shipment_track_activities)?trackingData.shipment_track_activities:Array.isArray(trackingData.activities)?trackingData.activities:[];
   const events=activities.slice(0,100).map((event:any,index:number)=>{
    const status=String(event.status??event.activity??event["sr-status-label"]??"unknown");
    const note=String(event.activity??event.location??event["sr-status-label"]??status).slice(0,500);
    const occurred=String(event.date??event.datetime??event.created_at??index);
    const eventId=String(event.id??createHash("sha256").update([row.trackingCode,status,occurred,note].join("|")).digest("hex"));
-   return {eventId,trackingCode:row.trackingCode,status,note};
+   return {eventId,trackingCode:resolvedAwb||row.trackingCode,status,note};
   });
   for(const event of events)await applyCarrierDeliveryWebhook(tenantId,"shiprocket",event);
-  return {shipmentId,trackingCode:row.trackingCode,eventCount:events.length,currentStatus:trackingData.track_status??trackingData.current_status??null};
+  return {shipmentId,trackingCode:resolvedAwb||row.trackingCode,eventCount:events.length,currentStatus:trackingData.track_status??trackingData.current_status??null};
  }
  const c=config(tenantId,row.carrierCode);if(!c.supportsTracking)throw fail("CARRIER_TRACKING_UNSUPPORTED",422);
  const result=await request(c,"shipments/"+encodeURIComponent(row.providerShipmentId)+"/tracking","GET");

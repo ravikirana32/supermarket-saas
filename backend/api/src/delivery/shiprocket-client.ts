@@ -191,3 +191,12 @@ export async function generateShiprocketLabel(tenantId: string, shipmentId: numb
   if (labelUrl !== null && !validText(labelUrl, 2048)) throw fail("SHIPROCKET_LABEL_RESPONSE_INVALID");
   return { labelUrl, raw: result };
 }
+
+export async function getShiprocketShipmentDetails(tenantId: string, shipmentId: number) {
+  if (!Number.isInteger(shipmentId) || shipmentId <= 0) throw fail("SHIPROCKET_SHIPMENT_ID_INVALID", 422);
+  return call(tenantId, "/v1/external/shipments/" + shipmentId, "GET");
+}
+export async function trackShiprocketShipment(tenantId: string, shipmentId: number) {
+  if (!Number.isInteger(shipmentId) || shipmentId <= 0) throw fail("SHIPROCKET_TRACKING_SHIPMENT_INVALID", 422);
+  return call(tenantId, "/v1/external/courier/track/shipment/" + shipmentId, "GET");
+}

@@ -18,3 +18,10 @@ test("P769 Shiprocket label download validates provider host and bounded content
  assert.ok(source.includes("readBoundedBytes(response,5*1024*1024)"));
  assert.ok(source.includes("SHIPROCKET_LABEL_CONTENT_TYPE_INVALID"));
 });
+
+test("P769 reconciles known Shiprocket shipment IDs against provider order identity and supports tracking by shipment ID",()=>{
+ assert.ok(source.includes("getShiprocketShipmentDetails"));
+ assert.ok(source.includes("SHIPROCKET_RECONCILIATION_IDENTITY_MISMATCH"));
+ assert.ok(source.includes("trackShiprocketShipment"));
+ assert.ok(source.includes("/v1/external/shipments/"));
+});

@@ -1777,3 +1777,8 @@ Next product phase: P769
 - P769 is NOT complete. Outstanding: provider-side reconciliation of ambiguous Shiprocket booking outcomes; confirm real Shiprocket webhook/tracking payloads and status variants in sandbox; test label URL/media handling with actual provider responses; expose operational drill-down/action workflows beyond aggregate Superadmin monitoring; ensure carrier booking paths for exchange replacement fulfillments are integrated or explicitly scoped; verify tenant RLS, migrations, API/mobile builds, browser flows and provider certification.
 - Tests are authored and registered but have not been executed in this environment. Build, PostgreSQL/runtime, browser/mobile and Shiprocket sandbox validation remain deferred for local execution.
 - Do not promote GAP-196 or GAP-198 to resolved. Section F remains in progress; continue P769 until end-to-end closure before starting a new numbered phase.
+
+
+## P769 — provider shipment identity reconciliation increment
+- Added provider shipment detail lookup and tracking-by-shipment-ID endpoints using Shiprocket's documented shipment and tracking resources. This allows recovery when the provider shipment ID was durably persisted but AWB assignment or the API response was interrupted.
+- Reconciliation verifies both Shiprocket shipment ID and provider order ID before updating the local carrier record; mismatched provider records are rejected. Known shipment IDs can be tracked even before an AWB is returned. If the initial order-create call timed out before any provider IDs were received, the system continues to block automatic rebooking and requires manual investigation.
