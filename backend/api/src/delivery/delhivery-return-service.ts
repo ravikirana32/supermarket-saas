@@ -20,11 +20,6 @@ function reverseStatus(value:string){
  return "tracking";
 }
 
-async function appendEvent(tenantId:string,returnShipmentId:string,event:{eventType:string;fromStatus?:string|null;toStatus?:string|null;providerStatus?:string|null;providerEventId?:string|null;payloadHash?:string|null;actorUserId?:string|null;note?:string|null;metadata?:unknown;occurredAt?:string|null}){
- await withTenantTransaction(tenantId,tx=>sequelize.query(`INSERT INTO delivery.carrier_return_shipment_events(tenant_id,return_shipment_id,event_type,from_status,to_status,provider_status,provider_event_id,payload_hash,actor_user_id,note,metadata,occurred_at)
- VALUES(:t,:id,:type,:from,:to,:provider,:eventId,:hash,:actor,:note,CAST(:metadata AS jsonb),COALESCE(:occurredAt::timestamptz,now())) ON CONFLICT(tenant_id,provider_event_id) DO NOTHING`,{replacements:{t:tenantId,id:returnShipmentId,type:event.eventType,from:event.fromStatus??null,to:event.toStatus??null,provider:event.providerStatus??null,eventId:event.providerEventId??null,hash:event.payloadHash??null,actor:event.actorUserId??null,note:event.note??null,metadata:JSON.stringify(event.metadata??{}),occurredAt:event.occurredAt??null},transaction:tx}));
-}
-
 export async function createDelhiveryReversePickup(tenantId:string,storeId:string,requestId:string,actorId:string,input:{packageWeightKg:number;lengthCm:number;widthCm:number;heightCm:number;pickupLocation:string;ewaybill?:string;idempotencyKey:string;reason:string}){
  if(!/^[0-9a-f-]{36}$/i.test(requestId)||!/^[0-9a-f-]{36}$/i.test(input.idempotencyKey)||input.reason.trim().length<10||!Number.isFinite(input.packageWeightKg)||input.packageWeightKg<=0||input.packageWeightKg>1000||![input.lengthCm,input.widthCm,input.heightCm].every(v=>Number.isFinite(v)&&v>0&&v<=500)||input.pickupLocation.trim().length<2||input.pickupLocation.length>100||/[&%#;\\]/.test(input.pickupLocation))throw fail("DELHIVERY_REVERSE_PICKUP_INPUT_INVALID",422);
  const fingerprint=hash({packageWeightKg:input.packageWeightKg,lengthCm:input.lengthCm,widthCm:input.widthCm,heightCm:input.heightCm,pickupLocation:input.pickupLocation.trim(),ewaybill:input.ewaybill??null});
@@ -46,7 +41,7 @@ export async function createDelhiveryReversePickup(tenantId:string,storeId:strin
    if(row.idempotencyKey===input.idempotencyKey&&row.requestFingerprint!==fingerprint)throw fail("IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_RETURN_PACKAGE",409);
    if(["created","tracking","delivered_to_warehouse"].includes(row.status))return {replay:true,row,request};
    if(["outcome_unknown","manual_review","cancelled"].includes(row.status))throw fail("DELHIVERY_REVERSE_PICKUP_REQUIRES_MANUAL_REVIEW",409);
-   if(row.status==="creating"&&row.idempotencyKey!==input.idempotencyKey)throw fail("DELHIVERY_REVERSE_PICKUP_CREATION_IN_PROGRESS",409);
+   if(row.status==="creating"){if(row.idempotencyKey!==input.idempotencyKey)throw fail("DELHIVERY_REVERSE_PICKUP_CREATION_IN_PROGRESS",409);return {replay:false,row:{id:row.id},request};}
    if(row.status==="failed"){
     await sequelize.query(`UPDATE delivery.carrier_return_shipments SET idempotency_key=:key,request_fingerprint=:fingerprint,status='creating',provider_status=NULL,provider_order_id=NULL,provider_shipment_id=NULL,tracking_code=NULL,last_http_status=NULL,last_error=NULL,pickup_location=:pickup,package_weight_kg=:weight,package_length_cm=:length,package_width_cm=:width,package_height_cm=:height,requested_by=:actor,updated_at=now() WHERE tenant_id=:t AND id=:id`,{replacements:{key:input.idempotencyKey,fingerprint,pickup:input.pickupLocation.trim(),weight:input.packageWeightKg,length:input.lengthCm,width:input.widthCm,height:input.heightCm,actor:actorId,t:tenantId,id:row.id},transaction:tx});
     return {replay:false,row:{id:row.id},request};
