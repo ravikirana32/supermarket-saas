@@ -3610,3 +3610,9 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 - Store Admin captures package weight, length, width, height and the exact pickup-location name configured in the carrier account; optional courier ID is validated. Package data is persisted on tenant/store-owned carrier shipment rows with database checks and dedicated rollback.
 - Booking requests include immutable commerce order-line snapshots and captured package data, establishing the required provider input contract for the named Shiprocket adapter.
 - P768 does not claim Shiprocket API authentication, AWB, pickup, labels, cancellation or tracking. Those remain P769 scope. Test authored and registered, not executed. Migration apply/rollback, API build, browser, carrier sandbox and production certification remain owner-deferred. GAP-196 and GAP-198 remain PARTIAL.
+
+
+## Section F — P769 Shiprocket connector progress note
+- A dedicated tenant-scoped Shiprocket client foundation now exists for server-side authentication, token caching, serviceability, adhoc order creation, AWB assignment, pickup generation, AWB tracking and cancellation. Provider credentials are server-side only.
+- This is not yet an end-to-end carrier workflow: existing shipment booking, persistence of Shiprocket order/shipment/AWB identifiers, provider webhook normalization, Store Admin and customer tracking integration, and Superadmin monitoring remain open. GAP-196 and GAP-198 remain PARTIAL. No functional GAP status/count is promoted by this increment.
+- Source-contract test is authored and registered, not executed. Build, database, provider sandbox, browser/mobile and production certification remain owner-deferred.

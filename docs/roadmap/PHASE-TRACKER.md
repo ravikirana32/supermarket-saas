@@ -4383,3 +4383,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 ## P768 — Carrier parcel data capture and booking contract
 - End-to-end source changes span Store Admin package capture, strict API validation, tenant/store-scoped carrier shipment persistence, order-line snapshot mapping, database constraints and rollback, and registered source-contract coverage.
 - Shiprocket authentication, shipment creation, AWB, pickup, labels, tracking, cancellation and provider certification are explicitly not delivered in P768; proceed with the dedicated P769 connector phase. Test not executed; runtime and provider acceptance remain owner-deferred.
+
+
+## Section F — P769 in progress: native Shiprocket connector foundation
+- Added a dedicated server-side Shiprocket client foundation with tenant-scoped credential lookup, single-flight authentication, in-memory token caching with early refresh, bounded JSON responses and request timeouts.
+- Added validated Shiprocket request mapping for adhoc order creation, courier serviceability, AWB assignment, pickup request, AWB tracking and order cancellation. This module is not yet wired into the carrier shipment workflow or Store Admin; P769 remains IN PROGRESS and is not counted as completed.
+- Added a source-contract suite and package command. The test command is registered but has not been executed. Credentials, API build, PostgreSQL integration, provider sandbox and operational acceptance remain owner-deferred. GAP-196 and GAP-198 remain PARTIAL.

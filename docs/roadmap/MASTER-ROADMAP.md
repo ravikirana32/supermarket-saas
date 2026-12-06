@@ -2940,3 +2940,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added Store Admin package weight/dimension and exact carrier pickup-location capture, API-side validation, tenant/store shipment persistence and constrained migration/rollback.
 - Carrier booking now carries immutable order-line snapshots and package data for provider-specific mapping. Shiprocket API lifecycle remains P769; no external provider call or certification is claimed in P768.
 - Source-contract coverage authored and registered, not executed. Database apply/rollback, build, browser and provider acceptance remain owner-deferred. GAP-196/GAP-198 remain PARTIAL.
+
+
+## Section F — P769 implementation increment (in progress)
+- Introduced a dedicated Shiprocket client module with server-only tenant credential configuration, auth token cache and single-flight refresh. Credentials are read from DELIVERY_SHIPROCKET_CREDENTIALS_JSON and are never sent to client applications.
+- Added request mapping and guarded methods for courier serviceability, adhoc order creation, AWB assignment, pickup generation, AWB tracking and cancellation. Provider responses are bounded and outbound calls have explicit timeouts.
+- This is a backend integration foundation only. The module is not yet connected to carrier shipment persistence, Store Admin controls, webhook normalization, customer tracking or Superadmin monitoring. P769 remains open until the full lifecycle is integrated and verified. No GAP status promotion.

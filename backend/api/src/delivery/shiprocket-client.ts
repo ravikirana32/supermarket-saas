@@ -1,0 +1,184 @@
+import { createHash } from "node:crypto";
+
+const API_ORIGIN = "https://apiv2.shiprocket.in";
+const TOKEN_REFRESH_SKEW_MS = 60 * 60 * 1000;
+const TOKEN_MAX_AGE_MS = 10 * 24 * 60 * 60 * 1000;
+const RESPONSE_LIMIT = 1024 * 1024;
+
+type Credentials = { email: string; password: string };
+type TokenEntry = { token: string; expiresAt: number };
+type ShiprocketEnvelope = { status?: number; message?: string; data?: any; [key: string]: any };
+export type ShiprocketOrderInput = {
+  orderId: string; orderDate: string; pickupLocation: string; channelId?: string;
+  billingCustomerName: string; billingLastName?: string; billingAddress: string;
+  billingAddress2?: string; billingCity: string; billingPincode: string;
+  billingState: string; billingCountry?: string; billingEmail: string; billingPhone: string;
+  shippingIsBilling: boolean; shippingCustomerName?: string; shippingLastName?: string;
+  shippingAddress?: string; shippingAddress2?: string; shippingCity?: string;
+  shippingPincode?: string; shippingState?: string; shippingCountry?: string;
+  orderItems: Array<{ name: string; sku: string; units: number; sellingPrice: number; discount?: number; tax?: number; hsn?: number }>;
+  paymentMethod: "Prepaid" | "COD"; subTotal: number; length: number; breadth: number; height: number; weight: number;
+};
+
+const tokenCache = new Map<string, TokenEntry>();
+const pendingAuth = new Map<string, Promise<string>>();
+const fail = (code: string, statusCode = 502) => Object.assign(new Error(code), { statusCode });
+const validText = (v: unknown, max = 200) => typeof v === "string" && v.trim().length > 0 && v.trim().length <= max;
+const validNumber = (v: unknown, min = 0) => typeof v === "number" && Number.isFinite(v) && v > min;
+
+function credentialsFor(tenantId: string): Credentials {
+  let config: any;
+  try { config = JSON.parse(process.env.DELIVERY_SHIPROCKET_CREDENTIALS_JSON ?? "{}"); }
+  catch { throw fail("SHIPROCKET_CONFIGURATION_INVALID", 503); }
+  const entry = config?.[tenantId];
+  if (!entry || !validText(entry.email, 254) || !validText(entry.password, 512))
+    throw fail("SHIPROCKET_NOT_CONFIGURED", 503);
+  return { email: entry.email.trim(), password: entry.password };
+}
+
+function credentialKey(tenantId: string, credentials: Credentials) {
+  return createHash("sha256").update(tenantId + ":" + credentials.email + ":" + credentials.password).digest("hex");
+}
+
+async function parseResponse(response: Response): Promise<ShiprocketEnvelope> {
+  const length = Number(response.headers.get("content-length") ?? "0");
+  if (Number.isFinite(length) && length > RESPONSE_LIMIT) throw fail("SHIPROCKET_RESPONSE_TOO_LARGE");
+  const raw = await response.text();
+  if (raw.length > RESPONSE_LIMIT) throw fail("SHIPROCKET_RESPONSE_TOO_LARGE");
+  let body: any;
+  try { body = JSON.parse(raw); } catch { throw fail("SHIPROCKET_RESPONSE_INVALID_JSON"); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw fail("SHIPROCKET_RESPONSE_INVALID");
+  if (!response.ok) {
+    const error = fail("SHIPROCKET_HTTP_" + response.status);
+    (error as any).providerMessage = validText(body.message, 500) ? body.message : undefined;
+    throw error;
+  }
+  return body;
+}
+
+async function authenticate(tenantId: string): Promise<string> {
+  const credentials = credentialsFor(tenantId);
+  const key = credentialKey(tenantId, credentials);
+  const cached = tokenCache.get(key);
+  if (cached && cached.expiresAt - TOKEN_REFRESH_SKEW_MS > Date.now()) return cached.token;
+  const pending = pendingAuth.get(key);
+  if (pending) return pending;
+  const operation = (async () => {
+    const response = await fetch(API_ORIGIN + "/v1/external/auth/login", {
+      method: "POST", headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify(credentials), signal: AbortSignal.timeout(15000)
+    });
+    const payload = await parseResponse(response);
+    const token = payload.token ?? payload.data?.token;
+    if (!validText(token, 4096)) throw fail("SHIPROCKET_AUTH_TOKEN_MISSING");
+    tokenCache.set(key, { token, expiresAt: Date.now() + TOKEN_MAX_AGE_MS - TOKEN_REFRESH_SKEW_MS });
+    return token;
+  })();
+  pendingAuth.set(key, operation);
+  try { return await operation; } finally { pendingAuth.delete(key); }
+}
+
+async function call(tenantId: string, path: string, method: "GET" | "POST", body?: unknown): Promise<ShiprocketEnvelope> {
+  if (!path.startsWith("/v1/external/") || path.includes("..")) throw fail("SHIPROCKET_PATH_INVALID", 500);
+  const token = await authenticate(tenantId);
+  const response = await fetch(API_ORIGIN + path, {
+    method, headers: { accept: "application/json", authorization: "Bearer " + token,
+      ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(20000)
+  });
+  return parseResponse(response);
+}
+
+export function mapShiprocketOrder(input: ShiprocketOrderInput) {
+  if (!validText(input.orderId, 50) || !validText(input.orderDate, 30) || !validText(input.pickupLocation, 100) ||
+      !validText(input.billingCustomerName, 100) || !validText(input.billingAddress, 200) ||
+      !validText(input.billingCity, 100) || !validText(input.billingPincode, 12) ||
+      !validText(input.billingState, 100) || !validText(input.billingEmail, 254) ||
+      !validText(input.billingPhone, 20) || !Array.isArray(input.orderItems) || input.orderItems.length < 1 ||
+      !validNumber(input.subTotal) || !validNumber(input.length) || !validNumber(input.breadth) ||
+      !validNumber(input.height) || !validNumber(input.weight))
+    throw fail("SHIPROCKET_ORDER_INPUT_INVALID", 422);
+  if (input.orderItems.some(item => !validText(item.name, 200) || !validText(item.sku, 100) ||
+      !Number.isInteger(item.units) || item.units < 1 || !validNumber(item.sellingPrice)))
+    throw fail("SHIPROCKET_ORDER_ITEMS_INVALID", 422);
+  const shipping = input.shippingIsBilling ? {
+    shipping_is_billing: true, shipping_customer_name: input.billingCustomerName,
+    shipping_last_name: input.billingLastName ?? "", shipping_address: input.billingAddress,
+    shipping_address_2: input.billingAddress2 ?? "", shipping_city: input.billingCity,
+    shipping_pincode: input.billingPincode, shipping_state: input.billingState,
+    shipping_country: input.billingCountry ?? "India", shipping_email: input.billingEmail,
+    shipping_phone: input.billingPhone
+  } : {
+    shipping_is_billing: false, shipping_customer_name: input.shippingCustomerName ?? "",
+    shipping_last_name: input.shippingLastName ?? "", shipping_address: input.shippingAddress ?? "",
+    shipping_address_2: input.shippingAddress2 ?? "", shipping_city: input.shippingCity ?? "",
+    shipping_pincode: input.shippingPincode ?? "", shipping_state: input.shippingState ?? "",
+    shipping_country: input.shippingCountry ?? "India", shipping_email: input.billingEmail,
+    shipping_phone: input.billingPhone
+  };
+  if (!input.shippingIsBilling && (!validText(input.shippingCustomerName, 100) ||
+      !validText(input.shippingAddress, 200) || !validText(input.shippingCity, 100) ||
+      !validText(input.shippingPincode, 12) || !validText(input.shippingState, 100)))
+    throw fail("SHIPROCKET_SHIPPING_ADDRESS_INVALID", 422);
+  return {
+    order_id: input.orderId.trim(), order_date: input.orderDate, pickup_location: input.pickupLocation.trim(),
+    ...(input.channelId ? { channel_id: input.channelId } : {}),
+    billing_customer_name: input.billingCustomerName, billing_last_name: input.billingLastName ?? "",
+    billing_address: input.billingAddress, billing_address_2: input.billingAddress2 ?? "",
+    billing_city: input.billingCity, billing_pincode: input.billingPincode, billing_state: input.billingState,
+    billing_country: input.billingCountry ?? "India", billing_email: input.billingEmail, billing_phone: input.billingPhone,
+    ...shipping,
+    order_items: input.orderItems.map(item => ({ name: item.name, sku: item.sku, units: item.units,
+      selling_price: item.sellingPrice, discount: item.discount ?? 0, tax: item.tax ?? 0, hsn: item.hsn ?? 0 })),
+    payment_method: input.paymentMethod, sub_total: input.subTotal,
+    length: input.length, breadth: input.breadth, height: input.height, weight: input.weight
+  };
+}
+
+export async function checkShiprocketServiceability(tenantId: string, input: {
+  pickupPostcode: string; deliveryPostcode: string; weight: number; cod: boolean; declaredValue?: number; }): Promise<any> {
+  if (!/^\\d{6}$/.test(input.pickupPostcode) || !/^\\d{6}$/.test(input.deliveryPostcode) ||
+      !validNumber(input.weight) || (input.declaredValue !== undefined && !validNumber(input.declaredValue)))
+    throw fail("SHIPROCKET_SERVICEABILITY_INPUT_INVALID", 422);
+  const query = new URLSearchParams({ pickup_postcode: input.pickupPostcode,
+    delivery_postcode: input.deliveryPostcode, weight: String(input.weight), cod: input.cod ? "1" : "0" });
+  if (input.declaredValue !== undefined) query.set("declared_value", String(input.declaredValue));
+  const result = await call(tenantId, "/v1/external/courier/serviceability/?" + query.toString(), "GET");
+  return result.data?.available_courier_companies ?? result.data ?? [];
+}
+
+export async function createShiprocketOrder(tenantId: string, input: ShiprocketOrderInput) {
+  const result = await call(tenantId, "/v1/external/orders/create/adhoc", "POST", mapShiprocketOrder(input));
+  const orderId = result.order_id ?? result.data?.order_id;
+  const shipmentId = result.shipment_id ?? result.data?.shipment_id;
+  if (!Number.isInteger(Number(orderId)) || !Number.isInteger(Number(shipmentId)))
+    throw fail("SHIPROCKET_ORDER_RESPONSE_INVALID");
+  return { orderId: String(orderId), shipmentId: String(shipmentId), raw: result };
+}
+
+export async function assignShiprocketAwb(tenantId: string, shipmentId: number, courierId?: number) {
+  if (!Number.isInteger(shipmentId) || shipmentId <= 0 || (courierId !== undefined && (!Number.isInteger(courierId) || courierId <= 0)))
+    throw fail("SHIPROCKET_AWB_INPUT_INVALID", 422);
+  const result = await call(tenantId, "/v1/external/courier/assign/awb", "POST",
+    { shipment_id: shipmentId, ...(courierId === undefined ? {} : { courier_id: courierId }) });
+  const data = result.response?.data ?? result.data ?? result;
+  const awb = data.awb_code ?? data.awb;
+  if (!validText(String(awb ?? ""), 80)) throw fail("SHIPROCKET_AWB_RESPONSE_INVALID");
+  return { awb: String(awb), courierName: data.courier_name ?? null, raw: result };
+}
+
+export async function requestShiprocketPickup(tenantId: string, shipmentId: number) {
+  if (!Number.isInteger(shipmentId) || shipmentId <= 0) throw fail("SHIPROCKET_PICKUP_INPUT_INVALID", 422);
+  return call(tenantId, "/v1/external/courier/generate/pickup", "POST", { shipment_id: [shipmentId] });
+}
+
+export async function trackShiprocketAwb(tenantId: string, awb: string) {
+  if (!validText(awb, 80)) throw fail("SHIPROCKET_TRACKING_AWB_INVALID", 422);
+  return call(tenantId, "/v1/external/courier/track/awb/" + encodeURIComponent(awb.trim()), "GET");
+}
+
+export async function cancelShiprocketOrders(tenantId: string, orderIds: number[]) {
+  if (!Array.isArray(orderIds) || orderIds.length < 1 || orderIds.length > 50 ||
+      orderIds.some(id => !Number.isInteger(id) || id <= 0)) throw fail("SHIPROCKET_CANCEL_INPUT_INVALID", 422);
+  return call(tenantId, "/v1/external/orders/cancel", "POST", { ids: orderIds });
+}
