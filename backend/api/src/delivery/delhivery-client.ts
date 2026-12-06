@@ -46,7 +46,7 @@ export async function trackDelhiveryWaybill(tenantId:string,waybill:string,order
   const detail=scan?.ScanDetail??scan;
   return {eventId:String(detail?.Scan??detail?.ScanDateTime??index)+"|"+String(detail?.ScanDateTime??""),status:String(detail?.Scan??detail?.Status??"unknown").slice(0,80),note:String(detail?.Instructions??detail?.ScannedLocation??"").slice(0,500),occurredAt:detail?.ScanDateTime??null,location:detail?.ScannedLocation??null};
  });
- return {found:true,waybill:String(shipment?.AWB??waybill),orderReference:shipment?.ReferenceNo??orderReference??null,currentStatus:String(shipment?.Status?.Status??shipment?.Status??"unknown").slice(0,80),statusCode:String(shipment?.Status?.StatusCode??shipment?.Status?.StatusCode??""),events};
+ return {found:true,waybill:String(shipment?.AWB??waybill),orderReference:shipment?.ReferenceNo??orderReference??null,currentStatus:String(shipment?.Status?.Status??shipment?.Status??"unknown").slice(0,80),statusCode:String(shipment?.NSLCode??shipment?.Status?.StatusCode??""),events};
 }
 
 export type DelhiveryManifestInput={clientName:string;pickupLocation:string;sellerName:string;sellerGstTin:string;ewaybill?:string;orderId:string;orderDate:string;name:string;address:string;city:string;state:string;pincode:string;phone:string;country:string;paymentMode:"Prepaid"|"COD";codAmount:number;totalAmount:number;productsDescription:string;quantity:number;weightGrams:number;lengthCm:number;widthCm:number;heightCm:number;hsnCode:string;invoiceReference:string};
@@ -111,7 +111,7 @@ export async function performDelhiveryNdrAction(tenantId:string,input:{waybill:s
  const payload={waybill:input.waybill,act:input.action==="reattempt"?"RE-ATTEMPT":"EDIT_DETAILS",...(input.name?{name:input.name.trim().slice(0,120)}:{}),...(input.phone?{phone:normalizedPhone}:{}),...(input.address?{add:input.address.trim().slice(0,300)}:{})};
  const response=await fetch(new URL("/api/p/update",origin(credentials.environment)),{method:"POST",headers:{authorization:"Token "+credentials.apiToken,accept:"application/json","content-type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
  if(!response.ok){await response.body?.cancel();throw fail("DELHIVERY_NDR_ACTION_FAILED",502);}
- const result=await boundedJson(response),uplId=String(result?.upl_id??result?.upload_id??result?.upload_wbn??"").trim();
+ const result=await boundedJson(response),uplId=String(result?.upl_id??result?.upload_id??result?.upload_wbn??result?.request_id??"").trim();
  if(!uplId||result?.success===false)throw fail("DELHIVERY_NDR_ACTION_RESPONSE_INVALID",502);
  return {waybill:input.waybill,action:input.action,providerActionId:uplId,status:"submitted",providerResponse:result};
 }
