@@ -395,9 +395,9 @@ export function normalizeCarrierWebhook(tenantId:string,carrierCode:string,paylo
  if(carrierCode==="delhivery"){
   const shipment=payload?.Shipment??payload,status=shipment?.Status??{};
   const trackingCode=String(shipment?.AWB??shipment?.waybill??"");
-  const statusText=String(status?.Status??shipment?.status??"");
+  const statusText=String(typeof status==="string"?status:status?.Status??shipment?.status??"");
   const eventId=createHash("sha256").update(JSON.stringify(payload)).digest("hex");
-  return {eventId,trackingCode,status:statusText,note:String(status?.Instructions??status?.StatusLocation??"").slice(0,500)};
+  return {eventId,trackingCode,status:statusText,note:String(typeof status==="string"?"":status?.Instructions??status?.StatusLocation??"").slice(0,500)};
  }
  const c=config(tenantId,carrierCode),m=c.webhookFieldMap??{eventId:"eventId",trackingCode:"trackingCode",status:"status",note:"note"};
  const eventId=readCarrierField(payload,m.eventId),trackingCode=readCarrierField(payload,m.trackingCode),status=readCarrierField(payload,m.status),note=m.note?readCarrierField(payload,m.note):null;
