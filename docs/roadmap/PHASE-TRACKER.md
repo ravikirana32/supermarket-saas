@@ -4510,3 +4510,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Shipment manifestation fails closed for missing HSN/GSTIN and missing e-waybill on orders above ₹50,000. Multiple HSN values are serialized per order unit and require staging acceptance. Ambiguous creates are not automatically replayed.
 - Added migration/rollback and registered Delhivery client/vault contract tests. Tests/build/migration/RLS/browser/provider sandbox acceptance have not been executed.
 - P771 remains IN PROGRESS on a working branch; GAP-196 remains PARTIAL. Do not mark carrier integration resolved or production-certified.
+
+## P772 — Native Delhivery exchange replacement fulfilment
+- Adds native Delhivery exchange replacement manifestation through the tenant credential vault, with recipient/address, prepaid serviceability, replacement value, package and per-unit HSN/quantity validation before provider calls.
+- Persists provider reference before manifestation; after acceptance waybill, carrier shipment, exchange fulfilment and append-only carrier-booked event converge. Ambiguous outcomes remain manual-review-only; pickup is a separate explicit warehouse action.
+- Source-contract tests authored, not executed. API build, PostgreSQL/RLS, browser/mobile and Delhivery staging acceptance remain owner-deferred. GAP-196 remains PARTIAL pending further carrier coverage and provider certification.

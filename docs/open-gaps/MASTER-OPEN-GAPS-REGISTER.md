@@ -3729,3 +3729,8 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 - Manifestation ambiguity remains manual-review only when no waybill was durably captured. No blind rebooking is allowed.
 - Source contract tests are registered but not executed. PostgreSQL migration/RLS, API typecheck/build, Store Admin/Superadmin browser acceptance and Delhivery staging/webhook UAT remain owner-deferred.
 - GAP-196 remains PARTIAL. P771 is not complete, merged or production-certified.
+
+## P772 — Native Delhivery exchange replacement fulfilment
+- Adds native Delhivery exchange replacement manifestation through the tenant credential vault, with recipient/address, prepaid serviceability, replacement value, package and per-unit HSN/quantity validation before provider calls.
+- Persists provider reference before manifestation; after acceptance waybill, carrier shipment, exchange fulfilment and append-only carrier-booked event converge. Ambiguous outcomes remain manual-review-only; pickup is a separate explicit warehouse action.
+- Source-contract tests authored, not executed. API build, PostgreSQL/RLS, browser/mobile and Delhivery staging acceptance remain owner-deferred. GAP-196 remains PARTIAL pending further carrier coverage and provider certification.

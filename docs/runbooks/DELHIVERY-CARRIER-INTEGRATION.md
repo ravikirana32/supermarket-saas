@@ -110,3 +110,12 @@ The source tests are authored and registered; they have not been executed in thi
 7. Complete Delhivery's account-side webhook/UAT process and obtain business approval before switching to production.
 
 Do not describe the connector as production-certified until all owner acceptance items pass.
+
+
+## P772 — Exchange replacement shipment acceptance
+1. Configure enabled Delhivery staging credentials, seller GSTIN and a valid pickup location.
+2. Create an exchange replacement with recipient name/phone, Indian address, positive replacement value, package details and replacement lines with valid HSN and integer quantities.
+3. Confirm prepaid pincode serviceability, then book Delhivery. Verify persisted provider reference, waybill, manifested status, exchange fulfilment and carrier-booked event.
+4. Confirm warehouse pickup remains a separate explicit action and customer tracking resolves the waybill.
+5. Simulate an ambiguous provider timeout and verify manual review; do not re-manifest. Confirm invalid HSN/address/package/serviceability fail before provider manifestation.
+6. Complete local build, migration/RLS, browser/mobile and Delhivery staging UAT before production enablement.

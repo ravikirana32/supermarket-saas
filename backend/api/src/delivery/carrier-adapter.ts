@@ -429,20 +429,21 @@ export async function reconcileExchangeReplacementCarrierShipment(tenantId:strin
 }
 
 export async function createExchangeReplacementCarrierShipment(tenantId:string,storeId:string,quoteId:string,carrierCode:string,actorId:string,packageDetails?:CarrierPackageDetails){
- const nativeShiprocket=carrierCode==="shiprocket";
- const c=nativeShiprocket?({} as CarrierConfig):config(tenantId,carrierCode);
- if(!nativeShiprocket&&!c.supportsShipmentCreate)throw fail("CARRIER_SHIPMENT_CREATE_UNSUPPORTED",422);
- if(nativeShiprocket&&(!packageDetails||!Number.isFinite(packageDetails.weightKg)||packageDetails.weightKg<=0||packageDetails.weightKg>1000||![packageDetails.lengthCm,packageDetails.widthCm,packageDetails.heightCm].every(v=>Number.isFinite(v)&&v>0&&v<=500)||!packageDetails.pickupLocation.trim()||packageDetails.pickupLocation.trim().length>100||!(packageDetails.courierId===null||(Number.isInteger(packageDetails.courierId)&&packageDetails.courierId>0&&packageDetails.courierId<=100000))))throw fail("CARRIER_PACKAGE_DETAILS_REQUIRED",422);
+ const nativeShiprocket=carrierCode==="shiprocket",nativeDelhivery=carrierCode==="delhivery";
+ const c=nativeShiprocket||nativeDelhivery?({} as CarrierConfig):config(tenantId,carrierCode);
+ if(!nativeShiprocket&&!nativeDelhivery&&!c.supportsShipmentCreate)throw fail("CARRIER_SHIPMENT_CREATE_UNSUPPORTED",422);
+ if((nativeShiprocket||nativeDelhivery)&&(!packageDetails||!Number.isFinite(packageDetails.weightKg)||packageDetails.weightKg<=0||packageDetails.weightKg>1000||![packageDetails.lengthCm,packageDetails.widthCm,packageDetails.heightCm].every(v=>Number.isFinite(v)&&v>0&&v<=500)||!packageDetails.pickupLocation.trim()||packageDetails.pickupLocation.trim().length>100||!(packageDetails.courierId===null||(Number.isInteger(packageDetails.courierId)&&packageDetails.courierId>0&&packageDetails.courierId<=100000))))throw fail("CARRIER_PACKAGE_DETAILS_REQUIRED",422);
  const claim=await withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`SELECT f.id,f.status,f.shipping_address_snapshot AS address,q.order_id AS "orderId",q.replacement_value_minor::text AS "replacementValueMinor",
-   o.order_number AS "orderNumber",o.placed_at AS "placedAt",cu.display_name AS "customerName",cu.email AS "customerEmail",cu.phone AS "customerPhone",
+   o.order_number AS "orderNumber",o.placed_at AS "placedAt",cu.display_name AS "customerName",cu.email AS "customerEmail",cu.phone AS "customerPhone",st.name AS "storeName",
    f.shipping_address_snapshot->>'recipientName' AS "recipientName",f.shipping_address_snapshot->>'phone' AS "recipientPhone",
-   (SELECT COALESCE(jsonb_agg(jsonb_build_object('sku',l.sku,'name',l.product_name,'quantity',r.quantity::text,'unitPriceMinor',l.unit_price_minor::text,'taxBps',CASE WHEN l.taxable_minor>0 THEN ROUND(l.tax_minor::numeric*10000/l.taxable_minor)::int ELSE 0 END) ORDER BY l.created_at),'[]'::jsonb)
+   (SELECT COALESCE(jsonb_agg(jsonb_build_object('sku',l.sku,'name',l.product_name,'hsnCode',l.hsn_sac_code,'quantity',r.quantity::text,'unitPriceMinor',l.unit_price_minor::text,'taxBps',CASE WHEN l.taxable_minor>0 THEN ROUND(l.tax_minor::numeric*10000/l.taxable_minor)::int ELSE 0 END) ORDER BY l.created_at),'[]'::jsonb)
     FROM commerce.order_exchange_replacement_fulfilment_lines r JOIN commerce.order_exchange_quote_replacement_lines l ON l.id=r.replacement_line_id AND l.tenant_id=r.tenant_id
     WHERE r.tenant_id=f.tenant_id AND r.fulfilment_id=f.id) AS "orderItems"
    FROM commerce.order_exchange_replacement_fulfilments f JOIN commerce.order_exchange_quotes q ON q.id=f.quote_id AND q.tenant_id=f.tenant_id
    JOIN commerce.orders o ON o.id=q.order_id AND o.tenant_id=q.tenant_id
    JOIN commerce.customers cu ON cu.id=o.customer_id AND cu.tenant_id=o.tenant_id
+   JOIN store.stores st ON st.id=f.store_id AND st.tenant_id=f.tenant_id
    WHERE f.tenant_id=:tenantId AND f.store_id=:storeId AND f.quote_id=:quoteId FOR UPDATE OF f`,
    {replacements:{tenantId,storeId,quoteId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("EXCHANGE_REPLACEMENT_FULFILMENT_NOT_FOUND",404);
@@ -468,6 +469,7 @@ export async function createExchangeReplacementCarrierShipment(tenantId:string,s
   const recovered=await reconcileCarrierShipment(tenantId,storeId,claim.shipment.id);
   if(["created","label_ready","tracking"].includes(String(recovered.status)))return recovered;
   if(nativeShiprocket)throw fail("SHIPROCKET_EXCHANGE_BOOKING_MANUAL_REVIEW_REQUIRED",409);
+  if(nativeDelhivery)throw fail("DELHIVERY_EXCHANGE_BOOKING_MANUAL_REVIEW_REQUIRED",409);
   if(!c.supportsIdempotencyKey)throw fail("CARRIER_SHIPMENT_REQUIRES_PROVIDER_LOOKUP_OR_IDEMPOTENCY",409);
   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET status='creating',attempts=attempts+1,last_error=NULL,updated_at=now() WHERE tenant_id=:tenantId AND id=:id",
    {replacements:{tenantId,id:claim.shipment.id},transaction:tx}));
@@ -517,6 +519,35 @@ export async function createExchangeReplacementCarrierShipment(tenantId:string,s
     {replacements:{status:requestStarted?"outcome_unknown":"failed",error:error instanceof Error?error.message.slice(0,100):"SHIPROCKET_EXCHANGE_BOOKING_FAILED",t:tenantId,id:claim.shipment.id},transaction:tx}));
    throw error;
   }
+ }
+ if(nativeDelhivery){
+  let requestStarted=false;
+  try{
+   const credentials=await getDelhiveryCredentials(tenantId);
+   const addressLine=[addr?.line1,addr?.line2,addr?.locality].filter(Boolean).join(", ").trim();
+   const state=String(addr?.stateName??addr?.stateCode??"").trim(),city=String(addr?.city??"").trim(),pincode=String(addr?.postalCode??"").trim();
+   const name=String(f.recipientName??f.customerName??"").trim();
+   const phone=String(f.recipientPhone??f.customerPhone??"").replace(/[^0-9]/g,"").replace(/^91(?=\\d{10}$)/,"").replace(/^0(?=\\d{10}$)/,"");
+   const items=(f.orderItems??[]) as any[];
+   if(!name||!addressLine||!city||!state||!/^\\d{6}$/.test(pincode)||!/^\\d{10}$/.test(phone)||!items.length)throw fail("DELHIVERY_EXCHANGE_ADDRESS_OR_LINES_INVALID",422);
+   const hsnCodes:string[]=[];
+   for(const item of items){const hsn=String(item.hsnCode??"").trim(),quantity=Number(item.quantity);if(!/^\\d{4,8}$/.test(hsn)||!Number.isInteger(quantity)||quantity<1||quantity>5000)throw fail("DELHIVERY_EXCHANGE_HSN_OR_QUANTITY_INVALID",422);for(let unit=0;unit<quantity;unit++)hsnCodes.push(hsn);}
+   const quantity=hsnCodes.length,description=items.map(item=>String(item.name??"Replacement item").trim()).join(", ").slice(0,250);
+   const amount=Number(BigInt(String(f.replacementValueMinor??"0")))/100;if(!Number.isFinite(amount)||amount<=0)throw fail("DELHIVERY_EXCHANGE_VALUE_INVALID",422);
+   const orderId=(String(f.orderNumber??"ORDER").slice(0,30)+"-EX-"+String(f.id).replace(/-/g,"").slice(0,8)).slice(0,50);
+   const serviceability=await checkDelhiveryPincodeServiceability(tenantId,pincode);
+   if(!serviceability.serviceable)throw fail("DELHIVERY_EXCHANGE_DESTINATION_NOT_SERVICEABLE",422);
+   if(!serviceability.prepaid)throw fail("DELHIVERY_EXCHANGE_PREPAID_NOT_SUPPORTED",422);
+   const input={clientName:credentials.clientName,pickupLocation:packageDetails!.pickupLocation.trim(),sellerName:String(f.storeName??"").trim(),sellerGstTin:credentials.sellerGstTin,...(packageDetails!.ewaybill?{ewaybill:packageDetails!.ewaybill}:{}),orderId,orderDate:new Date().toISOString().slice(0,10),name,address:addressLine,city,state,pincode,phone,country:"India" as const,paymentMode:"Prepaid" as const,codAmount:0,totalAmount:amount,productsDescription:description,quantity,weightGrams:Math.round(packageDetails!.weightKg*1000),lengthCm:packageDetails!.lengthCm,widthCm:packageDetails!.widthCm,heightCm:packageDetails!.heightCm,hsnCode:hsnCodes.join(","),invoiceReference:orderId};
+   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_channel_order_id=:ref,provider_status='manifest_requested',updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{ref:orderId,t:tenantId,id:claim.shipment.id},transaction:tx}));
+   requestStarted=true;const manifest=await manifestDelhiveryShipment(tenantId,input),waybill=String(manifest.waybill);
+   await withTenantTransaction(tenantId,async tx=>{
+    await sequelize.query("UPDATE delivery.carrier_shipments SET status='created',provider_shipment_id=:providerId,tracking_code=:waybill,provider_status='manifested',provider_payload_hash=:hash,last_error=NULL,updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{providerId:manifest.uploadId||waybill,waybill,hash:createHash("sha256").update(JSON.stringify({uploadId:manifest.uploadId,waybill,reference:manifest.reference})).digest("hex"),t:tenantId,id:claim.shipment.id},transaction:tx});
+    await sequelize.query("UPDATE commerce.order_exchange_replacement_fulfilments SET carrier_code='delhivery',tracking_code=:waybill,status='shipped',dispatched_at=COALESCE(dispatched_at,now()),updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{waybill,t:tenantId,id:f.id},transaction:tx});
+    await sequelize.query("INSERT INTO commerce.order_exchange_replacement_fulfilment_events(tenant_id,fulfilment_id,event_type,from_status,to_status,carrier_code,tracking_code,note) VALUES(:tenantId,:id,'carrier_shipment_booked',:from,'shipped','delhivery',:tracking,'Delhivery replacement shipment manifested')",{replacements:{tenantId,id:f.id,from:f.status,tracking:waybill},transaction:tx});
+   });
+   return {shipmentId:claim.shipment.id,providerShipmentId:manifest.uploadId||waybill,trackingCode:waybill,labelUrl:null,status:"created",provider:"delhivery",pickupActionRequired:true};
+  }catch(error){await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET status=:status,provider_status=:providerStatus,last_error=:error,updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{status:requestStarted?"outcome_unknown":"failed",providerStatus:requestStarted?"manifest_outcome_unknown":"manifest_failed",error:error instanceof Error?error.message.slice(0,100):"DELHIVERY_EXCHANGE_BOOKING_FAILED",t:tenantId,id:claim.shipment.id},transaction:tx}));throw error;}
  }
  let requestStarted=false;
  try{

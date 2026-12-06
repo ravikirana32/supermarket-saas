@@ -1862,3 +1862,8 @@ Next product phase: P769
 - P771 now includes Delhivery tenant credentials, serviceability, manifestation, tracking, labels, pickup, cancellation, supported NDR actions, scan-push webhook authentication, Store Admin and Superadmin workflows, plus migration/rollback and contract tests.
 - Outstanding before P771 closeout: verify full source consistency and typecheck/build, confirm multi-HSN serialization with provider staging, add any remaining contract tests, verify migration/RLS, and complete Delhivery staging acceptance. Local execution and provider certification are not claimed.
 - GAP-196 remains PARTIAL until connector scope and acceptance residuals are closed. Continue with end-to-end feature work; do not inflate phase numbers with docs/tests-only changes.
+
+## P772 — Native Delhivery exchange replacement fulfilment
+- Adds native Delhivery exchange replacement manifestation through the tenant credential vault, with recipient/address, prepaid serviceability, replacement value, package and per-unit HSN/quantity validation before provider calls.
+- Persists provider reference before manifestation; after acceptance waybill, carrier shipment, exchange fulfilment and append-only carrier-booked event converge. Ambiguous outcomes remain manual-review-only; pickup is a separate explicit warehouse action.
+- Source-contract tests authored, not executed. API build, PostgreSQL/RLS, browser/mobile and Delhivery staging acceptance remain owner-deferred. GAP-196 remains PARTIAL pending further carrier coverage and provider certification.

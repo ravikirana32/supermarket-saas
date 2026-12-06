@@ -3064,3 +3064,8 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Connected Store Admin credential and shipment workflows, customer-mobile and storefront web external carrier/AWB tracking, and Superadmin carrier recovery/monitoring. Added provider pickup/action reference persistence and rollback.
 - Delhivery multi-HSN values are serialized one per order unit as a comma-separated HSN string and require staging-account acceptance. Deferred-delivery NDR is guarded by first-pending-scan availability and the six-day provider limit; asynchronous UPL results can be polled and correlated. Provider account-side webhook registration and live staging certification remain owner acceptance.
 - P771 source tests are authored and registered but not executed. API build, migrations/RLS, browser acceptance and provider certification remain deferred. P771 is not merged or complete; final main delivery must be one squash commit.
+
+## P772 — Native Delhivery exchange replacement fulfilment
+- Adds native Delhivery exchange replacement manifestation through the tenant credential vault, with recipient/address, prepaid serviceability, replacement value, package and per-unit HSN/quantity validation before provider calls.
+- Persists provider reference before manifestation; after acceptance waybill, carrier shipment, exchange fulfilment and append-only carrier-booked event converge. Ambiguous outcomes remain manual-review-only; pickup is a separate explicit warehouse action.
+- Source-contract tests authored, not executed. API build, PostgreSQL/RLS, browser/mobile and Delhivery staging acceptance remain owner-deferred. GAP-196 remains PARTIAL pending further carrier coverage and provider certification.
