@@ -2024,3 +2024,9 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 ## P768 — Carrier parcel data capture and booking contract
 - Store Admin now requires parcel weight, dimensions and the existing carrier-account pickup-location name before booking, with optional courier ID. API validation and persistent tenant/store shipment fields are backed by a constrained migration and isolated rollback.
 - Immutable order-line snapshots and parcel data are passed into the carrier adapter. This is the input foundation only; P769 will implement the actual Shiprocket-specific API lifecycle. Test authored and registered, not executed. GAP-196 and GAP-198 remain PARTIAL.
+
+
+## P769 closeout — implementation scope complete; acceptance deferred
+- Native Shiprocket delivery/exchange booking, serviceability, AWB/pickup/label lifecycle, webhook authentication and tracking, cancellation/NDR, tenant credential vault/key rotation, ambiguous create recovery, Superadmin monitoring, account statement/weight discrepancy import and maker-checker finance journal posting are implemented in source across API, database, Store Admin, Superadmin and existing customer tracking surfaces.
+- P769 source-contract tests are registered but not executed. PostgreSQL migrations/RLS, API build, browser/mobile checks, provider payload compatibility, sandbox order/label/webhook/cancellation/statement validation and finance sign-off remain owner-deferred. Do not call Shiprocket production-certified.
+- P769 implementation is closed; GAP-196 and GAP-198 remain PARTIAL because additional carrier connectors/certification and exceptional multi-store manual release are still open. Next phase: P770 — exceptional multi-store carrier manual release with two-person approval and safe no-active-provider-run proof.
