@@ -252,7 +252,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    const productsDescription=safeText(items.map((item:any)=>String(item.name??"")+" x"+String(item.quantity??1)).join(", ")).slice(0,250);
    const invoiceReference=orderId;
    const manifestInput={clientName:credentials.clientName,pickupLocation:packageDetails.pickupLocation.trim(),sellerName:safeText(String(d.storeName??credentials.clientName)),sellerGstTin:credentials.sellerGstTin,ewaybill:packageDetails.ewaybill??undefined,
-    orderId:String(d.orderNumber),orderDate:new Date(d.placedAt).toISOString().slice(0,10),name,address:addressLine,city,state,pincode,phone,country,
+    orderId,orderDate:new Date(d.placedAt).toISOString().slice(0,10),name,address:addressLine,city,state,pincode,phone,country,
     paymentMode,codAmount:paymentMode==="COD"?totalAmount:0,totalAmount,productsDescription,quantity,weightGrams:Math.round(packageDetails.weightKg*1000),
     lengthCm:packageDetails.lengthCm,widthCm:packageDetails.widthCm,heightCm:packageDetails.heightCm,hsnCode:hsnCodes.join(","),invoiceReference};
    if(totalAmount>50000&&!packageDetails.ewaybill)throw fail("DELHIVERY_EWAYBILL_REQUIRED",422);
