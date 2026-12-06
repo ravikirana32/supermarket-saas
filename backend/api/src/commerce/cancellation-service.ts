@@ -461,6 +461,8 @@ export async function completeOrderReturnInspection(tenantId:string,storeId:stri
     {replacements:{tenantId,requestId,orderId:request.order_id},type:QueryTypes.SELECT,transaction:tx});
    if(!proof.length)fail("RETURN_REQUIRES_LINKED_POD_EVIDENCE",409);
   }
+  const reversePickup=await sequelize.query<any>("SELECT status FROM delivery.carrier_return_shipments WHERE tenant_id=:tenantId AND store_id=:storeId AND return_request_id=:requestId AND carrier_code='delhivery'",{replacements:{tenantId,storeId,requestId},type:QueryTypes.SELECT,transaction:tx});
+  if(reversePickup.length&&!['delivered_to_warehouse','cancelled'].includes(String(reversePickup[0].status)))fail("RETURN_REVERSE_PICKUP_NOT_RECEIVED",409);
   const stats=await sequelize.query<any>(`WITH per_line AS(
    SELECT s.order_line_id,s.quantity AS requested_quantity,
     COALESCE(sum(rl.quantity) FILTER(WHERE rl.status IN ('restocked','disposed')),0) AS inspected_quantity,
