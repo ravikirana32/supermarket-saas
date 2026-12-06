@@ -65,12 +65,12 @@ export async function reconcileCarrierShipment(tenantId:string,storeId:string,sh
    awb=assigned.awb;courier=assigned.courierName??courier;providerStatus="awb_assigned";
   }
   const providerStatusCode=Number(data.status_code??data.shipment_status_id??data.status);
-  const pickupAlreadyScheduled=Boolean(data.pickup_generated_date||data.pickup_token_number||([3,4,5,6,7,9,10,17,18,21,22,42].includes(providerStatusCode)));
+  const pickupAlreadyScheduled=Boolean(data.pickup_generated_date||data.pickup_token_number||([3,4,5,6,7,9,10,15,17,18,19,21,22,27,42].includes(providerStatusCode)));
   if(!pickupRequestedAt&&!pickupAlreadyScheduled){
    await requestShiprocketPickup(tenantId,Number(shipment.provider_shipment_id));
    pickupRequestedAt=new Date().toISOString();providerStatus="pickup_requested";
   }
-  if(!labelUrl&&providerStatusCode<2){
+  if(!labelUrl){
    const label=await generateShiprocketLabel(tenantId,Number(shipment.provider_shipment_id));
    labelUrl=label.labelUrl;
   }
