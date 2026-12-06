@@ -154,7 +154,7 @@ The inventory schema and APIs are delivered as a source foundation. Stock moveme
 | GAP-055 | High | RESOLVED | Partial transfer receipt, explicit in-transit damaged/lost quantity reconciliation, idempotent event ledger and transfer audit APIs delivered at source level | GR-04 |
 | GAP-056 | Medium | RESOLVED | Expiry-aware FEFO allocation and automatic batch-specific split pick-task creation delivered | GR-05 |
 | GAP-057 | High | DEFERRED | Row-locked warehouse task transitions and idempotent durable outbox recovery are implemented; PostgreSQL concurrency, duplicate-transition and cross-tenant integration tests remain unexecuted. Deferred by decision on 2026-11-25; reopen for PostgreSQL release validation. | GR-04 / runtime release gate |
-| GAP-058 | Medium | OPEN | Courier manifests, carrier integrations and shipment tracking missing | P28 |
+| GAP-058 | Medium | PARTIAL | Native Shiprocket and Delhivery B2C shipment booking, AWB tracking, labels, pickup, cancellation, NDR and webhook workflows are implemented; additional named carriers, reverse-pickup coverage and provider certification remain. | P28/P769/P771/P772 |
 | GAP-059 | Medium | OPEN | Pick-wave allocation optimization and ecommerce order integration missing | P21 |
 
 ## P09 exit notes
@@ -3723,9 +3723,9 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 - GAP-198 remains PARTIAL. Carrier sandbox/provider certification, DB/RLS and concurrency validation, API build and browser acceptance are owner-deferred; no production certification is claimed.
 
 
-## P771 — Delhivery native connector progress (working branch; not resolved)
+## P771 — Delhivery native connector (source merged to main)
 - Native Delhivery B2C source is being implemented across tenant-encrypted credentials, Store Admin, customer-mobile and storefront web carrier/AWB tracking, Superadmin, serviceability, shipment manifestation, waybill persistence, tracking, PDF labels, pickup requests, cancellation, supported NDR actions and scan-push webhook authentication.
 - The connector enforces seller GSTIN and order-line HSN snapshots, serializes one HSN per order unit as a comma-separated field, and requires an e-waybill above ₹50,000. Confirm multi-HSN field interpretation with the merchant's Delhivery staging account before production.
 - Manifestation ambiguity remains manual-review only when no waybill was durably captured. No blind rebooking is allowed.
 - Source contract tests are registered but not executed. PostgreSQL migration/RLS, API typecheck/build, Store Admin/Superadmin browser acceptance and Delhivery staging/webhook UAT remain owner-deferred.
-- GAP-196 remains PARTIAL. P771 is not complete, merged or production-certified.
+- P771 merged to main in one commit (`21f903da2f681458ce1be291701def50806f1e0e`, PR #78). GAP-196 remains PARTIAL; provider staging, migration/RLS, API/browser/mobile verification and production certification are owner-deferred.
