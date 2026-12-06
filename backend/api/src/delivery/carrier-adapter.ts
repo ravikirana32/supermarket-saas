@@ -238,8 +238,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    const items=Array.isArray(d.orderItems)?d.orderItems:[];
    const hsnCodes=[...new Set(items.map((item:any)=>String(item.hsn_sac_code??"").trim()).filter(Boolean))];
    if(!name||!addressLine||!city||!state||!/^\d{6}$/.test(pincode)||!/^\d{10}$/.test(phone))throw fail("DELHIVERY_DELIVERY_ADDRESS_INCOMPLETE",422);
-   if(!items.length||items.some((item:any)=>!String(item.hsn_sac_code??"").trim()))throw fail("DELHIVERY_HSN_REQUIRED_ON_EVERY_ORDER_LINE",422);
-   if(hsnCodes.length!==1)throw fail("DELHIVERY_MULTIPLE_HSN_CODES_REQUIRE_PROVIDER_FIELD_MAPPING",422);
+   if(!items.length||items.some((item:any)=>!/^\\d{4}(?:\\d{2})?(?:\\d{2})?$/.test(String(item.hsn_sac_code??"").trim())))throw fail("DELHIVERY_HSN_REQUIRED_ON_EVERY_ORDER_LINE",422);
    const serviceability=await checkDelhiveryPincodeServiceability(tenantId,pincode);
    if(!serviceability.serviceable)throw fail("DELHIVERY_DESTINATION_PINCODE_NOT_SERVICEABLE",422);
    const paymentMode=d.paymentMethod==="cash_on_delivery"?"COD":"Prepaid";
@@ -251,7 +250,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    const manifestInput={clientName:credentials.clientName,pickupLocation:packageDetails.pickupLocation.trim(),sellerName:String(d.storeName??credentials.clientName),sellerGstTin:credentials.sellerGstTin,ewaybill:packageDetails.ewaybill??undefined,
     orderId:String(d.orderNumber),orderDate:new Date(d.placedAt).toISOString().slice(0,10),name,address:addressLine,city,state,pincode,phone,country,
     paymentMode,codAmount:paymentMode==="COD"?totalAmount:0,totalAmount,productsDescription,quantity,weightGrams:Math.round(packageDetails.weightKg*1000),
-    lengthCm:packageDetails.lengthCm,widthCm:packageDetails.widthCm,heightCm:packageDetails.heightCm,hsnCode:hsnCodes[0],invoiceReference};
+    lengthCm:packageDetails.lengthCm,widthCm:packageDetails.widthCm,heightCm:packageDetails.heightCm,hsnCode:hsnCodes.join(","),invoiceReference};
    await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_channel_order_id=:orderRef,provider_status='manifest_requested',updated_at=now() WHERE tenant_id=:t AND id=:id",
     {replacements:{orderRef:manifestInput.orderId,t:tenantId,id:claim.shipment.id},transaction:tx}));
    requestStarted=true;
