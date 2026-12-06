@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const read=p=>readFile(new URL(p,import.meta.url),"utf8");
+const [adapter,routes,ui]=await Promise.all([read("../src/delivery/carrier-adapter.ts"),read("../src/delivery/routes.ts"),read("../../../apps/store-admin/src/CarrierShipmentOperationsPanel.tsx")]);
+test("P774 cancellation persists exchange fulfilment event",()=>{assert.match(adapter,/carrier_cancellation_requested/);assert.match(adapter,/exchangeFulfilmentSynced:Boolean\(shipment\.exchange_fulfilment_id\)/);});
+test("P774 NDR action records provider identity and unknown outcomes",()=>{assert.match(adapter,/export async function performDelhiveryCarrierNdrAction/);assert.match(adapter,/provider_action_id=:providerActionId/);assert.match(adapter,/ndr_action_outcome_unknown/);assert.match(adapter,/carrier_ndr_action_submitted/);});
+test("P774 NDR result is correlated to the exact waybill",()=>{assert.match(adapter,/export async function getDelhiveryCarrierNdrActionStatus/);assert.match(adapter,/carrier_ndr_action_result/);});
+test("P774 mounted MFA-protected routes call implemented functions",()=>{assert.match(routes,/performDelhiveryCarrierNdrAction/);assert.match(routes,/getDelhiveryCarrierNdrActionStatus/);});
+test("P774 Store Admin identifies exchange fulfilments",()=>{assert.match(ui,/Exchange replacement fulfilment/);});

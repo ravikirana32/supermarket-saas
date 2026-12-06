@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-06
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P773
-Latest known commit: P773 commit (see latest continuation checkpoint below).
-Next product phase: P774
+Latest completed product phase at this checkpoint: P774
+Latest known commit: P774 commit (see latest continuation checkpoint below).
+Next product phase: P775
 
 ## Latest continuation delta — P730–P731
 - P695 requires exact provider submission ID matching on successful status lookups.
@@ -20,6 +20,13 @@ Next product phase: P774
 - Scan history writes are tenant/fulfilment/tracking scoped and suppress exact repeated status/note observations. The carrier shipment provider status and tracking code are refreshed while in-flight NDR, pickup and cancellation operation states are protected from stale tracking overwrites.
 - Added a focused P773 source-contract suite. Tests are authored but not executed. TypeScript build, API integration, PostgreSQL/RLS, event replay/concurrency and Store Admin/customer mobile browser/device acceptance remain owner-deferred. No GAP status is promoted from source-only evidence.
 - Latest main baseline was P772 commit 4a5ea3b4d9292a02a05ffe26d53af3b942e8a32e; P773 is committed as one commit. Next phase: P774, selected from the remaining Section F functional gaps after inspecting current source and the master register.
+
+## P774 checkpoint
+## P774 — Delhivery exchange replacement cancellation and NDR lifecycle
+- Implemented exchange-aware cancellation history and safe replay handling for existing Delhivery shipment cancellation operations.
+- Completed the Delhivery NDR action and provider-result APIs already referenced by the delivery router: reattempt, edit details, defer delivery, persisted provider action IDs, exact waybill outcome correlation and exchange fulfilment event history. Unknown post-submit outcomes remain manual-review states; no blind retry.
+- Store Admin shipment list distinguishes exchange replacement fulfilments. Added focused P774 source-contract coverage and an API package script. Tests are authored, not executed; runtime/build/database/provider/browser/device acceptance remains owner-deferred. No gap status promotion.
+- Baseline: P773 commit e0cb22384056b3bb4f39adef995ee4e5bf4245a4. P774 is a single commit on main. Next phase P775 must be selected from the remaining open Section F register after source inspection.
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.

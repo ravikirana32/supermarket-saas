@@ -604,7 +604,7 @@ export async function createExchangeReplacementCarrierShipment(tenantId:string,s
 
 
 export async function listCarrierShipments(tenantId:string,storeId:string){
- return withTenantTransaction(tenantId,async tx=>sequelize.query<any>(`SELECT s.id,s.delivery_id AS "deliveryId",s.carrier_code AS "carrierCode",s.status,
+ return withTenantTransaction(tenantId,async tx=>sequelize.query<any>(`SELECT s.id,s.delivery_id AS "deliveryId",s.exchange_fulfilment_id AS "exchangeFulfilmentId",s.carrier_code AS "carrierCode",s.status,
   s.provider_order_id AS "providerOrderId",s.provider_shipment_id AS "providerShipmentId",s.provider_channel_order_id AS "providerChannelOrderId",s.provider_status AS "providerStatus",s.courier_name AS "courierName",s.pickup_requested_at AS "pickupRequestedAt",s.tracking_code AS "trackingCode",(s.label_url IS NOT NULL) AS "hasLabel",
   s.attempts,s.last_error AS "lastError",s.last_http_status AS "lastHttpStatus",s.package_weight_kg AS "packageWeightKg",s.package_length_cm AS "packageLengthCm",s.package_width_cm AS "packageWidthCm",s.package_height_cm AS "packageHeightCm",s.pickup_location AS "pickupLocation",s.courier_id AS "courierId",s.created_at AS "createdAt",s.updated_at AS "updatedAt",
   (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',a.id,'actionCode',a.action_code,'status',a.status,'reason',a.reason,'providerActionId',a.provider_action_id,'createdAt',a.created_at) ORDER BY a.created_at DESC),'[]'::jsonb) FROM delivery.carrier_shipment_actions a WHERE a.tenant_id=s.tenant_id AND a.carrier_shipment_id=s.id) AS actions,
@@ -658,18 +658,25 @@ export async function requestDelhiveryPickupForShipment(tenantId:string,storeId:
 }
 export async function cancelDelhiveryCarrierShipment(tenantId:string,storeId:string,shipmentId:string,actorId:string,input:CarrierActionInput&{confirmed:boolean}){
  if(!input.confirmed||input.reason.trim().length<10||! /^[0-9a-f-]{36}$/i.test(input.idempotencyKey))throw fail("DELHIVERY_CANCELLATION_CONFIRMATION_REQUIRED",422);
- const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,carrier_code,status,provider_channel_order_id,tracking_code,provider_status FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE`,{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,carrier_code,status,provider_channel_order_id,exchange_fulfilment_id,tracking_code,provider_status FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE`,{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
  if(!rows.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);
  const shipment=rows[0];if(shipment.carrier_code!=="delhivery"||!shipment.tracking_code)throw fail("DELHIVERY_CANCELLATION_NOT_SUPPORTED",422);
- if(["cancellation_started","cancellation_outcome_unknown","cancellation_requested"].includes(String(shipment.provider_status)))throw fail("DELHIVERY_CANCELLATION_PENDING_OR_UNKNOWN",409);
+ if(["cancellation_started","cancellation_outcome_unknown","cancellation_requested","cancelled"].includes(String(shipment.provider_status)))return {shipmentId,status:String(shipment.provider_status),replayed:true};
  const actionId=await beginCarrierAction(tenantId,storeId,shipmentId,actorId,"shipment_cancel",input);let requestStarted=false;
  try{
   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='cancellation_started',updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
   requestStarted=true;
   const result=await cancelDelhiveryWaybill(tenantId,String(shipment.tracking_code),String(shipment.provider_channel_order_id??""));
   await finishCarrierAction(tenantId,actionId,"accepted",result);
-  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='cancellation_requested',updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
-  return {shipmentId,status:"cancellation_requested",providerResponse:result};
+  await withTenantTransaction(tenantId,async tx=>{
+   await sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='cancellation_requested',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx});
+   if(shipment.exchange_fulfilment_id)await sequelize.query(`INSERT INTO commerce.order_exchange_replacement_fulfilment_events
+    (tenant_id,fulfilment_id,event_type,from_status,to_status,carrier_code,tracking_code,note)
+    SELECT :t,:f,'carrier_cancellation_requested','shipped','cancellation_requested','delhivery',:tracking,:note
+    WHERE NOT EXISTS(SELECT 1 FROM commerce.order_exchange_replacement_fulfilment_events e WHERE e.tenant_id=:t AND e.fulfilment_id=:f AND e.event_type='carrier_cancellation_requested' AND e.tracking_code=:tracking)`,
+    {replacements:{t:tenantId,f:shipment.exchange_fulfilment_id,tracking:shipment.tracking_code,note:input.reason.trim().slice(0,500)},transaction:tx});
+  });
+  return {shipmentId,status:"cancellation_requested",exchangeFulfilmentSynced:Boolean(shipment.exchange_fulfilment_id),providerResponse:result};
  }catch(error){
   await finishCarrierAction(tenantId,actionId,"failed",undefined,error instanceof Error?error.message.slice(0,120):"DELHIVERY_CANCELLATION_FAILED");
   if(requestStarted)await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='cancellation_outcome_unknown',updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
@@ -710,4 +717,57 @@ export async function performShiprocketNdrAction(tenantId:string,storeId:string,
  const actionId=await beginCarrierAction(tenantId,storeId,shipmentId,actorId,input.action==="return"?"ndr_return":"ndr_reattempt",{idempotencyKey:input.idempotencyKey,reason:input.comments});
  try{const result=await actShiprocketNdr(tenantId,String(shipment.tracking_code),input);await finishCarrierAction(tenantId,actionId,"accepted",result);await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE delivery.carrier_shipments SET provider_status=:status,last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id`,{replacements:{t:tenantId,s:storeId,id:shipmentId,status:input.action==="return"?"rto_requested":"ndr_reattempt_requested"},transaction:tx}));return {shipmentId,awb:shipment.tracking_code,action:input.action,status:"accepted"};}
  catch(error){await finishCarrierAction(tenantId,actionId,"failed",undefined,error instanceof Error?error.message.slice(0,120):"SHIPROCKET_NDR_ACTION_FAILED");throw error;}
+}
+
+export async function performDelhiveryCarrierNdrAction(tenantId:string,storeId:string,shipmentId:string,actorId:string,input:{action:"reattempt"|"edit_details"|"defer_delivery";reason:string;idempotencyKey:string;name?:string;phone?:string;address?:string;deferredDate?:string}){
+ if(input.reason.trim().length<10||!/^[0-9a-f-]{36}$/i.test(input.idempotencyKey))throw fail("DELHIVERY_NDR_ACTION_INVALID",422);
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,carrier_code,tracking_code,provider_status,exchange_fulfilment_id FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE`,{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);
+ const shipment=rows[0];if(shipment.carrier_code!=="delhivery"||!/^\d{8,20}$/.test(String(shipment.tracking_code??"")))throw fail("DELHIVERY_NDR_ACTION_NOT_SUPPORTED",422);
+ if(["cancellation_started","cancellation_outcome_unknown","cancellation_requested","cancelled","ndr_action_started","ndr_action_outcome_unknown"].includes(String(shipment.provider_status)))throw fail("DELHIVERY_SHIPMENT_ACTION_PENDING_OR_UNKNOWN",409);
+ const actionId=await beginCarrierAction(tenantId,storeId,shipmentId,actorId,"ndr_"+input.action,{idempotencyKey:input.idempotencyKey,reason:input.reason});
+ let requestStarted=false;
+ try{
+  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='ndr_action_started',updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
+  requestStarted=true;
+  const result=await performDelhiveryNdrAction(tenantId,{waybill:String(shipment.tracking_code),action:input.action,...(input.name?{name:input.name}:{}),...(input.phone?{phone:input.phone}:{}),...(input.address?{address:input.address}:{}),...(input.deferredDate?{deferredDate:input.deferredDate}:{})});
+  await finishCarrierAction(tenantId,actionId,"accepted",result);
+  await withTenantTransaction(tenantId,async tx=>{
+   await sequelize.query("UPDATE delivery.carrier_shipment_actions SET provider_action_id=:providerActionId WHERE tenant_id=:t AND id=:id",{replacements:{providerActionId:result.providerActionId,t:tenantId,id:actionId},transaction:tx});
+   await sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='ndr_action_submitted',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx});
+   if(shipment.exchange_fulfilment_id)await sequelize.query(`INSERT INTO commerce.order_exchange_replacement_fulfilment_events
+    (tenant_id,fulfilment_id,event_type,from_status,to_status,carrier_code,tracking_code,note)
+    SELECT :t,:f,'carrier_ndr_action_submitted','shipped','shipped','delhivery',:tracking,:note
+    WHERE NOT EXISTS(SELECT 1 FROM commerce.order_exchange_replacement_fulfilment_events e WHERE e.tenant_id=:t AND e.fulfilment_id=:f AND e.event_type='carrier_ndr_action_submitted' AND e.tracking_code=:tracking AND e.note=:note)`,
+    {replacements:{t:tenantId,f:shipment.exchange_fulfilment_id,tracking:shipment.tracking_code,note:(input.action+": "+input.reason).slice(0,500)},transaction:tx});
+  });
+  return {shipmentId,actionId,providerActionId:result.providerActionId,status:"submitted",exchangeFulfilmentSynced:Boolean(shipment.exchange_fulfilment_id)};
+ }catch(error){
+  await finishCarrierAction(tenantId,actionId,"failed",undefined,error instanceof Error?error.message.slice(0,120):"DELHIVERY_NDR_ACTION_FAILED");
+  if(requestStarted)await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='ndr_action_outcome_unknown',updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
+  throw error;
+ }
+}
+export async function getDelhiveryCarrierNdrActionStatus(tenantId:string,storeId:string,shipmentId:string,actionId:string){
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT a.id,a.provider_action_id AS "providerActionId",a.status AS "localStatus",s.tracking_code AS "trackingCode",s.exchange_fulfilment_id AS "exchangeFulfilmentId"
+  FROM delivery.carrier_shipment_actions a JOIN delivery.carrier_shipments s ON s.id=a.carrier_shipment_id AND s.tenant_id=a.tenant_id AND s.store_id=a.store_id
+  WHERE a.tenant_id=:t AND a.store_id=:s AND a.carrier_shipment_id=:shipment AND a.id=:action AND a.action_code LIKE 'ndr_%' AND s.carrier_code='delhivery' FOR UPDATE OF a,s`,
+  {replacements:{t:tenantId,s:storeId,shipment:shipmentId,action:actionId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)throw fail("DELHIVERY_NDR_ACTION_NOT_FOUND",404);
+ const action=rows[0];if(!action.providerActionId)return {actionId,localStatus:action.localStatus,providerStatus:"not_submitted",completed:false};
+ const result=await getDelhiveryNdrActionStatus(tenantId,String(action.providerActionId));
+ const waybill=String(action.trackingCode);
+ const matches=(item:any)=>String(item?.waybill??item?.wb??item?.awb??item)===waybill;
+ const succeeded=result.success.some(matches),failed=result.failed.some(matches);
+ const providerStatus=succeeded?"succeeded":failed?"failed":result.completed?"completed_other_shipments":"pending";
+ if(succeeded||failed)await withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query("UPDATE delivery.carrier_shipment_actions SET status=:status,last_error=:error,updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{status:succeeded?"accepted":"failed",error:failed?String(result.remark??"Delhivery rejected NDR action").slice(0,120):null,t:tenantId,id:actionId},transaction:tx});
+  await sequelize.query("UPDATE delivery.carrier_shipments SET provider_status=:status,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:shipment AND provider_status='ndr_action_submitted'",{replacements:{status:succeeded?"ndr_action_confirmed":"ndr_action_rejected",t:tenantId,s:storeId,shipment:shipmentId},transaction:tx});
+  if(action.exchangeFulfilmentId)await sequelize.query(`INSERT INTO commerce.order_exchange_replacement_fulfilment_events
+   (tenant_id,fulfilment_id,event_type,from_status,to_status,carrier_code,tracking_code,note)
+   SELECT :t,:f,'carrier_ndr_action_result','shipped','shipped','delhivery',:tracking,:note
+   WHERE NOT EXISTS(SELECT 1 FROM commerce.order_exchange_replacement_fulfilment_events e WHERE e.tenant_id=:t AND e.fulfilment_id=:f AND e.event_type='carrier_ndr_action_result' AND e.tracking_code=:tracking AND e.note=:note)`,
+   {replacements:{t:tenantId,f:action.exchangeFulfilmentId,tracking:waybill,note:("NDR "+providerStatus+": "+String(result.remark??"")).slice(0,500)},transaction:tx});
+ });
+ return {actionId,providerActionId:action.providerActionId,localStatus:action.localStatus,providerStatus,completed:succeeded||failed,remark:result.remark};
 }
