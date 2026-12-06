@@ -160,6 +160,7 @@ export async function listCustomerCancellationRequests(tenantId:string,userId:st
    r.created_at AS "createdAt",r.reviewed_at AS "reviewedAt",r.refund_id AS "refundId",
    f.status AS "refundStatus",f.amount_minor::text AS "refundAmountMinor",f.method AS "refundMethod",
    f.provider_refund_reference AS "providerRefundReference",f.confirmed_at AS "refundConfirmedAt",
+   (SELECT jsonb_build_object('id',rs.id,'status',rs.status,'providerStatus',rs.provider_status,'trackingCode',rs.tracking_code,'pickupLocation',rs.pickup_location,'createdAt',rs.created_at,'updatedAt',rs.updated_at) FROM delivery.carrier_return_shipments rs WHERE rs.tenant_id=r.tenant_id AND rs.return_request_id=r.id ORDER BY rs.created_at DESC LIMIT 1) AS "reversePickup",
    COALESCE((SELECT jsonb_agg(jsonb_build_object('eventType',e.event_type,'providerReference',e.provider_reference,'occurredAt',e.occurred_at) ORDER BY e.occurred_at,e.id)
     FROM commerce.order_refund_events e WHERE e.tenant_id=r.tenant_id AND e.refund_id=f.id),'[]'::jsonb) AS "refundEvents",
    COALESCE((SELECT jsonb_agg(jsonb_build_object('orderLineId',s.order_line_id,'quantity',s.quantity::text,'productName',ol.product_name,'sku',ol.sku,'lineNumber',ol.line_number) ORDER BY s.created_at)
@@ -183,6 +184,7 @@ export async function listStoreCancellationRequests(tenantId:string,storeId:stri
    f.id AS "refundId",f.status AS "refundStatus",f.amount_minor::text AS "refundAmountMinor",f.method AS "refundMethod",f.provider_refund_reference AS "providerRefundReference",f.last_dispatch_error AS "refundDispatchError",
    r.approved_refund_amount_minor::text AS "approvedRefundAmountMinor",ic.id AS "inspectionCompletionId",ic.completed_at AS "inspectionCompletedAt",
    ic.inspected_line_count AS "inspectedLineCount",ic.inspected_quantity::text AS "inspectedQuantity",
+   (SELECT jsonb_build_object('id',rs.id,'status',rs.status,'providerStatus',rs.provider_status,'trackingCode',rs.tracking_code,'pickupLocation',rs.pickup_location,'createdAt',rs.created_at,'updatedAt',rs.updated_at) FROM delivery.carrier_return_shipments rs WHERE rs.tenant_id=r.tenant_id AND rs.return_request_id=r.id ORDER BY rs.created_at DESC LIMIT 1) AS "reversePickup",
    COALESCE((SELECT jsonb_agg(jsonb_build_object('orderLineId',s.order_line_id,'quantity',s.quantity::text) ORDER BY s.created_at)
     FROM commerce.order_return_requested_lines s WHERE s.tenant_id=r.tenant_id AND s.request_id=r.id),'[]'::jsonb) AS "requestedReturnLines",
    (SELECT l.proof_id FROM commerce.order_return_delivery_proof_links l WHERE l.tenant_id=r.tenant_id AND l.request_id=r.id) AS "deliveryProofId",
