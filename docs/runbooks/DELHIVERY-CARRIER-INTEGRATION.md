@@ -110,3 +110,16 @@ The source tests are authored and registered; they have not been executed in thi
 7. Complete Delhivery's account-side webhook/UAT process and obtain business approval before switching to production.
 
 Do not describe the connector as production-certified until all owner acceptance items pass.
+
+
+## Reverse pickup for approved customer returns
+
+- Store Admin can approve a return request and create a Delhivery reverse pickup from the original delivered customer address.
+- The reverse manifest uses `payment_mode=Pickup` and `package_type=Pickup`. Delhivery schedules the reverse pickup; do not call the forward `/fm/request/new/` pickup endpoint for a reverse shipment.
+- The exact registered Delhivery `pickup_location` is required. When no separate return-address fields are supplied, Delhivery routes the returned parcel to the account's registered warehouse.
+- The customer's return pickup PIN must have Delhivery pickup serviceability. The package weight, dimensions, HSN, declared return value and e-waybill requirement are validated before manifest dispatch.
+- Reverse AWBs are stored separately from forward delivery shipments. Scan-push webhooks are routed to the reverse-pickup ledger before the normal forward shipment handler.
+- Store Admin must refresh/receive a terminal DTO/delivered-to-origin scan before completing the return inspection. A cancelled or ambiguous reverse pickup is not treated as physically received.
+- An ambiguous reverse manifest outcome is marked `outcome_unknown`; automatic re-manifest is blocked. Investigate the provider order reference and resolve manually before retrying.
+- Customer mobile and storefront order details display reverse pickup provider status and AWB. Superadmin carrier operations includes tenant-level reverse pickup health aggregates.
+- Return inspection and refund completion remain separate: reverse pickup receipt is not itself an inspection, restock, refund or refund confirmation.
