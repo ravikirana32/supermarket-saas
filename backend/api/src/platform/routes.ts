@@ -60,7 +60,7 @@ platformRouter.post("/platform/delivery/carrier-operations/tenants/:tenantId/shi
   if(!tenantId.success||!shipmentId.success||!body.success)return res.status(400).json({error:"VALIDATION_ERROR"});
   const rows=await sequelize.transaction(async transaction=>{await sequelize.query("SELECT set_config('app.tenant_id',:tenantId,true)",{replacements:{tenantId:tenantId.data},transaction});return sequelize.query<any>("SELECT id,store_id,carrier_code,provider_shipment_id,provider_channel_order_id,status FROM delivery.carrier_shipments WHERE tenant_id=:tenantId AND id=:shipmentId",{replacements:{tenantId:tenantId.data,shipmentId:shipmentId.data},type:QueryTypes.SELECT,transaction});});
   if(!rows.length)return res.status(404).json({error:"CARRIER_SHIPMENT_NOT_FOUND"});
-  if(rows[0].carrier_code!=="shiprocket"||(!rows[0].provider_shipment_id&&!rows[0].provider_channel_order_id))return res.status(409).json({error:"PROVIDER_REFERENCE_REQUIRED_FOR_SAFE_RECONCILIATION"});
+  if(!["shiprocket","delhivery"].includes(rows[0].carrier_code)||(!rows[0].provider_shipment_id&&!rows[0].provider_channel_order_id))return res.status(409).json({error:"PROVIDER_REFERENCE_REQUIRED_FOR_SAFE_RECONCILIATION"});
   const result=await reconcileCarrierShipment(tenantId.data,rows[0].store_id,shipmentId.data);
   await writeAuditEvent({actorUserId:req.auth!.userId,tenantId:tenantId.data,eventType:"platform.delivery.carrier.reconciled",entityType:"carrier_shipment",entityId:shipmentId.data,request:req,metadata:{reason:body.data.reason,status:result.status}});
   return res.json({data:result});
