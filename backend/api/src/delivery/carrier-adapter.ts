@@ -683,6 +683,43 @@ export async function cancelDelhiveryCarrierShipment(tenantId:string,storeId:str
   throw error;
  }
 }
+export async function reconcileDelhiveryCarrierCancellation(tenantId:string,storeId:string,shipmentId:string){
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT s.id,s.tracking_code AS "trackingCode",s.provider_status AS "providerStatus",s.exchange_fulfilment_id AS "exchangeFulfilmentId",a.id AS "actionId"
+  FROM delivery.carrier_shipments s LEFT JOIN LATERAL(SELECT id FROM delivery.carrier_shipment_actions WHERE tenant_id=s.tenant_id AND carrier_shipment_id=s.id AND action_code='shipment_cancel' ORDER BY created_at DESC,id DESC LIMIT 1) a ON true
+  WHERE s.tenant_id=:t AND s.store_id=:s AND s.id=:id AND s.carrier_code='delhivery' FOR UPDATE OF s`,
+  {replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);
+ const shipment=rows[0];
+ if(!["cancellation_outcome_unknown","cancellation_started","cancellation_requested"].includes(String(shipment.providerStatus)))return {shipmentId,status:shipment.providerStatus??"not_pending",reconciled:false,retrySafe:false};
+ if(!/^\\d{8,20}$/.test(String(shipment.trackingCode??"")))throw fail("DELHIVERY_CANCELLATION_WAYBILL_REQUIRED",409);
+ const tracking=await trackDelhiveryWaybill(tenantId,String(shipment.trackingCode));
+ if(!tracking.found)return {shipmentId,status:"outcome_unknown",providerStatus:"not_found",reconciled:false,retrySafe:false};
+ const status=String(tracking.currentStatus??"").trim().toLowerCase();
+ if(/\\b(cancelled|canceled)\\b/.test(status)){
+  const eventId="delhivery-cancel-reconcile:"+createHash("sha256").update([shipmentId,tracking.waybill,status].join("|")).digest("hex");
+  const applied=await applyCarrierDeliveryWebhook(tenantId,"delhivery",{eventId,trackingCode:tracking.waybill,status:"cancelled",note:"Cancellation confirmed by Delhivery tracking reconciliation"});
+  await withTenantTransaction(tenantId,async tx=>{
+   await sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='cancelled',updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id AND provider_status IN ('cancellation_outcome_unknown','cancellation_started','cancellation_requested')",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx});
+   if(shipment.actionId)await sequelize.query("UPDATE delivery.carrier_shipment_actions SET status='accepted',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{t:tenantId,id:shipment.actionId},transaction:tx});
+   if(shipment.exchangeFulfilmentId)await sequelize.query(`INSERT INTO commerce.order_exchange_replacement_fulfilment_events
+    (tenant_id,fulfilment_id,event_type,from_status,to_status,carrier_code,tracking_code,note)
+    SELECT :t,:f,'carrier_cancellation_confirmed','shipped','failed','delhivery',:tracking,:note
+    WHERE NOT EXISTS(SELECT 1 FROM commerce.order_exchange_replacement_fulfilment_events e WHERE e.tenant_id=:t AND e.fulfilment_id=:f AND e.event_type='carrier_cancellation_confirmed' AND e.tracking_code=:tracking)`,
+    {replacements:{t:tenantId,f:shipment.exchangeFulfilmentId,tracking:tracking.waybill,note:"Delhivery tracking confirms cancellation"},transaction:tx});
+  });
+  return {shipmentId,status:"cancelled",providerStatus:tracking.currentStatus,reconciled:true,retrySafe:false,webhookOutcome:applied.outcome};
+ }
+ if(/\\b(picked|dispatched|in transit|out for delivery|delivered|rto|returned)\\b/.test(status)){
+  const dispatchEventId="delhivery-cancel-dispatch:"+createHash("sha256").update([shipmentId,tracking.waybill,status].join("|")).digest("hex");
+  const webhookOutcome=await applyCarrierDeliveryWebhook(tenantId,"delhivery",{eventId:dispatchEventId,trackingCode:tracking.waybill,status:tracking.currentStatus,note:"Provider tracking shows shipment progressed; cancellation was not effective"});
+  await withTenantTransaction(tenantId,async tx=>{
+   await sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='cancellation_rejected_after_dispatch',updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id AND provider_status IN ('cancellation_outcome_unknown','cancellation_started','cancellation_requested')",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx});
+   if(shipment.actionId)await sequelize.query("UPDATE delivery.carrier_shipment_actions SET status='failed',last_error='DELHIVERY_CANCELLATION_NOT_EFFECTIVE_AFTER_DISPATCH',updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{t:tenantId,id:shipment.actionId},transaction:tx});
+  });
+  return {shipmentId,status:"cancellation_rejected_after_dispatch",providerStatus:tracking.currentStatus,reconciled:true,retrySafe:false,webhookOutcome};
+ }
+ return {shipmentId,status:"outcome_unknown",providerStatus:tracking.currentStatus,reconciled:false,retrySafe:false,reason:"PROVIDER_TRACKING_DOES_NOT_CONFIRM_CANCELLATION"};
+}
 export async function cancelShiprocketCarrierShipment(tenantId:string,storeId:string,shipmentId:string,actorId:string,input:CarrierActionInput&{confirmed:boolean}){
  if(!input.confirmed||input.reason.trim().length<10||! /^[0-9a-f-]{36}$/i.test(input.idempotencyKey))throw fail("SHIPROCKET_CANCELLATION_CONFIRMATION_REQUIRED",422);
  const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,carrier_code,status,provider_order_id,provider_shipment_id,tracking_code FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE`,{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));

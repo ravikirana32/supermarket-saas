@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const read=p=>readFile(new URL(p,import.meta.url),"utf8");
+const [adapter,routes,ui]=await Promise.all([read("../src/delivery/carrier-adapter.ts"),read("../src/delivery/routes.ts"),read("../../../apps/store-admin/src/CarrierShipmentOperationsPanel.tsx")]);
+test("P775 cancellation recovery is restricted to the tenant/store Delhivery shipment",()=>{assert.match(adapter,/reconcileDelhiveryCarrierCancellation/);assert.match(adapter,/s\.tenant_id=:t AND s\.store_id=:s AND s\.id=:id AND s\.carrier_code='delhivery'/);});
+test("P775 confirms cancellation only from provider tracking evidence",()=>{assert.match(adapter,/cancelled\|canceled/);assert.match(adapter,/PROVIDER_TRACKING_DOES_NOT_CONFIRM_CANCELLATION/);assert.match(adapter,/retrySafe:false/);});
+test("P775 does not blindly resubmit ambiguous cancellation",()=>{assert.doesNotMatch(adapter,/reconcileDelhiveryCarrierCancellation[\s\S]{0,8000}cancelDelhiveryWaybill/);assert.match(adapter,/cancellation_rejected_after_dispatch/);});
+test("P775 reconciles exchange cancellation state and records history",()=>{assert.match(adapter,/carrier_cancellation_confirmed/);assert.match(adapter,/applyCarrierDeliveryWebhook\(tenantId,"delhivery"/);});
+test("P775 exposes a store-authorized recovery endpoint and action",()=>{assert.match(routes,/delhivery-cancel\/reconcile/);assert.match(routes,/reconcileDelhiveryCarrierCancellation/);assert.match(ui,/Recover cancellation outcome/);});
