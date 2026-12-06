@@ -315,7 +315,8 @@
     "test:p765-recovery-audit-index-rollback": "node --test scripts/p765-dispatch-recovery-access-audit-index-rollback.test.mjs",
     "test:p767-carrier-shipment-operations": "node --test scripts/p767-carrier-shipment-operations-contract.test.mjs",
     "test:p768-carrier-package-contract": "node --test scripts/p768-carrier-package-contract.test.mjs",
-    "test:p769-shiprocket-client": "node --test scripts/p769-shiprocket-client.test.mjs"
+    "test:p769-shiprocket-client": "node --test scripts/p769-shiprocket-client.test.mjs",
+    "test:p769-shiprocket-booking-integration": "node --test scripts/p769-shiprocket-booking-integration.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
