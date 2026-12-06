@@ -722,9 +722,11 @@ export async function reconcileDelhiveryCarrierCancellation(tenantId:string,stor
 }
 export async function cancelShiprocketCarrierShipment(tenantId:string,storeId:string,shipmentId:string,actorId:string,input:CarrierActionInput&{confirmed:boolean}){
  if(!input.confirmed||input.reason.trim().length<10||! /^[0-9a-f-]{36}$/i.test(input.idempotencyKey))throw fail("SHIPROCKET_CANCELLATION_CONFIRMATION_REQUIRED",422);
- const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,carrier_code,status,provider_order_id,provider_shipment_id,tracking_code FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE`,{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,carrier_code,status,provider_status,provider_order_id,provider_shipment_id,tracking_code FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE`,{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
  if(!rows.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);const shipment=rows[0];
  if(shipment.carrier_code!=="shiprocket"||!shipment.provider_shipment_id||!shipment.tracking_code)throw fail("SHIPROCKET_CANCELLATION_NOT_SUPPORTED",422);
+ if(["cancellation_started","cancellation_outcome_unknown","cancellation_requested"].includes(String(shipment.provider_status)))
+  return {shipmentId,status:String(shipment.provider_status),reconcileFirst:true,retrySafe:false};
  const details=await getShiprocketShipmentDetails(tenantId,Number(shipment.provider_shipment_id));const provider=details.data??details;
  if(String(provider.id??shipment.provider_shipment_id)!==String(shipment.provider_shipment_id)||String(provider.order_id??shipment.provider_order_id)!==String(shipment.provider_order_id))throw fail("SHIPROCKET_RECONCILIATION_IDENTITY_MISMATCH",409);
  const statusCode=Number(provider.status_code??provider.shipment_status_id??provider.status);const statusText=String(provider.status??provider.shipment_status??"").toLowerCase();
@@ -732,10 +734,66 @@ export async function cancelShiprocketCarrierShipment(tenantId:string,storeId:st
  if(statusCode===16||/cancellation requested/.test(statusText))return {shipmentId,status:"cancellation_requested",replayed:true};
  const afterPickup=[6,7,9,10,17,18,19,21,40,41,42,46].includes(statusCode)||/out for pickup|picked up|shipped|in transit|out for delivery|delivered|rto/.test(statusText);
  if(afterPickup)throw fail("SHIPROCKET_CANCELLATION_NOT_ALLOWED_AFTER_PICKUP",409);
- const actionId=await beginCarrierAction(tenantId,storeId,shipmentId,actorId,"shipment_cancel",input);
- try{const result=await cancelShiprocketShipmentByAwb(tenantId,String(shipment.tracking_code));await finishCarrierAction(tenantId,actionId,"accepted",result);await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE delivery.carrier_shipments SET provider_status='cancellation_requested',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id`,{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx}));return {shipmentId,status:"cancellation_requested",providerResult:result};}
- catch(error){await finishCarrierAction(tenantId,actionId,"failed",undefined,error instanceof Error?error.message.slice(0,120):"SHIPROCKET_CANCELLATION_FAILED");throw error;}
+ const actionId=await beginCarrierAction(tenantId,storeId,shipmentId,actorId,"shipment_cancel",input);let requestStarted=false;
+ try{
+  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='cancellation_started',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
+  requestStarted=true;
+  const result=await cancelShiprocketShipmentByAwb(tenantId,String(shipment.tracking_code));
+  await finishCarrierAction(tenantId,actionId,"accepted",result);
+  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='cancellation_requested',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
+  return {shipmentId,status:"cancellation_requested",providerResult:result};
+ }catch(error){
+  await finishCarrierAction(tenantId,actionId,"failed",undefined,error instanceof Error?error.message.slice(0,120):"SHIPROCKET_CANCELLATION_FAILED");
+  if(requestStarted)await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='cancellation_outcome_unknown',last_error=:error,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{error:error instanceof Error?error.message.slice(0,120):"SHIPROCKET_CANCELLATION_FAILED",t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
+  throw error;
+ }
 }
+export async function reconcileShiprocketCarrierCancellation(tenantId:string,storeId:string,shipmentId:string){
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT s.id,s.provider_order_id AS "providerOrderId",s.provider_shipment_id AS "providerShipmentId",
+  s.tracking_code AS "trackingCode",s.provider_status AS "providerStatus",s.exchange_fulfilment_id AS "exchangeFulfilmentId",
+  a.id AS "actionId" FROM delivery.carrier_shipments s
+  LEFT JOIN LATERAL(SELECT id FROM delivery.carrier_shipment_actions WHERE tenant_id=s.tenant_id AND carrier_shipment_id=s.id AND action_code='shipment_cancel' ORDER BY created_at DESC,id DESC LIMIT 1) a ON true
+  WHERE s.tenant_id=:t AND s.store_id=:s AND s.id=:id AND s.carrier_code='shiprocket' FOR UPDATE OF s`,
+  {replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);
+ const shipment=rows[0];
+ if(!["cancellation_started","cancellation_outcome_unknown","cancellation_requested"].includes(String(shipment.providerStatus)))
+  return {shipmentId,status:shipment.providerStatus??"not_pending",reconciled:false,retrySafe:false};
+ if(!shipment.providerShipmentId||!shipment.providerOrderId||!shipment.trackingCode)
+  return {shipmentId,status:"outcome_unknown",reconciled:false,retrySafe:false,reason:"SHIPROCKET_PROVIDER_IDENTIFIERS_INCOMPLETE"};
+ let details:any;
+ try{details=await getShiprocketShipmentDetails(tenantId,Number(shipment.providerShipmentId));}
+ catch{return {shipmentId,status:"outcome_unknown",reconciled:false,retrySafe:false,reason:"SHIPROCKET_STATUS_LOOKUP_UNAVAILABLE"};}
+ const provider=details?.data??details;
+ if(String(provider?.id??"")!==String(shipment.providerShipmentId)||String(provider?.order_id??"")!==String(shipment.providerOrderId))
+  throw fail("SHIPROCKET_RECONCILIATION_IDENTITY_MISMATCH",409);
+ const statusCode=Number(provider.status_code??provider.shipment_status_id??provider.status);
+ const statusText=String(provider.status??provider.shipment_status??"").trim().toLowerCase();
+ if(statusCode===8||/\b(cancelled|canceled)\b/.test(statusText)){
+  const eventId="shiprocket-cancel-reconcile:"+createHash("sha256").update([shipmentId,shipment.trackingCode,statusCode,statusText].join("|")).digest("hex");
+  const webhookOutcome=await applyCarrierDeliveryWebhook(tenantId,"shiprocket",{eventId,trackingCode:String(shipment.trackingCode),status:"cancelled",note:"Shiprocket shipment details confirm cancellation"});
+  await withTenantTransaction(tenantId,async tx=>{
+   await sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='cancelled',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id AND provider_status IN ('cancellation_started','cancellation_outcome_unknown','cancellation_requested')",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx});
+   if(shipment.actionId)await sequelize.query("UPDATE delivery.carrier_shipment_actions SET status='accepted',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{t:tenantId,id:shipment.actionId},transaction:tx});
+  });
+  return {shipmentId,status:"cancelled",providerStatus:provider.status??provider.shipment_status,reconciled:true,retrySafe:false,webhookOutcome};
+ }
+ if(statusCode===16||/cancellation requested/.test(statusText))
+  return {shipmentId,status:"cancellation_requested",providerStatus:provider.status??provider.shipment_status,reconciled:false,retrySafe:false};
+ const afterPickup=[6,7,9,10,17,18,19,21,40,41,42,46].includes(statusCode)||/out for pickup|picked up|shipped|in transit|out for delivery|delivered|rto|returned/.test(statusText);
+ if(afterPickup){
+  const mapped=mapShiprocketStatus(statusText)??"in transit";
+  const eventId="shiprocket-cancel-dispatch:"+createHash("sha256").update([shipmentId,shipment.trackingCode,statusCode,statusText].join("|")).digest("hex");
+  const webhookOutcome=await applyCarrierDeliveryWebhook(tenantId,"shiprocket",{eventId,trackingCode:String(shipment.trackingCode),status:mapped,note:"Shiprocket tracking confirms shipment progressed; cancellation was not effective"});
+  await withTenantTransaction(tenantId,async tx=>{
+   await sequelize.query("UPDATE delivery.carrier_shipments SET provider_status='cancellation_rejected_after_dispatch',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id AND provider_status IN ('cancellation_started','cancellation_outcome_unknown','cancellation_requested')",{replacements:{t:tenantId,s:storeId,id:shipmentId},transaction:tx});
+   if(shipment.actionId)await sequelize.query("UPDATE delivery.carrier_shipment_actions SET status='failed',last_error='SHIPROCKET_CANCELLATION_NOT_EFFECTIVE_AFTER_PICKUP',updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{t:tenantId,id:shipment.actionId},transaction:tx});
+  });
+  return {shipmentId,status:"cancellation_rejected_after_dispatch",providerStatus:provider.status??provider.shipment_status,reconciled:true,retrySafe:false,webhookOutcome};
+ }
+ return {shipmentId,status:"outcome_unknown",providerStatus:provider.status??provider.shipment_status,reconciled:false,retrySafe:false,reason:"SHIPROCKET_STATUS_DOES_NOT_CONFIRM_CANCELLATION"};
+}
+
 export async function listShiprocketNdrForStore(tenantId:string,storeId:string,input:{page:number;perPage:number;search?:string}){
  const local=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT cs.id,cs.tracking_code AS awb,o.order_number AS "orderNumber" FROM delivery.carrier_shipments cs LEFT JOIN delivery.deliveries d ON d.id=cs.delivery_id AND d.tenant_id=cs.tenant_id AND d.store_id=cs.store_id LEFT JOIN commerce.orders o ON o.id=d.order_id AND o.tenant_id=d.tenant_id WHERE cs.tenant_id=:t AND cs.store_id=:s AND cs.carrier_code='shiprocket' AND cs.tracking_code IS NOT NULL`,{replacements:{t:tenantId,s:storeId},type:QueryTypes.SELECT,transaction:tx}));
  if(!local.length)return {items:[],page:input.page,perPage:input.perPage,total:0};
