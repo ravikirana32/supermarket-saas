@@ -1,11 +1,11 @@
 # Supermarket SaaS — Continuation State
 
-Last reconciled: 2026-12-05
+Last reconciled: 2026-12-06
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P768
-Latest known commit: P768 commit (see latest continuation checkpoint below).
-Next product phase: P769
+Latest completed product phase at this checkpoint: P773
+Latest known commit: P773 commit (see latest continuation checkpoint below).
+Next product phase: P774
 
 ## Latest continuation delta — P730–P731
 - P695 requires exact provider submission ID matching on successful status lookups.
@@ -13,6 +13,13 @@ Next product phase: P769
 - P697 applies the shared sanitizer to dispatch and reconciliation exception paths before persisting diagnostics.
 - P698 checks optional provider dispute identity against the requested dispute on both submit and status responses; P699 corrects source formatting for those guards.
 - Source contracts and regression tests were authored, not executed. Section F remains incomplete; no functional gap is promoted to RESOLVED by these changes alone.
+
+## P773 checkpoint
+## P773 — Delhivery exchange replacement tracking convergence
+- Extended the existing Store Admin carrier tracking refresh path to load the exchange replacement fulfilment identity and persist Delhivery scan history directly to the exchange fulfilment event stream. This makes carrier scans visible to the existing replacement-order history consumers instead of sending exchange-only shipments through the delivery-only webhook resolver.
+- Scan history writes are tenant/fulfilment/tracking scoped and suppress exact repeated status/note observations. The carrier shipment provider status and tracking code are refreshed while in-flight NDR, pickup and cancellation operation states are protected from stale tracking overwrites.
+- Added a focused P773 source-contract suite. Tests are authored but not executed. TypeScript build, API integration, PostgreSQL/RLS, event replay/concurrency and Store Admin/customer mobile browser/device acceptance remain owner-deferred. No GAP status is promoted from source-only evidence.
+- Latest main baseline was P772 commit 4a5ea3b4d9292a02a05ffe26d53af3b942e8a32e; P773 is committed as one commit. Next phase: P774, selected from the remaining Section F functional gaps after inspecting current source and the master register.
 
 ## Source of truth
 - Implemented code on `main` is authoritative; do not rebuild historical phases.

@@ -314,7 +314,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
 export async function refreshCarrierTracking(tenantId:string,storeId:string,shipmentId:string){
  const row=await withTenantTransaction(tenantId,async tx=>{
   const rows=await sequelize.query<any>(`SELECT id,carrier_code AS "carrierCode",provider_shipment_id AS "providerShipmentId",
-   tracking_code AS "trackingCode" FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE`,
+   exchange_fulfilment_id AS "exchangeFulfilmentId",tracking_code AS "trackingCode" FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE`,
    {replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx});
   if(!rows.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);return rows[0];
  });
@@ -338,9 +338,25 @@ export async function refreshCarrierTracking(tenantId:string,storeId:string,ship
   if(!row.trackingCode)throw fail("DELHIVERY_TRACKING_IDENTIFIER_MISSING",409);
   const result=await trackDelhiveryWaybill(tenantId,row.trackingCode);
   if(!result.found)throw fail("DELHIVERY_TRACKING_NOT_FOUND",404);
-  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_status=:providerStatus,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id AND COALESCE(provider_status,'') NOT IN ('ndr_action_started','ndr_action_outcome_unknown','ndr_reattempt_requested','ndr_deferred','ndr_details_update_requested','pickup_request_started','pickup_request_outcome_unknown')",{replacements:{providerStatus:result.currentStatus,t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
-  for(const event of result.events)await applyCarrierDeliveryWebhook(tenantId,"delhivery",{eventId:event.eventId,trackingCode:result.waybill,status:event.status,note:event.note});
-  return {shipmentId,trackingCode:result.waybill,eventCount:result.events.length,currentStatus:result.currentStatus};
+  await withTenantTransaction(tenantId,async tx=>{
+   const current=await sequelize.query<any>("SELECT provider_status FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx});
+   const protectedStatuses=["ndr_action_started","ndr_action_outcome_unknown","ndr_reattempt_requested","ndr_deferred","ndr_details_update_requested","pickup_request_started","pickup_request_outcome_unknown","cancellation_started","cancellation_outcome_unknown","cancellation_requested"];
+   if(!protectedStatuses.includes(String(current[0]?.provider_status??"")))await sequelize.query("UPDATE delivery.carrier_shipments SET provider_status=:providerStatus,status='tracking',tracking_code=:waybill,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{providerStatus:result.currentStatus,waybill:result.waybill,t:tenantId,s:storeId,id:shipmentId},transaction:tx});
+   if(row.exchangeFulfilmentId){
+    for(const event of result.events){
+     const note=[event.status,event.note,event.location].filter(Boolean).join(" — ").slice(0,500);
+     await sequelize.query(`INSERT INTO commerce.order_exchange_replacement_fulfilment_events
+      (tenant_id,fulfilment_id,event_type,from_status,to_status,carrier_code,tracking_code,note)
+      SELECT :t,:f,'carrier_tracking_update','shipped','shipped','delhivery',:tracking,:note
+      WHERE NOT EXISTS(SELECT 1 FROM commerce.order_exchange_replacement_fulfilment_events e
+       WHERE e.tenant_id=:t AND e.fulfilment_id=:f AND e.event_type='carrier_tracking_update'
+        AND e.carrier_code='delhivery' AND e.tracking_code=:tracking AND e.note=:note)`,
+      {replacements:{t:tenantId,f:row.exchangeFulfilmentId,tracking:result.waybill,note},transaction:tx});
+    }
+   }
+  });
+  for(const event of result.events)if(!row.exchangeFulfilmentId)await applyCarrierDeliveryWebhook(tenantId,"delhivery",{eventId:event.eventId,trackingCode:result.waybill,status:event.status,note:event.note});
+  return {shipmentId,trackingCode:result.waybill,eventCount:result.events.length,currentStatus:result.currentStatus,exchangeFulfilmentSynced:Boolean(row.exchangeFulfilmentId)};
  }
  const c=config(tenantId,row.carrierCode);if(!c.supportsTracking)throw fail("CARRIER_TRACKING_UNSUPPORTED",422);
  const result=await request(c,"shipments/"+encodeURIComponent(row.providerShipmentId)+"/tracking","GET");

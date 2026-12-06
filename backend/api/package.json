@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
+    "test:p773-delhivery-exchange-tracking": "node --test scripts/p773-delhivery-exchange-tracking-contract.test.mjs",
     "inventory:reservation-expiry-worker": "tsx scripts/inventory-reservation-expiry-worker.ts",
     "platform:subscription-billing-worker": "tsx scripts/subscription-billing-worker.ts",
     "platform:einvoice-worker": "tsx scripts/platform-einvoice-worker.ts",
