@@ -1,0 +1,8 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const root=new URL("../",import.meta.url);const read=path=>readFile(new URL(path,root),"utf8");
+const [adapter,routes,ui]=await Promise.all([read("src/delivery/carrier-adapter.ts"),read("src/commerce/routes.ts"),read("../../apps/store-admin/src/main.tsx")]);
+test("P769 exchange replacement Shiprocket booking uses reserved replacement lines and package details",()=>{assert.ok(adapter.includes("nativeShiprocket=carrierCode===\"shiprocket\""));assert.ok(adapter.includes("l.unit_price_minor"));assert.ok(adapter.includes("l.tax_minor::numeric*10000/l.taxable_minor"));assert.ok(adapter.includes("CARRIER_PACKAGE_DETAILS_REQUIRED"));assert.ok(routes.includes("packageDetails:z.object"));assert.ok(ui.includes("Shiprocket pickup location"));});
+test("P769 exchange Shiprocket booking persists provider IDs before AWB/pickup recovery",()=>{assert.ok(adapter.includes("provider_order_id=:orderId,provider_shipment_id=:shipmentId"));assert.ok(adapter.includes("assignShiprocketAwb(tenantId,Number(order.shipmentId)"));assert.ok(adapter.includes("requestShiprocketPickup(tenantId,Number(order.shipmentId))"));assert.ok(adapter.includes("SHIPROCKET_EXCHANGE_BOOKING_MANUAL_REVIEW_REQUIRED"));});
+test("P769 exchange carrier lifecycle remains linked to fulfilment events and customer status",()=>{assert.ok(adapter.includes("UPDATE commerce.order_exchange_replacement_fulfilments SET carrier_code='shiprocket'"));assert.ok(adapter.includes("carrier_shipment_booked"));assert.ok(routes.includes("reconcile-replacement-carrier-shipment"));assert.ok(ui.includes("Reconcile carrier booking"));});

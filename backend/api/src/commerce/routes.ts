@@ -600,8 +600,8 @@ commerceRouter.get("/commerce/customer/exchange-quotes/:quoteId/delivery-proof-p
 });
 
 commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/create-replacement-carrier-shipment",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
- try{const p=z.object({carrierCode:z.string().trim().min(2).max(60)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
- return res.status(202).json({data:await createExchangeReplacementCarrierShipment(req.tenant!.tenantId,req.store!.id,req.params.quoteId,p.data.carrierCode,req.auth!.userId)});}catch(e){return next(e);}
+ try{const p=z.object({carrierCode:z.string().trim().min(2).max(60),packageDetails:z.object({weightKg:z.number().positive().max(1000),lengthCm:z.number().positive().max(500),widthCm:z.number().positive().max(500),heightCm:z.number().positive().max(500),pickupLocation:z.string().trim().min(2).max(100),courierId:z.number().int().positive().max(100000).nullable().default(null)}).strict().optional()}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
+ return res.status(202).json({data:await createExchangeReplacementCarrierShipment(req.tenant!.tenantId,req.store!.id,req.params.quoteId,p.data.carrierCode,req.auth!.userId,p.data.packageDetails)});}catch(e){return next(e);}
 });
 
 commerceRouter.post("/commerce/stores/:storeId/exchange-quotes/:quoteId/reconcile-replacement-carrier-shipment",resolveStoreContext,requireStorePermission("commerce.order.manage"),requireRecentMfa,async(req,res,next)=>{
