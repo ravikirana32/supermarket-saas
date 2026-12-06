@@ -48,3 +48,40 @@ export async function trackDelhiveryWaybill(tenantId:string,waybill:string,order
  });
  return {found:true,waybill:String(shipment?.AWB??waybill),orderReference:shipment?.ReferenceNo??orderReference??null,currentStatus:String(shipment?.Status?.Status??shipment?.Status??"unknown").slice(0,80),events};
 }
+
+export type DelhiveryManifestInput={clientName:string;pickupLocation:string;sellerGstTin:string;orderId:string;orderDate:string;name:string;address:string;city:string;state:string;pincode:string;phone:string;country:string;paymentMode:"Prepaid"|"COD";codAmount:number;totalAmount:number;productsDescription:string;quantity:number;weightGrams:number;lengthCm:number;widthCm:number;heightCm:number;hsnCode:string;invoiceReference:string};
+export async function manifestDelhiveryShipment(tenantId:string,input:DelhiveryManifestInput){
+ const credentials=await getDelhiveryCredentials(tenantId);
+ if(input.clientName!==credentials.clientName||!input.pickupLocation.trim()||!input.orderId.trim()||!/^\\d{6}$/.test(input.pincode)||!/^\\d{10}$/.test(input.phone.replace(/^\\+91/,"").replace(/^91/,"").replace(/^0/,""))||!input.hsnCode||!credentials.sellerGstTin)throw fail("DELHIVERY_MANIFEST_INPUT_INVALID",422);
+ const shipment={name:input.name,add:input.address,city:input.city,state:input.state,country:input.country,pin:input.pincode,phone:input.phone,order:input.orderId,payment_mode:input.paymentMode,total_amount:String(input.totalAmount),cod_amount:String(input.codAmount),products_desc:input.productsDescription,quantity:String(input.quantity),order_date:input.orderDate,weight:String(input.weightGrams),shipment_length:input.lengthCm,shipment_width:input.widthCm,shipment_height:input.heightCm,seller_name:input.clientName,seller_gst_tin:credentials.sellerGstTin,hsn_code:input.hsnCode,seller_inv:input.invoiceReference,waybill:""};
+ const url=new URL("/api/cmu/create.json",origin(credentials.environment));
+ const body=new URLSearchParams({format:"json",data:JSON.stringify({client:credentials.clientName,pickup_location:{name:input.pickupLocation},shipments:[shipment]})});
+ const response=await fetch(url,{method:"POST",headers:{authorization:"Token "+credentials.apiToken,accept:"application/json","content-type":"application/x-www-form-urlencoded"},body:body.toString(),signal:AbortSignal.timeout(20000)});
+ if(!response.ok){await response.body?.cancel();throw fail("DELHIVERY_MANIFEST_REQUEST_FAILED",response.status>=400&&response.status<500?422:502);}
+ const payload=await boundedJson(response),pkg=Array.isArray(payload?.packages)?payload.packages[0]:null;
+ const waybill=String(pkg?.waybill??"").trim();
+ if(payload?.success!==true||!pkg||String(pkg.status??"").toLowerCase()!=="success"||!/^\\d{8,20}$/.test(waybill))throw fail("DELHIVERY_MANIFEST_REJECTED",422);
+ return {waybill,uploadId:String(payload.upload_wbn??""),providerStatus:String(pkg.status),reference:String(pkg.refnum??input.orderId),rawStatus:payload.status??null};
+}
+export async function createDelhiveryPickupRequest(tenantId:string,input:{pickupDate:string;pickupTime:string;pickupLocation:string;expectedPackageCount:number}){
+ const credentials=await getDelhiveryCredentials(tenantId);
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.pickupDate)||!/^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$/.test(input.pickupTime)||!input.pickupLocation.trim()||!Number.isInteger(input.expectedPackageCount)||input.expectedPackageCount<1||input.expectedPackageCount>5000)throw fail("DELHIVERY_PICKUP_REQUEST_INVALID",422);
+ const response=await fetch(new URL("/fm/request/new/",origin(credentials.environment)),{method:"POST",headers:{authorization:"Token "+credentials.apiToken,accept:"application/json","content-type":"application/json"},body:JSON.stringify({pickup_date:input.pickupDate,pickup_time:input.pickupTime,pickup_location:input.pickupLocation,expected_package_count:input.expectedPackageCount}),signal:AbortSignal.timeout(15000)});
+ if(!response.ok){await response.body?.cancel();throw fail("DELHIVERY_PICKUP_REQUEST_FAILED",502);}
+ const payload=await boundedJson(response),pickupId=String(payload?.pickup_id??payload?.pickupId??"").trim();
+ if(!pickupId)throw fail("DELHIVERY_PICKUP_RESPONSE_INVALID",502);
+ return {pickupId,status:String(payload?.status??"scheduled"),providerResponse:payload};
+}
+export async function downloadDelhiveryLabel(tenantId:string,waybill:string){
+ if(!/^\\d{8,20}$/.test(waybill))throw fail("DELHIVERY_WAYBILL_INVALID",422);
+ const credentials=await getDelhiveryCredentials(tenantId),url=new URL("/api/p/packing_slip",origin(credentials.environment));
+ url.searchParams.set("wbns",waybill);url.searchParams.set("pdf","True");
+ const response=await fetch(url,{headers:{authorization:"Token "+credentials.apiToken,accept:"application/pdf"},signal:AbortSignal.timeout(15000)});
+ if(!response.ok){await response.body?.cancel();throw fail("DELHIVERY_LABEL_DOWNLOAD_FAILED",502);}
+ const contentType=response.headers.get("content-type")??"";
+ if(!contentType.toLowerCase().includes("application/pdf")){await response.body?.cancel();throw fail("DELHIVERY_LABEL_CONTENT_TYPE_INVALID",502);}
+ const reader=response.body?.getReader();if(!reader)throw fail("DELHIVERY_LABEL_EMPTY");
+ const chunks:Uint8Array[]=[];let size=0;
+ try{while(true){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>5*1024*1024){await reader.cancel();throw fail("DELHIVERY_LABEL_TOO_LARGE",502);}chunks.push(part.value);}}finally{reader.releaseLock();}
+ return {bytes:Buffer.concat(chunks.map(x=>Buffer.from(x))),contentType};
+}
