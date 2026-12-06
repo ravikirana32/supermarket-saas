@@ -30,6 +30,6 @@ Add Delhivery as a first-class native B2C carrier alongside Shiprocket, preservi
 
 ## Validation status
 
-- Source changes and contract tests are committed to the P771 working branch in incremental branch commits.
+- P771 was squash-merged to main in one phase commit: `21f903da2f681458ce1be291701def50806f1e0e` (PR #78). The working-branch commits are not present individually on main.
 - Local dependency installation, TypeScript build, Vitest execution, PostgreSQL migration/RLS verification, browser acceptance and Delhivery staging/production certification have **not** been executed in this environment.
-- P771 is **IN PROGRESS** and is not merged into main. The final phase delivery must be a single squash commit on main after source review and closure of remaining functional gaps.
+- P771 source implementation is **MERGED** to main as one phase commit. TypeScript builds, tests, PostgreSQL/RLS, browser/mobile acceptance and Delhivery staging/UAT remain owner-deferred; production certification is not claimed.
