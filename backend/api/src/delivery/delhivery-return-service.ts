@@ -91,8 +91,8 @@ export async function createDelhiveryReversePickup(tenantId:string,storeId:strin
  }
 }
 
-export async function refreshDelhiveryReversePickup(tenantId:string,storeId:string,returnShipmentId:string){
- const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,tracking_code AS \"trackingCode\",status,provider_status AS \"providerStatus\" FROM delivery.carrier_return_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:returnShipmentId},type:QueryTypes.SELECT,transaction:tx}));
+export async function refreshDelhiveryReversePickup(tenantId:string,storeId:string,requestId:string,returnShipmentId:string){
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,tracking_code AS \"trackingCode\",status,provider_status AS \"providerStatus\" FROM delivery.carrier_return_shipments WHERE tenant_id=:t AND store_id=:s AND return_request_id=:request AND id=:id",{replacements:{t:tenantId,s:storeId,request:requestId,id:returnShipmentId},type:QueryTypes.SELECT,transaction:tx}));
  if(!rows.length)throw fail("DELHIVERY_RETURN_PICKUP_NOT_FOUND",404);
  const row=rows[0];if(!row.trackingCode)throw fail("DELHIVERY_RETURN_PICKUP_WAYBILL_UNAVAILABLE",409);
  const tracking=await trackDelhiveryWaybill(tenantId,String(row.trackingCode));
