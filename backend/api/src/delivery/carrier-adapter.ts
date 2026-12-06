@@ -405,7 +405,7 @@ export function normalizeCarrierWebhook(tenantId:string,carrierCode:string,paylo
  return {eventId:eventId==null?"":String(eventId),trackingCode:trackingCode==null?"":String(trackingCode),status:status==null?"":String(status),note:note==null?null:String(note)};
 }
 function mapDelhiveryStatus(value:string):string|null{
- const status=value.trim().toLowerCase().replace(/[_-]+/g," ").replace(/\\s+/g," ");
+ const status=value.trim().toLowerCase().replace(/[_-]+/g," ").replace(/\s+/g," ");
  const map:Record<string,string>={"manifested":"accepted","ready to ship":"accepted","ready for pickup":"accepted","picked up":"picked_up","picked":"picked_up","in transit":"in_transit","in transit rto":"returned","out for delivery":"in_transit","delivered":"delivered","returned":"returned","returned rto":"returned","rto delivered":"returned","cancelled":"failed","canceled":"failed","lost":"failed","damaged":"failed","undelivered":"failed"};
  return map[status]??null;
 }
