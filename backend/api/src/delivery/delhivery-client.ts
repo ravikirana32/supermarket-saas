@@ -107,8 +107,8 @@ export async function performDelhiveryNdrAction(tenantId:string,input:{waybill:s
  if(input.action==="reattempt"&&!["EOD-74","EOD-15","EOD-104","EOD-43","EOD-86","EOD-11","EOD-16","EOD-69","EOD-6","ST-108"].includes(statusCode))throw fail("DELHIVERY_NDR_REATTEMPT_STATUS_NOT_ALLOWED",409);
  if(input.action==="edit_details"&&!/pending|open/i.test(tracking.currentStatus))throw fail("DELHIVERY_NDR_EDIT_REQUIRES_PENDING_STATUS",409);
  if(input.action==="edit_details"&&![input.name,input.phone,input.address].some(v=>Boolean(v?.trim())))throw fail("DELHIVERY_NDR_EDIT_DETAILS_REQUIRED",422);
- if(input.phone&&!/^\\+?91?[- ]?0?[6-9]\\d{9}$/.test(input.phone.replace(/\\s/g,"")))throw fail("DELHIVERY_NDR_PHONE_INVALID",422);
- const payload={waybill:input.waybill,act:input.action==="reattempt"?"RE-ATTEMPT":"EDIT_DETAILS",...(input.name?{name:input.name.trim().slice(0,120)}:{}),...(input.phone?{phone:input.phone.trim()}:{}),...(input.address?{add:input.address.trim().slice(0,300)}:{})};
+ const phoneDigits=input.phone?.replace(/\D/g,"")??"";const normalizedPhone=phoneDigits.length===12&&phoneDigits.startsWith("91")?phoneDigits.slice(2):phoneDigits.length===11&&phoneDigits.startsWith("0")?phoneDigits.slice(1):phoneDigits;if(input.phone&&!/^[6-9]\d{9}$/.test(normalizedPhone))throw fail("DELHIVERY_NDR_PHONE_INVALID",422);
+ const payload={waybill:input.waybill,act:input.action==="reattempt"?"RE-ATTEMPT":"EDIT_DETAILS",...(input.name?{name:input.name.trim().slice(0,120)}:{}),...(input.phone?{phone:normalizedPhone}:{}),...(input.address?{add:input.address.trim().slice(0,300)}:{})};
  const response=await fetch(new URL("/api/p/update",origin(credentials.environment)),{method:"POST",headers:{authorization:"Token "+credentials.apiToken,accept:"application/json","content-type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
  if(!response.ok){await response.body?.cancel();throw fail("DELHIVERY_NDR_ACTION_FAILED",502);}
  const result=await boundedJson(response),uplId=String(result?.upl_id??result?.upload_id??result?.upload_wbn??"").trim();
