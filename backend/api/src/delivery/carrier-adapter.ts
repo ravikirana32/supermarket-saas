@@ -348,10 +348,10 @@ export async function refreshCarrierTracking(tenantId:string,storeId:string,ship
  return {shipmentId,trackingCode:row.trackingCode,eventCount:events.length};
 }
 export async function getCarrierLabel(tenantId:string,storeId:string,shipmentId:string){
- const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT carrier_code AS "carrierCode",label_url AS "labelUrl"
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT carrier_code AS "carrierCode",label_url AS "labelUrl",tracking_code AS "trackingCode"
   FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id`,
   {replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
- if(!rows.length||!rows[0].labelUrl)throw fail("CARRIER_LABEL_NOT_READY",404);
+ if(!rows.length||(!rows[0].labelUrl&&rows[0].carrierCode!=="delhivery"))throw fail("CARRIER_LABEL_NOT_READY",404);
  if(rows[0].carrierCode==="shiprocket"){
   const url=rows[0].labelUrl;
   if(!url)throw fail("CARRIER_LABEL_NOT_READY",404);
@@ -364,7 +364,7 @@ export async function getCarrierLabel(tenantId:string,storeId:string,shipmentId:
   return {bytes:Buffer.from(await readBoundedBytes(response,5*1024*1024)),contentType:type};
  }
  if(rows[0].carrierCode==="delhivery"){
-  const label=await downloadDelhiveryLabel(tenantId,String(rows[0].labelUrl));
+  const label=await downloadDelhiveryLabel(tenantId,String(rows[0].trackingCode));
   return label;
  }
  const c=config(tenantId,rows[0].carrierCode);if(!c.supportsLabels)throw fail("CARRIER_LABEL_UNSUPPORTED",422);
@@ -394,9 +394,14 @@ export function normalizeCarrierWebhook(tenantId:string,carrierCode:string,paylo
  const eventId=readCarrierField(payload,m.eventId),trackingCode=readCarrierField(payload,m.trackingCode),status=readCarrierField(payload,m.status),note=m.note?readCarrierField(payload,m.note):null;
  return {eventId:eventId==null?"":String(eventId),trackingCode:trackingCode==null?"":String(trackingCode),status:status==null?"":String(status),note:note==null?null:String(note)};
 }
+function mapDelhiveryStatus(value:string):string|null{
+ const status=value.trim().toLowerCase().replace(/[_-]+/g," ").replace(/\\s+/g," ");
+ const map:Record<string,string>={"manifested":"accepted","ready to ship":"accepted","ready for pickup":"accepted","picked up":"picked_up","picked":"picked_up","in transit":"in_transit","in transit rto":"returned","out for delivery":"in_transit","delivered":"delivered","returned":"returned","returned rto":"returned","rto delivered":"returned","cancelled":"failed","canceled":"failed","lost":"failed","damaged":"failed","undelivered":"failed"};
+ return map[status]??null;
+}
 export async function applyCarrierDeliveryWebhook(tenantId:string,carrierCode:string,input:{eventId:string;trackingCode:string;status:string;note?:string|null}){
- const normalized=carrierCode==="shiprocket"?mapShiprocketStatus(input.status):(config(tenantId,carrierCode).statusMap?.[input.status.trim().toLowerCase()]??input.status);
- if(carrierCode==="shiprocket"&&!normalized)return {ignored:true,outcome:"ignored_unknown_status"};
+ const normalized=carrierCode==="shiprocket"?mapShiprocketStatus(input.status):carrierCode==="delhivery"?mapDelhiveryStatus(input.status):(config(tenantId,carrierCode).statusMap?.[input.status.trim().toLowerCase()]??input.status);
+ if((carrierCode==="shiprocket"||carrierCode==="delhivery")&&!normalized)return {ignored:true,outcome:"ignored_unknown_status"};
  const {applyCarrierDeliveryWebhook:apply}=await import("./service.js");return apply(tenantId,carrierCode,{...input,status:normalized});
 }
 
