@@ -30,11 +30,13 @@ platformRouter.get("/platform/delivery/carrier-operations",requirePlatformPermis
   for(const tenant of tenants){
    const data=await sequelize.transaction(async transaction=>{
     await sequelize.query("SELECT set_config('app.tenant_id',:tenantId,true)",{replacements:{tenantId:tenant.id},transaction});
-    return sequelize.query<any>(`SELECT carrier_code AS "carrierCode",status,COALESCE(provider_status,'unknown') AS "providerStatus",COUNT(*)::int AS count,MAX(updated_at) AS "lastUpdated",COUNT(*) FILTER(WHERE status IN ('outcome_unknown','manual_review','failed'))::int AS "actionRequired",COUNT(*) FILTER(WHERE status='outcome_unknown')::int AS "unknownOutcomes" FROM delivery.carrier_shipments WHERE tenant_id=:tenantId GROUP BY carrier_code,status,COALESCE(provider_status,'unknown') ORDER BY carrier_code,status`,{replacements:{tenantId:tenant.id},type:QueryTypes.SELECT,transaction});
+    const shipments=await sequelize.query<any>(`SELECT carrier_code AS "carrierCode",status,COALESCE(provider_status,'unknown') AS "providerStatus",COUNT(*)::int AS count,MAX(updated_at) AS "lastUpdated",COUNT(*) FILTER(WHERE status IN ('outcome_unknown','manual_review','failed'))::int AS "actionRequired",COUNT(*) FILTER(WHERE status='outcome_unknown')::int AS "unknownOutcomes" FROM delivery.carrier_shipments WHERE tenant_id=:tenantId GROUP BY carrier_code,status,COALESCE(provider_status,'unknown') ORDER BY carrier_code,status`,{replacements:{tenantId:tenant.id},type:QueryTypes.SELECT,transaction});
+    const returnShipments=await sequelize.query<any>(`SELECT carrier_code AS "carrierCode",status,COALESCE(provider_status,'unknown') AS "providerStatus",COUNT(*)::int AS count,MAX(updated_at) AS "lastUpdated",COUNT(*) FILTER(WHERE status IN ('outcome_unknown','manual_review','failed'))::int AS "actionRequired" FROM delivery.carrier_return_shipments WHERE tenant_id=:tenantId GROUP BY carrier_code,status,COALESCE(provider_status,'unknown') ORDER BY carrier_code,status`,{replacements:{tenantId:tenant.id},type:QueryTypes.SELECT,transaction});
+    return {shipments,returnShipments};
    });
-   if(data.length)items.push({tenantId:tenant.id,tenantSlug:tenant.slug,tenantName:tenant.name,shipments:data});
+   if(data.shipments.length||data.returnShipments.length)items.push({tenantId:tenant.id,tenantSlug:tenant.slug,tenantName:tenant.name,shipments:data.shipments,returnShipments:data.returnShipments});
   }
-  const summary=items.reduce((acc,item)=>{for(const row of item.shipments){acc.total+=row.count;acc.actionRequired+=row.actionRequired;acc.unknownOutcomes+=row.unknownOutcomes;}return acc;},{total:0,actionRequired:0,unknownOutcomes:0});
+  const summary=items.reduce((acc,item)=>{for(const row of item.shipments){acc.total+=row.count;acc.actionRequired+=row.actionRequired;acc.unknownOutcomes+=row.unknownOutcomes;}for(const row of item.returnShipments){acc.returnPickupTotal+=row.count;acc.returnPickupActionRequired+=row.actionRequired;}return acc;},{total:0,actionRequired:0,unknownOutcomes:0,returnPickupTotal:0,returnPickupActionRequired:0});
   return res.json({data:{items,summary,tenantCount:tenants.length,tenantLimit:500,truncated:tenants.length===500}});
  }catch(e){return next(e);}
 });
