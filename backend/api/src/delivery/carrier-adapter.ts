@@ -92,6 +92,19 @@ export async function reconcileCarrierShipment(tenantId:string,storeId:string,sh
   });
   return {shipmentId,status:labelUrl?"label_ready":"created",providerOrderId:shipment.provider_order_id,providerShipmentId:shipment.provider_shipment_id,trackingCode:awb,courierName:courier,providerStatus,pickupRequestedAt,reconciled:true,retrySafe:false};
  }
+ if(shipment.carrier_code==="delhivery"){
+  const waybill=String(shipment.tracking_code??shipment.provider_shipment_id??"");
+  if(!/^\\d{8,20}$/.test(waybill))return {shipmentId,status:shipment.status,manualReview:true,retrySafe:false,reason:"DELHIVERY_WAYBILL_NOT_PERSISTED_PROVIDER_LOOKUP_REQUIRED"};
+  const tracking=await trackDelhiveryWaybill(tenantId,waybill,String(shipment.provider_channel_order_id??""));
+  if(!tracking.found)return {shipmentId,status:shipment.status,manualReview:true,retrySafe:false,reason:"DELHIVERY_TRACKING_NOT_FOUND"};
+  await withTenantTransaction(tenantId,async tx=>{
+   await sequelize.query("UPDATE delivery.carrier_shipments SET tracking_code=:waybill,provider_shipment_id=:waybill,provider_status=:providerStatus,status='tracking',last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",
+    {replacements:{waybill:tracking.waybill,providerStatus:tracking.currentStatus,t:tenantId,s:storeId,id:shipmentId},transaction:tx});
+   if(shipment.delivery_id)await sequelize.query("UPDATE delivery.deliveries SET tracking_code=:waybill,updated_at=now() WHERE tenant_id=:t AND id=:d",
+    {replacements:{waybill:tracking.waybill,t:tenantId,d:shipment.delivery_id},transaction:tx});
+  });
+  return {shipmentId,status:"tracking",trackingCode:tracking.waybill,providerStatus:tracking.currentStatus,reconciled:true,retrySafe:false};
+ }
  const operatorReview=shipment.status==="manual_review"&&allowManualReview;
  if(!["creating","outcome_unknown"].includes(shipment.status)&&!operatorReview)return {shipmentId,status:shipment.status,manualReview:true};
  const cfgRows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT carrier_code FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
@@ -316,6 +329,13 @@ export async function refreshCarrierTracking(tenantId:string,storeId:string,ship
   for(const event of events)await applyCarrierDeliveryWebhook(tenantId,"shiprocket",event);
   return {shipmentId,trackingCode:resolvedAwb||row.trackingCode,eventCount:events.length,currentStatus:trackingData.track_status??trackingData.current_status??null};
  }
+ if(row.carrierCode==="delhivery"){
+  if(!row.trackingCode)throw fail("DELHIVERY_TRACKING_IDENTIFIER_MISSING",409);
+  const result=await trackDelhiveryWaybill(tenantId,row.trackingCode);
+  if(!result.found)throw fail("DELHIVERY_TRACKING_NOT_FOUND",404);
+  for(const event of result.events)await applyCarrierDeliveryWebhook(tenantId,"delhivery",{eventId:event.eventId,trackingCode:result.waybill,status:event.status,note:event.note});
+  return {shipmentId,trackingCode:result.waybill,eventCount:result.events.length,currentStatus:result.currentStatus};
+ }
  const c=config(tenantId,row.carrierCode);if(!c.supportsTracking)throw fail("CARRIER_TRACKING_UNSUPPORTED",422);
  const result=await request(c,"shipments/"+encodeURIComponent(row.providerShipmentId)+"/tracking","GET");
  if(!result.ok)throw fail("CARRIER_TRACKING_LOOKUP_FAILED",502);
@@ -342,6 +362,10 @@ export async function getCarrierLabel(tenantId:string,storeId:string,shipmentId:
   const type=response.headers.get("content-type")??"";
   if(!["application/pdf","image/png","image/jpeg"].some(x=>type.includes(x)))throw fail("SHIPROCKET_LABEL_CONTENT_TYPE_INVALID",502);
   return {bytes:Buffer.from(await readBoundedBytes(response,5*1024*1024)),contentType:type};
+ }
+ if(rows[0].carrierCode==="delhivery"){
+  const label=await downloadDelhiveryLabel(tenantId,String(rows[0].labelUrl));
+  return label;
  }
  const c=config(tenantId,rows[0].carrierCode);if(!c.supportsLabels)throw fail("CARRIER_LABEL_UNSUPPORTED",422);
  const url=safeUrl(rows[0].labelUrl,c.baseUrl),response=await fetch(url,{headers:{authorization:"Bearer "+c.apiKey},signal:AbortSignal.timeout(15000)});
