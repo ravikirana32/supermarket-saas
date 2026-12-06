@@ -2,7 +2,7 @@ BEGIN;
 CREATE TABLE delivery.carrier_return_shipments(
  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id UUID NOT NULL,store_id UUID NOT NULL,
  return_request_id UUID NOT NULL,order_id UUID NOT NULL,carrier_code VARCHAR(60) NOT NULL DEFAULT 'delhivery' CHECK(carrier_code='delhivery'),
- idempotency_key VARCHAR(220) NOT NULL,status VARCHAR(32) NOT NULL
+ idempotency_key VARCHAR(220) NOT NULL,request_fingerprint CHAR(64) NOT NULL,status VARCHAR(32) NOT NULL
   CHECK(status IN ('creating','created','tracking','outcome_unknown','failed','delivered_to_warehouse','cancelled','manual_review')),
  provider_order_id VARCHAR(180),provider_shipment_id VARCHAR(180),tracking_code VARCHAR(80),provider_status VARCHAR(80),
  pickup_location VARCHAR(100) NOT NULL,package_weight_kg NUMERIC(10,3) NOT NULL CHECK(package_weight_kg>0 AND package_weight_kg<=1000),
