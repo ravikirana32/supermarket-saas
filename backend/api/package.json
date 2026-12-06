@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:p779-shiprocket-ndr-lifecycle": "node --test scripts/p779-shiprocket-ndr-lifecycle-contract.test.mjs",
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
