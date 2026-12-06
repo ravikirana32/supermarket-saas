@@ -93,7 +93,7 @@ export async function cancelDelhiveryWaybill(tenantId:string,waybill:string,orde
  const tracking=await trackDelhiveryWaybill(tenantId,waybill,orderReference);
  if(!tracking.found)throw fail("DELHIVERY_SHIPMENT_NOT_FOUND",404);
  const current=tracking.currentStatus.toLowerCase();
- if(/picked|dispatched|out for delivery|delivered|rto|returned|lost/.test(current))throw fail("DELHIVERY_CANCELLATION_NOT_ALLOWED_AFTER_PICKUP",409);
+ if(/picked|dispatched|out for delivery|delivered|cancelled|canceled|rto|returned|lost/.test(current))throw fail("DELHIVERY_CANCELLATION_NOT_ALLOWED_AFTER_PICKUP",409);
  const response=await fetch(new URL("/api/p/edit",origin(credentials.environment)),{method:"POST",headers:{authorization:"Token "+credentials.apiToken,accept:"application/json","content-type":"application/json"},body:JSON.stringify({waybill,cancellation:"true"}),signal:AbortSignal.timeout(15000)});
  if(!response.ok){await response.body?.cancel();throw fail("DELHIVERY_CANCELLATION_FAILED",502);}
  const payload=await boundedJson(response);
