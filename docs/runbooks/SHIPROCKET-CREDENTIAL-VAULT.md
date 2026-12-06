@@ -20,11 +20,15 @@ Do not commit the key, place it in frontend build variables, print it in logs, o
 6. Confirm the settings page reports the connection configured. Confirm API logs and responses contain no credential values.
 7. After all tenants are migrated and webhook delivery is verified, remove the corresponding legacy entries from `DELIVERY_SHIPROCKET_CREDENTIALS_JSON` and `DELIVERY_SHIPROCKET_WEBHOOK_SECRETS_JSON`.
 
+## Integration disable and webhook token rotation
+
+Store Admin supports disabling the Shiprocket integration. Disablement retains encrypted credentials for later re-enablement but blocks provider API authentication and webhook authentication. Re-enabling is performed by saving valid account credentials again with recent MFA. The webhook token can be rotated independently; the operation decrypts and re-encrypts the current account credential bundle and records an audit event.
+
 ## Key custody and recovery
 
 The database stores AES-256-GCM ciphertext, a random 12-byte nonce, and an authentication tag. The master key is not stored in the database. Back up the master key separately from database backups; loss of the key makes stored provider credentials unrecoverable. Restoring a database without its matching master key must be treated as an integration outage and credentials must be re-entered.
 
-Key rotation is not yet automated. Do not replace the key on a running deployment while encrypted credentials exist. A future rotation procedure must decrypt and re-encrypt all tenant records transactionally with a new key and verify every record before retiring the old key.
+Master-key rotation is not yet automated. Do not replace the key on a running deployment while encrypted credentials exist. A future rotation procedure must decrypt and re-encrypt all tenant records transactionally with a new key and verify every record before retiring the old key.
 
 ## Security behavior
 

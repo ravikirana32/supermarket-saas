@@ -29,7 +29,7 @@ const validNumber = (v: unknown, min = 0) => typeof v === "number" && Number.isF
 
 async function credentialsFor(tenantId: string): Promise<Credentials> {
   try { return await getShiprocketCredentials(tenantId); }
-  catch (error) { if (error instanceof Error && error.message === "SHIPROCKET_NOT_CONFIGURED") throw fail("SHIPROCKET_NOT_CONFIGURED",503); throw fail("SHIPROCKET_CREDENTIAL_VAULT_UNAVAILABLE",503); }
+  catch (error) { if (error instanceof Error && error.message === "SHIPROCKET_NOT_CONFIGURED") throw fail("SHIPROCKET_NOT_CONFIGURED",503); if (error instanceof Error && error.message === "SHIPROCKET_CREDENTIALS_DISABLED") throw fail("SHIPROCKET_CREDENTIALS_DISABLED",409); throw fail("SHIPROCKET_CREDENTIAL_VAULT_UNAVAILABLE",503); }
 }
 
 function credentialKey(tenantId: string, credentials: Credentials) {

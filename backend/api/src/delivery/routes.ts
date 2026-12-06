@@ -1,5 +1,5 @@
 import {Router} from "express";
-import {saveShiprocketCredentials,getShiprocketCredentialStatus,getShiprocketWebhookSecret} from "./credential-vault.js";
+import {saveShiprocketCredentials,getShiprocketCredentialStatus,getShiprocketWebhookSecret,rotateShiprocketWebhookSecret,disableShiprocketCredentials} from "./credential-vault.js";
 import {testShiprocketCredentials} from "./shiprocket-client.js";
 import {createHmac,timingSafeEqual} from "node:crypto";
 import {z} from "zod";
@@ -308,3 +308,6 @@ deliveryRouter.get("/stores/:storeId/carrier-shipments/:shipmentId/label/content
 deliveryRouter.get("/stores/:storeId/carrier-credentials/shiprocket",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{try{return res.json({data:await getShiprocketCredentialStatus(req.tenant!.tenantId)});}catch(e){return next(e);}});
 deliveryRouter.put("/stores/:storeId/carrier-credentials/shiprocket",resolveStoreContext,requireStorePermission("delivery.manage"),requireRecentMfa,async(req,res,next)=>{try{const p=z.object({email:z.string().email().max(254),password:z.string().min(1).max(512),webhookSecret:z.string().min(16).max(512).optional()}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await saveShiprocketCredentials(req.tenant!.tenantId,req.auth!.userId,p.data)});}catch(e){return next(e);}});
 deliveryRouter.post("/stores/:storeId/carrier-credentials/shiprocket/test",resolveStoreContext,requireStorePermission("delivery.manage"),requireRecentMfa,async(req,res,next)=>{try{const p=z.object({email:z.string().email().max(254),password:z.string().min(1).max(512)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await testShiprocketCredentials(p.data)});}catch(e){return next(e);}});
+
+deliveryRouter.post("/stores/:storeId/carrier-credentials/shiprocket/webhook-secret/rotate",resolveStoreContext,requireStorePermission("delivery.manage"),requireRecentMfa,async(req,res,next)=>{try{const p=z.object({webhookSecret:z.string().min(16).max(512)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await rotateShiprocketWebhookSecret(req.tenant!.tenantId,req.auth!.userId,p.data.webhookSecret)});}catch(e){return next(e);}});
+deliveryRouter.delete("/stores/:storeId/carrier-credentials/shiprocket",resolveStoreContext,requireStorePermission("delivery.manage"),requireRecentMfa,async(req,res,next)=>{try{return res.json({data:await disableShiprocketCredentials(req.tenant!.tenantId,req.auth!.userId)});}catch(e){return next(e);}});

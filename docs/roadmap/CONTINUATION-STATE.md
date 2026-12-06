@@ -1790,3 +1790,9 @@ Next product phase: P769
 - Shiprocket API authentication and webhook verification now read tenant vault credentials first. The browser only receives configured/last-updated metadata. Password and webhook token inputs are cleared after a successful save.
 - Added cryptographic contract tests for round-trip, tamper detection, invalid master key and unsupported ciphertext version. Tests are authored/registered, not executed. Do not deploy until DELIVERY_CREDENTIALS_ENCRYPTION_KEY is provisioned securely and migration is applied.
 - Follow-up fix preserves the existing webhook token when the account password is rotated without resubmitting it, and vault decryption failures fail closed. Outstanding: credential deletion/disable and explicit secret rotation workflow; controlled master-key rotation; validate tenant RLS, API build, Store Admin browser flow and Shiprocket sandbox. P769 remains IN PROGRESS; GAP-196/GAP-198 remain PARTIAL.
+
+
+## P769 — credential disable and webhook-token rotation
+- Added a tenant-controlled disable state for the Shiprocket integration. Disabled credentials are rejected before API token-cache use and webhook verification returns not-configured; encrypted credential material remains retained for safe re-enablement.
+- Added an audited webhook-token rotation endpoint that re-encrypts the existing account credentials with the new token. Store Admin now supports explicit token rotation and connection disable; both operations require recent MFA and delivery.manage.
+- Added migration/rollback for enabled/disabled metadata and source-contract coverage. Test authored and registered, not executed. API build, DB migration/RLS, MFA behavior, browser flow and provider webhook acceptance remain deferred. P769 remains IN PROGRESS; GAP-196/GAP-198 remain PARTIAL.

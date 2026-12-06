@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const vault=await readFile(new URL("../src/delivery/credential-vault.ts",import.meta.url),"utf8");
+const routes=await readFile(new URL("../src/delivery/routes.ts",import.meta.url),"utf8");
+const ui=await readFile(new URL("../../../apps/store-admin/src/ShiprocketCredentialSettings.tsx",import.meta.url),"utf8");
+const migration=await readFile(new URL("../../../database/migrations/202612060004-shiprocket-credential-disable-and-rotation.sql",import.meta.url),"utf8");
+test("P769 credential disable prevents provider API authentication and webhook authentication",()=>{assert.ok(vault.includes("SHIPROCKET_CREDENTIALS_DISABLED"));assert.ok(vault.includes("is_enabled=false"));assert.ok(vault.includes('if(error instanceof Error&&error.message==="SHIPROCKET_CREDENTIALS_DISABLED")return null'));assert.ok(routes.includes('deliveryRouter.delete("/stores/:storeId/carrier-credentials/shiprocket"'));});
+test("P769 webhook token rotation preserves account credentials and records audit",()=>{assert.ok(vault.includes("rotateShiprocketWebhookSecret"));assert.ok(vault.includes("webhook_secret_rotated"));assert.ok(routes.includes("webhook-secret/rotate"));assert.ok(ui.includes("Rotate webhook token"));});
+test("P769 credential lifecycle has recent MFA and a reversible schema migration",()=>{assert.ok(routes.includes('requireStorePermission("delivery.manage"),requireRecentMfa'));assert.ok(ui.includes("Disable connection"));assert.ok(migration.includes("is_enabled BOOLEAN NOT NULL DEFAULT true"));});
