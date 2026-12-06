@@ -65,7 +65,8 @@ export async function manifestDelhiveryShipment(tenantId:string,input:DelhiveryM
 }
 export async function createDelhiveryPickupRequest(tenantId:string,input:{pickupDate:string;pickupTime:string;pickupLocation:string;expectedPackageCount:number}){
  const credentials=await getDelhiveryCredentials(tenantId);
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.pickupDate)||!/^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$/.test(input.pickupTime)||!input.pickupLocation.trim()||!Number.isInteger(input.expectedPackageCount)||input.expectedPackageCount<1||input.expectedPackageCount>5000)throw fail("DELHIVERY_PICKUP_REQUEST_INVALID",422);
+ const pickupInstant=Date.parse(input.pickupDate+"T"+input.pickupTime+"+05:30");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(input.pickupDate)||!/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(input.pickupTime)||!Number.isFinite(pickupInstant)||pickupInstant<=Date.now()||!input.pickupLocation.trim()||!Number.isInteger(input.expectedPackageCount)||input.expectedPackageCount<1||input.expectedPackageCount>5000)throw fail("DELHIVERY_PICKUP_REQUEST_INVALID",422);
  const response=await fetch(new URL("/fm/request/new/",origin(credentials.environment)),{method:"POST",headers:{authorization:"Token "+credentials.apiToken,accept:"application/json","content-type":"application/json"},body:JSON.stringify({pickup_date:input.pickupDate,pickup_time:input.pickupTime,pickup_location:input.pickupLocation,expected_package_count:input.expectedPackageCount}),signal:AbortSignal.timeout(15000)});
  if(!response.ok){await response.body?.cancel();throw fail("DELHIVERY_PICKUP_REQUEST_FAILED",502);}
  const payload=await boundedJson(response),pickupId=String(payload?.pickup_id??payload?.pickupId??"").trim();
