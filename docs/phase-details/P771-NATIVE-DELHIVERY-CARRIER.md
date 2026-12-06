@@ -1,6 +1,6 @@
 # P771 — Native Delhivery B2C carrier integration
 
-Customer-facing tracking is included in the customer-mobile order detail; driver-mobile workflows remain unchanged because Delhivery performs the external carrier leg.
+Customer-facing tracking is included in customer-mobile, storefront web and marketplace order details; driver-mobile workflows remain unchanged because Delhivery performs the external carrier leg.
 
 ## Objective
 
