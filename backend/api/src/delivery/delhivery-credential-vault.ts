@@ -30,8 +30,8 @@ export async function getDelhiveryCredentials(tenantId:string):Promise<Delhivery
  if(!rows.length)throw fail("DELHIVERY_NOT_CONFIGURED",404);
  const row=rows[0];if(!row.is_enabled)throw fail("DELHIVERY_CREDENTIALS_DISABLED",409);
  const value=decryptProviderCredentials({version:row.ciphertext_version,keyId:row.key_id,nonce:row.nonce,tag:row.auth_tag,ciphertext:row.ciphertext});
- if(!value.password||!(value.email==="staging"||value.email==="production"))throw fail("DELHIVERY_CREDENTIAL_PAYLOAD_INVALID",500);
- return {apiToken:value.password,environment:value.email};
+ const metadata=JSON.parse(value.webhookSecret??"{}");if(!value.password||!(value.email==="staging"||value.email==="production")||typeof metadata.clientName!=="string"||typeof metadata.sellerGstTin!=="string")throw fail("DELHIVERY_CREDENTIAL_PAYLOAD_INVALID",500);
+ return {apiToken:value.password,environment:value.email,clientName:metadata.clientName,sellerGstTin:metadata.sellerGstTin};
 }
 export async function disableDelhiveryCredentials(tenantId:string,actorId:string){
  return withTenantTransaction(tenantId,async tx=>{
