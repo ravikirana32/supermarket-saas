@@ -4401,3 +4401,9 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Native Shiprocket tracking refresh now retrieves AWB tracking activities, generates stable event identities and feeds normalized provider updates into the existing append-only, idempotent carrier webhook application service.
 - Native webhook normalization accepts common nested Shiprocket event shapes, derives stable fallback event IDs and maps pickup, transit, delivery, RTO, cancellation and undelivered statuses. Unknown provider statuses are safely ignored rather than coerced.
 - Shiprocket label download enforces HTTPS, a provider-domain allowlist, allowed media types and a 5 MB response cap. Provider sandbox payload compatibility and full event delivery certification remain deferred. P769 remains open for Store Admin serviceability/rates and Superadmin operational monitoring.
+
+
+## P769 — Store Admin courier serviceability and selection increment
+- Added a tenant/store-authorized Shiprocket courier serviceability API using pickup/delivery postcodes, package weight and COD mode.
+- Store Admin now presents available courier names, rates and estimated delivery windows and allows the operator to select the provider courier ID for booking. Shipment rows expose Shiprocket provider order/shipment IDs, courier and provider status.
+- UI and route postcode validation were corrected to enforce six numeric digits. Actual provider rates and ETA remain dependent on tenant Shiprocket account eligibility and sandbox/live credentials. P769 remains open for Superadmin monitoring and end-to-end runtime/provider verification.

@@ -3628,3 +3628,8 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 - Native tracking refresh and webhook normalization now route carrier events into the existing tenant-scoped idempotent event application path. Status mapping covers pickup, transit, delivery, RTO, cancellation and undelivered cases; unknown statuses are ignored safely.
 - Label download is restricted to HTTPS Shiprocket hosts and bounded content types/size. Real Shiprocket webhook samples, provider sandbox verification, Store Admin serviceability/rate selection and Superadmin provider health remain open. Keep GAP-196 and GAP-198 PARTIAL.
 - Tests are authored and registered, not executed. Do not claim provider certification or full Section F closure.
+
+
+## P769 progress — Store Admin courier discovery
+- Store Admin can now request Shiprocket courier serviceability and compare available courier rates and estimated delivery windows, then select a courier ID for shipment booking. Provider order/shipment identifiers and courier status are visible in the shipment operations list.
+- Serviceability is protected by the existing delivery.manage permission and tenant/store context. Provider response availability is account- and route-dependent. Keep carrier integration gaps PARTIAL pending Superadmin operations and provider certification.
