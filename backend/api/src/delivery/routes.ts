@@ -8,7 +8,7 @@ import {resolveTenantContext} from "../tenancy/context.js";
 import {resolveStoreContext} from "../stores/middleware.js";
 import {requireStorePermission} from "../stores/authorization.js";
 import {requireTenantPermission} from "../tenancy/authorization.js";
-import {createCarrierShipment,listCarrierShipments,reconcileCarrierShipment,refreshCarrierTracking,getCarrierLabel,normalizeCarrierWebhook,applyCarrierDeliveryWebhook,getShiprocketCourierOptions} from "./carrier-adapter.js";
+import {createCarrierShipment,listCarrierShipments,reconcileCarrierShipment,refreshCarrierTracking,getCarrierLabel,normalizeCarrierWebhook,applyCarrierDeliveryWebhook,getShiprocketCourierOptions,cancelShiprocketCarrierShipment,listShiprocketNdrForStore,performShiprocketNdrAction} from "./carrier-adapter.js";
 import {createDriverInvitation,listDriverInvitations,revokeDriverInvitation,acceptDriverInvitation,listStoreDriverProfiles} from "./driver-onboarding-service.js";
 import {createDriverShiftTemplate,listDriverShiftTemplates,setDriverShiftTemplateStatus,generateDriverShiftAvailability} from "./driver-shift-template-service.js";
 import {createDriverShiftException,listDriverShiftExceptions,cancelDriverShiftException} from "./driver-shift-template-service.js";
@@ -79,9 +79,9 @@ deliveryRouter.get("/stores/:storeId/delivery/drivers/shift-templates",resolveSt
 });
 deliveryRouter.post("/stores/:storeId/delivery/drivers/:driverUserId/shift-templates",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{const id=z.string().uuid().safeParse(req.params.driverUserId),p=z.object({weekday:z.number().int().min(0).max(6),
-  startsAtLocal:z.string().regex(/^([01]\\d|2[0-3]):[0-5]\\d$/),endsAtLocal:z.string().regex(/^([01]\\d|2[0-3]):[0-5]\\d$/),
-  timezone:z.string().min(1).max(80),validFrom:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
-  validUntil:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).nullable().optional(),note:z.string().trim().max(240).nullable().optional()}).strict().safeParse(req.body);
+  startsAtLocal:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),endsAtLocal:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  timezone:z.string().min(1).max(80),validFrom:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  validUntil:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),note:z.string().trim().max(240).nullable().optional()}).strict().safeParse(req.body);
   if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});
   return res.status(201).json({data:await createDriverShiftTemplate(req.tenant!.tenantId,req.store!.id,req.auth!.userId,{...p.data,driverUserId:id.data,validUntil:p.data.validUntil??null,note:p.data.note??null})});
  }catch(e){return next(e);}
@@ -90,7 +90,7 @@ deliveryRouter.patch("/stores/:storeId/delivery/drivers/shift-templates/:templat
  try{const id=z.string().uuid().safeParse(req.params.templateId),p=z.object({status:z.enum(["active","paused"])}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});return res.json({data:await setDriverShiftTemplateStatus(req.tenant!.tenantId,req.store!.id,id.data,p.data.status)});}catch(e){return next(e);}
 });
 deliveryRouter.post("/stores/:storeId/delivery/drivers/shift-templates/generate",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
- try{const p=z.object({fromDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),toDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),driverUserId:z.string().uuid().nullable().optional()}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await generateDriverShiftAvailability(req.tenant!.tenantId,req.store!.id,req.auth!.userId,{...p.data,driverUserId:p.data.driverUserId??null})});}catch(e){return next(e);}
+ try{const p=z.object({fromDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),toDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),driverUserId:z.string().uuid().nullable().optional()}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await generateDriverShiftAvailability(req.tenant!.tenantId,req.store!.id,req.auth!.userId,{...p.data,driverUserId:p.data.driverUserId??null})});}catch(e){return next(e);}
 });
 
 
@@ -136,11 +136,11 @@ deliveryRouter.delete("/stores/:storeId/delivery/recurring-holiday-templates/:te
  try{const id=z.string().uuid().safeParse(req.params.templateId);if(!id.success)return res.status(400).json({error:"INVALID_RECURRING_HOLIDAY_TEMPLATE_ID"});return res.json({data:await deleteDeliveryRecurringHolidayTemplate(req.tenant!.tenantId,req.store!.id,id.data)});}catch(e){return next(e);}
 });
 deliveryRouter.get("/stores/:storeId/delivery/special-hours",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
- try{const p=z.object({fromDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),toDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/)}).strict().safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});if(p.data.toDate<p.data.fromDate)return res.status(400).json({error:"INVALID_SPECIAL_HOURS_RANGE"});return res.json({data:await listDeliverySpecialHours(req.tenant!.tenantId,req.store!.id,p.data.fromDate,p.data.toDate)});}catch(e){return next(e);}
+ try{const p=z.object({fromDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),toDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)}).strict().safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR"});if(p.data.toDate<p.data.fromDate)return res.status(400).json({error:"INVALID_SPECIAL_HOURS_RANGE"});return res.json({data:await listDeliverySpecialHours(req.tenant!.tenantId,req.store!.id,p.data.fromDate,p.data.toDate)});}catch(e){return next(e);}
 });
 deliveryRouter.post("/stores/:storeId/delivery/special-hours",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{
-  const p=z.object({specialDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),isClosed:z.boolean(),opensAtLocal:z.string().regex(/^([01]\\d|2[0-3]):[0-5]\\d$/).nullable().optional(),closesAtLocal:z.string().regex(/^([01]\\d|2[0-3]):[0-5]\\d$/).nullable().optional(),capacityOverride:z.number().int().min(1).max(1000).nullable().optional(),reason:z.string().trim().max(240).nullable().optional()}).strict().superRefine((v,ctx)=>{if(v.isClosed){if(v.opensAtLocal||v.closesAtLocal)ctx.addIssue({code:z.ZodIssueCode.custom,path:["opensAtLocal"],message:"Closed days must not include hours"});}else if(!v.opensAtLocal||!v.closesAtLocal||v.closesAtLocal<=v.opensAtLocal)ctx.addIssue({code:z.ZodIssueCode.custom,path:["closesAtLocal"],message:"Open special hours require a valid start and end"});}).safeParse(req.body);
+  const p=z.object({specialDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),isClosed:z.boolean(),opensAtLocal:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),closesAtLocal:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),capacityOverride:z.number().int().min(1).max(1000).nullable().optional(),reason:z.string().trim().max(240).nullable().optional()}).strict().superRefine((v,ctx)=>{if(v.isClosed){if(v.opensAtLocal||v.closesAtLocal)ctx.addIssue({code:z.ZodIssueCode.custom,path:["opensAtLocal"],message:"Closed days must not include hours"});}else if(!v.opensAtLocal||!v.closesAtLocal||v.closesAtLocal<=v.opensAtLocal)ctx.addIssue({code:z.ZodIssueCode.custom,path:["closesAtLocal"],message:"Open special hours require a valid start and end"});}).safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await upsertDeliverySpecialHours(req.tenant!.tenantId,req.store!.id,req.auth!.userId,p.data)});
  }catch(e){return next(e);}
@@ -165,14 +165,14 @@ deliveryRouter.post("/stores/:storeId/delivery/blackout-dates",resolveStoreConte
 });
 deliveryRouter.post("/stores/:storeId/delivery/blackout-dates/import-feed",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{
-  const p=z.object({providerCode:z.string().trim().regex(/^[A-Za-z0-9_-]{2,60}$/),fromDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),toDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/)}).strict().safeParse(req.body);
+  const p=z.object({providerCode:z.string().trim().regex(/^[A-Za-z0-9_-]{2,60}$/),fromDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),toDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   return res.status(201).json({data:await importDeliveryHolidayFeed(req.tenant!.tenantId,req.store!.id,req.auth!.userId,p.data)});
  }catch(e){return next(e);}
 });
 deliveryRouter.post("/stores/:storeId/delivery/blackout-dates/import",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{
  try{
-  const p=z.object({entries:z.array(z.object({blackoutDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),reason:z.string().trim().max(240).nullable().optional()}).strict()).min(1).max(500)}).strict().safeParse(req.body);
+  const p=z.object({entries:z.array(z.object({blackoutDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),reason:z.string().trim().max(240).nullable().optional()}).strict()).min(1).max(500)}).strict().safeParse(req.body);
   if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});
   const dates=p.data.entries.map(x=>x.blackoutDate);if(new Set(dates).size!==dates.length)return res.status(400).json({error:"DUPLICATE_BLACKOUT_DATES"});
   return res.status(201).json({data:await importDeliveryBlackoutDates(req.tenant!.tenantId,req.store!.id,req.auth!.userId,p.data.entries)});
@@ -311,3 +311,7 @@ deliveryRouter.post("/stores/:storeId/carrier-credentials/shiprocket/test",resol
 
 deliveryRouter.post("/stores/:storeId/carrier-credentials/shiprocket/webhook-secret/rotate",resolveStoreContext,requireStorePermission("delivery.manage"),requireRecentMfa,async(req,res,next)=>{try{const p=z.object({webhookSecret:z.string().min(16).max(512)}).strict().safeParse(req.body);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await rotateShiprocketWebhookSecret(req.tenant!.tenantId,req.auth!.userId,p.data.webhookSecret)});}catch(e){return next(e);}});
 deliveryRouter.delete("/stores/:storeId/carrier-credentials/shiprocket",resolveStoreContext,requireStorePermission("delivery.manage"),requireRecentMfa,async(req,res,next)=>{try{return res.json({data:await disableShiprocketCredentials(req.tenant!.tenantId,req.auth!.userId)});}catch(e){return next(e);}});
+
+deliveryRouter.get("/stores/:storeId/carrier-ndr",resolveStoreContext,requireStorePermission("delivery.manage"),async(req,res,next)=>{try{const p=z.object({page:z.coerce.number().int().min(1).max(10000).default(1),perPage:z.coerce.number().int().min(1).max(100).default(50),search:z.string().trim().min(1).max(80).optional()}).strict().safeParse(req.query);if(!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.error.flatten()});return res.json({data:await listShiprocketNdrForStore(req.tenant!.tenantId,req.store!.id,p.data)});}catch(e){return next(e);}});
+deliveryRouter.post("/stores/:storeId/carrier-shipments/:shipmentId/cancel",resolveStoreContext,requireStorePermission("delivery.manage"),requireRecentMfa,async(req,res,next)=>{try{const id=z.string().uuid().safeParse(req.params.shipmentId),p=z.object({reason:z.string().trim().min(10).max(500),confirmed:z.literal(true),idempotencyKey:z.string().uuid()}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.json({data:await cancelShiprocketCarrierShipment(req.tenant!.tenantId,req.store!.id,id.data,req.auth!.userId,p.data)});}catch(e){return next(e);}});
+deliveryRouter.post("/stores/:storeId/carrier-shipments/:shipmentId/ndr-action",resolveStoreContext,requireStorePermission("delivery.manage"),requireRecentMfa,async(req,res,next)=>{try{const id=z.string().uuid().safeParse(req.params.shipmentId),p=z.object({action:z.enum(["re-attempt","return"]),comments:z.string().trim().min(10).max(500),confirmReturn:z.boolean().default(false),idempotencyKey:z.string().uuid(),phone:z.string().regex(/^\+?[0-9]{8,15}$/).optional(),address1:z.string().trim().min(2).max(200).optional(),address2:z.string().trim().min(2).max(200).optional(),deferredDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()}).strict().safeParse(req.body);if(!id.success||!p.success)return res.status(400).json({error:"VALIDATION_ERROR",details:p.success?undefined:p.error.flatten()});return res.json({data:await performShiprocketNdrAction(req.tenant!.tenantId,req.store!.id,id.data,req.auth!.userId,p.data)});}catch(e){return next(e);}});

@@ -41,6 +41,7 @@ async function parseResponse(response: Response): Promise<ShiprocketEnvelope> {
   if (Number.isFinite(length) && length > RESPONSE_LIMIT) throw fail("SHIPROCKET_RESPONSE_TOO_LARGE");
   const raw = await response.text();
   if (raw.length > RESPONSE_LIMIT) throw fail("SHIPROCKET_RESPONSE_TOO_LARGE");
+  if (!raw.trim() && response.ok) return {};
   let body: any;
   try { body = JSON.parse(raw); } catch { throw fail("SHIPROCKET_RESPONSE_INVALID_JSON"); }
   if (!body || typeof body !== "object" || Array.isArray(body)) throw fail("SHIPROCKET_RESPONSE_INVALID");
@@ -205,3 +206,8 @@ export async function trackShiprocketShipment(tenantId: string, shipmentId: numb
   if (!Number.isInteger(shipmentId) || shipmentId <= 0) throw fail("SHIPROCKET_TRACKING_SHIPMENT_INVALID", 422);
   return call(tenantId, "/v1/external/courier/track/shipment/" + shipmentId, "GET");
 }
+
+export async function cancelShiprocketShipmentByAwb(tenantId:string,awb:string){if(!validText(awb,80))throw fail("SHIPROCKET_CANCEL_AWB_INVALID",422);return call(tenantId,"/v1/external/orders/cancel/shipment/awbs","POST",{awbs:[awb.trim()]});}
+export async function listShiprocketNdr(tenantId:string,input:{page:number;perPage:number;from?:string;to?:string;search?:string}){if(!Number.isInteger(input.page)||input.page<1||input.page>10000||!Number.isInteger(input.perPage)||input.perPage<1||input.perPage>100||((input.from!==undefined)&&!/^\d{4}-\d{2}-\d{2}$/.test(input.from))||((input.to!==undefined)&&!/^\d{4}-\d{2}-\d{2}$/.test(input.to))||(input.search!==undefined&&!validText(input.search,80)))throw fail("SHIPROCKET_NDR_QUERY_INVALID",422);const q=new URLSearchParams({page:String(input.page),per_page:String(input.perPage)});if(input.from)q.set("from",input.from);if(input.to)q.set("to",input.to);if(input.search)q.set("search",input.search.trim());return call(tenantId,"/v1/external/ndr/all?"+q.toString(),"GET");}
+export async function getShiprocketNdrDetails(tenantId:string,awb:string){if(!validText(awb,80))throw fail("SHIPROCKET_NDR_AWB_INVALID",422);return call(tenantId,"/v1/external/ndr/"+encodeURIComponent(awb.trim()),"GET");}
+export async function actShiprocketNdr(tenantId:string,awb:string,input:{action:"re-attempt"|"return";comments:string;phone?:string;address1?:string;address2?:string;deferredDate?:string}){if(!validText(awb,80)||!validText(input.comments,500)||input.comments.trim().length<10||!["re-attempt","return"].includes(input.action)||(input.phone!==undefined&&!/^\\+?[0-9]{8,15}$/.test(input.phone))||(input.address1!==undefined&&!validText(input.address1,200))||(input.address2!==undefined&&!validText(input.address2,200))||(input.deferredDate!==undefined&&!/^\d{4}-\d{2}-\d{2}$/.test(input.deferredDate)))throw fail("SHIPROCKET_NDR_ACTION_INVALID",422);return call(tenantId,"/v1/external/ndr/"+encodeURIComponent(awb.trim())+"/action","POST",{action:input.action,comments:input.comments.trim(),...(input.phone?{phone:input.phone}:{}),...(input.address1?{address1:input.address1}:{}),...(input.address2?{address2:input.address2}:{}),...(input.deferredDate?{deferred_date:input.deferredDate}:{})});}

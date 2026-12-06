@@ -321,7 +321,8 @@
     "test:p769-shiprocket-serviceability-ui": "node --test scripts/p769-shiprocket-serviceability-ui.test.mjs",
     "test:p769-shiprocket-superadmin-monitoring": "node --test scripts/p769-shiprocket-superadmin-monitoring.test.mjs",
     "test:p769-shiprocket-credential-vault": "vitest run src/delivery/credential-vault.test.ts",
-    "test:p769-shiprocket-credential-lifecycle": "node --test scripts/p769-shiprocket-credential-lifecycle.test.mjs"
+    "test:p769-shiprocket-credential-lifecycle": "node --test scripts/p769-shiprocket-credential-lifecycle.test.mjs",
+    "test:p769-shiprocket-ndr-cancellation": "node --test scripts/p769-shiprocket-ndr-cancellation.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -42,3 +42,10 @@ Master-key rotation is not yet automated. Do not replace the key on a running de
 ## Acceptance still required
 
 Run API typecheck/build and the credential-vault Vitest suite, apply and roll back the migration in a disposable PostgreSQL environment, test two-tenant RLS isolation, test MFA denial/approval, verify no secrets in browser/network responses, and certify login, webhook and shipment lifecycle against Shiprocket sandbox. These checks have not been executed by this source-only change.
+
+
+## Shipment cancellation and NDR/RTO operator safety
+
+- Shipment cancellation is allowed only before Shiprocket reports Out for Pickup or later movement/delivery/RTO states. The application performs a provider detail lookup before submitting cancellation. Shiprocket cancellation is asynchronous; the local state records a cancellation request, not a final cancellation confirmation.
+- NDR listing is filtered to AWBs belonging to the selected store. Store Admin exposes only re-attempt and return-to-origin. RTO requires explicit confirmation and an operator comment. Fake-attempt is intentionally not exposed until proof-audio/image handling is implemented and reviewed.
+- Each carrier action requires recent MFA and an idempotency key and is retained in the tenant-scoped carrier shipment action history. Review provider tracking/webhook events before treating a cancellation or RTO request as completed.
