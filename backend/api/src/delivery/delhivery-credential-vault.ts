@@ -44,7 +44,6 @@ export async function disableDelhiveryCredentials(tenantId:string,actorId:string
 }
 
 export async function getDelhiveryWebhookSecret(tenantId:string):Promise<string|null>{
- const credentials=await getDelhiveryCredentials(tenantId);
  const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT key_id,ciphertext_version,nonce,auth_tag,ciphertext FROM tenant.integration_credentials WHERE tenant_id=:t AND provider_code='delhivery' AND is_enabled=true`,{replacements:{t:tenantId},type:QueryTypes.SELECT,transaction:tx}));
  if(!rows.length)return null;
  const value=decryptProviderCredentials({version:rows[0].ciphertext_version,keyId:rows[0].key_id,nonce:rows[0].nonce,tag:rows[0].auth_tag,ciphertext:rows[0].ciphertext});
