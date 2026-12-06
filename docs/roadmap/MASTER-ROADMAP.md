@@ -3056,3 +3056,11 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - A different Platform Operations/Security operator must complete recent MFA and approve. Approval recomputes the proof under parent-user and per-tenant RLS context; any changed delivery, provider reference or carrier shipment blocks release.
 - Successful approval atomically marks the parent run cancelled (returning queued child fulfilment to store-level dispatch) and appends immutable platform and marketplace run events. Superadmin now has request and independent-approval UI.
 - Tests authored and registered, not executed. PostgreSQL migration/RLS/concurrency, API build and Superadmin browser acceptance remain owner-deferred. GAP-198 remains PARTIAL pending provider certification and exceptional release acceptance.
+
+
+## P771 — Native Delhivery B2C carrier integration (in progress on working branch)
+- Added a tenant-encrypted Delhivery credential vault using the existing AES-256-GCM keyring, with staging/production token separation, exact client identity, seller GSTIN, disable controls and one-time scan-push token rotation.
+- Added native B2C pincode serviceability, form-encoded shipment manifestation, HSN/GSTIN/e-waybill validation, waybill persistence, tracking, PDF label retrieval, warehouse pickup requests, pre-pickup cancellation, supported NDR actions and tenant-authenticated scan-push webhooks.
+- Connected Store Admin credential and shipment workflows, customer-mobile and storefront web external carrier/AWB tracking, and Superadmin carrier recovery/monitoring. Added provider pickup/action reference persistence and rollback.
+- Delhivery multi-HSN values are serialized one per order unit as a comma-separated HSN string and require staging-account acceptance. Deferred-delivery NDR is guarded by first-pending-scan availability and the six-day provider limit; asynchronous UPL results can be polled and correlated. Provider account-side webhook registration and live staging certification remain owner acceptance.
+- P771 source tests are authored and registered but not executed. API build, migrations/RLS, browser acceptance and provider certification remain deferred. P771 is not merged or complete; final main delivery must be one squash commit.

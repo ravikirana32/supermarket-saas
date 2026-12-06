@@ -328,7 +328,9 @@
     "test:p769-shiprocket-exchange-carrier": "node --test scripts/p769-shiprocket-exchange-carrier.test.mjs",
     "test:p769-shiprocket-key-rotation": "node --test scripts/p769-shiprocket-key-rotation.test.mjs",
     "test:p769-shiprocket-ambiguous-order-recovery": "node --test scripts/p769-shiprocket-ambiguous-order-recovery.test.mjs",
-    "test:p769-shiprocket-carrier-settlement": "node --test scripts/p769-shiprocket-carrier-settlement.test.mjs"
+    "test:p769-shiprocket-carrier-settlement": "node --test scripts/p769-shiprocket-carrier-settlement.test.mjs",
+    "test:p771-delhivery-client": "vitest run src/delivery/delhivery-client.test.ts",
+    "test:p771-delhivery-credential-vault": "vitest run src/delivery/delhivery-credential-vault.test.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
