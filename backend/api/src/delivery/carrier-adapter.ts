@@ -85,7 +85,7 @@ export async function reconcileCarrierShipment(tenantId:string,storeId:string,sh
    labelUrl=label.labelUrl;
   }
   await withTenantTransaction(tenantId,async tx=>{
-   await sequelize.query("UPDATE delivery.carrier_shipments SET tracking_code=:awb,courier_name=:courier,provider_status=:providerStatus,label_url=COALESCE(:label,label_url),pickup_requested_at=COALESCE(pickup_requested_at,:pickupAt),status=CASE WHEN :awb<>'' AND COALESCE(:label,label_url) IS NOT NULL THEN 'label_ready' WHEN :awb<>'' THEN 'created' ELSE status END,last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",
+   await sequelize.query("UPDATE delivery.carrier_shipments SET tracking_code=:awb,courier_name=:courier,provider_status=:providerStatus,label_url=COALESCE(:label,label_url),pickup_requested_at=COALESCE(pickup_requested_at,:pickupAt),status=CASE WHEN :awb<>'' AND COALESCE(:label,label_url) IS NOT NULL THEN 'label_ready' WHEN :awb<>'' THEN 'created' ELSE status END,last_error=NULL,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id AND COALESCE(provider_status,'') NOT IN ('ndr_action_started','ndr_action_outcome_unknown','ndr_reattempt_requested','ndr_deferred','ndr_details_update_requested','pickup_request_started','pickup_request_outcome_unknown')",
     {replacements:{awb,courier,providerStatus,label:labelUrl,pickupAt:pickupRequestedAt,t:tenantId,s:storeId,id:shipmentId},transaction:tx});
    if(shipment.delivery_id&&awb)await sequelize.query("UPDATE delivery.deliveries SET tracking_code=:awb,updated_at=now() WHERE tenant_id=:t AND id=:d",
     {replacements:{awb,t:tenantId,d:shipment.delivery_id},transaction:tx});
