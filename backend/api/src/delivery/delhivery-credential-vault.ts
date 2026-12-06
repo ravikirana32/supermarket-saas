@@ -1,3 +1,4 @@
+import {randomBytes} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
@@ -9,7 +10,7 @@ const fail=(code:string,statusCode=409)=>Object.assign(new Error(code),{statusCo
 function valid(value:any):value is DelhiveryCredentials{return !!value&&typeof value.apiToken==="string"&&value.apiToken.trim().length>=12&&value.apiToken.length<=512&&(value.environment==="staging"||value.environment==="production")&&typeof value.clientName==="string"&&value.clientName.trim().length>=2&&value.clientName.trim().length<=120&&typeof value.sellerGstTin==="string"&&/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(value.sellerGstTin.trim().toUpperCase());}
 export async function saveDelhiveryCredentials(tenantId:string,actorId:string,value:DelhiveryCredentials){
  if(!valid(value))throw fail("DELHIVERY_CREDENTIALS_INVALID",422);
- const encrypted=encryptProviderCredentials({email:value.environment,password:value.apiToken,webhookSecret:JSON.stringify({clientName:value.clientName.trim(),sellerGstTin:value.sellerGstTin.trim().toUpperCase()})});
+ const webhookSecret=randomBytes(32).toString("hex");const encrypted=encryptProviderCredentials({email:value.environment,password:value.apiToken,webhookSecret:JSON.stringify({clientName:value.clientName.trim(),sellerGstTin:value.sellerGstTin.trim().toUpperCase(),webhookSecret})});
  await withTenantTransaction(tenantId,async tx=>{
   await sequelize.query(`INSERT INTO tenant.integration_credentials(tenant_id,provider_code,ciphertext_version,key_id,nonce,auth_tag,ciphertext,configured_by,is_enabled,disabled_at,disabled_by,updated_at)
    VALUES(:t,'delhivery',:v,:keyId,:n,:tag,:c,:u,true,NULL,NULL,now())
@@ -17,7 +18,7 @@ export async function saveDelhiveryCredentials(tenantId:string,actorId:string,va
    {replacements:{t:tenantId,v:encrypted.version,keyId:encrypted.keyId,n:encrypted.nonce,tag:encrypted.tag,c:encrypted.ciphertext,u:actorId},transaction:tx});
   await sequelize.query(`INSERT INTO tenant.integration_credential_events(tenant_id,provider_code,action,actor_id,created_at) VALUES(:t,'delhivery','credentials_saved',:u,now())`,{replacements:{t:tenantId,u:actorId},transaction:tx});
  });
- return {providerCode:"delhivery",configured:true,enabled:true,environment:value.environment,clientName:value.clientName.trim(),sellerGstTinMasked:value.sellerGstTin.slice(0,2)+"********"+value.sellerGstTin.slice(-3),keyId:encrypted.keyId,updatedAt:new Date().toISOString()};
+ return {providerCode:"delhivery",configured:true,enabled:true,environment:value.environment,clientName:value.clientName.trim(),sellerGstTinMasked:value.sellerGstTin.slice(0,2)+"********"+value.sellerGstTin.slice(-3),webhookSecret,keyId:encrypted.keyId,updatedAt:new Date().toISOString()};
 }
 export async function getDelhiveryCredentialStatus(tenantId:string){
  const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT configured_by,updated_at,is_enabled,key_id,ciphertext_version,nonce,auth_tag,ciphertext FROM tenant.integration_credentials WHERE tenant_id=:t AND provider_code='delhivery'`,{replacements:{t:tenantId},type:QueryTypes.SELECT,transaction:tx}));
@@ -40,4 +41,21 @@ export async function disableDelhiveryCredentials(tenantId:string,actorId:string
   await sequelize.query(`INSERT INTO tenant.integration_credential_events(tenant_id,provider_code,action,actor_id,created_at) VALUES(:t,'delhivery','credentials_disabled',:u,now())`,{replacements:{t:tenantId,u:actorId},transaction:tx});
   return {providerCode:"delhivery",configured:true,enabled:false,disabledAt:new Date().toISOString()};
  });
+}
+
+export async function getDelhiveryWebhookSecret(tenantId:string):Promise<string|null>{
+ const credentials=await getDelhiveryCredentials(tenantId);
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT key_id,ciphertext_version,nonce,auth_tag,ciphertext FROM tenant.integration_credentials WHERE tenant_id=:t AND provider_code='delhivery' AND is_enabled=true`,{replacements:{t:tenantId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)return null;
+ const value=decryptProviderCredentials({version:rows[0].ciphertext_version,keyId:rows[0].key_id,nonce:rows[0].nonce,tag:rows[0].auth_tag,ciphertext:rows[0].ciphertext});
+ const metadata=JSON.parse(value.webhookSecret??"{}");return typeof metadata.webhookSecret==="string"?metadata.webhookSecret:null;
+}
+export async function rotateDelhiveryWebhookSecret(tenantId:string,actorId:string){
+ const current=await getDelhiveryCredentials(tenantId),webhookSecret=randomBytes(32).toString("hex");
+ const encrypted=encryptProviderCredentials({email:current.environment,password:current.apiToken,webhookSecret:JSON.stringify({clientName:current.clientName,sellerGstTin:current.sellerGstTin,webhookSecret})});
+ await withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query(`UPDATE tenant.integration_credentials SET ciphertext_version=:v,key_id=:keyId,nonce=:n,auth_tag=:tag,ciphertext=:c,configured_by=:u,updated_at=now() WHERE tenant_id=:t AND provider_code='delhivery' AND is_enabled=true`,{replacements:{t:tenantId,v:encrypted.version,keyId:encrypted.keyId,n:encrypted.nonce,tag:encrypted.tag,c:encrypted.ciphertext,u:actorId},transaction:tx});
+  await sequelize.query(`INSERT INTO tenant.integration_credential_events(tenant_id,provider_code,action,actor_id,created_at) VALUES(:t,'delhivery','webhook_secret_rotated',:u,now())`,{replacements:{t:tenantId,u:actorId},transaction:tx});
+ });
+ return {configured:true,webhookSecret,rotatedAt:new Date().toISOString()};
 }
