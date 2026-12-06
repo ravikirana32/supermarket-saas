@@ -601,7 +601,7 @@ export async function requestDelhiveryPickupForShipment(tenantId:string,storeId:
   return {shipmentId,status:"pickup_requested",pickupId:result.pickupId,shipmentCount:group.shipments.length,shipmentIds:group.shipments.map((item:any)=>item.id)};
  }catch(error){
   for(const actionId of actionIds)await finishCarrierAction(tenantId,actionId,"failed",undefined,error instanceof Error?error.message.slice(0,120):"DELHIVERY_PICKUP_REQUEST_FAILED");
-  if(requestStarted)  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE delivery.carrier_shipments SET provider_status='pickup_request_outcome_unknown',updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=ANY(:shipmentIds::uuid[])`,{replacements:{t:tenantId,s:storeId,shipmentIds:group.shipments.map((item:any)=>item.id)},transaction:tx}));
+  if(requestStarted)  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE delivery.carrier_shipments SET provider_status='pickup_request_outcome_unknown',updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id IN (:shipmentIds)`,{replacements:{t:tenantId,s:storeId,shipmentIds:group.shipments.map((item:any)=>item.id)},transaction:tx}));
   throw error;
  }
 }
