@@ -625,7 +625,7 @@ export async function performDelhiveryCarrierNdrAction(tenantId:string,storeId:s
  if(rows[0].carrier_code!=="delhivery"||!rows[0].tracking_code)throw fail("DELHIVERY_NDR_SHIPMENT_REQUIRED",409);
  const actionCode=input.action==="defer_delivery"?"ndr_defer":"ndr_"+input.action;const actionId=await beginCarrierAction(tenantId,storeId,shipmentId,actorId,actionCode,input);
  try{
-  const result=await performDelhiveryNdrAction(tenantId,{waybill:String(rows[0].tracking_code),action:input.action,name:input.name,phone:input.phone,address:input.address});
+  const result=await performDelhiveryNdrAction(tenantId,{waybill:String(rows[0].tracking_code),action:input.action,name:input.name,phone:input.phone,address:input.address,deferredDate:input.deferredDate});
   await finishCarrierAction(tenantId,actionId,"accepted",result);
   await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE delivery.carrier_shipment_actions SET provider_action_id=:providerActionId WHERE tenant_id=:t AND id=:actionId`,{replacements:{providerActionId:result.providerActionId,t:tenantId,actionId},transaction:tx}));
   await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE delivery.carrier_shipments SET provider_status=:status,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id`,{replacements:{status:input.action==="reattempt"?"ndr_reattempt_requested":input.action==="defer_delivery"?"ndr_deferred":"ndr_details_update_requested",t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
