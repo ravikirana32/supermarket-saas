@@ -237,7 +237,7 @@ export async function refreshCarrierTracking(tenantId:string,storeId:string,ship
    const status=String(event.status??event.activity??event["sr-status-label"]??"unknown");
    const note=String(event.activity??event.location??event["sr-status-label"]??status).slice(0,500);
    const occurred=String(event.date??event.datetime??event.created_at??index);
-   const eventId=String(event.id??createHash("sha256").update([row.trackingCode,status,occurred,note].join("|")).digest("hex"));
+   const eventId=String(event.id??createHash("sha256").update([resolvedAwb||row.trackingCode,status,occurred,note].join("|")).digest("hex"));
    return {eventId,trackingCode:resolvedAwb||row.trackingCode,status,note};
   });
   for(const event of events)await applyCarrierDeliveryWebhook(tenantId,"shiprocket",event);
