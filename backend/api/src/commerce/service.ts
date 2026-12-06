@@ -1048,7 +1048,10 @@ export async function getCustomerOrder(tenantId:string,userId:string,orderId:str
    const deliveryEvents=await sequelize.query<any>(`SELECT event_type,to_status,note,occurred_at AS "occurredAt"
     FROM delivery.delivery_events WHERE tenant_id=:tenantId AND delivery_id=:deliveryId ORDER BY occurred_at`,
     {replacements:{tenantId,deliveryId:deliveryRows[0].id},type:QueryTypes.SELECT,transaction:tx});
-   delivery={...deliveryRows[0],events:deliveryEvents};
+   const carrierRows=await sequelize.query<any>(`SELECT carrier_code AS "carrierCode",status AS "carrierBookingStatus",provider_status AS "providerStatus",tracking_code AS "carrierTrackingCode",pickup_requested_at AS "pickupRequestedAt"
+    FROM delivery.carrier_shipments WHERE tenant_id=:tenantId AND delivery_id=:deliveryId ORDER BY updated_at DESC,id DESC LIMIT 1`,
+    {replacements:{tenantId,deliveryId:deliveryRows[0].id},type:QueryTypes.SELECT,transaction:tx});
+   delivery={...deliveryRows[0],...(carrierRows[0]??{}),events:deliveryEvents};
   }
   return {order:rows[0],lines,events,delivery};
  });
