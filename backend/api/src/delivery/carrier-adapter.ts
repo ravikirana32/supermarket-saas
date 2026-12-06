@@ -338,6 +338,7 @@ export async function refreshCarrierTracking(tenantId:string,storeId:string,ship
   if(!row.trackingCode)throw fail("DELHIVERY_TRACKING_IDENTIFIER_MISSING",409);
   const result=await trackDelhiveryWaybill(tenantId,row.trackingCode);
   if(!result.found)throw fail("DELHIVERY_TRACKING_NOT_FOUND",404);
+  await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_status=:providerStatus,updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",{replacements:{providerStatus:result.currentStatus,t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
   for(const event of result.events)await applyCarrierDeliveryWebhook(tenantId,"delhivery",{eventId:event.eventId,trackingCode:result.waybill,status:event.status,note:event.note});
   return {shipmentId,trackingCode:result.waybill,eventCount:result.events.length,currentStatus:result.currentStatus};
  }
