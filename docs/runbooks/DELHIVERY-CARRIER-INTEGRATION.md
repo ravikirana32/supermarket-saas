@@ -69,7 +69,7 @@ Before booking:
 - For shipment value above ₹50,000, provide the 12-digit e-waybill number.
 - Package weight and dimensions must be accurate.
 
-The current connector deliberately fails closed for orders containing multiple distinct HSN codes because the provider's public B2C contract does not unambiguously specify how multiple codes are serialized in the single `hsn_code` field. Do not bypass this guard or invent a delimiter; confirm the supported representation with Delhivery before extending it.
+The connector serializes one HSN code per order unit as a comma-separated `hsn_code` string, based on Delhivery's documented allowance for multiple HSN codes when quantity is greater than one. Confirm this representation against the merchant's staging account before production; do not change the field mapping without provider confirmation.
 
 An ambiguous manifestation result is marked `outcome_unknown`. The system does not blindly manifest the order again. If the waybill was not persisted, an operator must investigate the Delhivery account before any manual recovery. A known waybill can be reconciled through tracking.
 
