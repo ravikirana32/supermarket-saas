@@ -2,7 +2,7 @@ import {createHash} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
-import {createShiprocketOrder,assignShiprocketAwb,requestShiprocketPickup,generateShiprocketLabel,trackShiprocketAwb,ShiprocketOrderInput} from "./shiprocket-client.js";
+import {createShiprocketOrder,assignShiprocketAwb,requestShiprocketPickup,generateShiprocketLabel,trackShiprocketAwb,checkShiprocketServiceability,ShiprocketOrderInput} from "./shiprocket-client.js";
 
 const fail=(code:string,statusCode=409)=>Object.assign(new Error(code),{statusCode});
 type CarrierConfig={baseUrl:string;apiKey:string;supportsShipmentCreate:boolean;supportsTracking:boolean;supportsLabels:boolean;supportsIdempotencyKey?:boolean;shipmentLookupPath?:string;statusMap?:Record<string,string>;webhookFieldMap?:{eventId:string;trackingCode:string;status:string;note?:string};headers?:Record<string,string>};
@@ -69,6 +69,9 @@ export async function reconcileCarrierShipment(tenantId:string,storeId:string,sh
   if(shipment.exchange_fulfilment_id)await sequelize.query("UPDATE commerce.order_exchange_replacement_fulfilments SET carrier_code=:carrier,tracking_code=:tracking,status='shipped',dispatched_at=COALESCE(dispatched_at,now()),updated_at=now() WHERE tenant_id=:t AND id=:id",{replacements:{carrier:String(cfgRows[0]?.carrier_code??""),tracking,t:tenantId,id:shipment.exchange_fulfilment_id},transaction:tx});
  });
  return {shipmentId,providerShipmentId:providerId,trackingCode:tracking,labelUrl:label,status:label?"label_ready":"created",reconciled:true};
+}
+export async function getShiprocketCourierOptions(tenantId:string,input:{pickupPostcode:string;deliveryPostcode:string;weight:number;cod:boolean;declaredValue?:number}){
+ return checkShiprocketServiceability(tenantId,input);
 }
 export type CarrierPackageDetails={weightKg:number;lengthCm:number;widthCm:number;heightCm:number;pickupLocation:string;courierId:number|null};
 export async function createCarrierShipment(tenantId:string,storeId:string,deliveryId:string,carrierCode:string,actorId:string,packageDetails:CarrierPackageDetails){
@@ -368,7 +371,7 @@ export async function createExchangeReplacementCarrierShipment(tenantId:string,s
 
 export async function listCarrierShipments(tenantId:string,storeId:string){
  return withTenantTransaction(tenantId,async tx=>sequelize.query<any>(`SELECT s.id,s.delivery_id AS "deliveryId",s.carrier_code AS "carrierCode",s.status,
-  s.provider_shipment_id AS "providerShipmentId",s.tracking_code AS "trackingCode",(s.label_url IS NOT NULL) AS "hasLabel",
+  s.provider_order_id AS "providerOrderId",s.provider_shipment_id AS "providerShipmentId",s.provider_status AS "providerStatus",s.courier_name AS "courierName",s.pickup_requested_at AS "pickupRequestedAt",s.tracking_code AS "trackingCode",(s.label_url IS NOT NULL) AS "hasLabel",
   s.attempts,s.last_error AS "lastError",s.last_http_status AS "lastHttpStatus",s.package_weight_kg AS "packageWeightKg",s.package_length_cm AS "packageLengthCm",s.package_width_cm AS "packageWidthCm",s.package_height_cm AS "packageHeightCm",s.pickup_location AS "pickupLocation",s.courier_id AS "courierId",s.created_at AS "createdAt",s.updated_at AS "updatedAt",
   d.status AS "deliveryStatus",o.order_number AS "orderNumber"
   FROM delivery.carrier_shipments s
