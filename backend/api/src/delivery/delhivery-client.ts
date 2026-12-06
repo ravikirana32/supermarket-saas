@@ -116,3 +116,15 @@ export async function performDelhiveryNdrAction(tenantId:string,input:{waybill:s
  if(!uplId||result?.success===false)throw fail("DELHIVERY_NDR_ACTION_RESPONSE_INVALID",502);
  return {waybill:input.waybill,action:input.action,providerActionId:uplId,status:"submitted",providerResponse:result};
 }
+
+export async function getDelhiveryNdrActionStatus(tenantId:string,providerActionId:string){
+ if(!/^UPL[A-Za-z0-9_-]{6,80}$/.test(providerActionId))throw fail("DELHIVERY_NDR_PROVIDER_ACTION_ID_INVALID",422);
+ const credentials=await getDelhiveryCredentials(tenantId),url=new URL("/api/cmu/get_bulk_upl",origin(credentials.environment));
+ url.searchParams.set("UPL",providerActionId);url.searchParams.set("verbose","true");
+ const response=await fetch(url,{headers:{authorization:"Token "+credentials.apiToken,accept:"application/json"},signal:AbortSignal.timeout(15000)});
+ if(!response.ok){await response.body?.cancel();throw fail("DELHIVERY_NDR_STATUS_REQUEST_FAILED",502);}
+ const payload=await boundedJson(response);
+ const success=Array.isArray(payload?.success_wbns)?payload.success_wbns:[];
+ const failed=Array.isArray(payload?.failed_wbns)?payload.failed_wbns:[];
+ return {providerActionId,status:String(payload?.status??"unknown"),remark:String(payload?.remark??""),success,failed,completed:success.length+failed.length>0,providerResponse:payload};
+}
