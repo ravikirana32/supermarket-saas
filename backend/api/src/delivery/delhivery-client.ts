@@ -85,3 +85,17 @@ export async function downloadDelhiveryLabel(tenantId:string,waybill:string){
  try{while(true){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>5*1024*1024){await reader.cancel();throw fail("DELHIVERY_LABEL_TOO_LARGE",502);}chunks.push(part.value);}}finally{reader.releaseLock();}
  return {bytes:Buffer.concat(chunks.map(x=>Buffer.from(x))),contentType};
 }
+
+export async function cancelDelhiveryWaybill(tenantId:string,waybill:string,orderReference?:string){
+ const credentials=await getDelhiveryCredentials(tenantId);
+ const tracking=await trackDelhiveryWaybill(tenantId,waybill,orderReference);
+ if(!tracking.found)throw fail("DELHIVERY_SHIPMENT_NOT_FOUND",404);
+ const current=tracking.currentStatus.toLowerCase();
+ if(/picked|dispatched|out for delivery|delivered|rto|returned|lost/.test(current))throw fail("DELHIVERY_CANCELLATION_NOT_ALLOWED_AFTER_PICKUP",409);
+ const response=await fetch(new URL("/api/p/edit",origin(credentials.environment)),{method:"POST",headers:{authorization:"Token "+credentials.apiToken,accept:"application/json","content-type":"application/json"},body:JSON.stringify({waybill,cancellation:"true"}),signal:AbortSignal.timeout(15000)});
+ if(!response.ok){await response.body?.cancel();throw fail("DELHIVERY_CANCELLATION_FAILED",502);}
+ const payload=await boundedJson(response);
+ const status=String(payload?.status??payload?.Status??"").toLowerCase();
+ if(payload?.success===false||status==="failure"||payload?.error)throw fail("DELHIVERY_CANCELLATION_REJECTED",409);
+ return {waybill,status:"cancellation_requested",providerResponse:payload};
+}
