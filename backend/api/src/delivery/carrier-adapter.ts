@@ -396,7 +396,6 @@ export function normalizeCarrierWebhook(tenantId:string,carrierCode:string,paylo
   const shipment=payload?.Shipment??payload,status=shipment?.Status??{};
   const trackingCode=String(shipment?.AWB??shipment?.waybill??"");
   const statusText=String(status?.Status??shipment?.status??"");
-  const occurred=String(status?.StatusDateTime??shipment?.StatusDateTime??"");
   const eventId=createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   return {eventId,trackingCode,status:statusText,note:String(status?.Instructions??status?.StatusLocation??"").slice(0,500)};
  }
