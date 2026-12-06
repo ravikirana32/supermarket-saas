@@ -1,0 +1,43 @@
+import {QueryTypes} from "sequelize";
+import {sequelize} from "../db/index.js";
+import {withTenantTransaction} from "../tenancy/context.js";
+import {encryptProviderCredentials,decryptProviderCredentials} from "./credential-vault.js";
+
+export type DelhiveryEnvironment="staging"|"production";
+export type DelhiveryCredentials={apiToken:string;environment:DelhiveryEnvironment};
+const fail=(code:string,statusCode=409)=>Object.assign(new Error(code),{statusCode});
+function valid(value:any):value is DelhiveryCredentials{return !!value&&typeof value.apiToken==="string"&&value.apiToken.trim().length>=12&&value.apiToken.length<=512&&(value.environment==="staging"||value.environment==="production");}
+export async function saveDelhiveryCredentials(tenantId:string,actorId:string,value:DelhiveryCredentials){
+ if(!valid(value))throw fail("DELHIVERY_CREDENTIALS_INVALID",422);
+ const encrypted=encryptProviderCredentials({email:value.environment,password:value.apiToken});
+ await withTenantTransaction(tenantId,async tx=>{
+  await sequelize.query(`INSERT INTO tenant.integration_credentials(tenant_id,provider_code,ciphertext_version,key_id,nonce,auth_tag,ciphertext,configured_by,is_enabled,disabled_at,disabled_by,updated_at)
+   VALUES(:t,'delhivery',:v,:keyId,:n,:tag,:c,:u,true,NULL,NULL,now())
+   ON CONFLICT(tenant_id,provider_code) DO UPDATE SET ciphertext_version=EXCLUDED.ciphertext_version,key_id=EXCLUDED.key_id,nonce=EXCLUDED.nonce,auth_tag=EXCLUDED.auth_tag,ciphertext=EXCLUDED.ciphertext,configured_by=EXCLUDED.configured_by,is_enabled=true,disabled_at=NULL,disabled_by=NULL,updated_at=now()`,
+   {replacements:{t:tenantId,v:encrypted.version,keyId:encrypted.keyId,n:encrypted.nonce,tag:encrypted.tag,c:encrypted.ciphertext,u:actorId},transaction:tx});
+  await sequelize.query(`INSERT INTO tenant.integration_credential_events(tenant_id,provider_code,action,actor_id,created_at) VALUES(:t,'delhivery','credentials_saved',:u,now())`,{replacements:{t:tenantId,u:actorId},transaction:tx});
+ });
+ return {providerCode:"delhivery",configured:true,enabled:true,environment:value.environment,keyId:encrypted.keyId,updatedAt:new Date().toISOString()};
+}
+export async function getDelhiveryCredentialStatus(tenantId:string){
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT configured_by,updated_at,is_enabled,key_id,ciphertext_version,nonce,auth_tag,ciphertext FROM tenant.integration_credentials WHERE tenant_id=:t AND provider_code='delhivery'`,{replacements:{t:tenantId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)return {providerCode:"delhivery",configured:false,enabled:false,environment:null,updatedAt:null};
+ const row=rows[0],value=decryptProviderCredentials({version:row.ciphertext_version,keyId:row.key_id,nonce:row.nonce,tag:row.auth_tag,ciphertext:row.ciphertext});
+ return {providerCode:"delhivery",configured:true,enabled:Boolean(row.is_enabled),environment:value.email as DelhiveryEnvironment,keyId:row.key_id,updatedAt:row.updated_at,configuredBy:row.configured_by};
+}
+export async function getDelhiveryCredentials(tenantId:string):Promise<DelhiveryCredentials>{
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT is_enabled,key_id,ciphertext_version,nonce,auth_tag,ciphertext FROM tenant.integration_credentials WHERE tenant_id=:t AND provider_code='delhivery'`,{replacements:{t:tenantId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)throw fail("DELHIVERY_NOT_CONFIGURED",404);
+ const row=rows[0];if(!row.is_enabled)throw fail("DELHIVERY_CREDENTIALS_DISABLED",409);
+ const value=decryptProviderCredentials({version:row.ciphertext_version,keyId:row.key_id,nonce:row.nonce,tag:row.auth_tag,ciphertext:row.ciphertext});
+ if(!value.password||!(value.email==="staging"||value.email==="production"))throw fail("DELHIVERY_CREDENTIAL_PAYLOAD_INVALID",500);
+ return {apiToken:value.password,environment:value.email};
+}
+export async function disableDelhiveryCredentials(tenantId:string,actorId:string){
+ return withTenantTransaction(tenantId,async tx=>{
+  const rows=await sequelize.query<any>(`UPDATE tenant.integration_credentials SET is_enabled=false,disabled_at=now(),disabled_by=:u,updated_at=now() WHERE tenant_id=:t AND provider_code='delhivery' AND is_enabled=true RETURNING provider_code`,{replacements:{t:tenantId,u:actorId},type:QueryTypes.SELECT,transaction:tx});
+  if(!rows.length)throw fail("DELHIVERY_NOT_CONFIGURED_OR_ALREADY_DISABLED",409);
+  await sequelize.query(`INSERT INTO tenant.integration_credential_events(tenant_id,provider_code,action,actor_id,created_at) VALUES(:t,'delhivery','credentials_disabled',:u,now())`,{replacements:{t:tenantId,u:actorId},transaction:tx});
+  return {providerCode:"delhivery",configured:true,enabled:false,disabledAt:new Date().toISOString()};
+ });
+}
