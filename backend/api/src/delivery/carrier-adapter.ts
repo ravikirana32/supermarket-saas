@@ -2,7 +2,7 @@ import {createHash} from "node:crypto";
 import {QueryTypes} from "sequelize";
 import {sequelize} from "../db/index.js";
 import {withTenantTransaction} from "../tenancy/context.js";
-import {createShiprocketOrder,assignShiprocketAwb,requestShiprocketPickup,generateShiprocketLabel,trackShiprocketAwb,trackShiprocketShipment,getShiprocketShipmentDetails,checkShiprocketServiceability,mapShiprocketOrder,listShiprocketNdr,getShiprocketNdrDetails,actShiprocketNdr,cancelShiprocketShipmentByAwb,ShiprocketOrderInput} from "./shiprocket-client.js";
+import {createShiprocketOrder,assignShiprocketAwb,requestShiprocketPickup,generateShiprocketLabel,trackShiprocketAwb,trackShiprocketShipment,getShiprocketShipmentDetails,checkShiprocketServiceability,mapShiprocketOrder,findShiprocketOrderByChannelOrderId,listShiprocketNdr,getShiprocketNdrDetails,actShiprocketNdr,cancelShiprocketShipmentByAwb,ShiprocketOrderInput} from "./shiprocket-client.js";
 
 const fail=(code:string,statusCode=409)=>Object.assign(new Error(code),{statusCode});
 type CarrierConfig={baseUrl:string;apiKey:string;supportsShipmentCreate:boolean;supportsTracking:boolean;supportsLabels:boolean;supportsIdempotencyKey?:boolean;shipmentLookupPath?:string;statusMap?:Record<string,string>;webhookFieldMap?:{eventId:string;trackingCode:string;status:string;note?:string};headers?:Record<string,string>};
@@ -46,11 +46,20 @@ async function request(c:CarrierConfig,path:string,method:"POST"|"GET",body?:unk
  return {status:response.status,ok:response.ok,ambiguous:ambiguousCarrierStatus(response.status),data};
 }
 export async function reconcileCarrierShipment(tenantId:string,storeId:string,shipmentId:string,allowManualReview=false){
- const row=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,delivery_id,exchange_fulfilment_id,carrier_code,status,idempotency_key,provider_order_id,provider_shipment_id,tracking_code,courier_id,pickup_requested_at FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
+ const row=await withTenantTransaction(tenantId,tx=>sequelize.query<any>("SELECT id,delivery_id,exchange_fulfilment_id,carrier_code,status,idempotency_key,provider_order_id,provider_shipment_id,provider_channel_order_id,tracking_code,courier_id,pickup_requested_at FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE",{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
  if(!row.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);
  const shipment=row[0];if(["created","label_ready","tracking"].includes(shipment.status))return {shipmentId,status:shipment.status,providerShipmentId:shipment.provider_shipment_id,replayed:true};
  if(shipment.carrier_code==="shiprocket"){
-  if(!shipment.provider_shipment_id)return {shipmentId,status:shipment.status,providerOrderId:shipment.provider_order_id??null,providerShipmentId:null,manualReview:true,retrySafe:false,reason:"SHIPROCKET_PROVIDER_SHIPMENT_ID_UNKNOWN"};
+  if(!shipment.provider_shipment_id){
+   if(!shipment.provider_channel_order_id)return {shipmentId,status:shipment.status,providerOrderId:shipment.provider_order_id??null,providerShipmentId:null,manualReview:true,retrySafe:false,reason:"SHIPROCKET_PROVIDER_REFERENCE_MISSING"};
+   const matches=await findShiprocketOrderByChannelOrderId(tenantId,String(shipment.provider_channel_order_id));
+   if(matches.length!==1||!matches[0].providerOrderId||!matches[0].providerShipmentId)return {shipmentId,status:shipment.status,providerOrderId:shipment.provider_order_id??null,providerShipmentId:null,manualReview:true,retrySafe:false,reason:matches.length>1?"SHIPROCKET_CHANNEL_ORDER_REFERENCE_NOT_UNIQUE":"SHIPROCKET_ORDER_LOOKUP_NOT_CONFIRMED"};
+   const found=matches[0];
+   if(found.channelOrderId!==String(shipment.provider_channel_order_id)||shipment.provider_order_id&&String(shipment.provider_order_id)!==found.providerOrderId)throw fail("SHIPROCKET_CHANNEL_ORDER_IDENTITY_MISMATCH",409);
+   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_order_id=:orderId,provider_shipment_id=:shipmentId,tracking_code=COALESCE(NULLIF(:tracking,''),tracking_code),provider_status='order_recovered_by_channel_reference',updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id",
+    {replacements:{orderId:found.providerOrderId,shipmentId:found.providerShipmentId,tracking:found.trackingCode,t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
+   shipment.provider_order_id=found.providerOrderId;shipment.provider_shipment_id=found.providerShipmentId;if(found.trackingCode)shipment.tracking_code=found.trackingCode;
+  }
   const details=await getShiprocketShipmentDetails(tenantId,Number(shipment.provider_shipment_id));
   const data=details.data??details;
   if(String(data.id??"")!==String(shipment.provider_shipment_id)||String(data.order_id??"")!==String(shipment.provider_order_id??""))
@@ -168,7 +177,12 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    subTotal:Number(BigInt(String(d.subtotalMinor??"0")))/100,
    length:packageDetails.lengthCm,breadth:packageDetails.widthCm,height:packageDetails.heightCm,weight:packageDetails.weightKg
   };
+  let requestStarted=false;
   try{
+   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_channel_order_id=:channelOrderId,provider_status='order_create_requested',updated_at=now() WHERE tenant_id=:t AND id=:id",
+    {replacements:{channelOrderId:input.orderId,t:tenantId,id:claim.shipment.id},transaction:tx}));
+   mapShiprocketOrder(input);
+   requestStarted=true;
    const order=await createShiprocketOrder(tenantId,input);
    await withTenantTransaction(tenantId,tx=>sequelize.query(
     "UPDATE delivery.carrier_shipments SET provider_order_id=:orderId,provider_shipment_id=:shipmentId,provider_status='order_created',updated_at=now() WHERE tenant_id=:t AND id=:id",
@@ -193,8 +207,8 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
     trackingCode:awb.awb,courierName:awb.courierName,labelUrl,status:labelUrl?"label_ready":"created"};
   }catch(error:any){
    await withTenantTransaction(tenantId,tx=>sequelize.query(
-    "UPDATE delivery.carrier_shipments SET status='outcome_unknown',last_error=:error,updated_at=now() WHERE tenant_id=:t AND id=:id",
-    {replacements:{error:String(error?.message??"SHIPROCKET_BOOKING_FAILED").slice(0,100),t:tenantId,id:claim.shipment.id},transaction:tx}));
+    "UPDATE delivery.carrier_shipments SET status=:status,last_error=:error,updated_at=now() WHERE tenant_id=:t AND id=:id",
+    {replacements:{status:requestStarted?"outcome_unknown":"failed",error:String(error?.message??"SHIPROCKET_BOOKING_FAILED").slice(0,100),t:tenantId,id:claim.shipment.id},transaction:tx}));
    throw error;
   }
  }
@@ -388,6 +402,8 @@ export async function createExchangeReplacementCarrierShipment(tenantId:string,s
     billingCustomerName:name,billingAddress:addressLine,billingCity:city,billingPincode:postcode,billingState:state,billingCountry:"India",
     billingEmail:String(f.customerEmail??""),billingPhone:phone,shippingIsBilling:true,orderItems,paymentMethod:"Prepaid",
     subTotal:Number(BigInt(String(f.replacementValueMinor??"0")))/100,length:packageDetails!.lengthCm,breadth:packageDetails!.widthCm,height:packageDetails!.heightCm,weight:packageDetails!.weightKg};
+   await withTenantTransaction(tenantId,tx=>sequelize.query("UPDATE delivery.carrier_shipments SET provider_channel_order_id=:channelOrderId,provider_status='order_create_requested',updated_at=now() WHERE tenant_id=:t AND id=:id",
+    {replacements:{channelOrderId:input.orderId,t:tenantId,id:claim.shipment.id},transaction:tx}));
    mapShiprocketOrder(input);
    requestStarted=true;
    const order=await createShiprocketOrder(tenantId,input);
@@ -456,7 +472,7 @@ export async function createExchangeReplacementCarrierShipment(tenantId:string,s
 
 export async function listCarrierShipments(tenantId:string,storeId:string){
  return withTenantTransaction(tenantId,async tx=>sequelize.query<any>(`SELECT s.id,s.delivery_id AS "deliveryId",s.carrier_code AS "carrierCode",s.status,
-  s.provider_order_id AS "providerOrderId",s.provider_shipment_id AS "providerShipmentId",s.provider_status AS "providerStatus",s.courier_name AS "courierName",s.pickup_requested_at AS "pickupRequestedAt",s.tracking_code AS "trackingCode",(s.label_url IS NOT NULL) AS "hasLabel",
+  s.provider_order_id AS "providerOrderId",s.provider_shipment_id AS "providerShipmentId",s.provider_channel_order_id AS "providerChannelOrderId",s.provider_status AS "providerStatus",s.courier_name AS "courierName",s.pickup_requested_at AS "pickupRequestedAt",s.tracking_code AS "trackingCode",(s.label_url IS NOT NULL) AS "hasLabel",
   s.attempts,s.last_error AS "lastError",s.last_http_status AS "lastHttpStatus",s.package_weight_kg AS "packageWeightKg",s.package_length_cm AS "packageLengthCm",s.package_width_cm AS "packageWidthCm",s.package_height_cm AS "packageHeightCm",s.pickup_location AS "pickupLocation",s.courier_id AS "courierId",s.created_at AS "createdAt",s.updated_at AS "updatedAt",
   (SELECT COALESCE(jsonb_agg(jsonb_build_object('actionCode',a.action_code,'status',a.status,'reason',a.reason,'createdAt',a.created_at) ORDER BY a.created_at DESC),'[]'::jsonb) FROM delivery.carrier_shipment_actions a WHERE a.tenant_id=s.tenant_id AND a.carrier_shipment_id=s.id) AS actions,
   d.status AS "deliveryStatus",o.order_number AS "orderNumber"

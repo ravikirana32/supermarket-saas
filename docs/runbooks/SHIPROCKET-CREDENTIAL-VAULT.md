@@ -55,3 +55,8 @@ Run API typecheck/build and the credential-vault Vitest suite, apply and roll ba
 
 Platform Operations and Platform Security users with the separate `platform.delivery.carriers.manage` permission can reconcile a Shiprocket shipment only when its provider shipment ID is already persisted. The action requires recent MFA and an operator reason and is recorded in the platform audit log. A shipment whose Shiprocket order-create outcome is unknown and has no provider shipment ID must remain under manual provider-account investigation; do not retry order creation automatically.
 
+
+
+## Ambiguous order-create recovery
+
+For each Shiprocket booking, the application persists the exact channel order reference before making the provider order-create request. If the request outcome is ambiguous and no provider shipment ID was stored, the reconciliation flow searches Shiprocket orders using the channel-order reference filter. It accepts a result only when exactly one order matches the exact channel order ID and both provider order and shipment identifiers are present. It then verifies the shipment/order identity and resumes AWB, pickup and label repair. Zero, multiple or incomplete matches remain in manual review; the system must never create another provider order merely because the first lookup returned no result.

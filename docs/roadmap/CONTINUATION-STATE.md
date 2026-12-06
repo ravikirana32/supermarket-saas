@@ -1823,3 +1823,9 @@ Next product phase: P769
 - Added a versioned AES-256-GCM keyring using DELIVERY_CREDENTIALS_ENCRYPTION_KEYS_JSON and DELIVERY_CREDENTIALS_ENCRYPTION_ACTIVE_KEY_ID, retaining backward compatibility with the original v1 DELIVERY_CREDENTIALS_ENCRYPTION_KEY configuration.
 - Added tenant-transactional re-encryption with row locking, stored key IDs, audit events and a recent-MFA-protected Store Admin action. Existing credentials can be decrypted with their recorded key ID and re-encrypted under the active key without changing account/webhook secrets.
 - Added migration/rollback, multi-key crypto tests and an operator rotation runbook. Tests authored, not executed. API build, DB migration/RLS and two-key deployment rollout remain deferred. P769 remains IN PROGRESS; GAP-196/GAP-198 remain PARTIAL.
+
+
+## P769 — Shiprocket channel-reference recovery
+- The provider channel order reference is persisted before Shiprocket order creation for both normal deliveries and exchange replacements. Reconciliation uses the documented orders filter by channel_order_id to recover the provider order and shipment IDs after an ambiguous create response.
+- Exact-one-match, identity and required-ID checks are enforced before resuming AWB/pickup/label repair. Zero/multiple/incomplete matches remain manual review and do not trigger a second create request. Store Admin and Superadmin can reconcile by channel reference; platform recovery remains MFA-protected and audited.
+- Migration/rollback and source-contract tests are included. Tests authored, not executed. Shiprocket sandbox response-shape/indexing validation, API build and PostgreSQL/RLS verification remain deferred. P769 remains IN PROGRESS; GAP-196/GAP-198 remain PARTIAL.
