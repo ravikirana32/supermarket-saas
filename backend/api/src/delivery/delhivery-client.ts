@@ -44,9 +44,9 @@ export async function trackDelhiveryWaybill(tenantId:string,waybill:string,order
  const scans=Array.isArray(shipment?.Scans)?shipment.Scans:[];
  const events=scans.slice(0,100).map((scan:any,index:number)=>{
   const detail=scan?.ScanDetail??scan;
-  return {eventId:String(detail?.Scan??detail?.ScanDateTime??index)+"|"+String(detail?.ScanDateTime??""),status:String(detail?.Scan??detail?.Status??"unknown").slice(0,80),note:String(detail?.Instructions??detail?.ScannedLocation??"").slice(0,500),occurredAt:detail?.ScanDateTime??null,location:detail?.ScannedLocation??null};
+  return {eventId:String(detail?.Scan??detail?.ScanDateTime??index)+"|"+String(detail?.ScanDateTime??""),status:String(detail?.Scan??detail?.Status??"unknown").slice(0,80),note:String(detail?.Instructions??detail?.ScannedLocation??"").slice(0,500),occurredAt:detail?.ScanDateTime??null,location:detail?.ScannedLocation??null,nslCode:String(detail?.NSLCode??detail?.StatusCode??"")};
  });
- return {found:true,waybill:String(shipment?.AWB??waybill),orderReference:shipment?.ReferenceNo??orderReference??null,currentStatus:String(shipment?.Status?.Status??shipment?.Status??"unknown").slice(0,80),statusCode:String(shipment?.NSLCode??shipment?.Status?.StatusCode??""),events};
+ const deferCodes=["EOD-74","EOD-15","EOD-11","EOD-3","EOD-16","EOD-6","ST-108"];const pendingDates=events.filter((event:any)=>deferCodes.includes(event.nslCode)&&event.occurredAt).map((event:any)=>String(event.occurredAt).slice(0,10)).sort();\n return {found:true,waybill:String(shipment?.AWB??waybill),orderReference:shipment?.ReferenceNo??orderReference??null,currentStatus:String(shipment?.Status?.Status??shipment?.Status??"unknown").slice(0,80),statusCode:String(shipment?.NSLCode??shipment?.Status?.StatusCode??""),firstPendingDate:pendingDates[0]??null,events};
 }
 
 export type DelhiveryManifestInput={clientName:string;pickupLocation:string;sellerName:string;sellerGstTin:string;ewaybill?:string;orderId:string;orderDate:string;name:string;address:string;city:string;state:string;pincode:string;phone:string;country:string;paymentMode:"Prepaid"|"COD";codAmount:number;totalAmount:number;productsDescription:string;quantity:number;weightGrams:number;lengthCm:number;widthCm:number;heightCm:number;hsnCode:string;invoiceReference:string};
@@ -101,15 +101,15 @@ export async function cancelDelhiveryWaybill(tenantId:string,waybill:string,orde
  return {waybill,status:"cancellation_requested",providerResponse:payload};
 }
 
-export async function performDelhiveryNdrAction(tenantId:string,input:{waybill:string;action:"reattempt"|"edit_details";name?:string;phone?:string;address?:string}){
+export async function performDelhiveryNdrAction(tenantId:string,input:{waybill:string;action:"reattempt"|"edit_details"|"defer_delivery";name?:string;phone?:string;address?:string;deferredDate?:string}){
  const credentials=await getDelhiveryCredentials(tenantId),tracking=await trackDelhiveryWaybill(tenantId,input.waybill);
  if(!tracking.found)throw fail("DELHIVERY_NDR_SHIPMENT_NOT_FOUND",404);
  const statusCode=String(tracking.statusCode??"");
- if(input.action==="reattempt"&&!["EOD-74","EOD-15","EOD-104","EOD-43","EOD-86","EOD-11","EOD-16","EOD-69","EOD-6","ST-108"].includes(statusCode))throw fail("DELHIVERY_NDR_REATTEMPT_STATUS_NOT_ALLOWED",409);
+ if(input.action==="reattempt"&&!["EOD-74","EOD-15","EOD-104","EOD-43","EOD-86","EOD-11","EOD-16","EOD-69","EOD-6","ST-108"].includes(statusCode))throw fail("DELHIVERY_NDR_REATTEMPT_STATUS_NOT_ALLOWED",409);\n if(input.action==="defer_delivery"){const allowed=["EOD-74","EOD-15","EOD-11","EOD-3","EOD-16","EOD-6","ST-108"];if(!allowed.includes(statusCode))throw fail("DELHIVERY_NDR_DEFER_STATUS_NOT_ALLOWED",409);if(!input.deferredDate||!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.deferredDate)||!tracking.firstPendingDate)throw fail("DELHIVERY_NDR_FIRST_PENDING_DATE_UNAVAILABLE",409);const maxDate=new Date(Date.parse(String(tracking.firstPendingDate)+"T00:00:00Z")+6*86400000).toISOString().slice(0,10);const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date());if(input.deferredDate<today||input.deferredDate>maxDate)throw fail("DELHIVERY_NDR_DEFER_DATE_OUT_OF_RANGE",422);}
  if(input.action==="edit_details"&&!/pending|open/i.test(tracking.currentStatus))throw fail("DELHIVERY_NDR_EDIT_REQUIRES_PENDING_STATUS",409);
  if(input.action==="edit_details"&&![input.name,input.phone,input.address].some(v=>Boolean(v?.trim())))throw fail("DELHIVERY_NDR_EDIT_DETAILS_REQUIRED",422);
  const phoneDigits=input.phone?.replace(/\D/g,"")??"";const normalizedPhone=phoneDigits.length===12&&phoneDigits.startsWith("91")?phoneDigits.slice(2):phoneDigits.length===11&&phoneDigits.startsWith("0")?phoneDigits.slice(1):phoneDigits;if(input.phone&&!/^[6-9]\d{9}$/.test(normalizedPhone))throw fail("DELHIVERY_NDR_PHONE_INVALID",422);
- const payload={waybill:input.waybill,act:input.action==="reattempt"?"RE-ATTEMPT":"EDIT_DETAILS",...(input.name?{name:input.name.trim().slice(0,120)}:{}),...(input.phone?{phone:normalizedPhone}:{}),...(input.address?{add:input.address.trim().slice(0,300)}:{})};
+ const payload={waybill:input.waybill,act:input.action==="reattempt"?"RE-ATTEMPT":input.action==="defer_delivery"?"DEFER_DLV":"EDIT_DETAILS",...(input.action==="defer_delivery"?{deferred_date:input.deferredDate}:{}),...(input.name?{name:input.name.trim().slice(0,120)}:{}),...(input.phone?{phone:normalizedPhone}:{}),...(input.address?{add:input.address.trim().slice(0,300)}:{})};
  const response=await fetch(new URL("/api/p/update",origin(credentials.environment)),{method:"POST",headers:{authorization:"Token "+credentials.apiToken,accept:"application/json","content-type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
  if(!response.ok){await response.body?.cancel();throw fail("DELHIVERY_NDR_ACTION_FAILED",502);}
  const result=await boundedJson(response),uplId=String(result?.upl_id??result?.upload_id??result?.upload_wbn??result?.request_id??"").trim();
