@@ -564,6 +564,20 @@ async function beginCarrierAction(tenantId:string,storeId:string,shipmentId:stri
 async function finishCarrierAction(tenantId:string,actionId:string,status:"accepted"|"failed",payload?:unknown,error?:string){
  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE delivery.carrier_shipment_actions SET status=:status,provider_response_hash=:hash,last_error=:error,updated_at=now() WHERE tenant_id=:t AND id=:id`,{replacements:{t:tenantId,id:actionId,status,hash:payload===undefined?null:createHash("sha256").update(JSON.stringify(payload)).digest("hex"),error:error??null},transaction:tx}));
 }
+export async function requestDelhiveryPickupForShipment(tenantId:string,storeId:string,shipmentId:string,actorId:string,input:CarrierActionInput&{pickupDate:string;pickupTime:string}){
+ if(input.reason.trim().length<10||! /^[0-9a-f-]{36}$/i.test(input.idempotencyKey))throw fail("DELHIVERY_PICKUP_CONFIRMATION_REQUIRED",422);
+ const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,carrier_code,status,tracking_code,pickup_location,pickup_requested_at,provider_pickup_id FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE`,{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
+ if(!rows.length)throw fail("CARRIER_SHIPMENT_NOT_FOUND",404);
+ const shipment=rows[0];if(shipment.carrier_code!=="delhivery"||!shipment.tracking_code)throw fail("DELHIVERY_PICKUP_REQUIRES_MANIFESTED_SHIPMENT",409);
+ if(shipment.provider_pickup_id||shipment.pickup_requested_at)return {shipmentId,status:"pickup_already_requested",pickupId:shipment.provider_pickup_id??null,replayed:true};
+ const actionId=await beginCarrierAction(tenantId,storeId,shipmentId,actorId,"pickup_request",input);
+ try{
+  const result=await createDelhiveryPickupRequest(tenantId,{pickupDate:input.pickupDate,pickupTime:input.pickupTime,pickupLocation:String(shipment.pickup_location),expectedPackageCount:1});
+  await finishCarrierAction(tenantId,actionId,"accepted",result);
+  await withTenantTransaction(tenantId,tx=>sequelize.query(`UPDATE delivery.carrier_shipments SET provider_pickup_id=:pickupId,pickup_requested_at=now(),provider_status='pickup_requested',updated_at=now() WHERE tenant_id=:t AND store_id=:s AND id=:id`,{replacements:{pickupId:result.pickupId,t:tenantId,s:storeId,id:shipmentId},transaction:tx}));
+  return {shipmentId,status:"pickup_requested",pickupId:result.pickupId};
+ }catch(error){await finishCarrierAction(tenantId,actionId,"failed",undefined,error instanceof Error?error.message.slice(0,120):"DELHIVERY_PICKUP_REQUEST_FAILED");throw error;}
+}
 export async function cancelShiprocketCarrierShipment(tenantId:string,storeId:string,shipmentId:string,actorId:string,input:CarrierActionInput&{confirmed:boolean}){
  if(!input.confirmed||input.reason.trim().length<10||! /^[0-9a-f-]{36}$/i.test(input.idempotencyKey))throw fail("SHIPROCKET_CANCELLATION_CONFIRMATION_REQUIRED",422);
  const rows=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id,carrier_code,status,provider_order_id,provider_shipment_id,tracking_code FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND id=:id FOR UPDATE`,{replacements:{t:tenantId,s:storeId,id:shipmentId},type:QueryTypes.SELECT,transaction:tx}));
