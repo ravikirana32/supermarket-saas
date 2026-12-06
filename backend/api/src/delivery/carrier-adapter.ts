@@ -183,7 +183,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    tax:Number(item.tax_bps??0)/100
   }));
   const input:ShiprocketOrderInput={
-   orderId:String(d.orderNumber),orderDate:new Date(d.placedAt).toISOString().slice(0,10),
+   orderId,orderDate:new Date(d.placedAt).toISOString().slice(0,10),
    pickupLocation:packageDetails.pickupLocation.trim(),billingCustomerName:name,
    billingAddress:addressLine,billingCity:city,billingPincode:postcode,billingState:state,
    billingCountry:"India",billingEmail:email,billingPhone:phone,shippingIsBilling:true,
@@ -230,10 +230,11 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
   let requestStarted=false;
   try{
    const credentials=await getDelhiveryCredentials(tenantId);
-   const addressLine=[addr?.line1,addr?.line2,addr?.locality].filter(Boolean).join(", ");
-   const name=String(d.recipientName??d.customerName??"").trim(),rawPhone=String(d.recipientPhone??d.customerPhone??"").replace(/[^0-9+]/g,"");
+   const safeText=(value:string)=>value.replace(/&/g,"and").replace(/#/g," No. ").replace(/%/g,"").replace(/;/g,",").replace(/\\\\/g,"/").trim();
+   const addressLine=safeText([addr?.line1,addr?.line2,addr?.locality].filter(Boolean).join(", "));
+   const name=safeText(String(d.recipientName??d.customerName??"")),rawPhone=String(d.recipientPhone??d.customerPhone??"").replace(/[^0-9+]/g,"");
    const phone=rawPhone.replace(/^\+91/,"").replace(/^91/,"").replace(/^0/,"");
-   const city=String(addr?.city??addr?.district??"").trim(),stateCode=String(addr?.stateCode??"").trim().toUpperCase(),state=String(addr?.stateName??({AP:"Andhra Pradesh",AR:"Arunachal Pradesh",AS:"Assam",BR:"Bihar",CG:"Chhattisgarh",GA:"Goa",GJ:"Gujarat",HR:"Haryana",HP:"Himachal Pradesh",JH:"Jharkhand",KA:"Karnataka",KL:"Kerala",MP:"Madhya Pradesh",MH:"Maharashtra",MN:"Manipur",ML:"Meghalaya",MZ:"Mizoram",NL:"Nagaland",OD:"Odisha",PB:"Punjab",RJ:"Rajasthan",SK:"Sikkim",TN:"Tamil Nadu",TS:"Telangana",TR:"Tripura",UP:"Uttar Pradesh",UK:"Uttarakhand",WB:"West Bengal",AN:"Andaman and Nicobar Islands",CH:"Chandigarh",DN:"Dadra and Nagar Haveli and Daman and Diu",DL:"Delhi",JK:"Jammu and Kashmir",LA:"Ladakh",LD:"Lakshadweep",PY:"Puducherry"} as Record<string,string>)[stateCode]??"").trim();
+   const city=safeText(String(addr?.city??addr?.district??"")),stateCode=String(addr?.stateCode??"").trim().toUpperCase(),state=safeText(String(addr?.stateName??({AP:"Andhra Pradesh",AR:"Arunachal Pradesh",AS:"Assam",BR:"Bihar",CG:"Chhattisgarh",GA:"Goa",GJ:"Gujarat",HR:"Haryana",HP:"Himachal Pradesh",JH:"Jharkhand",KA:"Karnataka",KL:"Kerala",MP:"Madhya Pradesh",MH:"Maharashtra",MN:"Manipur",ML:"Meghalaya",MZ:"Mizoram",NL:"Nagaland",OD:"Odisha",PB:"Punjab",RJ:"Rajasthan",SK:"Sikkim",TN:"Tamil Nadu",TS:"Telangana",TR:"Tripura",UP:"Uttar Pradesh",UK:"Uttarakhand",WB:"West Bengal",AN:"Andaman and Nicobar Islands",CH:"Chandigarh",DN:"Dadra and Nagar Haveli and Daman and Diu",DL:"Delhi",JK:"Jammu and Kashmir",LA:"Ladakh",LD:"Lakshadweep",PY:"Puducherry"} as Record<string,string>)[stateCode]??""));
    const pincode=String(addr?.postalCode??"").trim(),country=String(addr?.countryCode??"IN")==="IN"?"India":String(addr?.countryCode??"India");
    const items=Array.isArray(d.orderItems)?d.orderItems:[];
    if(!items.length||items.some((item:any)=>!Number.isInteger(Number(item.quantity))||Number(item.quantity)<1||Number(item.quantity)>5000||!/^\d{4}(?:\d{2})?(?:\d{2})?$/.test(String(item.hsn_sac_code??"").trim())))throw fail("DELHIVERY_HSN_OR_QUANTITY_INVALID",422);
@@ -247,9 +248,10 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    if((paymentMode==="COD"&&!serviceability.cod)||(paymentMode==="Prepaid"&&!serviceability.prepaid))throw fail("DELHIVERY_PAYMENT_MODE_NOT_SERVICEABLE",422);
    const totalAmount=Number(BigInt(String(d.totalMinor??d.subtotalMinor??"0")))/100;
    const quantity=items.reduce((sum:number,item:any)=>sum+Number(item.quantity??0),0);
-   const productsDescription=items.map((item:any)=>String(item.name??"").trim()+" x"+String(item.quantity??1)).join(", ").slice(0,500);
-   const invoiceReference=String(d.orderNumber??claim.shipment.idempotency_key).slice(0,50);
-   const manifestInput={clientName:credentials.clientName,pickupLocation:packageDetails.pickupLocation.trim(),sellerName:String(d.storeName??credentials.clientName),sellerGstTin:credentials.sellerGstTin,ewaybill:packageDetails.ewaybill??undefined,
+   const orderId=String(d.orderNumber??"");if(!orderId||orderId.length>50||/[&%#;\\\\]/.test(orderId))throw fail("DELHIVERY_ORDER_REFERENCE_INVALID",422);
+   const productsDescription=safeText(items.map((item:any)=>String(item.name??"")+" x"+String(item.quantity??1)).join(", ")).slice(0,250);
+   const invoiceReference=orderId;
+   const manifestInput={clientName:credentials.clientName,pickupLocation:packageDetails.pickupLocation.trim(),sellerName:safeText(String(d.storeName??credentials.clientName)),sellerGstTin:credentials.sellerGstTin,ewaybill:packageDetails.ewaybill??undefined,
     orderId:String(d.orderNumber),orderDate:new Date(d.placedAt).toISOString().slice(0,10),name,address:addressLine,city,state,pincode,phone,country,
     paymentMode,codAmount:paymentMode==="COD"?totalAmount:0,totalAmount,productsDescription,quantity,weightGrams:Math.round(packageDetails.weightKg*1000),
     lengthCm:packageDetails.lengthCm,widthCm:packageDetails.widthCm,heightCm:packageDetails.heightCm,hsnCode:hsnCodes.join(","),invoiceReference};
