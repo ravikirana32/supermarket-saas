@@ -3031,3 +3031,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - The provider channel order reference is persisted before Shiprocket order creation for both normal deliveries and exchange replacements. Reconciliation uses the documented orders filter by channel_order_id to recover the provider order and shipment IDs after an ambiguous create response.
 - Exact-one-match, identity and required-ID checks are enforced before resuming AWB/pickup/label repair. Zero/multiple/incomplete matches remain manual review and do not trigger a second create request. Store Admin and Superadmin can reconcile by channel reference; platform recovery remains MFA-protected and audited.
 - Migration/rollback and source-contract tests are included. Tests authored, not executed. Shiprocket sandbox response-shape/indexing validation, API build and PostgreSQL/RLS verification remain deferred. P769 remains IN PROGRESS; GAP-196/GAP-198 remain PARTIAL.
+
+
+## P769 — ambiguous booking retry path correction
+- Corrected the standard Store Admin carrier-booking retry path to invoke Shiprocket reconciliation before returning manual review. The earlier path short-circuited known Shiprocket shipments before the channel-order lookup could run; it now shares the same exact-reference recovery path used by exchange replacement bookings.
+- Provider order lookup now requires one exact channel-order match, exactly one shipment in that provider order and a positive numeric shipment ID before recovery proceeds. Multi-shipment/ambiguous responses remain manual review. No duplicate order creation is used as a fallback.
+- Updated the source-contract test. Test authored, not executed. Sandbox/API/database/browser acceptance remains deferred; P769 remains IN PROGRESS and GAP-196/GAP-198 remain PARTIAL.
