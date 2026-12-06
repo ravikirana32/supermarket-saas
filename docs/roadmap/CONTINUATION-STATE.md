@@ -1768,3 +1768,12 @@ Next product phase: P769
 - Latest completed source phase: P767. Store Admin now has a complete operational UI over existing carrier booking/reconciliation/tracking/label APIs, with a new bounded shipment-list endpoint. API/UI contract test registered but not executed.
 - No provider certification or external acceptance claimed. GAP-196 and GAP-198 remain PARTIAL for their explicit residuals.
 - Next phase: P768. Continue with a complete feature vertical slice, not isolated micro-increments.
+
+
+## Current continuation checkpoint — P769 in progress
+- Latest committed main checkpoint: 9c746683255a10b74261ced5f65c82f541b685ab.
+- P769 includes native Shiprocket client/auth, adhoc order creation, AWB/pickup/label booking path, provider identifiers and lifecycle persistence, tracking refresh and webhook status normalization, guarded label download, Store Admin serviceability/courier selection, and Superadmin cross-tenant carrier operations visibility.
+- Existing customer order detail UI already displays delivery tracking status and delivery event history; carrier webhook updates flow through the existing append-only delivery event service and notification outbox.
+- P769 is NOT complete. Outstanding: provider-side reconciliation of ambiguous Shiprocket booking outcomes; confirm real Shiprocket webhook/tracking payloads and status variants in sandbox; test label URL/media handling with actual provider responses; expose operational drill-down/action workflows beyond aggregate Superadmin monitoring; ensure carrier booking paths for exchange replacement fulfillments are integrated or explicitly scoped; verify tenant RLS, migrations, API/mobile builds, browser flows and provider certification.
+- Tests are authored and registered but have not been executed in this environment. Build, PostgreSQL/runtime, browser/mobile and Shiprocket sandbox validation remain deferred for local execution.
+- Do not promote GAP-196 or GAP-198 to resolved. Section F remains in progress; continue P769 until end-to-end closure before starting a new numbered phase.
