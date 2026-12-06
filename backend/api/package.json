@@ -324,6 +324,7 @@
     "test:p769-shiprocket-credential-lifecycle": "node --test scripts/p769-shiprocket-credential-lifecycle.test.mjs",
     "test:p769-shiprocket-ndr-cancellation": "node --test scripts/p769-shiprocket-ndr-cancellation.test.mjs",
     "test:p769-superadmin-carrier-recovery": "node --test scripts/p769-superadmin-carrier-recovery.test.mjs",
+    "test:p770-marketplace-delivery-manual-release": "node --test scripts/p770-marketplace-delivery-manual-release.test.mjs",
     "test:p769-shiprocket-exchange-carrier": "node --test scripts/p769-shiprocket-exchange-carrier.test.mjs",
     "test:p769-shiprocket-key-rotation": "node --test scripts/p769-shiprocket-key-rotation.test.mjs",
     "test:p769-shiprocket-ambiguous-order-recovery": "node --test scripts/p769-shiprocket-ambiguous-order-recovery.test.mjs",

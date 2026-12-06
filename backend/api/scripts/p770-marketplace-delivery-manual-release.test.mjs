@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const root=new URL("../../../",import.meta.url);
+const service=readFileSync(new URL("backend/api/src/platform/marketplace-delivery-manual-release-service.ts",root),"utf8");
+const routes=readFileSync(new URL("backend/api/src/platform/routes.ts",root),"utf8");
+const migration=readFileSync(new URL("database/migrations/202612060010-marketplace-delivery-manual-release.sql",root),"utf8");
+test("P770 manual release requires a fresh no-active-provider proof",()=>{assert.match(service,/proveNoActiveProviderRun/);assert.match(service,/providerRunId\|\|run\.trackingCode/);assert.match(service,/externalRunId\|\|delivery\.externalStatus/);assert.match(service,/CHILD_DELIVERY_HAS_ACTIVE_CARRIER_SHIPMENT/);});
+test("P770 approval requires two different operators and revalidates proof",()=>{assert.match(service,/requestedBy===input\.actorUserId/);assert.match(service,/verified\.proofHash!==item\.proofHash/);assert.match(service,/status='cancelled'/);});
+test("P770 API is MFA and permission protected",()=>{assert.match(routes,/marketplace\/delivery-manual-releases/);assert.match(routes,/requireRecentMfa/);assert.match(routes,/platform\.marketplace\.delivery\.release\.approve/);});
+test("P770 persistence records immutable audit events and unique pending requests",()=>{assert.match(migration,/CREATE UNIQUE INDEX marketplace_delivery_manual_release_pending_uidx/);assert.match(migration,/BEFORE UPDATE OR DELETE/);assert.match(migration,/platform\.marketplace\.delivery\.release\.approve/);});

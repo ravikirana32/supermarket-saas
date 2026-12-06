@@ -19,6 +19,7 @@ import { canRequestVerificationRetry } from "../notifications/notification-oncal
 import { validateEvidenceProviderConfiguration, runEvidenceProviderHealthCheck, buildEvidenceProviderContractTestMatrix } from "../notifications/notification-oncall-p154-evidence-provider-contract.mjs";
 import { reconcileCarrierShipment } from "../delivery/carrier-adapter.js";
 import { validateEvidenceProviderDossier } from "../notifications/notification-oncall-p157-evidence-provider-onboarding.mjs";
+import { requestMarketplaceDeliveryManualRelease, approveMarketplaceDeliveryManualRelease, listMarketplaceDeliveryManualReleaseRequests } from "./marketplace-delivery-manual-release-service.js";
 
 export const platformRouter = Router();
 platformRouter.use(requireAuth);
@@ -2357,3 +2358,29 @@ platformRouter.get('/platform/commerce/dispute-recovery/access-audit', requirePl
  }catch(error){return next(error);}
 });
 
+
+platformRouter.get("/platform/marketplace/delivery-manual-releases",requirePlatformPermission("platform.marketplace.delivery.release.request"),async(req,res,next)=>{
+ try{
+  const parsed=z.object({status:z.enum(["pending","approved","all"]).default("pending")}).strict().safeParse(req.query);
+  if(!parsed.success)return res.status(400).json({error:"VALIDATION_ERROR"});
+  return res.json({data:await listMarketplaceDeliveryManualReleaseRequests(parsed.data.status)});
+ }catch(error){return next(error);}
+});
+platformRouter.post("/platform/marketplace/delivery-manual-releases",requireRecentMfa,requirePlatformPermission("platform.marketplace.delivery.release.request"),async(req,res,next)=>{
+ try{
+  const parsed=z.object({parentUserId:z.string().uuid(),parentOrderId:z.string().uuid(),reason:z.string().trim().min(10).max(500)}).strict().safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:"VALIDATION_ERROR",details:parsed.error.flatten()});
+  const data=await requestMarketplaceDeliveryManualRelease({...parsed.data,actorUserId:req.auth!.userId});
+  await writeAuditEvent({actorUserId:req.auth!.userId,eventType:"platform.marketplace.delivery.manual_release.requested",entityType:"marketplace_delivery_run",entityId:data.runId,request:req,metadata:{requestId:data.id,proofHash:data.proofHash,reason:parsed.data.reason}});
+  return res.status(201).json({data});
+ }catch(error){return next(error);}
+});
+platformRouter.post("/platform/marketplace/delivery-manual-releases/:requestId/approve",requireRecentMfa,requirePlatformPermission("platform.marketplace.delivery.release.approve"),async(req,res,next)=>{
+ try{
+  const parsed=z.object({approvalNote:z.string().trim().min(10).max(500)}).strict().safeParse(req.body),id=z.string().uuid().safeParse(req.params.requestId);
+  if(!parsed.success||!id.success)return res.status(400).json({error:"VALIDATION_ERROR",details:parsed.success?undefined:parsed.error.flatten()});
+  const data=await approveMarketplaceDeliveryManualRelease({requestId:id.data,actorUserId:req.auth!.userId,approvalNote:parsed.data.approvalNote});
+  await writeAuditEvent({actorUserId:req.auth!.userId,eventType:"platform.marketplace.delivery.manual_release.approved",entityType:"marketplace_delivery_run",entityId:data.runId,request:req,metadata:{requestId:data.requestId,proofHash:data.proofHash,approvalNote:parsed.data.approvalNote}});
+  return res.json({data});
+ }catch(error){return next(error);}
+});
