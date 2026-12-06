@@ -4510,3 +4510,10 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Shipment manifestation fails closed for missing HSN/GSTIN and missing e-waybill on orders above ₹50,000. Multiple HSN values are serialized per order unit and require staging acceptance. Ambiguous creates are not automatically replayed.
 - Added migration/rollback and registered Delhivery client/vault contract tests. Tests/build/migration/RLS/browser/provider sandbox acceptance have not been executed.
 - P771 source implementation is merged to main in one squash commit (`21f903da2f681458ce1be291701def50806f1e0e`, PR #78). GAP-196 remains PARTIAL for further named carrier integrations, settlement coverage and provider acceptance. Runtime validation and Delhivery staging/UAT remain owner-deferred; do not mark production-certified.
+
+
+## P772 — Delhivery reverse pickup for approved customer returns (in progress)
+- Native reverse Pickup manifest, separate tenant-scoped return shipment/event ledger, pickup-PIN serviceability, scan-push webhook routing and AWB refresh.
+- Store Admin return approval, reverse pickup booking and return inspection; customer mobile/storefront reverse AWB visibility; Superadmin reverse pickup health aggregates.
+- Return inspection requires a delivered-to-warehouse/DTO scan when a reverse pickup exists. Ambiguous manifest outcomes remain manual-review-only.
+- Source tests and migration/rollback are authored but not executed. Runtime, PostgreSQL/RLS, browser/mobile and provider staging acceptance remain owner-deferred. GAP-058/GAP-196 remain PARTIAL.
