@@ -85,7 +85,7 @@ An ambiguous manifestation result is marked `outcome_unknown`. The system does n
 
 The Store Admin exposes:
 - Reattempt, restricted to Delhivery's documented eligible NSL codes
-- Consignee name, phone and address correction, restricted to pending/open packages
+- Consignee name, phone and address correction, restricted to pending packages
 - Deferred delivery date, restricted to documented NSL codes and the six-day maximum from the first pending scan
 
 NDR requests are asynchronous. The returned provider request/UPL ID is recorded in carrier action history; Store Admin can poll the provider result and reconcile per-waybill success/failure.
