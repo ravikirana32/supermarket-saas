@@ -128,7 +128,7 @@ export async function reconcileCarrierShipment(tenantId:string,storeId:string,sh
 export async function getShiprocketCourierOptions(tenantId:string,input:{pickupPostcode:string;deliveryPostcode:string;weight:number;cod:boolean;declaredValue?:number}){
  return checkShiprocketServiceability(tenantId,input);
 }
-export type CarrierPackageDetails={weightKg:number;lengthCm:number;widthCm:number;heightCm:number;pickupLocation:string;courierId:number|null};
+export type CarrierPackageDetails={weightKg:number;lengthCm:number;widthCm:number;heightCm:number;pickupLocation:string;courierId:number|null;ewaybill?:string|null};
 export async function createCarrierShipment(tenantId:string,storeId:string,deliveryId:string,carrierCode:string,actorId:string,packageDetails:CarrierPackageDetails){
  const nativeShiprocket=carrierCode==="shiprocket",nativeDelhivery=carrierCode==="delhivery";
  const c=nativeShiprocket||nativeDelhivery?({} as CarrierConfig):config(tenantId,carrierCode);
@@ -248,7 +248,7 @@ export async function createCarrierShipment(tenantId:string,storeId:string,deliv
    const quantity=items.reduce((sum:number,item:any)=>sum+Number(item.quantity??0),0);
    const productsDescription=items.map((item:any)=>String(item.name??"").trim()+" x"+String(item.quantity??1)).join(", ").slice(0,500);
    const invoiceReference=String(d.orderNumber??claim.shipment.idempotency_key).slice(0,50);
-   const manifestInput={clientName:credentials.clientName,pickupLocation:packageDetails.pickupLocation.trim(),sellerGstTin:credentials.sellerGstTin,
+   const manifestInput={clientName:credentials.clientName,pickupLocation:packageDetails.pickupLocation.trim(),sellerName:String(d.storeName??credentials.clientName),sellerGstTin:credentials.sellerGstTin,ewaybill:packageDetails.ewaybill??undefined,
     orderId:String(d.orderNumber),orderDate:new Date(d.placedAt).toISOString().slice(0,10),name,address:addressLine,city,state,pincode,phone,country,
     paymentMode,codAmount:paymentMode==="COD"?totalAmount:0,totalAmount,productsDescription,quantity,weightGrams:Math.round(packageDetails.weightKg*1000),
     lengthCm:packageDetails.lengthCm,widthCm:packageDetails.widthCm,heightCm:packageDetails.heightCm,hsnCode:hsnCodes[0],invoiceReference};
