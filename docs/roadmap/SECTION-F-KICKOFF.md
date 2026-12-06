@@ -2037,3 +2037,8 @@ The source audit confirms Section F is **not yet complete**. Priority residuals 
 - A different Platform Operations/Security operator must complete recent MFA and approve. Approval recomputes the proof under parent-user and per-tenant RLS context; any changed delivery, provider reference or carrier shipment blocks release.
 - Successful approval atomically marks the parent run cancelled (returning queued child fulfilment to store-level dispatch) and appends immutable platform and marketplace run events. Superadmin now has request and independent-approval UI.
 - Tests authored and registered, not executed. PostgreSQL migration/RLS/concurrency, API build and Superadmin browser acceptance remain owner-deferred. GAP-198 remains PARTIAL pending provider certification and exceptional release acceptance.
+
+
+## P771/P772 — Carrier and reverse-return continuation
+- P771 native Delhivery B2C carrier source is merged to main in one phase commit (21f903da2f681458ce1be291701def50806f1e0e, PR #78). Runtime builds, tests, PostgreSQL/RLS and provider certification remain deferred.
+- P772 is implementing Delhivery reverse pickup for approved customer returns across backend, database, Store Admin, customer mobile/storefront and Superadmin monitoring. Reverse pickup receipt must precede return inspection completion.
