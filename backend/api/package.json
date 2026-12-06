@@ -318,7 +318,8 @@
     "test:p769-shiprocket-client": "node --test scripts/p769-shiprocket-client.test.mjs",
     "test:p769-shiprocket-booking-integration": "node --test scripts/p769-shiprocket-booking-integration.test.mjs",
     "test:p769-shiprocket-tracking-webhooks": "node --test scripts/p769-shiprocket-tracking-webhooks.test.mjs",
-    "test:p769-shiprocket-serviceability-ui": "node --test scripts/p769-shiprocket-serviceability-ui.test.mjs"
+    "test:p769-shiprocket-serviceability-ui": "node --test scripts/p769-shiprocket-serviceability-ui.test.mjs",
+    "test:p769-shiprocket-superadmin-monitoring": "node --test scripts/p769-shiprocket-superadmin-monitoring.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

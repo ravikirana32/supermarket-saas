@@ -3633,3 +3633,8 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 ## P769 progress — Store Admin courier discovery
 - Store Admin can now request Shiprocket courier serviceability and compare available courier rates and estimated delivery windows, then select a courier ID for shipment booking. Provider order/shipment identifiers and courier status are visible in the shipment operations list.
 - Serviceability is protected by the existing delivery.manage permission and tenant/store context. Provider response availability is account- and route-dependent. Keep carrier integration gaps PARTIAL pending Superadmin operations and provider certification.
+
+
+## P769 progress — Superadmin carrier operations
+- Superadmin can inspect tenant-level carrier shipment status aggregates and unresolved/unknown outcomes using a dedicated platform permission and tenant-scoped RLS reads. The UI exposes carrier health counts without customer personal data.
+- Provider sandbox certification, retry-safe Shiprocket reconciliation, end-to-end mobile/customer tracking and operational alerting remain outstanding. GAP-196 and GAP-198 remain PARTIAL.

@@ -4407,3 +4407,8 @@ P175 adds workspace manifest auditing and strict pnpm policy. The baseline does 
 - Added a tenant/store-authorized Shiprocket courier serviceability API using pickup/delivery postcodes, package weight and COD mode.
 - Store Admin now presents available courier names, rates and estimated delivery windows and allows the operator to select the provider courier ID for booking. Shipment rows expose Shiprocket provider order/shipment IDs, courier and provider status.
 - UI and route postcode validation were corrected to enforce six numeric digits. Actual provider rates and ETA remain dependent on tenant Shiprocket account eligibility and sandbox/live credentials. P769 remains open for Superadmin monitoring and end-to-end runtime/provider verification.
+
+
+## P769 — Superadmin carrier operations visibility increment
+- Added a platform-permission-protected cross-tenant carrier operations endpoint. It enumerates tenants from the platform registry and sets tenant RLS context separately for each tenant before aggregating shipment states, provider statuses, unknown outcomes and action-required counts.
+- Added a Superadmin Carrier Provider Operations tab with tenant/carrier filtering and operational metrics. The view excludes recipient PII and addresses. P769 remains open for provider certification and end-to-end verification.

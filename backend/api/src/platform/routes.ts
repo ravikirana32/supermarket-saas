@@ -21,6 +21,22 @@ import { validateEvidenceProviderDossier } from "../notifications/notification-o
 
 export const platformRouter = Router();
 platformRouter.use(requireAuth);
+platformRouter.get("/platform/delivery/carrier-operations",requirePlatformPermission("platform.delivery.carriers.read"),async(req,res,next)=>{
+ try{
+  const tenants=await sequelize.query<any>("SELECT id,slug,name FROM tenant.tenants ORDER BY name LIMIT 500",{type:QueryTypes.SELECT});
+  const items:any[]=[];
+  for(const tenant of tenants){
+   const data=await sequelize.transaction(async transaction=>{
+    await sequelize.query("SELECT set_config('app.tenant_id',:tenantId,true)",{replacements:{tenantId:tenant.id},transaction});
+    return sequelize.query<any>(`SELECT carrier_code AS "carrierCode",status,COALESCE(provider_status,'unknown') AS "providerStatus",COUNT(*)::int AS count,MAX(updated_at) AS "lastUpdated",COUNT(*) FILTER(WHERE status IN ('outcome_unknown','manual_review','failed'))::int AS "actionRequired",COUNT(*) FILTER(WHERE status='outcome_unknown')::int AS "unknownOutcomes" FROM delivery.carrier_shipments WHERE tenant_id=:tenantId GROUP BY carrier_code,status,COALESCE(provider_status,'unknown') ORDER BY carrier_code,status`,{replacements:{tenantId:tenant.id},type:QueryTypes.SELECT,transaction});
+   });
+   if(data.length)items.push({tenantId:tenant.id,tenantSlug:tenant.slug,tenantName:tenant.name,shipments:data});
+  }
+  const summary=items.reduce((acc,item)=>{for(const row of item.shipments){acc.total+=row.count;acc.actionRequired+=row.actionRequired;acc.unknownOutcomes+=row.unknownOutcomes;}return acc;},{total:0,actionRequired:0,unknownOutcomes:0});
+  return res.json({data:{items,summary,tenantCount:tenants.length,tenantLimit:500,truncated:tenants.length===500}});
+ }catch(e){return next(e);}
+});
+
 
 platformRouter.post('/platform/notifications/delivery/:outboxId/recover', requireRecentMfa, requirePlatformPermission('platform.notifications.delivery.recover'), async (req,res,next)=>{
   const parsed=z.object({tenantId:z.string().uuid(),reason:z.string().trim().min(8).max(500)}).safeParse(req.body);

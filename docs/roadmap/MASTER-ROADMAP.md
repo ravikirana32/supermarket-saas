@@ -2964,3 +2964,9 @@ P01–P29 source and cumulative archives have been packaged. This is not evidenc
 - Added a tenant/store-authorized Shiprocket courier serviceability API using pickup/delivery postcodes, package weight and COD mode.
 - Store Admin now presents available courier names, rates and estimated delivery windows and allows the operator to select the provider courier ID for booking. Shipment rows expose Shiprocket provider order/shipment IDs, courier and provider status.
 - UI and route postcode validation were corrected to enforce six numeric digits. Actual provider rates and ETA remain dependent on tenant Shiprocket account eligibility and sandbox/live credentials. P769 remains open for Superadmin monitoring and end-to-end runtime/provider verification.
+
+
+## P769 — Superadmin carrier provider monitoring
+- Added cross-tenant carrier shipment aggregation behind a dedicated platform read permission. Each tenant is queried under its own RLS context; only operational aggregates are returned.
+- Added Superadmin Carrier Provider Operations workspace with shipment totals, action-required and unknown-outcome counts, tenant/carrier filters and last-update visibility. No customer PII is exposed.
+- Provider sandbox, mobile/customer tracking and end-to-end verification remain open.
