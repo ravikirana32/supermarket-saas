@@ -12,8 +12,8 @@ const stateNames:Record<string,string>={AP:"Andhra Pradesh",AR:"Arunachal Prades
 
 function reverseStatus(value:string){
  const v=value.toLowerCase();
- if(v.includes("dto")||v.includes("delivered to origin")||v.includes("return delivered")||v.includes("returned to client"))return "delivered_to_warehouse";
- if(v.includes("cn cancelled")||v.includes("cn canceled")||v==="cancelled"||v==="canceled"||v.includes("pickup cancelled"))return "cancelled";
+ if(v.includes("dto")||v.includes("delivered to origin")||v.includes("return delivered")||v.includes("returned to client")||v==="delivered")return "delivered_to_warehouse";
+ if(v.includes("cn cancelled")||v.includes("cn canceled")||v.includes("cn closed")||v==="cancelled"||v==="canceled"||v.includes("pickup cancelled"))return "cancelled";
  if(v.includes("pending")||v.includes("scheduled")||v.includes("pp open"))return "created";
  if(v.includes("picked")||v.includes("pu in transit")||v.includes("in transit")||v.includes("dispatched")||v.includes("out for delivery"))return "tracking";
  if(v.includes("returned")||v.includes("rto"))return "delivered_to_warehouse";
