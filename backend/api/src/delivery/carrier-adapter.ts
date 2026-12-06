@@ -555,7 +555,7 @@ export async function listCarrierShipments(tenantId:string,storeId:string){
  return withTenantTransaction(tenantId,async tx=>sequelize.query<any>(`SELECT s.id,s.delivery_id AS "deliveryId",s.carrier_code AS "carrierCode",s.status,
   s.provider_order_id AS "providerOrderId",s.provider_shipment_id AS "providerShipmentId",s.provider_channel_order_id AS "providerChannelOrderId",s.provider_status AS "providerStatus",s.courier_name AS "courierName",s.pickup_requested_at AS "pickupRequestedAt",s.tracking_code AS "trackingCode",(s.label_url IS NOT NULL) AS "hasLabel",
   s.attempts,s.last_error AS "lastError",s.last_http_status AS "lastHttpStatus",s.package_weight_kg AS "packageWeightKg",s.package_length_cm AS "packageLengthCm",s.package_width_cm AS "packageWidthCm",s.package_height_cm AS "packageHeightCm",s.pickup_location AS "pickupLocation",s.courier_id AS "courierId",s.created_at AS "createdAt",s.updated_at AS "updatedAt",
-  (SELECT COALESCE(jsonb_agg(jsonb_build_object('actionCode',a.action_code,'status',a.status,'reason',a.reason,'createdAt',a.created_at) ORDER BY a.created_at DESC),'[]'::jsonb) FROM delivery.carrier_shipment_actions a WHERE a.tenant_id=s.tenant_id AND a.carrier_shipment_id=s.id) AS actions,
+  (SELECT COALESCE(jsonb_agg(jsonb_build_object('actionCode',a.action_code,'status',a.status,'reason',a.reason,'providerActionId',a.provider_action_id,'createdAt',a.created_at) ORDER BY a.created_at DESC),'[]'::jsonb) FROM delivery.carrier_shipment_actions a WHERE a.tenant_id=s.tenant_id AND a.carrier_shipment_id=s.id) AS actions,
   d.status AS "deliveryStatus",o.order_number AS "orderNumber"
   FROM delivery.carrier_shipments s
   LEFT JOIN delivery.deliveries d ON d.id=s.delivery_id AND d.tenant_id=s.tenant_id AND d.store_id=s.store_id
