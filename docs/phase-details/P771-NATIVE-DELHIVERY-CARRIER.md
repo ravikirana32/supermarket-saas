@@ -12,7 +12,7 @@ Add Delhivery as a first-class native B2C carrier alongside Shiprocket, preservi
 - Shipment manifestation sends the required form-encoded `format=json&data=` payload, validates the provider response and persists the waybill and provider upload reference.
 - Manifestation validates destination pincode serviceability, COD/Prepaid availability, GSTIN and HSN snapshots. Orders above ₹50,000 require a supplied 12-digit e-waybill.
 - Unknown manifestation outcomes are not automatically retried. Manual-review states are also prevented from falling through to a second manifest request.
-- Tracking refresh, PDF label retrieval, pickup request, cancellation and supported NDR actions are integrated into the existing carrier shipment/action lifecycle.
+- Tracking refresh, PDF label retrieval, warehouse-grouped pickup requests, cancellation, NDR reattempt/deferred delivery/detail edits and asynchronous UPL result polling are integrated into the existing carrier shipment/action lifecycle.
 - Delhivery scan-push webhooks use a tenant-specific custom header token, constant-time comparison, payload normalization and the existing delivery event pipeline.
 - Superadmin carrier operations includes Delhivery reconciliation and provider action correlation.
 - Migration adds provider pickup and asynchronous provider-action identifiers, with rollback.
