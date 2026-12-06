@@ -35,7 +35,7 @@ export async function checkDelhiveryPincodeServiceability(tenantId:string,pincod
  return {pincode,serviceable:true,prepaid:String(postal.pre_paid??"N").toUpperCase()==="Y",cod:String(postal.cash??"N").toUpperCase()==="Y",pickup:String(postal.pickup??"N").toUpperCase()==="Y",provider:"delhivery"};
 }
 export async function trackDelhiveryWaybill(tenantId:string,waybill:string,orderReference?:string){
- if(!/^[A-Za-z0-9-]{6,40}$/.test(waybill))throw fail("DELHIVERY_WAYBILL_INVALID",422);
+ if(!/^\d{8,20}$/.test(waybill))throw fail("DELHIVERY_WAYBILL_INVALID",422);
  if(orderReference&&orderReference.length>50)throw fail("DELHIVERY_ORDER_REFERENCE_INVALID",422);
  const payload=await request(tenantId,"/api/v1/packages/json/",{waybill,...(orderReference?{ref_ids:orderReference}:{})});
  const shipments=Array.isArray(payload?.ShipmentData)?payload.ShipmentData:[];
