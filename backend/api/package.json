@@ -11,6 +11,7 @@
     "test:p783-shiprocket-pickup-batch-recovery": "node --test scripts/p783-shiprocket-pickup-batch-recovery-contract.test.mjs",
     "test:p784-delivery-slot-timezone-contract": "node --test scripts/p784-delivery-slot-timezone-contract.test.mjs",
     "test:p785-delivery-address-serviceability-contract": "node --test scripts/p785-delivery-address-serviceability-contract.test.mjs",
+    "test:p786-delivery-checkout-serviceability-contract": "node --test scripts/p786-delivery-checkout-serviceability-contract.test.mjs",
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
