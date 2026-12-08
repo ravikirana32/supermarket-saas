@@ -8,6 +8,7 @@
     "test:p780-shiprocket-pickup-recovery": "node --test scripts/p780-shiprocket-pickup-recovery-contract.test.mjs",
     "test:p781-delhivery-pickup-recovery": "node --test scripts/p781-delhivery-pickup-recovery-contract.test.mjs",
     "test:p782-delhivery-pickup-batch-recovery": "node --test scripts/p782-delhivery-pickup-batch-recovery-contract.test.mjs",
+    "test:p783-shiprocket-pickup-batch-recovery": "node --test scripts/p783-shiprocket-pickup-batch-recovery-contract.test.mjs",
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
