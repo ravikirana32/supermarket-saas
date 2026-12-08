@@ -276,7 +276,7 @@ export async function quoteDelivery(tenantId:string,storeId:string,address:Addre
   if(p.slot_booking_required&&!slotId)throw fail("DELIVERY_SLOT_REQUIRED",400);
   let slotWindow:any=null;
   if(slotId){
-   const slots=await sequelize.query<any>(`SELECT id,starts_at,ends_at FROM delivery.delivery_slots ds WHERE ds.tenant_id=:tenantId
+   const slots=await sequelize.query<any>(`SELECT id,starts_at,ends_at FROM delivery.delivery_slots ds JOIN store.stores st ON st.id=ds.store_id AND st.tenant_id=ds.tenant_id WHERE ds.tenant_id=:tenantId
     AND ds.store_id=:storeId AND ds.id=:slotId AND ds.status='open' AND ds.starts_at>now() AND ds.reserved_count<ds.capacity
     AND NOT EXISTS(SELECT 1 FROM delivery.slot_blackout_dates b JOIN store.stores s ON s.id=b.store_id AND s.tenant_id=b.tenant_id
      WHERE b.tenant_id=ds.tenant_id AND b.store_id=ds.store_id AND b.blackout_date=(ds.starts_at AT TIME ZONE s.timezone)::date
