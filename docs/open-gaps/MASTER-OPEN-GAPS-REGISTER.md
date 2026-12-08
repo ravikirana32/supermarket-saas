@@ -390,7 +390,7 @@ P21 orders reserve inventory at checkout. Stock is issued only when the store ma
 | ID | Severity | Status | Gap | Target |
 |---|---|---|---|---|
 | GAP-169 | High | RESOLVED | P292 adds a Store Admin discovery profile workspace for marketplace visibility, accepting-orders state, featured placement, categories, service cities/postal codes, radius and customer-facing fulfilment instructions using tenant/store-scoped APIs. Runtime acceptance remains separately tracked by GAP-174. | P25 / P292 |
-| GAP-170 | High | PARTIAL | Delivery service-area profile and approximate distance/radius hints are implemented; authoritative checkout serviceability enforcement, postal validation and delivery capacity are pending | P25 / P28 |
+| GAP-170 | High | PARTIAL | Delivery service-area profile and approximate distance/radius hints are implemented; P785 adds server-side city/state/country-aware postal and coordinate validation before delivery quote zone matching. Full checkout serviceability orchestration and delivery-capacity enforcement remain pending | P25 / P28 / P785 |
 | GAP-171 | Medium | PARTIAL | Published store operating-hour summaries and current-open calculation are exposed; store-hours CRUD, holiday overrides, special closures and overnight-hour semantics remain incomplete | P25 / P30 |
 | GAP-172 | High | OPEN | Store address geocoding, coordinate validation, customer location permission flow and verified distance accuracy have not been implemented or tested | P25 / P28 |
 | GAP-173 | Medium | RESOLVED | P295 replaces sequential tenant scans with a shared denormalized full-text/filter projection, source-table synchronization, daily impressions/clicks and click-through ranking. Load/query-plan validation remains deferred under GAP-174. | P25 / P295 |
@@ -3802,3 +3802,8 @@ Commerce dispute evidence submissions abandoned in dispatching are now surfaced 
 ## P784 — Delivery checkout slot timezone validation correction
 - Fixed the delivery quote slot-calendar query to join the tenant's store row before evaluating special-hours and recurring-holiday dates with the store timezone. Previously the query referenced `st.timezone` without defining alias `st`, causing slot-based delivery quotes to fail at SQL execution.
 - Retained tenant/store scoping, open-slot capacity checks, blackout/special-hours/recurring-holiday exclusion and preparation/cutoff checks. Added focused source-contract coverage. GAP-178 remains PARTIAL for the other address/serviceability and acceptance scope; tests authored, not executed.
+
+
+## P785 — Delivery address validation before serviceability pricing
+- Added server-side delivery quote validation for city, 2–3 character state code, country-aware postal code syntax (six numeric digits for India; bounded alphanumeric format for other countries), and complete/range-valid latitude/longitude pairs. Validation runs before zone matching and quote database work.
+- GAP-170 remains PARTIAL: this implements postal/address input validation, but does not claim full checkout orchestration or delivery capacity completion. GAP-172 remains OPEN for address geocoding, customer location permission and verified distance accuracy. Source contract authored, not executed.

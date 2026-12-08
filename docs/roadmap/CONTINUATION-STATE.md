@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-06
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P784
-Latest known commit: P784 commit (see latest continuation checkpoint below).
-Next product phase: P785
+Latest completed product phase at this checkpoint: P785
+Latest known commit: P785 commit (see latest continuation checkpoint below).
+Next product phase: P786
 
 ## Latest continuation delta — P730–P731
 - P695 requires exact provider submission ID matching on successful status lookups.
@@ -1948,4 +1948,11 @@ Next product phase: P785
 ## P784 — Delivery checkout slot timezone validation correction
 - Fixed the delivery quote slot-calendar query to join the tenant's store row before evaluating special-hours and recurring-holiday dates with the store timezone. Previously the query referenced `st.timezone` without defining alias `st`, causing slot-based delivery quotes to fail at SQL execution.
 - Retained tenant/store scoping, open-slot capacity checks, blackout/special-hours/recurring-holiday exclusion and preparation/cutoff checks. Added focused source-contract coverage. GAP-178 remains PARTIAL for the other address/serviceability and acceptance scope; tests authored, not executed.
+
+
+
+
+## P785 — Delivery address validation before serviceability pricing
+- Added server-side delivery quote validation for city, 2–3 character state code, country-aware postal code syntax (six numeric digits for India; bounded alphanumeric format for other countries), and complete/range-valid latitude/longitude pairs. Validation runs before zone matching and quote database work.
+- GAP-170 remains PARTIAL: this implements postal/address input validation, but does not claim full checkout orchestration or delivery capacity completion. GAP-172 remains OPEN for address geocoding, customer location permission and verified distance accuracy. Source contract authored, not executed.
 

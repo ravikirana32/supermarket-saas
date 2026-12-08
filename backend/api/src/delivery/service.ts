@@ -262,7 +262,19 @@ export async function listAvailableDeliverySlots(tenantId:string,storeId:string,
    ORDER BY ds.starts_at LIMIT 100`,
   {replacements:{tenantId,storeId,from,to},type:QueryTypes.SELECT,transaction:tx}));
 }
+export function validateDeliveryAddressForServiceability(address:Address){
+ const city=String(address.city??"").trim(),state=String(address.stateCode??"").trim(),postal=String(address.postalCode??"").trim(),country=String(address.countryCode??"IN").trim().toUpperCase();
+ if(city.length<2||city.length>100)throw fail("DELIVERY_ADDRESS_CITY_INVALID",422);
+ if(!/^[A-Z0-9]{2,3}$/i.test(state))throw fail("DELIVERY_ADDRESS_STATE_CODE_INVALID",422);
+ if(country==="IN"?!/^\\d{6}$/.test(postal):!/^[A-Z0-9][A-Z0-9 -]{1,10}[A-Z0-9]$/i.test(postal))throw fail("DELIVERY_ADDRESS_POSTAL_CODE_INVALID",422);
+ const lat=address.latitude,lon=address.longitude;
+ if((lat==null)!==(lon==null))throw fail("DELIVERY_ADDRESS_COORDINATES_INCOMPLETE",422);
+ if(lat!=null&&(!Number.isFinite(lat)||lat < -90||lat>90))throw fail("DELIVERY_ADDRESS_LATITUDE_INVALID",422);
+ if(lon!=null&&(!Number.isFinite(lon)||lon < -180||lon>180))throw fail("DELIVERY_ADDRESS_LONGITUDE_INVALID",422);
+ return {city:city.replace(/\\s+/g," "),stateCode:state.toUpperCase(),postalCode:postal,countryCode:country};
+}
 export async function quoteDelivery(tenantId:string,storeId:string,address:Address,itemsSubtotalMinor:string,cod:boolean,slotId?:string|null){
+ validateDeliveryAddressForServiceability(address);
  return withTenantTransaction(tenantId,async tx=>{
   const profiles=await sequelize.query<any>(`SELECT p.*,a.state_code AS store_state
    FROM delivery.store_delivery_profiles p
