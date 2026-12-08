@@ -986,3 +986,13 @@ export async function getDelhiveryCarrierNdrActionStatus(tenantId:string,storeId
  });
  return {actionId,providerActionId:action.providerActionId,localStatus:action.localStatus,providerStatus,completed:succeeded||failed,remark:result.remark};
 }
+
+export async function reconcileDelhiveryPickupBatch(tenantId:string,storeId:string){
+ const candidates=await withTenantTransaction(tenantId,tx=>sequelize.query<any>(`SELECT id FROM delivery.carrier_shipments WHERE tenant_id=:t AND store_id=:s AND carrier_code='delhivery' AND provider_status IN ('pickup_request_started','pickup_request_outcome_unknown') AND provider_pickup_id IS NULL AND pickup_requested_at IS NULL AND tracking_code IS NOT NULL ORDER BY updated_at,id LIMIT 50`,{replacements:{t:tenantId,s:storeId},type:QueryTypes.SELECT,transaction:tx}));
+ const results:any[]=[];
+ for(const candidate of candidates){
+  try{results.push(await reconcileDelhiveryPickupRequest(tenantId,storeId,String(candidate.id)));}
+  catch(error){results.push({shipmentId:String(candidate.id),status:"recovery_error",reconciled:false,retrySafe:false,error:error instanceof Error?error.message.slice(0,120):"DELHIVERY_PICKUP_RECOVERY_FAILED"});}
+ }
+ return {scanned:results.length,confirmed:results.filter(x=>x.reconciled).length,unresolved:results.filter(x=>!x.reconciled&&x.status!=="recovery_error").length,errors:results.filter(x=>x.status==="recovery_error").length,results};
+}

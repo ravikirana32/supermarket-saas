@@ -3,9 +3,9 @@
 Last reconciled: 2026-12-06
 Repository: https://github.com/ravikirana32/supermarket-saas
 Branch: main
-Latest completed product phase at this checkpoint: P774
-Latest known commit: P774 commit (see latest continuation checkpoint below).
-Next product phase: P775
+Latest completed product phase at this checkpoint: P782
+Latest known commit: P782 commit (see latest continuation checkpoint below).
+Next product phase: P783
 
 ## Latest continuation delta — P730–P731
 - P695 requires exact provider submission ID matching on successful status lookups.
@@ -1924,3 +1924,14 @@ Next product phase: P775
 - Delhivery warehouse pickup requests claim the complete eligible shipment batch inside the tenant/store transaction, using a warehouse-scoped transaction advisory lock before locking the shipment and batch rows. Concurrent requests for the same pickup location serialize; partial conditional claims abort. Any post-claim failure is conservatively persisted as `pickup_request_outcome_unknown`, and retries are blocked.
 - Added a store-authorized, read-only recovery endpoint using Delhivery waybill tracking. It accepts only explicit pickup-related status/scan evidence, otherwise preserves unknown state with `retrySafe:false`. Confirmed exchange replacement pickup is appended idempotently and requested pickup actions are reconciled.
 - Store Admin exposes recovery for started/unknown pickup requests. Focused source-contract tests and an API package command are registered but not executed. TypeScript build, PostgreSQL/RLS/concurrency, browser and Delhivery staging acceptance remain owner-deferred. GAP-196/GAP-198 remain PARTIAL; no production certification or gap closure is claimed.
+
+
+## P781 checkpoint
+- Delhivery pickup requests are claimed under warehouse advisory lock with shipment row locks and conditional state transition. Unknown provider outcomes are recovered only from waybill tracking evidence; no blind resubmission.
+- P781 source contract authored, not executed. Runtime/database/provider acceptance remains owner-deferred.
+
+
+## P782 — Delhivery warehouse pickup batch recovery
+- Added a bounded Store Admin action and tenant/store-scoped API to reconcile up to 50 unresolved Delhivery pickup-request shipments in one operation. It reuses the existing waybill evidence-only single-shipment reconciler sequentially, isolates per-shipment errors, and reports confirmed, unresolved and failed counts.
+- The batch path never resubmits a pickup request or fabricates a provider pickup ID. Store Admin exposes it only when unresolved Delhivery pickup requests are present. Source contract authored, not executed; runtime/provider acceptance remains owner-deferred. No gap status promotion.
+
